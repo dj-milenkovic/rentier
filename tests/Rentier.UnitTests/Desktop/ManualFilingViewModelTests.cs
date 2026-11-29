@@ -13,6 +13,7 @@ using Rentier.Desktop.Resources;
 using Rentier.Desktop.Services;
 using Rentier.Desktop.ViewModels;
 using Rentier.Domain.Enums;
+using Rentier.Tests.Common.Fakes;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -95,6 +96,19 @@ public class ManualFilingViewModelTests
         vm.GrossAmountText = "100.00";
         vm.NetReceivedText = "85.00";
         return vm;
+    }
+
+    // ── Income date bound (issue #201) ──────────────────────────────────────
+
+    [Fact]
+    public void IncomeDateMaxYear_FixedClock_IsEndOfCurrentYear()
+    {
+        var vm = new ManualFilingViewModel(
+            MockCalculateHandler(), MockCreateHandler(), MockProfileQueryHandler(),
+            DesktopTestDoubles.Confirmation(), Substitute.For<INavigationService>(),
+            ImmediateSequencer.Instance, timeProvider: TestClock.Provider());
+
+        vm.IncomeDateMaxYear.Should().Be(new DateTimeOffset(TestClock.TODAY.Year, 12, 31, 0, 0, 0, TimeSpan.Zero));
     }
 
     // ── Initial State (US4/US5) ───────────────────────────────────────────────

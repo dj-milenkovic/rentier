@@ -22,13 +22,18 @@ public sealed record IncomeEvent(
     /// Validates a manual entry and turns it into an event: the ticker is trimmed and
     /// upper-cased, and withholding is the difference between gross and net received.
     /// </summary>
+    /// <param name="today">
+    /// The taxpayer's local date; an income date after it is rejected as
+    /// <see cref="ErrorCodes.DATE_IN_FUTURE"/> (it is a typo, and no NBS rate exists for it yet).
+    /// </param>
     public static Result<IncomeEvent, Error> FromManualEntry(
         IncomeType incomeType,
         string ticker,
         DateOnly incomeDate,
         string currency,
         decimal grossAmount,
-        decimal? netReceived)
+        decimal? netReceived,
+        DateOnly today)
     {
         if (string.IsNullOrWhiteSpace(ticker))
             return Fail(ErrorCodes.TICKER_REQUIRED, "Ticker is required");
@@ -38,6 +43,9 @@ public sealed record IncomeEvent(
 
         if (incomeDate == default)
             return Fail(ErrorCodes.DATE_REQUIRED, "Income date is required");
+
+        if (incomeDate > today)
+            return Fail(ErrorCodes.DATE_IN_FUTURE, $"Income date cannot be in the future (today is {today:yyyy-MM-dd})");
 
         if (netReceived > grossAmount)
             return Fail(ErrorCodes.NET_EXCEEDS_GROSS, "Net received cannot exceed gross amount");

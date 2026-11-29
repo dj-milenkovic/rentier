@@ -36,7 +36,7 @@ public class ProcessReportsCommandHandlerPartialSuccessTests
         => Report.Create(importerId, "statement.csv", [1, 2, 3], null, TestClock.TODAY);
 
     private static ExchangeRateResolver MakeResolver(IExchangeRateFetcher fetcher)
-        => new ExchangeRateResolver(fetcher, NullLogger<ExchangeRateResolver>.Instance);
+        => new ExchangeRateResolver(fetcher, TestClock.Provider(), NullLogger<ExchangeRateResolver>.Instance);
 
     private ProcessReportsCommandHandler MakeHandler(
         IReportRepository reportRepo,

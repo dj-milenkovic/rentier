@@ -16,13 +16,16 @@ public sealed class CalculateManualFilingCommandHandler
 {
     private readonly IncomeEventFiler _filer;
     private readonly IHolidayRepository _holidayRepository;
+    private readonly TimeProvider _timeProvider;
 
     public CalculateManualFilingCommandHandler(
         IExchangeRateResolver exchangeRateResolver,
-        IHolidayRepository holidayRepository)
+        IHolidayRepository holidayRepository,
+        TimeProvider timeProvider)
     {
         _filer = new IncomeEventFiler(exchangeRateResolver);
         _holidayRepository = holidayRepository;
+        _timeProvider = timeProvider;
     }
 
     public async Task<Result<ManualFilingPreviewDto, Error>> HandleAsync(
@@ -30,7 +33,7 @@ public sealed class CalculateManualFilingCommandHandler
     {
         var incomeEvent = IncomeEvent.FromManualEntry(
             command.IncomeType, command.Ticker, command.IncomeDate,
-            command.Currency, command.GrossAmount, command.NetReceived);
+            command.Currency, command.GrossAmount, command.NetReceived, _timeProvider.GetLocalToday());
         if (!incomeEvent.IsSuccess)
             return Result<ManualFilingPreviewDto, Error>.Failure(incomeEvent.Error);
 

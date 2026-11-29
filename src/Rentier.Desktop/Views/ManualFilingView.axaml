@@ -67,6 +67,7 @@
       <StackPanel Spacing="4">
         <TextBlock Text="{Binding [ManualFiling_IncomeDate_Label], Source={StaticResource Localizer}}" FontWeight="SemiBold" />
         <DatePicker SelectedDate="{Binding IncomeDate, Mode=TwoWay}"
+                    MaxYear="{Binding IncomeDateMaxYear}"
                     IsEnabled="{Binding IsLoading, Converter={x:Static local:InvertBoolConverter.Instance}}" />
       </StackPanel>
 

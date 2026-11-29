@@ -70,6 +70,12 @@ public sealed class ManualFilingViewModel : ReactiveObject, IActivatableViewMode
         set => this.RaiseAndSetIfChanged(ref _incomeDate, value);
     }
 
+    /// <summary>
+    /// Upper bound for the income-date picker: the end of the current year. The picker can only
+    /// cap the year, so a later day this year is still rejected by the handler (DATE_IN_FUTURE).
+    /// </summary>
+    public DateTimeOffset IncomeDateMaxYear { get; }
+
     public string SelectedCurrency
     {
         get => _selectedCurrency;
@@ -200,9 +206,12 @@ public sealed class ManualFilingViewModel : ReactiveObject, IActivatableViewMode
         IConfirmationService confirmation,
         INavigationService navigation,
         ISequencer? scheduler = null,
-        ILocalizationService? localization = null)
+        ILocalizationService? localization = null,
+        TimeProvider? timeProvider = null)
     {
         _loc = localization ?? LocalizationService.CreateEnglish();
+        var today = (timeProvider ?? TimeProvider.System).GetLocalToday();
+        IncomeDateMaxYear = new DateTimeOffset(today.Year, 12, 31, 0, 0, 0, TimeSpan.Zero);
         _calculateHandler = calculateHandler;
         _createHandler = createHandler;
         _profileQueryHandler = profileQueryHandler;

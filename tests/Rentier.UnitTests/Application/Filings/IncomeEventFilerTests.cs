@@ -9,6 +9,7 @@ using Rentier.Application.Services;
 using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
+using Rentier.Tests.Common.Fakes;
 using Xunit;
 
 namespace Rentier.UnitTests.Application.Filings;
@@ -31,7 +32,7 @@ public class IncomeEventFilerTests
         var fetcher = Substitute.For<IExchangeRateFetcher>();
         fetcher.FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(rate ?? Result<ExchangeRate, Error>.Success(new ExchangeRate(Date, "USD", 108.50m)));
-        return new IncomeEventFiler(new ExchangeRateResolver(fetcher, NullLogger<ExchangeRateResolver>.Instance));
+        return new IncomeEventFiler(new ExchangeRateResolver(fetcher, TestClock.Provider(), NullLogger<ExchangeRateResolver>.Instance));
     }
 
     private static IFilingRepository FilingsWith(params decimal[] existingGrossRsd)
@@ -152,7 +153,7 @@ public class IncomeEventFilerTests
     [Fact]
     public void FromManualEntry_LowercaseTickerWithSpaces_TrimmedAndUppercased()
     {
-        var result = IncomeEvent.FromManualEntry(IncomeType.Dividend, "  aapl ", Date, "USD", 100m, 85m);
+        var result = IncomeEvent.FromManualEntry(IncomeType.Dividend, "  aapl ", Date, "USD", 100m, 85m, TestClock.TODAY);
 
         result.Value.PayingEntity.Should().Be("AAPL");
     }
@@ -160,7 +161,7 @@ public class IncomeEventFilerTests
     [Fact]
     public void FromManualEntry_NetReceived_WithholdingIsGrossMinusNet()
     {
-        var result = IncomeEvent.FromManualEntry(IncomeType.Dividend, "AAPL", Date, "USD", 100m, 85m);
+        var result = IncomeEvent.FromManualEntry(IncomeType.Dividend, "AAPL", Date, "USD", 100m, 85m, TestClock.TODAY);
 
         result.Value.Withholding.Should().Be(15m);
     }
@@ -168,8 +169,26 @@ public class IncomeEventFilerTests
     [Fact]
     public void FromManualEntry_NoNetReceived_NoWithholding()
     {
-        var result = IncomeEvent.FromManualEntry(IncomeType.Dividend, "AAPL", Date, "USD", 100m, null);
+        var result = IncomeEvent.FromManualEntry(IncomeType.Dividend, "AAPL", Date, "USD", 100m, null, TestClock.TODAY);
 
         result.Value.Withholding.Should().Be(0m);
+    }
+
+    [Fact]
+    public void FromManualEntry_FutureDate_Fails()
+    {
+        var result = IncomeEvent.FromManualEntry(
+            IncomeType.Dividend, "AAPL", TestClock.TODAY.AddDays(1), "USD", 100m, 85m, TestClock.TODAY);
+
+        result.Error.Code.Should().Be(ErrorCodes.DATE_IN_FUTURE);
+    }
+
+    [Fact]
+    public void FromManualEntry_DateIsToday_Succeeds()
+    {
+        var result = IncomeEvent.FromManualEntry(
+            IncomeType.Dividend, "AAPL", TestClock.TODAY, "USD", 100m, 85m, TestClock.TODAY);
+
+        result.IsSuccess.Should().BeTrue();
     }
 }

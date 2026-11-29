@@ -10,6 +10,7 @@ using Rentier.Application.Repositories;
 using Rentier.Application.Services;
 using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
+using Rentier.Tests.Common.Fakes;
 using Xunit;
 
 namespace Rentier.UnitTests.Application;
@@ -40,7 +41,7 @@ public class CalculateManualFilingCommandHandlerTests
                 .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 108.50m)));
             fetcher = f;
         }
-        return new ExchangeRateResolver(fetcher, NullLogger<ExchangeRateResolver>.Instance);
+        return new ExchangeRateResolver(fetcher, TestClock.Provider(), NullLogger<ExchangeRateResolver>.Instance);
     }
 
     private static CalculateManualFilingCommandHandler MakeHandler(
@@ -48,7 +49,7 @@ public class CalculateManualFilingCommandHandlerTests
         IHolidayRepository? holidayRepo = null)
     {
 
-        return new CalculateManualFilingCommandHandler(MakeResolver(fetcher), holidayRepo ?? MakeHolidayRepo());
+        return new CalculateManualFilingCommandHandler(MakeResolver(fetcher), holidayRepo ?? MakeHolidayRepo(), TestClock.Provider());
     }
 
     private static CalculateManualFilingCommand ValidCommand(decimal? netReceived = 85.00m)
@@ -165,6 +166,17 @@ public class CalculateManualFilingCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("DATE_REQUIRED");
+    }
+
+    [Fact]
+    public async Task HandleAsync_FutureIncomeDate_ReturnsDateInFutureError()
+    {
+        var handler = MakeHandler();
+        var cmd = new CalculateManualFilingCommand(ProfileId, IncomeType.Dividend, "AAPL", TestClock.TODAY.AddDays(1), "USD", 100m, null);
+
+        var result = await handler.HandleAsync(cmd, TestContext.Current.CancellationToken);
+
+        result.Error.Code.Should().Be(ErrorCodes.DATE_IN_FUTURE);
     }
 
     [Fact]
