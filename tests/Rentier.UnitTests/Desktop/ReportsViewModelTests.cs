@@ -192,6 +192,25 @@ public class ReportsViewModelTests
         vm.ErrorMessage.Should().Be("Import error");
     }
 
+    [Fact]
+    public async Task ImportCommand_WhenHandlerFails_ShowsErrorBeforeLoadingEnds()
+    {
+        var vm = CreateVm(
+            importHandler: MakeImportHandler(success: false),
+            importDialog: DesktopTestDoubles.ImportDialog(
+                new ReportImportSelection(Guid.NewGuid(), "bad.csv", [1, 2, 3])));
+        var errorWhenLoadingEnded = "not observed";
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ReportsViewModel.IsLoading) && !vm.IsLoading)
+                errorWhenLoadingEnded = vm.ErrorMessage;
+        };
+
+        await vm.ImportCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        errorWhenLoadingEnded.Should().Be("Import error");
+    }
+
     // ── US4: Delete ──────────────────────────────────────────────────────────
 
     [Fact]

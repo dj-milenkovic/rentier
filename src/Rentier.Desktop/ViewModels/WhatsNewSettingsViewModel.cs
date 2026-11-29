@@ -16,13 +16,11 @@ namespace Rentier.Desktop.ViewModels;
 /// Settings > What's new: the release notes built into the running copy (its version and the
 /// ones before it), in the UI language. Reloads when the language changes.
 /// </summary>
-public sealed class WhatsNewSettingsViewModel : ReactiveObject, IActivatableViewModel
+public sealed class WhatsNewSettingsViewModel : BusyViewModelBase, IActivatableViewModel
 {
     private readonly IQueryHandler<GetInstalledReleaseNotesQuery, Result<IReadOnlyList<ReleaseNoteDto>, Error>> _getNotes;
     private readonly ILocalizationService _localization;
     private readonly IAppVersionService _appVersion;
-    private bool _isLoading;
-    private string _errorMessage = string.Empty;
 
     public WhatsNewSettingsViewModel(
         IQueryHandler<GetInstalledReleaseNotesQuery, Result<IReadOnlyList<ReleaseNoteDto>, Error>> getNotes,
@@ -56,25 +54,9 @@ public sealed class WhatsNewSettingsViewModel : ReactiveObject, IActivatableView
 
     public ReactiveCommand<RxVoid, RxVoid> LoadCommand { get; }
 
-    public bool IsLoading
-    {
-        get => _isLoading;
-        private set
-        {
-            this.RaiseAndSetIfChanged(ref _isLoading, value);
-            this.RaisePropertyChanged(nameof(IsEmpty));
-        }
-    }
+    protected override void OnIsLoadingChanged() => this.RaisePropertyChanged(nameof(IsEmpty));
 
-    public string ErrorMessage
-    {
-        get => _errorMessage;
-        private set
-        {
-            this.RaiseAndSetIfChanged(ref _errorMessage, value);
-            this.RaisePropertyChanged(nameof(IsEmpty));
-        }
-    }
+    protected override void OnErrorMessageChanged() => this.RaisePropertyChanged(nameof(IsEmpty));
 
     public bool HasItems => Notes.Count > 0;
 
@@ -87,11 +69,8 @@ public sealed class WhatsNewSettingsViewModel : ReactiveObject, IActivatableView
     /// <summary>GitHub Releases, for versions older than the notes cover.</summary>
     public Uri? ReleasesPageUri { get; } = ReleasesPage.Uri;
 
-    private async Task LoadAsync()
-    {
-        IsLoading = true;
-        ErrorMessage = string.Empty;
-        try
+    private Task LoadAsync() =>
+        RunBusyAsync(async () =>
         {
             var result = await _getNotes.HandleAsync(new GetInstalledReleaseNotesQuery(_localization.CurrentCultureCode));
 
@@ -103,14 +82,10 @@ public sealed class WhatsNewSettingsViewModel : ReactiveObject, IActivatableView
             }
             else
             {
+                // A localized message instead of the technical error: the notes ship with the app.
                 ErrorMessage = _localization[nameof(Strings.WhatsNew_LoadError)];
             }
 
             this.RaisePropertyChanged(nameof(HasItems));
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-    }
+        });
 }

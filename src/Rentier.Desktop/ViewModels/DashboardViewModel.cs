@@ -14,14 +14,12 @@ using Rentier.Desktop.Services;
 
 namespace Rentier.Desktop.ViewModels;
 
-public sealed class DashboardViewModel : ReactiveObject, IActivatableViewModel
+public sealed class DashboardViewModel : BusyViewModelBase, IActivatableViewModel
 {
     public ViewModelActivator Activator { get; } = new();
 
     private readonly IQueryHandler<GetDashboardQuery, Result<DashboardDto, Error>> _handler;
 
-    private bool _isLoading;
-    private string? _errorMessage;
     private bool _hasData;
     private bool _hasUpcomingDeadlines;
     private ObservableCollection<UpcomingDeadlineDto> _upcomingDeadlines = [];
@@ -31,18 +29,6 @@ public sealed class DashboardViewModel : ReactiveObject, IActivatableViewModel
     private int _paidCount;
     private string _totalUnpaidDisplay = string.Empty;
     private DateOnly? _lastSyncDate;
-
-    public bool IsLoading
-    {
-        get => _isLoading;
-        private set => this.RaiseAndSetIfChanged(ref _isLoading, value);
-    }
-
-    public string? ErrorMessage
-    {
-        get => _errorMessage;
-        private set => this.RaiseAndSetIfChanged(ref _errorMessage, value);
-    }
 
     public bool HasData
     {
@@ -123,44 +109,40 @@ public sealed class DashboardViewModel : ReactiveObject, IActivatableViewModel
 
         this.WhenActivated((MultipleDisposable disposables) =>
         {
-            LoadCommand.Execute().Subscribe().DisposeWith(disposables);
+            // Subscribe before the first Execute so an exception thrown by the initial load is shown.
             LoadCommand.ThrownExceptions
                 .Subscribe(ex => ErrorMessage = ex.Message)
                 .DisposeWith(disposables);
+            LoadCommand.Execute().Subscribe().DisposeWith(disposables);
             NavigateToFilingsCommand.ThrownExceptions
                 .Subscribe(ex => ErrorMessage = ex.Message)
                 .DisposeWith(disposables);
         });
     }
 
-    private async Task LoadAsync(CancellationToken ct)
+    private Task LoadAsync(CancellationToken ct) =>
+        RunBusyAsync(
+            async () =>
+            {
+                var result = await _handler.HandleAsync(new GetDashboardQuery(), ct);
+                if (!result.IsSuccess)
+                    HasData = false;
+                return result;
+            },
+            ApplyDashboard);
+
+    private void ApplyDashboard(DashboardDto dto)
     {
-        IsLoading = true;
-        ErrorMessage = null;
-
-        var result = await _handler.HandleAsync(new GetDashboardQuery(), ct);
-
-        if (!result.IsSuccess)
-        {
-            ErrorMessage = result.Error.Message;
-            HasData = false;
-        }
-        else
-        {
-            var dto = result.Value;
-            UpcomingDeadlines = new ObservableCollection<UpcomingDeadlineDto>(dto.UpcomingDeadlines);
-            OverdueFilings = new ObservableCollection<OverdueFilingDto>(dto.OverdueFilings);
-            HasUpcomingDeadlines = dto.UpcomingDeadlines.Count > 0;
-            InitCount = dto.InitCount;
-            FiledCount = dto.FiledCount;
-            PaidCount = dto.PaidCount;
-            TotalUnpaidDisplay = dto.TotalUnpaidRsd.ToString("N2", CultureInfo.InvariantCulture) + " RSD";
-            _lastSyncDate = dto.LastSyncDate;
-            this.RaisePropertyChanged(nameof(LastSyncDisplay));
-            HasData = true;
-            this.RaisePropertyChanged(nameof(HasOverdueFilings));
-        }
-
-        IsLoading = false;
+        UpcomingDeadlines = new ObservableCollection<UpcomingDeadlineDto>(dto.UpcomingDeadlines);
+        OverdueFilings = new ObservableCollection<OverdueFilingDto>(dto.OverdueFilings);
+        HasUpcomingDeadlines = dto.UpcomingDeadlines.Count > 0;
+        InitCount = dto.InitCount;
+        FiledCount = dto.FiledCount;
+        PaidCount = dto.PaidCount;
+        TotalUnpaidDisplay = dto.TotalUnpaidRsd.ToString("N2", CultureInfo.InvariantCulture) + " RSD";
+        _lastSyncDate = dto.LastSyncDate;
+        this.RaisePropertyChanged(nameof(LastSyncDisplay));
+        HasData = true;
+        this.RaisePropertyChanged(nameof(HasOverdueFilings));
     }
 }

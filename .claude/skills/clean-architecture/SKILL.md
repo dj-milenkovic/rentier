@@ -90,20 +90,28 @@ public sealed class UpdateFilingStatusCommandHandler
 ## Consuming results in ViewModels
 
 `Result<T, Error>` exposes `IsSuccess`, `Value`, `Error` — **there is no `Match`
-method**. Commands are `ReactiveCommand.CreateFromTask` (never block the UI thread):
+method**. Commands are `ReactiveCommand.CreateFromTask` (never block the UI thread).
+
+Page ViewModels derive from **`BusyViewModelBase`** (`ViewModels/BusyViewModelBase.cs`),
+which owns `IsLoading` and `ErrorMessage`. Never hand-write
+`IsLoading = true; try { … } finally { IsLoading = false; }` — run the work through
+`RunBusyAsync`, which sets `IsLoading`, clears `ErrorMessage` to `null` first, maps a
+failed `Result` to `ErrorMessage`, and resets `IsLoading` even when the call throws:
 
 ```csharp
-LoadCommand = ReactiveCommand.CreateFromTask(async () =>
-{
-    IsLoading = true;
-    var result = await _getFilingsHandler.HandleAsync(new GetFilingsQuery());
-    if (result.IsSuccess)
-        Filings = result.Value;
-    else
-        ErrorMessage = result.Error.Message;
-    IsLoading = false;
-});
+LoadCommand = ReactiveCommand.CreateFromTask(ct =>
+    RunBusyAsync(
+        () => _getFilingsHandler.HandleAsync(new GetFilingsQuery(), ct),
+        filings => Filings = filings));          // or an async Func<T, Task> continuation
 ```
+
+- `RunBusyAsync(Func<Task>)` is the escape hatch for bodies that map errors themselves.
+- Runs nest: a save that reloads through another `RunBusyAsync` stays loading until the
+  outer run ends.
+- Override `OnBusyStarting` to reset other messages (e.g. `SuccessMessage = null`), and
+  `OnIsLoadingChanged` / `OnErrorMessageChanged` to raise properties derived from them.
+- Subscribe `ThrownExceptions` **before** the first `Execute()` in `WhenActivated`, or an
+  exception from the initial load is lost.
 
 Standard state properties for data-loading ViewModels: `IsLoading`, `ErrorMessage`,
 and a has-content flag (`HasData`/`HasItems`). Every data-loading View binds all three.
