@@ -158,20 +158,17 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         if (selection is null)
             return;
 
-        IsLoading = true;
-        try
+        await RunBusyAsync(async () =>
         {
             var result = await _handlers.ImportReport.HandleAsync(
                 new ImportReportCommand(selection.ImporterId, selection.FileName, selection.Content), ct);
+            // Reload even after a failed import (it may have stored part of the report), then
+            // restore the import error, which the reload cleared.
             var errorToPreserve = result.IsSuccess ? null : result.Error.Message;
             await LoadPageAsync(ct);
             if (errorToPreserve is not null)
                 ErrorMessage = errorToPreserve;
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        });
     }
 
     private async Task DeleteAsync(Guid reportId, CancellationToken ct = default)
@@ -183,22 +180,9 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         if (!confirmed)
             return;
 
-        IsLoading = true;
-        try
-        {
-            var result = await _handlers.DeleteReport.HandleAsync(new DeleteReportCommand(reportId), ct);
-            if (!result.IsSuccess)
-            {
-                ErrorMessage = result.Error.Message;
-                return;
-            }
-
-            await ReloadAfterRemovalAsync(removedCount: 1, visibleCount, ct);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        await RunBusyAsync(
+            () => _handlers.DeleteReport.HandleAsync(new DeleteReportCommand(reportId), ct),
+            _ => ReloadAfterRemovalAsync(removedCount: 1, visibleCount, ct));
     }
 
     private async Task OnBulkDeleteAsync(CancellationToken ct)

@@ -89,7 +89,7 @@ public class SettingsViewModelTests
         await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
         vm.SuccessMessage.Should().NotBeEmpty();
-        vm.ErrorMessage.Should().BeEmpty();
+        vm.ErrorMessage.Should().BeNull();
     }
 
     [Fact]
@@ -109,6 +109,6 @@ public class SettingsViewModelTests
         await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
         vm.ErrorMessage.Should().NotBeEmpty();
-        vm.SuccessMessage.Should().BeEmpty();
+        vm.SuccessMessage.Should().BeNull();
     }
 }

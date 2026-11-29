@@ -24,7 +24,7 @@ public sealed record PageOf<TRow>(IReadOnlyList<TRow> Rows, int TotalCount, int 
 /// <see cref="PagedQueryState.ResetToFirstPage"/> on <see cref="Paging"/> for their own inputs.
 /// </para>
 /// </summary>
-public abstract class PagedSelectionViewModelBase<TRow> : ReactiveObject, IActivatableViewModel
+public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IActivatableViewModel
     where TRow : ReactiveObject, ISelectableRow
 {
     public ViewModelActivator Activator { get; } = new();
@@ -33,8 +33,6 @@ public abstract class PagedSelectionViewModelBase<TRow> : ReactiveObject, IActiv
     private readonly IConfirmationService _confirmation;
     private int _selectedCount;
     private bool _isUpdatingSelection;
-    private bool _isLoading;
-    private string? _errorMessage;
     private bool _hasActiveFilters;
     private IReadOnlyList<IColumnFilter> _filters = [];
     protected readonly MultipleDisposable _rowSubscriptions = new();
@@ -46,24 +44,11 @@ public abstract class PagedSelectionViewModelBase<TRow> : ReactiveObject, IActiv
     /// <summary>Current page and totals; the single owner of paging state.</summary>
     protected PagedQueryState Paging { get; } = new();
 
-    public bool IsLoading
+    protected override void OnIsLoadingChanged()
     {
-        get => _isLoading;
-        protected set
-        {
-            if (value == _isLoading) return;
-            _isLoading = value;
-            this.RaisePropertyChanged(nameof(IsLoading));
-            this.RaisePropertyChanged(nameof(HasPreviousPage));
-            this.RaisePropertyChanged(nameof(HasNextPage));
-            RaiseEmptyStateChanged();
-        }
-    }
-
-    public string? ErrorMessage
-    {
-        get => _errorMessage;
-        protected set => this.RaiseAndSetIfChanged(ref _errorMessage, value);
+        this.RaisePropertyChanged(nameof(HasPreviousPage));
+        this.RaisePropertyChanged(nameof(HasNextPage));
+        RaiseEmptyStateChanged();
     }
 
     public int CurrentPage => Paging.CurrentPage;
@@ -308,36 +293,22 @@ public abstract class PagedSelectionViewModelBase<TRow> : ReactiveObject, IActiv
         return LoadPageAsync(ct);
     }
 
-    protected async Task LoadPageAsync(CancellationToken ct = default)
+    protected Task LoadPageAsync(CancellationToken ct = default) =>
+        RunBusyAsync(() => QueryPageAsync(Paging.CurrentPage, Paging.PageSize, ct), ApplyPage);
+
+    private void ApplyPage(PageOf<TRow> page)
     {
-        IsLoading = true;
-        ErrorMessage = null;
-        try
-        {
-            var result = await QueryPageAsync(Paging.CurrentPage, Paging.PageSize, ct);
-            if (!result.IsSuccess)
-            {
-                ErrorMessage = result.Error.Message;
-                return;
-            }
+        Rows.Clear();
+        foreach (var row in page.Rows)
+            Rows.Add(row);
 
-            var page = result.Value;
-            Rows.Clear();
-            foreach (var row in page.Rows)
-                Rows.Add(row);
+        Paging.ApplyResult(page.TotalCount, page.TotalPages);
 
-            Paging.ApplyResult(page.TotalCount, page.TotalPages);
+        this.RaisePropertyChanged(nameof(HasItems));
+        RaiseEmptyStateChanged();
+        OnPageLoaded();
 
-            this.RaisePropertyChanged(nameof(HasItems));
-            RaiseEmptyStateChanged();
-            OnPageLoaded();
-
-            RebuildRowSubscriptions();
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        RebuildRowSubscriptions();
     }
 
     protected void RebuildRowSubscriptions()

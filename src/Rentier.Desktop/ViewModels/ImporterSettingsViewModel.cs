@@ -16,7 +16,7 @@ using Rentier.Domain.Enums;
 
 namespace Rentier.Desktop.ViewModels;
 
-public sealed class ImporterSettingsViewModel : ReactiveObject, IActivatableViewModel
+public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableViewModel
 {
     private readonly ImporterSettingsHandlers _handlers;
     private readonly ISequencer _scheduler;
@@ -34,8 +34,6 @@ public sealed class ImporterSettingsViewModel : ReactiveObject, IActivatableView
 
     // State fields
     private ImporterItemViewModel? _selectedImporter;
-    private bool _isLoading;
-    private string? _errorMessage;
     private string? _successMessage;
     private bool _isEditMode;
 
@@ -98,18 +96,6 @@ public sealed class ImporterSettingsViewModel : ReactiveObject, IActivatableView
             else
                 ClearForm();
         }
-    }
-
-    public bool IsLoading
-    {
-        get => _isLoading;
-        private set => this.RaiseAndSetIfChanged(ref _isLoading, value);
-    }
-
-    public string? ErrorMessage
-    {
-        get => _errorMessage;
-        private set => this.RaiseAndSetIfChanged(ref _errorMessage, value);
     }
 
     public string? SuccessMessage
@@ -208,56 +194,46 @@ public sealed class ImporterSettingsViewModel : ReactiveObject, IActivatableView
         ClearForm();
     }
 
-    private async Task OnSaveAsync(CancellationToken ct)
+    protected override void OnBusyStarting() => SuccessMessage = null;
+
+    private Task OnSaveAsync(CancellationToken ct) =>
+        RunBusyAsync(
+            () => IsEditMode && SelectedImporter is { } edited ? UpdateAsync(edited.Id, ct) : AddAsync(ct),
+            savedId => ReloadReselectAndPopulateAsync(savedId, ct));
+
+    /// <summary>Saves the form over an existing importer; returns that importer's id.</summary>
+    private async Task<Result<Guid, Error>> UpdateAsync(Guid importerId, CancellationToken ct)
     {
-        IsLoading = true;
-        ErrorMessage = null;
-        SuccessMessage = null;
-        try
-        {
-            if (IsEditMode && SelectedImporter != null)
-            {
-                var cmd = new UpdateImporterCommand(
-                    SelectedImporter.Id,
-                    DisplayName,
-                    ReportType,
-                    SelectedProfile?.Id,
-                    SelectedMailbox?.Id,
-                    FromFilter,
-                    SubjectFilter,
-                    AttachmentRegex,
-                    PaymentNotes);
-
-                var result = await _handlers.UpdateImporter.HandleAsync(cmd, ct);
-                if (result.IsSuccess)
-                    await ReloadReselectAndPopulateAsync(SelectedImporter.Id, ct);
-                else
-                    ErrorMessage = result.Error.Message;
-            }
-            else
-            {
-                var cmd = new AddImporterCommand(
-                    DisplayName,
-                    ReportType,
-                    SelectedProfile?.Id,
-                    SelectedMailbox?.Id,
-                    FromFilter,
-                    SubjectFilter,
-                    AttachmentRegex,
-                    PaymentNotes);
-
-                var result = await _handlers.AddImporter.HandleAsync(cmd, ct);
-                if (result.IsSuccess)
-                    await ReloadReselectAndPopulateAsync(result.Value, ct);
-                else
-                    ErrorMessage = result.Error.Message;
-            }
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        var result = await _handlers.UpdateImporter.HandleAsync(
+            new UpdateImporterCommand(
+                importerId,
+                DisplayName,
+                ReportType,
+                SelectedProfile?.Id,
+                SelectedMailbox?.Id,
+                FromFilter,
+                SubjectFilter,
+                AttachmentRegex,
+                PaymentNotes),
+            ct);
+        return result.IsSuccess
+            ? Result<Guid, Error>.Success(importerId)
+            : Result<Guid, Error>.Failure(result.Error);
     }
+
+    /// <summary>Saves the form as a new importer; returns the new importer's id.</summary>
+    private Task<Result<Guid, Error>> AddAsync(CancellationToken ct) =>
+        _handlers.AddImporter.HandleAsync(
+            new AddImporterCommand(
+                DisplayName,
+                ReportType,
+                SelectedProfile?.Id,
+                SelectedMailbox?.Id,
+                FromFilter,
+                SubjectFilter,
+                AttachmentRegex,
+                PaymentNotes),
+            ct);
 
     /// <summary>Shared post-save flow for both add and edit: reload the importer list,
     /// reselect the saved item, and repopulate the form (or clear it if it vanished).</summary>
@@ -288,37 +264,21 @@ public sealed class ImporterSettingsViewModel : ReactiveObject, IActivatableView
             T(nameof(Strings.Common_Cancel))));
         if (!confirmed) return;
 
-        IsLoading = true;
-        ErrorMessage = null;
-        SuccessMessage = null;
-        try
-        {
-            var cmd = new DeleteImporterCommand(SelectedImporter.Id);
-            var result = await _handlers.DeleteImporter.HandleAsync(cmd, ct);
-            if (result.IsSuccess)
+        var importerId = SelectedImporter.Id;
+        await RunBusyAsync(
+            () => _handlers.DeleteImporter.HandleAsync(new DeleteImporterCommand(importerId), ct),
+            async _ =>
             {
                 var reloadError = await ReloadImportersAsync(ct);
                 OnAddNew();
                 // Set after OnAddNew, which clears the messages; the list may still show the deleted row.
                 if (reloadError is not null)
                     ErrorMessage = reloadError.Message;
-            }
-            else
-            {
-                ErrorMessage = result.Error.Message;
-            }
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+            });
     }
 
-    private async Task LoadAsync(CancellationToken ct = default)
-    {
-        IsLoading = true;
-        ErrorMessage = null;
-        try
+    private Task LoadAsync(CancellationToken ct = default) =>
+        RunBusyAsync(async () =>
         {
             // (1) Load importers
             var importersError = await ReloadImportersAsync(ct);
@@ -341,12 +301,7 @@ public sealed class ImporterSettingsViewModel : ReactiveObject, IActivatableView
                 foreach (var dto in mailboxesResult.Value)
                     AvailableMailboxes.Add(dto);
             }
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-    }
+        });
 
     /// <summary>Refreshes <see cref="ImporterItems"/>; returns the error when the query failed.</summary>
     private async Task<Error?> ReloadImportersAsync(CancellationToken ct = default)

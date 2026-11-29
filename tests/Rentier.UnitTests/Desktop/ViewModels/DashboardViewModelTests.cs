@@ -174,6 +174,32 @@ public class DashboardViewModelTests
     }
 
     [Fact]
+    public void LoadCommand_WhenHandlerThrows_ResetsIsLoading()
+    {
+        var handler = Substitute.For<IQueryHandler<GetDashboardQuery, Result<DashboardDto, Error>>>();
+        handler.HandleAsync(Arg.Any<GetDashboardQuery>(), Arg.Any<CancellationToken>())
+            .Returns<Task<Result<DashboardDto, Error>>>(_ => throw new InvalidOperationException("db down"));
+        var vm = CreateVm(handler: handler);
+
+        using var _ = vm.Activator.Activate();
+
+        vm.IsLoading.Should().BeFalse();
+    }
+
+    [Fact]
+    public void LoadCommand_WhenHandlerThrows_ShowsExceptionMessage()
+    {
+        var handler = Substitute.For<IQueryHandler<GetDashboardQuery, Result<DashboardDto, Error>>>();
+        handler.HandleAsync(Arg.Any<GetDashboardQuery>(), Arg.Any<CancellationToken>())
+            .Returns<Task<Result<DashboardDto, Error>>>(_ => throw new InvalidOperationException("db down"));
+        var vm = CreateVm(handler: handler);
+
+        using var _ = vm.Activator.Activate();
+
+        vm.ErrorMessage.Should().Be("db down");
+    }
+
+    [Fact]
     public void NavigateToFilingsCommand_Executed_NavigatesToAllFilings()
     {
         var navigation = Substitute.For<INavigationService>();
