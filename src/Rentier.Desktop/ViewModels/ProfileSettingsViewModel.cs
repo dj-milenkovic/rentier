@@ -13,7 +13,7 @@ using Rentier.Desktop.Resources;
 
 namespace Rentier.Desktop.ViewModels;
 
-public sealed class ProfileSettingsViewModel : ReactiveObject, IActivatableViewModel
+public sealed class ProfileSettingsViewModel : BusyViewModelBase, IActivatableViewModel
 {
     public ViewModelActivator Activator { get; } = new();
     private readonly ICommandHandler<SaveTaxpayerProfileCommand, Result<VoidResult, Error>> _saveHandler;
@@ -25,9 +25,7 @@ public sealed class ProfileSettingsViewModel : ReactiveObject, IActivatableViewM
     private string _opstinaCode = string.Empty;
     private string _phoneNumber = string.Empty;
     private string _email = string.Empty;
-    private bool _isLoading;
-    private string _errorMessage = string.Empty;
-    private string _successMessage = string.Empty;
+    private string? _successMessage;
 
     public string Jmbg
     {
@@ -65,19 +63,7 @@ public sealed class ProfileSettingsViewModel : ReactiveObject, IActivatableViewM
         set => this.RaiseAndSetIfChanged(ref _email, value);
     }
 
-    public bool IsLoading
-    {
-        get => _isLoading;
-        private set => this.RaiseAndSetIfChanged(ref _isLoading, value);
-    }
-
-    public string ErrorMessage
-    {
-        get => _errorMessage;
-        private set => this.RaiseAndSetIfChanged(ref _errorMessage, value);
-    }
-
-    public string SuccessMessage
+    public string? SuccessMessage
     {
         get => _successMessage;
         private set => this.RaiseAndSetIfChanged(ref _successMessage, value);
@@ -129,7 +115,7 @@ public sealed class ProfileSettingsViewModel : ReactiveObject, IActivatableViewM
         // Clear the save-confirmation banner whenever the user edits any field
         this.WhenAnyValue(x => x.Jmbg, x => x.FullName, x => x.Address, x => x.OpstinaCode, x => x.PhoneNumber)
             .Skip(1)
-            .Subscribe(_ => SuccessMessage = string.Empty);
+            .Subscribe(_ => SuccessMessage = null);
 
         this.WhenActivated((MultipleDisposable disposables) =>
         {
@@ -143,54 +129,32 @@ public sealed class ProfileSettingsViewModel : ReactiveObject, IActivatableViewM
         });
     }
 
-    private async Task ExecuteSaveAsync()
-    {
-        IsLoading = true;
-        ErrorMessage = string.Empty;
-        SuccessMessage = string.Empty;
+    protected override void OnBusyStarting() => SuccessMessage = null;
 
-        try
-        {
-            var command = new SaveTaxpayerProfileCommand(
+    private Task ExecuteSaveAsync() =>
+        RunBusyAsync(
+            () => _saveHandler.HandleAsync(new SaveTaxpayerProfileCommand(
                 Jmbg,
                 FullName,
                 Address,
                 OpstinaCode,
                 string.IsNullOrWhiteSpace(PhoneNumber) ? null : PhoneNumber,
-                string.IsNullOrWhiteSpace(Email) ? null : Email);
+                string.IsNullOrWhiteSpace(Email) ? null : Email)),
+            _ => SuccessMessage = T(nameof(Strings.Profile_Saved_Confirmation)));
 
-            var result = await _saveHandler.HandleAsync(command);
-
-            if (result.IsSuccess)
-                SuccessMessage = T(nameof(Strings.Profile_Saved_Confirmation));
-            else
-                ErrorMessage = result.Error.Message;
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-    }
-
-    public async Task LoadAsync(CancellationToken ct = default)
-    {
-        IsLoading = true;
-        try
-        {
-            var result = await _getHandler.HandleAsync(new GetTaxpayerProfileQuery(), ct);
-            if (result.IsSuccess && result.Value is { } dto)
+    public Task LoadAsync(CancellationToken ct = default) =>
+        RunBusyAsync(
+            () => _getHandler.HandleAsync(new GetTaxpayerProfileQuery(), ct),
+            profile =>
             {
+                if (profile is not { } dto)
+                    return;
+
                 Jmbg = dto.Jmbg;
                 FullName = dto.FullName;
                 Address = dto.Address;
                 OpstinaCode = dto.OpstinaCode;
                 PhoneNumber = dto.PhoneNumber ?? string.Empty;
                 Email = dto.Email ?? string.Empty;
-            }
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-    }
+            });
 }

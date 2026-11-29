@@ -35,7 +35,13 @@ public abstract class BusyViewModelBase : ReactiveObject
     public string? ErrorMessage
     {
         get => _errorMessage;
-        protected set => this.RaiseAndSetIfChanged(ref _errorMessage, value);
+        protected set
+        {
+            if (value == _errorMessage) return;
+            _errorMessage = value;
+            this.RaisePropertyChanged();
+            OnErrorMessageChanged();
+        }
     }
 
     /// <summary>Called at the start of every run, after the error is cleared; reset other messages here.</summary>
@@ -43,6 +49,9 @@ public abstract class BusyViewModelBase : ReactiveObject
 
     /// <summary>Called after <see cref="IsLoading"/> changed; raise properties derived from it here.</summary>
     protected virtual void OnIsLoadingChanged() { }
+
+    /// <summary>Called after <see cref="ErrorMessage"/> changed; raise properties derived from it here.</summary>
+    protected virtual void OnErrorMessageChanged() { }
 
     /// <summary>Runs <paramref name="body"/> as a busy operation. Exceptions propagate after the busy state is reset.</summary>
     protected async Task RunBusyAsync(Func<Task> body)

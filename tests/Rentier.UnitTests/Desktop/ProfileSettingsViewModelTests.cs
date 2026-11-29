@@ -55,8 +55,8 @@ public class ProfileSettingsViewModelTests
         vm.PhoneNumber.Should().BeEmpty();
         vm.Email.Should().BeEmpty();
         vm.IsLoading.Should().BeFalse();
-        vm.ErrorMessage.Should().BeEmpty();
-        vm.SuccessMessage.Should().BeEmpty();
+        vm.ErrorMessage.Should().BeNull();
+        vm.SuccessMessage.Should().BeNull();
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public class ProfileSettingsViewModelTests
             Arg.Any<CancellationToken>());
 
         vm.SuccessMessage.Should().NotBeEmpty();
-        vm.ErrorMessage.Should().BeEmpty();
+        vm.ErrorMessage.Should().BeNull();
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public class ProfileSettingsViewModelTests
         vm.SaveCommand.Execute().Subscribe();
 
         vm.ErrorMessage.Should().Be("Profile validation failed");
-        vm.SuccessMessage.Should().BeEmpty();
+        vm.SuccessMessage.Should().BeNull();
     }
 
     [Fact]
@@ -210,5 +210,32 @@ public class ProfileSettingsViewModelTests
         vm.SaveCommand.CanExecute.Subscribe(x => canExecute = x);
 
         canExecute.Should().BeTrue();
+    }
+    [Fact]
+    public async Task LoadAsync_OnFailure_SetsErrorMessage()
+    {
+        var getHandler = Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>();
+        getHandler.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result<TaxpayerProfileDto?, Error>.Failure(new Error("DB_ERROR", "Profile could not be read")));
+        var vm = CreateVm(getHandler: getHandler);
+
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
+
+        vm.ErrorMessage.Should().Be("Profile could not be read");
+    }
+
+    [Fact]
+    public async Task LoadAsync_AfterFailedSave_ClearsStaleError()
+    {
+        var vm = CreateVm(saveHandler: MockSaveHandler(success: false, errorMessage: "Save failed"));
+        vm.Jmbg = "1234567890123";
+        vm.FullName = "John Doe";
+        vm.Address = "123 Main St";
+        vm.OpstinaCode = "018";
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
+
+        vm.ErrorMessage.Should().BeNull();
     }
 }

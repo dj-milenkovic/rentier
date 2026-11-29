@@ -56,7 +56,7 @@ public class WhatsNewSettingsViewModelTests
         h.Vm.HasItems.Should().BeTrue();
         h.Vm.IsEmpty.Should().BeFalse();
         h.Vm.IsLoading.Should().BeFalse();
-        h.Vm.ErrorMessage.Should().BeEmpty();
+        h.Vm.ErrorMessage.Should().BeNull();
     }
 
     [Fact]

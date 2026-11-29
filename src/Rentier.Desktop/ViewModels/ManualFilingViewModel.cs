@@ -15,7 +15,7 @@ using Rentier.Domain.Enums;
 
 namespace Rentier.Desktop.ViewModels;
 
-public sealed class ManualFilingViewModel : ReactiveObject, IActivatableViewModel
+public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewModel
 {
     public ViewModelActivator Activator { get; } = new();
 
@@ -33,8 +33,6 @@ public sealed class ManualFilingViewModel : ReactiveObject, IActivatableViewMode
     private string _netReceivedText = "";
     private string _paymentNotesText = PpOpoDefaults.DEFAULT_PAYMENT_NOTES;
     private ManualFilingPreviewDto? _preview = null;
-    private string? _errorMessage = null;
-    private bool _isLoading = false;
     private bool _hasNoProfile = false;
     private bool _isDirty = false;
     private Guid? _taxpayerProfileId = null;
@@ -113,21 +111,7 @@ public sealed class ManualFilingViewModel : ReactiveObject, IActivatableViewMode
         }
     }
 
-    public string? ErrorMessage
-    {
-        get => _errorMessage;
-        set
-        {
-            this.RaiseAndSetIfChanged(ref _errorMessage, value);
-            this.RaisePropertyChanged(nameof(HasActualError));
-        }
-    }
-
-    public bool IsLoading
-    {
-        get => _isLoading;
-        private set => this.RaiseAndSetIfChanged(ref _isLoading, value);
-    }
+    protected override void OnErrorMessageChanged() => this.RaisePropertyChanged(nameof(HasActualError));
 
     /// <summary>True when no taxpayer profile is configured; shown as an informational callout.</summary>
     public bool HasNoProfile
@@ -336,55 +320,40 @@ public sealed class ManualFilingViewModel : ReactiveObject, IActivatableViewMode
         return new FilingInput(_taxpayerProfileId ?? Guid.Empty, incomeDate, grossAmount, netReceived);
     }
 
-    /// <summary>Shared loading/error envelope for Calculate and Save.</summary>
-    private async Task RunAsync<T>(
-        Func<FilingInput, Task<Result<T, Error>>> send, Action<T> onSuccess)
-    {
-        IsLoading = true;
-        ErrorMessage = null;
-        try
-        {
-            var result = await send(ReadInput());
-            if (!result.IsSuccess)
-            {
-                ErrorMessage = result.Error.Message;
-                return;
-            }
-
-            onSuccess(result.Value);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-    }
-
     private Task CalculateAsync(CancellationToken ct) =>
-        RunAsync(
-            input => _calculateHandler.HandleAsync(
-                new CalculateManualFilingCommand(
-                    input.ProfileId,
-                    SelectedIncomeType,
-                    Ticker.Trim(),
-                    input.IncomeDate,
-                    SelectedCurrency,
-                    input.GrossAmount,
-                    input.NetReceived),
-                ct),
+        RunBusyAsync(
+            () =>
+            {
+                var input = ReadInput();
+                return _calculateHandler.HandleAsync(
+                    new CalculateManualFilingCommand(
+                        input.ProfileId,
+                        SelectedIncomeType,
+                        Ticker.Trim(),
+                        input.IncomeDate,
+                        SelectedCurrency,
+                        input.GrossAmount,
+                        input.NetReceived),
+                    ct);
+            },
             preview => Preview = preview);
 
     private Task SaveAsync(CancellationToken ct) =>
-        RunAsync(
-            input => _createHandler.HandleAsync(
-                new CreateManualFilingCommand(
-                    input.ProfileId,
-                    SelectedIncomeType,
-                    Ticker.Trim(),
-                    input.IncomeDate,
-                    SelectedCurrency,
-                    input.GrossAmount,
-                    input.NetReceived,
-                    PaymentNotes: string.IsNullOrWhiteSpace(PaymentNotesText) ? null : PaymentNotesText.Trim()),
-                ct),
+        RunBusyAsync(
+            () =>
+            {
+                var input = ReadInput();
+                return _createHandler.HandleAsync(
+                    new CreateManualFilingCommand(
+                        input.ProfileId,
+                        SelectedIncomeType,
+                        Ticker.Trim(),
+                        input.IncomeDate,
+                        SelectedCurrency,
+                        input.GrossAmount,
+                        input.NetReceived,
+                        PaymentNotes: string.IsNullOrWhiteSpace(PaymentNotesText) ? null : PaymentNotesText.Trim()),
+                    ct);
+            },
             _ => _navigation.NavigateToFilings());
 }

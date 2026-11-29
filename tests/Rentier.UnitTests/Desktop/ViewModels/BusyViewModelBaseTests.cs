@@ -13,6 +13,7 @@ public class BusyViewModelBaseTests
     {
         public int BusyStartingCalls { get; private set; }
         public int IsLoadingChangedCalls { get; private set; }
+        public int ErrorMessageChangedCalls { get; private set; }
 
         public void SetError(string? message) => ErrorMessage = message;
 
@@ -27,6 +28,8 @@ public class BusyViewModelBaseTests
         protected override void OnBusyStarting() => BusyStartingCalls++;
 
         protected override void OnIsLoadingChanged() => IsLoadingChangedCalls++;
+
+        protected override void OnErrorMessageChanged() => ErrorMessageChangedCalls++;
     }
 
     private static List<bool> RecordIsLoading(TestViewModel vm)
@@ -204,5 +207,16 @@ public class BusyViewModelBaseTests
         await vm.Run(() => vm.Run(() => Task.CompletedTask));
 
         vm.IsLoadingChangedCalls.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task RunBusyAsync_WhenErrorIsSetThenCleared_InvokesOnErrorMessageChangedPerChange()
+    {
+        var vm = new TestViewModel();
+        await vm.Run(() => Fail("first"), _ => { });
+
+        await vm.Run(() => Succeed(1), _ => { });
+
+        vm.ErrorMessageChangedCalls.Should().Be(2);
     }
 }
