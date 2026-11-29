@@ -22,9 +22,6 @@
       "Bash(npx claude-flow*)",
       "Bash(node .claude/*)",
       "mcp__claude-flow__*"
-    ],
-    "deny": [
-      "Edit(src/Rentier.Infrastructure/Persistence/Migrations/**)"
     ]
   },
   "hooks": {

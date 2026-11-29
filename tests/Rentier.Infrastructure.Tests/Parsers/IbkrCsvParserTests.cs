@@ -256,8 +256,9 @@ public sealed class IbkrCsvParserTests
     }
 
     [Fact]
-    public async Task ParseAsync_WhtAmountPositive_AddsWhtPositiveAmountError()
+    public async Task ParseAsync_PositiveWhtWithNoPriorWithholding_ReportsWhtNetRefundAndDropsDividend()
     {
+        // A positive WHT row is a withholding reversal; on its own it nets to a refund.
         var csv = """
             Dividends,Header,Currency,Date,Description,Amount
             Dividends,Data,USD,2024-01-15,"AAPL(US0378331005) Cash Dividend",24.00
@@ -266,14 +267,11 @@ public sealed class IbkrCsvParserTests
             Withholding Tax,Data,USD,2024-01-15,"AAPL(US0378331005) Cash Dividend - Tax",3.60
             Withholding Tax,Total,USD,,Total,3.60
             """;
-        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
-        IStatementParser parser = new IbkrCsvParser(NullLogger<IbkrCsvParser>.Instance);
 
-        var result = await parser.ParseAsync(stream, TestContext.Current.CancellationToken);
+        var result = await ParseAsync(csv);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Dividends[0].Withholding.Should().Be(0m);
-        result.Value.Errors.Should().ContainSingle(e => e.Code == "WHT_POSITIVE_AMOUNT");
+        result.Errors.Should().ContainSingle(e => e.Code == "WHT_NET_REFUND" && e.Severity == ParseSeverity.Error);
+        result.Dividends.Should().BeEmpty();
     }
 
     [Fact]
@@ -443,5 +441,282 @@ public sealed class IbkrCsvParserTests
         var result = await parser.ParseAsync(stream, TestContext.Current.CancellationToken);
 
         result.Value.Errors.Should().ContainSingle().Which.Severity.Should().Be(ParseSeverity.Warning);
+    }
+
+    // ─── Reversals and numeric formats (#187) ─────────────────────────────────
+
+    private static async Task<StatementParseResult> ParseAsync(string csv)
+    {
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+        IStatementParser parser = new IbkrCsvParser(NullLogger<IbkrCsvParser>.Instance);
+        var result = await parser.ParseAsync(stream, TestContext.Current.CancellationToken);
+        return result.Value;
+    }
+
+    private static string Dividends(params string[] amounts)
+        => "Dividends,Header,Currency,Date,Description,Amount\n" +
+           string.Concat(amounts.Select(a => $"Dividends,Data,USD,2024-01-15,\"AAPL(US0378331005) Cash Dividend\",{a}\n"));
+
+    private static string Withholding(params string[] amounts)
+        => "Withholding Tax,Header,Currency,Date,Description,Amount\n" +
+           string.Concat(amounts.Select(a => $"Withholding Tax,Data,USD,2024-01-15,\"AAPL(US0378331005) Cash Dividend - US Tax\",{a}\n"));
+
+    [Fact]
+    public async Task ParseAsync_DividendReversalSameDay_NetsToZeroAndCreatesNoDividend()
+    {
+        var result = await ParseAsync(Dividends("10.00", "-10.00"));
+
+        result.Dividends.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_DividendReversalSameDay_ReportsNetZeroAsWarningOnly()
+    {
+        var result = await ParseAsync(Dividends("10.00", "-10.00"));
+
+        result.Errors.Should().ContainSingle()
+            .Which.Should().Match<ParseError>(e => e.Code == "DIVIDEND_NET_ZERO" && e.Severity == ParseSeverity.Warning);
+    }
+
+    [Fact]
+    public async Task ParseAsync_DividendReversalThenReissue_NetsToCorrectedAmount()
+    {
+        var result = await ParseAsync(Dividends("10.00", "-10.00", "9.50"));
+
+        result.Dividends.Should().ContainSingle().Which.Amount.Should().Be(9.50m);
+    }
+
+    [Fact]
+    public async Task ParseAsync_DividendReversalThenReissue_ReportsNoDiagnostics()
+    {
+        var result = await ParseAsync(Dividends("10.00", "-10.00", "9.50"));
+
+        result.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_LoneDividendReversal_ReportsNetNegativeErrorAtItsRow()
+    {
+        // A reversal of a dividend paid in an earlier statement: never a negative filing, and
+        // never a crash in the tax calculation — the user corrects the earlier filing.
+        var result = await ParseAsync(Dividends("-10.00"));
+
+        result.Errors.Should().ContainSingle()
+            .Which.Should().Match<ParseError>(e =>
+                e.Code == "DIVIDEND_NET_NEGATIVE" && e.Severity == ParseSeverity.Error && e.RowNumber == 2);
+    }
+
+    [Fact]
+    public async Task ParseAsync_LoneDividendReversal_CreatesNoDividend()
+    {
+        var result = await ParseAsync(Dividends("-10.00"));
+
+        result.Dividends.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_PositiveWhtReversal_NetsAgainstOriginalWithholding()
+    {
+        // IBKR re-books withholding at a corrected rate: -3.60, +3.60 (reversal), -2.40.
+        var result = await ParseAsync(Dividends("24.00") + Withholding("-3.60", "3.60", "-2.40"));
+
+        result.Dividends.Should().ContainSingle().Which.Withholding.Should().Be(2.40m);
+    }
+
+    [Fact]
+    public async Task ParseAsync_PositiveWhtReversal_ReportsNoDiagnostics()
+    {
+        var result = await ParseAsync(Dividends("24.00") + Withholding("-3.60", "3.60", "-2.40"));
+
+        result.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_DividendAndWhtBothFullyReversed_ReportsOnlyAWarning()
+    {
+        var result = await ParseAsync(Dividends("24.00", "-24.00") + Withholding("-3.60", "3.60"));
+
+        result.Errors.Should().ContainSingle().Which.Severity.Should().Be(ParseSeverity.Warning);
+    }
+
+    [Fact]
+    public async Task ParseAsync_DividendFullyReversedButWhtRemains_ReportsWhtWithoutIncomeError()
+    {
+        var result = await ParseAsync(Dividends("24.00", "-24.00") + Withholding("-3.60"));
+
+        result.Errors.Should().ContainSingle()
+            .Which.Should().Match<ParseError>(e => e.Code == "WHT_WITHOUT_INCOME" && e.Severity == ParseSeverity.Error);
+    }
+
+    [Fact]
+    public async Task ParseAsync_UnmatchedPositiveWht_ReportsWhtUnmatched()
+    {
+        var csv = Dividends("24.00") + """
+            Withholding Tax,Header,Currency,Date,Description,Amount
+            Withholding Tax,Data,USD,2024-01-15,"MSFT(US5949181045) Cash Dividend - US Tax",1.00
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle(e => e.Code == "WHT_UNMATCHED");
+    }
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestWhtReversedBeyondWithholding_ReportsWhtNetRefund()
+    {
+        var csv = """
+            Interest,Header,Currency,Date,Description,Amount
+            Interest,Data,USD,2024-01-31,Credit Interest for Jan-2024,5.42
+            Withholding Tax,Header,Currency,Date,Description,Amount
+            Withholding Tax,Data,USD,2024-01-31,Withholding @ 20% on Credit Interest for Jan-2024,-1.08
+            Withholding Tax,Data,USD,2024-01-31,Withholding @ 20% on Credit Interest for Jan-2024,2.16
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle(e => e.Code == "WHT_NET_REFUND");
+    }
+
+    private static string CreditInterest(params string[] amounts)
+        => "Interest,Header,Currency,Date,Description,Amount\n" +
+           string.Concat(amounts.Select(a => $"Interest,Data,USD,2024-01-31,USD Credit Interest for Jan-2024,{a}\n"));
+
+    private static string CreditInterestWithholding(params string[] amounts)
+        => "Withholding Tax,Header,Currency,Date,Description,Amount\n" +
+           string.Concat(amounts.Select(a => $"Withholding Tax,Data,USD,2024-01-31,Withholding @ 20% on Credit Interest for Jan-2024,{a}\n"));
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestWithNegativeAdjustment_NetsAmount()
+    {
+        // A negative "Credit Interest" row is an adjustment: it lowers the month's taxable interest.
+        var result = await ParseAsync(CreditInterest("5.42", "-1.00"));
+
+        result.Interest.Should().ContainSingle().Which.Amount.Should().Be(4.42m);
+    }
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestWithNegativeAdjustment_ReportsNoDiagnostics()
+    {
+        var result = await ParseAsync(CreditInterest("5.42", "-1.00"));
+
+        result.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_LoneCreditInterestReversal_ReportsNetNegativeErrorAtItsRow()
+    {
+        var result = await ParseAsync(CreditInterest("-1.00"));
+
+        result.Errors.Should().ContainSingle()
+            .Which.Should().Match<ParseError>(e =>
+                e.Code == "INTEREST_NET_NEGATIVE" && e.Severity == ParseSeverity.Error && e.RowNumber == 2);
+    }
+
+    [Fact]
+    public async Task ParseAsync_LoneCreditInterestReversal_CreatesNoInterest()
+    {
+        var result = await ParseAsync(CreditInterest("-1.00"));
+
+        result.Interest.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestFullyReversed_ReportsNetZeroAsWarningOnly()
+    {
+        var result = await ParseAsync(CreditInterest("5.42", "-5.42"));
+
+        result.Errors.Should().ContainSingle()
+            .Which.Should().Match<ParseError>(e => e.Code == "INTEREST_NET_ZERO" && e.Severity == ParseSeverity.Warning);
+    }
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestFullyReversed_CreatesNoInterest()
+    {
+        var result = await ParseAsync(CreditInterest("5.42", "-5.42"));
+
+        result.Interest.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestFullyReversedButWhtRemains_ReportsWhtWithoutIncomeError()
+    {
+        var result = await ParseAsync(CreditInterest("5.42", "-5.42") + CreditInterestWithholding("-1.08"));
+
+        result.Errors.Should().ContainSingle()
+            .Which.Should().Match<ParseError>(e => e.Code == "WHT_WITHOUT_INCOME" && e.Severity == ParseSeverity.Error);
+    }
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestAndWhtBothFullyReversed_ReportsOnlyAWarning()
+    {
+        var result = await ParseAsync(CreditInterest("5.42", "-5.42") + CreditInterestWithholding("-1.08", "1.08"));
+
+        result.Errors.Should().ContainSingle().Which.Severity.Should().Be(ParseSeverity.Warning);
+    }
+
+    [Fact]
+    public async Task ParseAsync_DebitInterestRows_SumAsPositiveAmount()
+    {
+        var csv = """
+            Interest,Header,Currency,Date,Description,Amount
+            Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-3.20
+            Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-1.00
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Interest.Should().ContainSingle(r => r.Type == InterestType.Debit)
+            .Which.Amount.Should().Be(4.20m);
+    }
+
+    [Fact]
+    public async Task ParseAsync_DebitInterestRows_ReportNoDiagnostics()
+    {
+        var csv = """
+            Interest,Header,Currency,Date,Description,Amount
+            Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-3.20
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("\"1,234.56\"", "1234.56")]
+    [InlineData("24.00", "24.00")]
+    [InlineData("24", "24")]
+    public async Task ParseAsync_IbkrAmountFormat_IsAccepted(string cell, string expected)
+    {
+        var result = await ParseAsync(Dividends(cell));
+
+        result.Dividends.Should().ContainSingle()
+            .Which.Amount.Should().Be(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData("(5.00)")]
+    [InlineData("$5.00")]
+    [InlineData("1E3")]
+    [InlineData("5.00-")]
+    [InlineData("€5.00")]
+    public async Task ParseAsync_NonIbkrAmountFormat_ReportsRowAmountInvalid(string cell)
+    {
+        var result = await ParseAsync(Dividends(cell));
+
+        result.Errors.Should().ContainSingle(e => e.Code == "ROW_AMOUNT_INVALID");
+    }
+
+    [Fact]
+    public async Task ParseAsync_FxRateInExponentNotation_ReportsRowAmountInvalidWarning()
+    {
+        var csv = """
+            Base Currency Exchange Rate,Header,FromCurrency,Date,Description,ToCurrency,ExchangeRate
+            Base Currency Exchange Rate,Data,EUR,2024-01-15,EUR.USD 01/15/2024,USD,1.0943E0
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle(e => e.Code == "ROW_AMOUNT_INVALID" && e.Severity == ParseSeverity.Warning);
     }
 }

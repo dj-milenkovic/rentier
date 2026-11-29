@@ -110,7 +110,9 @@ Withholding Tax,Header,Currency,Date,Description,Amount,...
 Withholding Tax,Data,USD,2024-03-15,"AAPL(US0378331005) Cash Dividend",-7.28,...
 ```
 
-> **Note:** Withholding tax amounts are **negative** in IBKR's CSV (they represent money deducted). Rentier handles this automatically.
+> **Note:** Withholding tax amounts are **negative** in IBKR's CSV (they represent money deducted). Rentier handles this automatically. A **positive** withholding row is a reversal (refund) and reduces the withholding of the same payment.
+
+> Amounts are read as IBKR writes them: an optional leading minus, a decimal point, and thousands separators in quoted cells (`"1,234.56"`). Parentheses for negatives, currency symbols and exponent notation are rejected as unreadable rows.
 
 ### Interest
 ```
@@ -120,6 +122,8 @@ Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-3.20,...
 ```
 
 > Rentier only processes rows whose description contains **"Credit Interest"** or **"Debit Interest"**. Other interest descriptions are ignored.
+>
+> Credit interest rows on the same date and currency are added up with their sign, so a negative "Credit Interest" row (an adjustment or reversal) lowers that month's taxable interest. Debit interest is always read as a positive amount.
 
 ### Base Currency Exchange Rate
 ```
@@ -137,7 +141,9 @@ Base Currency Exchange Rate,Data,USD,2024-03-15,...,EUR,0.91723,...
 | A matched `Withholding Tax,Data` row | WHT credit applied to the corresponding dividend filing |
 | An `Interest,Data` row with "Credit Interest" | A potential filing with income type **Interest** |
 | An `Interest,Data` row with "Debit Interest" | Imported but not used for tax filings (debit interest is not taxable income in Serbia — verify with your advisor) |
-| Unmatched WHT row (no corresponding dividend) | Logged as a parse warning; no filing created |
+| Unmatched WHT row (no corresponding dividend) | Reported as a row error on the report; no filing created |
+| Dividend or credit interest rows that net to zero (fully reversed) | No filing; noted in the log only |
+| Dividend or credit interest rows that net negative (a reversal on its own) | Reported as a row error; correct the original filing manually |
 | Any other section | Ignored entirely |
 
 ---
@@ -156,6 +162,18 @@ The withholding tax row references a stock and date for which no dividend was fo
 
 ### "WHT_CURRENCY_MISMATCH"
 The withholding tax was deducted in a different currency than the dividend. This is unusual but can happen with multi-currency accounts. Review the raw CSV and consult your tax advisor.
+
+### "DIVIDEND_NET_NEGATIVE"
+The dividend rows for one stock, date and currency add up to a negative amount — typically IBKR reversing a dividend that was paid in an earlier statement. No filing is created. Correct (or delete) the original filing manually.
+
+### "INTEREST_NET_NEGATIVE"
+The credit interest rows for one date and currency add up to a negative amount — typically IBKR reversing interest that was paid in an earlier statement. No filing is created. Correct (or delete) the original filing manually.
+
+### "WHT_WITHOUT_INCOME"
+The dividend or credit interest was fully reversed, but withholding tax remains on it. Check the statement: the withholding reversal may be in a later statement.
+
+### "WHT_NET_REFUND"
+More withholding tax was reversed than was withheld for one payment (e.g. a refund of withholding from an earlier statement). No filing is created; adjust the original filing manually.
 
 ### Empty import after email sync
 Check the following in order:

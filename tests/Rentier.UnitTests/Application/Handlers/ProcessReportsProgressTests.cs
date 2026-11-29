@@ -4,6 +4,7 @@ using NSubstitute;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
+using Rentier.Application.Filings;
 using Rentier.Application.Handlers;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Parsing;
@@ -111,7 +112,7 @@ public class ProcessReportsProgressTests
                 new StatementParseResult(dividends, [], [], [])));
 
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
             Arg.Any<CancellationToken>()).Returns(Array.Empty<Filing>());
 
         var reported = new List<SyncProgressEntry>();
@@ -163,7 +164,7 @@ public class ProcessReportsProgressTests
             .Returns(Result<ExchangeRate, Error>.Failure(new Error("UNSUPPORTED_CURRENCY", "CHF not supported")));
 
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
             Arg.Any<CancellationToken>()).Returns(Array.Empty<Filing>());
 
         var reported = new List<SyncProgressEntry>();

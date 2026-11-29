@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Rentier.Application.Enums;
+using Rentier.Application.Filings;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Queries;
 using Rentier.Application.Repositories;
@@ -35,17 +36,14 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
         return list.AsReadOnly();
     }
 
-    public async Task<IReadOnlyList<Filing>> GetByIncomeEventAsync(
-        Guid taxpayerProfileId,
-        string payingEntity,
-        DateOnly incomeDate,
-        CancellationToken ct = default)
+    public async Task<IReadOnlyList<Filing>> GetByIncomeEventAsync(IncomeEventKey key, CancellationToken ct = default)
     {
-        var key = new IncomeEventKey(taxpayerProfileId, AsciiUpper(payingEntity), incomeDate);
+        var normalized = new NormalizedIncomeEventKey(
+            key.TaxpayerProfileId, key.IncomeType, AsciiUpper(key.PayingEntity), key.IncomeDate, AsciiUpper(key.Currency.Trim()));
 
         var persisted = await Db.Filings
             .AsNoTracking()
-            .Where(SameIncomeEventAs(key))
+            .Where(SameIncomeEventAs(normalized))
             .ToListAsync(ct);
 
         if (!IsStaging)
@@ -63,33 +61,41 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
         var fromTracker = tracked
             .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Unchanged)
             .Select(e => e.Entity)
-            .Where(f => MATCHES_INCOME_EVENT(f, key));
+            .Where(f => MATCHES_INCOME_EVENT(f, normalized));
 
         return fromDatabase.Concat(fromTracker).ToList().AsReadOnly();
     }
 
     /// <summary>
-    /// The identity of an income event for duplicate/correction detection. The paying entity is
-    /// compared case-insensitively (a manual "aapl" and an imported "AAPL" are the same event), so
-    /// <see cref="PayingEntityUpper"/> holds it upper-cased with <see cref="AsciiUpper"/>.
+    /// <see cref="IncomeEventKey"/> with the paying entity and currency upper-cased with
+    /// <see cref="AsciiUpper"/>: both are compared case-insensitively (a manual "aapl" and an
+    /// imported "AAPL" are the same event). <see cref="Filing.IncomeCurrency"/> is stored
+    /// upper-cased by the domain, so the currency needs no collation on the database side.
     /// </summary>
-    private sealed record IncomeEventKey(Guid TaxpayerProfileId, string PayingEntityUpper, DateOnly IncomeDate);
+    private sealed record NormalizedIncomeEventKey(
+        Guid TaxpayerProfileId, IncomeType IncomeType, string PayingEntityUpper, DateOnly IncomeDate, string CurrencyUpper);
 
     // The database query and the staged-change lookup must fold case identically, or duplicate
     // detection within a unit of work would drift from detection across statements. SQLite's
     // NOCASE collation folds ASCII letters only, so the in-memory side (MATCHES_INCOME_EVENT)
     // uses AsciiUpper rather than the culture-sensitive string.ToUpper() or OrdinalIgnoreCase.
+    // A filing without a recorded currency (created before migration 0017) matches any currency:
+    // treating it as a different event would file every re-imported legacy event a second time.
     // SQL only (EF.Functions cannot run in memory).
-    private static readonly Expression<Func<Filing, IncomeEventKey, bool>> SAME_INCOME_EVENT =
+    private static readonly Expression<Func<Filing, NormalizedIncomeEventKey, bool>> SAME_INCOME_EVENT =
         (f, key) =>
             f.TaxpayerProfileId == key.TaxpayerProfileId &&
+            f.IncomeType == key.IncomeType &&
             EF.Functions.Collate(f.PayingEntity, "NOCASE") == key.PayingEntityUpper &&
-            f.IncomeDate == key.IncomeDate;
+            f.IncomeDate == key.IncomeDate &&
+            (f.IncomeCurrency == null || f.IncomeCurrency == key.CurrencyUpper);
 
-    private static bool MATCHES_INCOME_EVENT(Filing f, IncomeEventKey key)
+    private static bool MATCHES_INCOME_EVENT(Filing f, NormalizedIncomeEventKey key)
         => f.TaxpayerProfileId == key.TaxpayerProfileId &&
+           f.IncomeType == key.IncomeType &&
            AsciiUpper(f.PayingEntity) == key.PayingEntityUpper &&
-           f.IncomeDate == key.IncomeDate;
+           f.IncomeDate == key.IncomeDate &&
+           (f.IncomeCurrency is null || f.IncomeCurrency == key.CurrencyUpper);
 
     /// <summary>Upper-cases ASCII letters only, exactly like SQLite's built-in upper().</summary>
     private static string AsciiUpper(string value)
@@ -104,7 +110,7 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
     /// The key's members are accessed on a constant, which EF Core extracts as SQL parameters,
     /// so the query shape (and its cached plan) is the same for every key.
     /// </summary>
-    private static Expression<Func<Filing, bool>> SameIncomeEventAs(IncomeEventKey key)
+    private static Expression<Func<Filing, bool>> SameIncomeEventAs(NormalizedIncomeEventKey key)
     {
         var filing = SAME_INCOME_EVENT.Parameters[0];
         var body = new ParameterReplacer(SAME_INCOME_EVENT.Parameters[1], Expression.Constant(key))

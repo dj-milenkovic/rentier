@@ -31,6 +31,13 @@ public sealed class Filing
     public string? Ticker { get; private set; }
     public string? PaymentNotes { get; private set; }
 
+    /// <summary>
+    /// ISO 4217 code (upper-case) of the currency the income was paid in. Null for filings created
+    /// before the currency was recorded (migration 0017); such a filing matches an income event in
+    /// any currency for duplicate detection.
+    /// </summary>
+    public string? IncomeCurrency { get; private set; }
+
     // EF Core parameterless constructor
     private Filing() { }
 
@@ -83,6 +90,7 @@ public sealed class Filing
             trimmedPaymentNotes = null;
         if (trimmedPaymentNotes?.Length > 4000)
             throw new DomainException("PaymentNotes must not exceed 4000 characters.");
+        var incomeCurrency = NormalizeCurrency(provenance.IncomeCurrency);
 
         return new Filing
         {
@@ -103,7 +111,19 @@ public sealed class Filing
             ExchangeRateSourceType = provenance.ExchangeRateSourceType,
             Ticker = trimmedTicker,
             PaymentNotes = trimmedPaymentNotes,
+            IncomeCurrency = incomeCurrency,
         };
+    }
+
+    /// <summary>Trims and upper-cases an ISO 4217 code; null or blank stays null.</summary>
+    private static string? NormalizeCurrency(string? currency)
+    {
+        var trimmed = currency?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+            return null;
+        if (trimmed.Length != 3 || !trimmed.All(char.IsAsciiLetter))
+            throw new DomainException($"IncomeCurrency must be a 3-letter ISO 4217 code, got '{trimmed}'.");
+        return trimmed.ToUpperInvariant();
     }
 
     /// <summary>

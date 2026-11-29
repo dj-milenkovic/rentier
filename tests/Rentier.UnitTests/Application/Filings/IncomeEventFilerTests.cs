@@ -39,7 +39,7 @@ public class IncomeEventFilerTests
     {
         var repo = Substitute.For<IFilingRepository>();
         IReadOnlyList<Filing> existing = existingGrossRsd.Select(ExistingFiling).ToList();
-        repo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+        repo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(), Arg.Any<CancellationToken>())
             .Returns(existing);
         return repo;
     }
@@ -146,6 +146,114 @@ public class IncomeEventFilerTests
             Dividend, Context() with { ReportId = reportId }, FilingsWith(), ct: TestContext.Current.CancellationToken);
 
         ((FilingOutcome.Created)outcome).Filing.ReportId.Should().Be(reportId);
+    }
+
+    // ── Same-day income in two currencies (#186) ─────────────────────────────
+
+    private static readonly IncomeEvent UsdInterest =
+        new(IncomeType.Interest, "Interactive Brokers", new DateOnly(2024, 6, 28), "USD", 5.00m);
+
+    private static readonly IncomeEvent EurInterest = UsdInterest with { Currency = "EUR", Amount = 3.00m };
+
+    /// <summary>A filer whose rate source answers every currency at 108.50 RSD, on the requested date.</summary>
+    private static IncomeEventFiler MakeAnyCurrencyFiler()
+    {
+        var fetcher = Substitute.For<IExchangeRateFetcher>();
+        fetcher.FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => Result<ExchangeRate, Error>.Success(
+                new ExchangeRate(call.ArgAt<DateOnly>(0), call.ArgAt<string>(1), 108.50m)));
+        return new IncomeEventFiler(new ExchangeRateResolver(fetcher, TestClock.Provider(), NullLogger<ExchangeRateResolver>.Instance));
+    }
+
+    /// <summary>
+    /// A repository honouring the <see cref="IFilingRepository.GetByIncomeEventAsync"/> contract over
+    /// the filings added to it (verified against SQLite in <c>FilingRepositoryTests</c>).
+    /// </summary>
+    private static IFilingRepository InMemoryFilings()
+    {
+        var added = new List<Filing>();
+        var repo = Substitute.For<IFilingRepository>();
+        repo.AddAsync(Arg.Do<Filing>(added.Add), Arg.Any<CancellationToken>());
+        repo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var key = call.ArgAt<IncomeEventKey>(0);
+                return added.Where(f => f.TaxpayerProfileId == key.TaxpayerProfileId
+                                        && f.IncomeType == key.IncomeType
+                                        && f.PayingEntity == key.PayingEntity
+                                        && f.IncomeDate == key.IncomeDate
+                                        && (f.IncomeCurrency is null || f.IncomeCurrency == key.Currency))
+                    .ToList();
+            });
+        return repo;
+    }
+
+    [Fact]
+    public async Task FileAsync_SameEntityAndDateDifferentCurrency_CreatesTwoFilings()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var filer = MakeAnyCurrencyFiler();
+        var filings = InMemoryFilings();
+
+        var usd = await filer.FileAsync(UsdInterest, Context(), filings, ct: ct);
+        var eur = await filer.FileAsync(EurInterest, Context(), filings, ct: ct);
+
+        new[] { usd, eur }.Should().AllBeOfType<FilingOutcome.Created>();
+    }
+
+    [Fact]
+    public async Task FileAsync_DifferentCurrencySameRsdGross_NotReportedAlreadyFiled()
+    {
+        // Equal RSD gross used to make the second currency look like an exact duplicate.
+        var ct = TestContext.Current.CancellationToken;
+        var filer = MakeAnyCurrencyFiler();
+        var filings = InMemoryFilings();
+        await filer.FileAsync(UsdInterest, Context(), filings, ct: ct);
+
+        var outcome = await filer.FileAsync(UsdInterest with { Currency = "EUR" }, Context(), filings, ct: ct);
+
+        outcome.Should().BeOfType<FilingOutcome.Created>();
+    }
+
+    [Fact]
+    public async Task FileAsync_LooksUpExistingFilingsByIncomeTypeAndCurrency()
+    {
+        var filings = FilingsWith();
+
+        await MakeFiler().FileAsync(Dividend, Context(), filings, ct: TestContext.Current.CancellationToken);
+
+        await filings.Received(1).GetByIncomeEventAsync(
+            new IncomeEventKey(TaxpayerId, IncomeType.Dividend, "AAPL", Date, "USD"), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task FileAsync_Created_FilingRecordsIncomeCurrency()
+    {
+        var outcome = await MakeFiler().FileAsync(Dividend, Context(), FilingsWith(), ct: TestContext.Current.CancellationToken);
+
+        ((FilingOutcome.Created)outcome).Filing.IncomeCurrency.Should().Be("USD");
+    }
+
+    // ── Year boundary (#189) ─────────────────────────────────────────────────
+
+    [Fact]
+    public async Task AssessAsync_IncomeDec31_DeadlineInNextYear()
+    {
+        var dec31 = Dividend with { Date = new DateOnly(2024, 12, 31) };
+
+        var result = await MakeAnyCurrencyFiler().AssessAsync(dec31, Context(), TestContext.Current.CancellationToken);
+
+        result.Value.Deadline.Should().Be(new DateOnly(2025, 1, 30));
+    }
+
+    [Fact]
+    public async Task FileAsync_IncomeDec31_TaxPeriodStaysInIncomeYear()
+    {
+        var dec31 = Dividend with { Date = new DateOnly(2024, 12, 31) };
+
+        var outcome = await MakeAnyCurrencyFiler().FileAsync(dec31, Context(), FilingsWith(), ct: TestContext.Current.CancellationToken);
+
+        ((FilingOutcome.Created)outcome).Filing.TaxPeriod.Should().Be(new DateOnly(2024, 12, 31));
     }
 
     // ── IncomeEvent.FromManualEntry ──────────────────────────────────────────

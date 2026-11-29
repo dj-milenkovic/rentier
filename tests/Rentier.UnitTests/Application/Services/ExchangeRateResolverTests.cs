@@ -213,4 +213,41 @@ public class ExchangeRateResolverTests
         result.Value.SourceDate.Should().Be(new DateOnly(2024, 2, 14));
         result.Value.SourceType.Should().Be(ExchangeRateSourceType.Fallback);
     }
+
+    // ── Year boundary (#189) ─────────────────────────────────────────────────
+
+    private static IExchangeRateFetcher NewYearFetcher(DateOnly incomeDate, DateOnly published)
+    {
+        var fetcher = Substitute.For<IExchangeRateFetcher>();
+        fetcher.FetchRateAsync(Arg.Any<DateOnly>(), "USD", Arg.Any<CancellationToken>())
+            .Returns(Result<ExchangeRate, Error>.Failure(new Error("RATE_NOT_FOUND", "no rate")));
+        fetcher.FetchRateAsync(published, "USD", Arg.Any<CancellationToken>())
+            .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(published, "USD", 104.10m)));
+        return fetcher;
+    }
+
+    private static HolidayConf NewYearHolidays() => new([new DateOnly(2025, 1, 1), new DateOnly(2025, 1, 2)]);
+
+    [Fact]
+    public async Task ResolveAsync_IncomeJan2WithNewYearHolidays_WalksBackToDec31PreviousYear()
+    {
+        var incomeDate = new DateOnly(2025, 1, 2);
+        var dec31 = new DateOnly(2024, 12, 31);
+        var resolver = MakeResolver(NewYearFetcher(incomeDate, dec31));
+
+        var result = await resolver.ResolveAsync(incomeDate, "USD", NewYearHolidays(), ct: TestContext.Current.CancellationToken);
+
+        result.Value.SourceDate.Should().Be(dec31);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_IncomeJan2WithNewYearHolidays_NeverFetchesTheJan1Holiday()
+    {
+        var incomeDate = new DateOnly(2025, 1, 2);
+        var fetcher = NewYearFetcher(incomeDate, new DateOnly(2024, 12, 31));
+
+        await MakeResolver(fetcher).ResolveAsync(incomeDate, "USD", NewYearHolidays(), ct: TestContext.Current.CancellationToken);
+
+        await fetcher.DidNotReceive().FetchRateAsync(new DateOnly(2025, 1, 1), "USD", Arg.Any<CancellationToken>());
+    }
 }

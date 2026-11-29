@@ -4,6 +4,7 @@ using NSubstitute;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
+using Rentier.Application.Filings;
 using Rentier.Application.Handlers;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Parsing;
@@ -216,7 +217,7 @@ public partial class ProcessReportsCommandHandlerTests
             .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 117m)));
 
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                 Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Filing>());
 
@@ -258,7 +259,7 @@ public partial class ProcessReportsCommandHandlerTests
         // Same income event with the same gross (100 USD × 117 = 11700 RSD) already filed
         var existingFiling = MakeExistingFiling("ACME Corp", 11700.00m);
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                 Arg.Any<CancellationToken>())
             .Returns(new[] { existingFiling });
 
@@ -301,7 +302,7 @@ public partial class ProcessReportsCommandHandlerTests
         // this statement yields 11700 RSD, the earlier statement produced 11466 RSD)
         var existingFiling = MakeExistingFiling("ACME Corp", 11466.00m);
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                 Arg.Any<CancellationToken>())
             .Returns(new[] { existingFiling });
 
@@ -344,7 +345,7 @@ public partial class ProcessReportsCommandHandlerTests
         // 50 USD × 117 = 5850 RSD, but the earlier statement produced 5000 RSD
         var existingFiling = MakeExistingFiling("IB LLC", 5000.00m, IncomeType.Interest);
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                 Arg.Any<CancellationToken>())
             .Returns(new[] { existingFiling });
 
@@ -414,7 +415,7 @@ public partial class ProcessReportsCommandHandlerTests
             .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 117m)));
 
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                 Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Filing>());
 
@@ -493,7 +494,7 @@ public partial class ProcessReportsCommandHandlerTests
             .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 100m)));
 
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                 Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Filing>());
 
@@ -535,7 +536,7 @@ public partial class ProcessReportsCommandHandlerTests
             .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 117m)));
 
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                 Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Filing>());
 
@@ -575,7 +576,7 @@ public partial class ProcessReportsCommandHandlerTests
             .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 117m)));
 
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                 Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Filing>());
 
@@ -617,7 +618,7 @@ public partial class ProcessReportsCommandHandlerTests
             .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 117m)));
 
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                 Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Filing>());
 

@@ -4,6 +4,7 @@ using NSubstitute;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
+using Rentier.Application.Filings;
 using Rentier.Application.Handlers;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Repositories;
@@ -55,7 +56,7 @@ public class CreateManualFilingCommandHandlerTests
         IReadOnlyList<Filing> existing = existingGrossRsd is { } gross
             ? [ExistingFiling(gross)]
             : [];
-        repo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+        repo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(), Arg.Any<CancellationToken>())
             .Returns(existing);
         return repo;
     }

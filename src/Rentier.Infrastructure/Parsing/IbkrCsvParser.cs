@@ -50,15 +50,19 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
 
             var allErrors = new List<ParseError>();
 
-            var (dividends, divErrors) = ParseDividends(rows);
+            var (dividends, dividendRows, divErrors) = ParseDividends(rows);
             allErrors.AddRange(divErrors);
 
-            var (interest, intErrors) = ParseInterest(rows);
+            var (interest, interestRows, intErrors) = ParseInterest(rows);
             allErrors.AddRange(intErrors);
 
             // Withholding is paired onto the income events here, in one place, so consumers never
             // re-match it. Unpaired withholding is an Error diagnostic, never silently dropped.
             allErrors.AddRange(PairWithholdingTax(rows, dividends, interest));
+
+            // Only after pairing are the net amounts final: a reversal row (negative dividend,
+            // positive withholding) may cancel an earlier row of the same event.
+            allErrors.AddRange(RejectInvalidNetAmounts(dividends, dividendRows, interest, interestRows));
 
             // FX rates only feed the cross-rate fallback; a bad row there loses no income (an
             // event that then lacks a rate fails visibly on its own), so these are warnings.
@@ -134,11 +138,18 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
     private static string StripIsin(string description) =>
         IsinPattern().Replace(description, string.Empty).Trim();
 
+    /// <summary>
+    /// Reads the "Dividends" section, summing signed amounts per (entity, date, currency): a
+    /// reversal row (negative amount) nets against the original. The net is validated later, in
+    /// <see cref="RejectInvalidNetAmounts"/>, once withholding is paired.
+    /// </summary>
     private static (Dictionary<(string Entity, DateOnly Date, string Currency), DividendRecord> dividends,
+                    Dictionary<(string Entity, DateOnly Date, string Currency), int> firstRows,
                     List<ParseError> errors)
         ParseDividends(List<string[]> rows)
     {
         var dict = new Dictionary<(string, DateOnly, string), DividendRecord>();
+        var firstRows = new Dictionary<(string, DateOnly, string), int>();
         var errors = new List<ParseError>();
         int rowIndex = 0;
 
@@ -154,12 +165,17 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
             var key = (entity, date, currency);
 
             if (dict.TryGetValue(key, out var existing))
+            {
                 dict[key] = existing with { Amount = existing.Amount + amount };
+            }
             else
+            {
                 dict[key] = new DividendRecord(date, currency, entity, amount);
+                firstRows[key] = rowIndex;
+            }
         }
 
-        return (dict, errors);
+        return (dict, firstRows, errors);
     }
 
     /// <summary>
@@ -167,6 +183,8 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
     /// belongs to: a dividend on (entity, date, currency), or — for rows describing withholding on
     /// credit interest — the credit interest on (currency, date). A row that matches no income event
     /// is returned as an Error diagnostic.
+    /// IBKR books withholding as a negative amount and a withholding reversal (refund) as a positive
+    /// one, so each row adds <c>-amount</c> to the event's withholding: a reversal reduces it.
     /// </summary>
     private static List<ParseError> PairWithholdingTax(
         List<string[]> rows,
@@ -184,18 +202,12 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
 
             if (!TryParseDate(record[3].Trim(), rowIndex, "WHT ", errors, out var date)) continue;
             if (!TryParseDecimal(amountStr, rowIndex, ROW_AMOUNT_INVALID, "WHT amount", errors, out var rawAmount)) continue;
-            if (rawAmount > 0)
-            {
-                errors.Add(new ParseError("WHT_POSITIVE_AMOUNT",
-                    $"WHT amount should be negative in IBKR CSV, got '{amountStr}'.", rowIndex));
-                continue;
-            }
 
-            var absAmount = Math.Abs(rawAmount);
+            var withheld = -rawAmount;
             if (IsInterestWithholding(description))
-                PairInterestWithholding((currency, date, InterestType.Credit), absAmount, rowIndex, interest, errors);
+                PairInterestWithholding((currency, date, InterestType.Credit), withheld, rowIndex, interest, errors);
             else
-                PairDividendWithholding((StripIsin(description), date, currency), absAmount, rowIndex, dividends, errors);
+                PairDividendWithholding((StripIsin(description), date, currency), withheld, rowIndex, dividends, errors);
         }
 
         return errors;
@@ -206,10 +218,12 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
         => description.Contains("Credit Interest", StringComparison.OrdinalIgnoreCase);
 
     private static (Dictionary<(string Currency, DateOnly Date, InterestType Type), InterestRecord> interest,
+                    Dictionary<(string Currency, DateOnly Date, InterestType Type), int> firstRows,
                     List<ParseError> errors)
         ParseInterest(List<string[]> rows)
     {
         var dict = new Dictionary<(string, DateOnly, InterestType), InterestRecord>();
+        var firstRows = new Dictionary<(string, DateOnly, InterestType), int>();
         var errors = new List<ParseError>();
         int rowIndex = 0;
 
@@ -228,17 +242,105 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
             if (!TryParseDate(record[3].Trim(), rowIndex, "interest ", errors, out var date)) continue;
             if (!TryParseDecimal(record[5].Trim(), rowIndex, ROW_AMOUNT_INVALID, "interest amount", errors, out var rawAmount)) continue;
 
-            var amount = Math.Abs(rawAmount); // always store positive
+            // Credit interest keeps its sign: a negative row is a reversal or adjustment that nets
+            // against the month's income, validated in RejectInvalidNetAmounts. Debit interest is a
+            // cost, never filed, and is stored as a magnitude.
+            var amount = type == InterestType.Credit ? rawAmount : Math.Abs(rawAmount);
             var key = (currency, date, type);
 
             if (dict.TryGetValue(key, out var existing))
+            {
                 dict[key] = existing with { Amount = existing.Amount + amount };
+            }
             else
+            {
                 dict[key] = new InterestRecord(date, currency, "Interactive Brokers", amount, type);
+                firstRows[key] = rowIndex;
+            }
         }
 
-        return (dict, errors);
+        return (dict, firstRows, errors);
     }
+
+    /// <summary>
+    /// Removes income events whose net amounts cannot be filed and reports each one, at the row
+    /// of its first statement line:
+    /// <list type="bullet">
+    /// <item>a dividend or credit interest that nets negative (a reversal of income booked in an
+    /// earlier statement) — Error <c>DIVIDEND_NET_NEGATIVE</c> / <c>INTEREST_NET_NEGATIVE</c>; the
+    /// earlier filing needs a manual correction;</item>
+    /// <item>one that nets to zero (fully reversed) — Warning <c>DIVIDEND_NET_ZERO</c> /
+    /// <c>INTEREST_NET_ZERO</c>, no filing; but Error <c>WHT_WITHOUT_INCOME</c> when withholding
+    /// remains on it;</item>
+    /// <item>an event whose withholding nets negative (more refunded than withheld) — Error
+    /// <c>WHT_NET_REFUND</c>.</item>
+    /// </list>
+    /// </summary>
+    private static List<ParseError> RejectInvalidNetAmounts(
+        Dictionary<(string Entity, DateOnly Date, string Currency), DividendRecord> dividends,
+        Dictionary<(string Entity, DateOnly Date, string Currency), int> dividendRows,
+        Dictionary<(string Currency, DateOnly Date, InterestType Type), InterestRecord> interest,
+        Dictionary<(string Currency, DateOnly Date, InterestType Type), int> interestRows)
+    {
+        var errors = new List<ParseError>();
+
+        foreach (var (key, dividend) in dividends.ToList())
+        {
+            var error = NetAmountError(NetKind.Dividend, dividend.EntityName, dividend.Date, dividend.Currency,
+                dividend.Amount, dividend.Withholding);
+            if (error is null) continue;
+
+            errors.Add(error with { RowNumber = dividendRows[key] });
+            dividends.Remove(key);
+        }
+
+        foreach (var (key, credit) in interest.Where(i => i.Key.Type == InterestType.Credit).ToList())
+        {
+            var error = NetAmountError(NetKind.CreditInterest, credit.EntityName, credit.Date, credit.Currency,
+                credit.Amount, credit.Withholding);
+            if (error is null) continue;
+
+            errors.Add(error with { RowNumber = interestRows[key] });
+            interest.Remove(key);
+        }
+
+        return errors;
+    }
+
+    private enum NetKind { Dividend, CreditInterest }
+
+    private static ParseError? NetAmountError(
+        NetKind kind, string entity, DateOnly date, string currency, decimal amount, decimal withholding)
+    {
+        var (label, codePrefix, what) = kind == NetKind.Dividend
+            ? ("Dividend", "DIVIDEND", "a dividend")
+            : ("Credit interest", "INTEREST", "credit interest");
+
+        if (amount < 0)
+            return new ParseError($"{codePrefix}_NET_NEGATIVE",
+                $"{label} rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to {amount}: " +
+                $"a reversal of {what} from an earlier statement. Correct the original filing manually.");
+
+        if (withholding < 0)
+            return WhtNetRefund(entity, date, currency, rowNumber: null);
+
+        if (amount == 0 && withholding > 0)
+            return new ParseError("WHT_WITHOUT_INCOME",
+                $"{label} rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to zero, " +
+                $"but {withholding} withholding remains on them.");
+
+        if (amount == 0)
+            return new ParseError($"{codePrefix}_NET_ZERO",
+                $"{label} rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to zero (fully reversed); no filing is needed.",
+                Severity: ParseSeverity.Warning);
+
+        return null;
+    }
+
+    private static ParseError WhtNetRefund(string entity, DateOnly date, string currency, int? rowNumber)
+        => new("WHT_NET_REFUND",
+            $"Withholding for '{entity}' on {date:yyyy-MM-dd} ({currency}) nets to a refund: " +
+            "more was reversed than withheld. Correct the original filing manually.", rowNumber);
 
     /// <summary>
     /// Classifies an Interest section row description as Credit or Debit interest.
@@ -339,11 +441,19 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
         return false;
     }
 
+    /// <summary>
+    /// What IBKR writes: an optional leading minus, a decimal point and, in quoted cells, thousands
+    /// separators ("1,234.56"). Accounting parentheses, currency symbols, exponents and trailing
+    /// signs are rejected — they are not IBKR output, and accepting them could misread a sign.
+    /// </summary>
+    private const NumberStyles AMOUNT_STYLE =
+        NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands;
+
     private static bool TryParseDecimal(
         string raw, int rowIndex, string errorCode, string valueLabel,
         List<ParseError> errors, out decimal value)
     {
-        if (decimal.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out value))
+        if (decimal.TryParse(raw, AMOUNT_STYLE, CultureInfo.InvariantCulture, out value))
             return true;
         errors.Add(new ParseError(errorCode,
             $"Cannot parse {valueLabel} '{raw}'.", rowIndex));
@@ -351,13 +461,13 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
     }
 
     private static void PairInterestWithholding(
-        (string Currency, DateOnly Date, InterestType Type) key, decimal absAmount, int rowIndex,
+        (string Currency, DateOnly Date, InterestType Type) key, decimal withheld, int rowIndex,
         Dictionary<(string Currency, DateOnly Date, InterestType Type), InterestRecord> interest,
         List<ParseError> errors)
     {
         if (interest.TryGetValue(key, out var credit))
         {
-            interest[key] = credit with { Withholding = credit.Withholding + absAmount };
+            interest[key] = credit with { Withholding = credit.Withholding + withheld };
             return;
         }
 
@@ -366,13 +476,13 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
     }
 
     private static void PairDividendWithholding(
-        (string Entity, DateOnly Date, string Currency) key, decimal absAmount, int rowIndex,
+        (string Entity, DateOnly Date, string Currency) key, decimal withheld, int rowIndex,
         Dictionary<(string Entity, DateOnly Date, string Currency), DividendRecord> dividends,
         List<ParseError> errors)
     {
         if (dividends.TryGetValue(key, out var dividend))
         {
-            dividends[key] = dividend with { Withholding = dividend.Withholding + absAmount };
+            dividends[key] = dividend with { Withholding = dividend.Withholding + withheld };
         }
         else
         {

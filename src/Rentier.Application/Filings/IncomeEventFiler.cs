@@ -53,8 +53,9 @@ public sealed class IncomeEventFiler
 
     /// <summary>
     /// Assesses <paramref name="incomeEvent"/> and adds its filing to <paramref name="filings"/>
-    /// unless a filing for the same taxpayer, paying entity (case-insensitive) and income date
-    /// already exists. Inside a unit of work, filings staged earlier in the same operation count.
+    /// unless a filing for the same income event (<see cref="IncomeEventKey"/>: taxpayer, income
+    /// type, paying entity, income date and currency) already exists. Inside a unit of work,
+    /// filings staged earlier in the same operation count.
     /// Storage failures are not caught: they are not a property of the event.
     /// </summary>
     public async Task<FilingOutcome> FileAsync(
@@ -71,7 +72,7 @@ public sealed class IncomeEventFiler
         var (info, rate, deadline) = assessment.Value;
 
         var existing = await filings.GetByIncomeEventAsync(
-            context.TaxpayerProfileId, incomeEvent.PayingEntity, incomeEvent.Date, ct);
+            IncomeEventKey.For(context.TaxpayerProfileId, incomeEvent), ct);
 
         if (existing.Count > 0)
         {
@@ -81,7 +82,7 @@ public sealed class IncomeEventFiler
 
             return new FilingOutcome.CorrectionDetected(existing[0], info.GrossIncomeRsd,
                 new Error(ErrorCodes.FILING_CORRECTION_DETECTED,
-                    $"A filing for '{incomeEvent.PayingEntity}' on {incomeEvent.Date:yyyy-MM-dd} already exists " +
+                    $"A {incomeEvent.Currency} filing for '{incomeEvent.PayingEntity}' on {incomeEvent.Date:yyyy-MM-dd} already exists " +
                     $"with gross {existing[0].GrossIncomeRsd} RSD; this event yields {info.GrossIncomeRsd} RSD " +
                     "(e.g. a broker correction). Review and adjust the filing manually."));
         }
@@ -97,7 +98,8 @@ public sealed class IncomeEventFiler
                     ExchangeRateSourceDate: rate.SourceDate,
                     ExchangeRateSourceType: rate.SourceType,
                     Ticker: incomeEvent.PayingEntity,
-                    PaymentNotes: paymentNotes));
+                    PaymentNotes: paymentNotes,
+                    IncomeCurrency: incomeEvent.Currency));
 
             await filings.AddAsync(filing, ct);
             return new FilingOutcome.Created(filing);

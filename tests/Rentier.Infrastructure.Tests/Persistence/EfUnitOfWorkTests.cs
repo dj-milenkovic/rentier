@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Rentier.Application.Filings;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Repositories;
 using Rentier.Domain.Entities;
@@ -48,12 +49,12 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
 
     public async ValueTask DisposeAsync() => await _connection.DisposeAsync();
 
-    private Filing MakeFiling(string entity, Guid? profileId = null)
+    private Filing MakeFiling(string entity, Guid? profileId = null, string? currency = "USD")
     {
         var date = new DateOnly(2024, 6, 15);
         return Filing.CreateFromIncome(
             new FilingInfo(IncomeType.Dividend, entity, date, 1000m, 150m, 150m, 0m),
-            profileId ?? _profile.Id, date.AddDays(30), new FilingProvenance(ReportId: _report.Id));
+            profileId ?? _profile.Id, date.AddDays(30), new FilingProvenance(ReportId: _report.Id, IncomeCurrency: currency));
     }
 
     /// <summary>Stages two filings plus the report's Processed status in <paramref name="unitOfWork"/>.</summary>
@@ -230,6 +231,34 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
 
     private static readonly DateOnly INCOME_DATE = new(2024, 6, 15);
 
+    private IncomeEventKey AcmeKey(string currency = "USD")
+        => new(_profile.Id, IncomeType.Dividend, "ACME", INCOME_DATE, currency);
+
+    [Fact]
+    public async Task GetByIncomeEventAsync_StagedFilingInOtherCurrency_IsNotReturned()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var unitOfWork = _factory.Create();
+        await unitOfWork.Filings.AddAsync(MakeFiling("ACME", currency: "USD"), ct);
+
+        var found = await unitOfWork.Filings.GetByIncomeEventAsync(AcmeKey("EUR"), ct);
+
+        found.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetByIncomeEventAsync_StagedFilingWithoutCurrency_MatchesAnyCurrency()
+    {
+        // The in-memory (staged) match must apply the same legacy rule as the SQL query.
+        var ct = TestContext.Current.CancellationToken;
+        await using var unitOfWork = _factory.Create();
+        await unitOfWork.Filings.AddAsync(MakeFiling("ACME", currency: null), ct);
+
+        var found = await unitOfWork.Filings.GetByIncomeEventAsync(AcmeKey("EUR"), ct);
+
+        found.Should().ContainSingle();
+    }
+
     [Fact]
     public async Task GetByIncomeEventAsync_FilingStagedInSameUnitOfWork_ReturnsIt()
     {
@@ -237,7 +266,7 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
         await using var unitOfWork = _factory.Create();
         await unitOfWork.Filings.AddAsync(MakeFiling("ACME"), ct);
 
-        var found = await unitOfWork.Filings.GetByIncomeEventAsync(_profile.Id, "ACME", INCOME_DATE, ct);
+        var found = await unitOfWork.Filings.GetByIncomeEventAsync(AcmeKey(), ct);
 
         found.Should().ContainSingle();
     }
@@ -249,7 +278,7 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
         await using var unitOfWork = _factory.Create();
         await unitOfWork.Filings.AddAsync(MakeFiling("Globex"), ct);
 
-        var found = await unitOfWork.Filings.GetByIncomeEventAsync(_profile.Id, "ACME", INCOME_DATE, ct);
+        var found = await unitOfWork.Filings.GetByIncomeEventAsync(AcmeKey(), ct);
 
         found.Should().BeEmpty();
     }
@@ -262,7 +291,7 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
         await using var unitOfWork = _factory.Create();
         await unitOfWork.Filings.DeleteByReportIdAsync(_report.Id, ct);
 
-        var found = await unitOfWork.Filings.GetByIncomeEventAsync(_profile.Id, "ACME", INCOME_DATE, ct);
+        var found = await unitOfWork.Filings.GetByIncomeEventAsync(AcmeKey(), ct);
 
         found.Should().BeEmpty();
     }
@@ -274,7 +303,7 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
         await SeedCommittedFilingsAsync();
         await using var unitOfWork = _factory.Create();
 
-        var found = await unitOfWork.Filings.GetByIncomeEventAsync(_profile.Id, "ACME", INCOME_DATE, ct);
+        var found = await unitOfWork.Filings.GetByIncomeEventAsync(AcmeKey(), ct);
 
         found.Should().ContainSingle();
     }
@@ -286,11 +315,11 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
         await SeedCommittedFilingsAsync();
         await using var unitOfWork = _factory.Create();
-        var tracked = (await unitOfWork.Filings.GetByIncomeEventAsync(_profile.Id, "ACME", INCOME_DATE, ct))[0];
+        var tracked = (await unitOfWork.Filings.GetByIncomeEventAsync(AcmeKey(), ct))[0];
         var staged = await unitOfWork.Filings.GetByIdAsync(tracked.Id, ct);
         await unitOfWork.Filings.UpdateAsync(staged!, ct);
 
-        var found = await unitOfWork.Filings.GetByIncomeEventAsync(_profile.Id, "ACME", INCOME_DATE, ct);
+        var found = await unitOfWork.Filings.GetByIncomeEventAsync(AcmeKey(), ct);
 
         found.Should().ContainSingle().Which.Should().BeSameAs(staged);
     }
