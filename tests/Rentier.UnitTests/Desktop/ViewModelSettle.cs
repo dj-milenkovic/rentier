@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using ReactiveUI;
 using ReactiveUI.Primitives;
 using Rentier.Desktop.ViewModels;
@@ -61,5 +62,33 @@ internal static class ViewModelSettle
     {
         command.Execute().Subscribe(_ => { }, _ => { });
         await command.SettleAsync();
+    }
+
+    /// <summary>
+    /// Headless-UI variant of <see cref="ActivateAsync{TRow}"/> for synchronous tests: pumps the UI
+    /// dispatcher until the initial page load finished, since its continuation is posted there.
+    /// </summary>
+    public static IDisposable ActivateAndPump<TRow>(this PagedSelectionViewModelBase<TRow> vm)
+        where TRow : ReactiveObject, ISelectableRow
+    {
+        var activation = vm.Activator.Activate();
+        Pump(vm.LoadPageCommand.SettleAsync());
+        return activation;
+    }
+
+    /// <summary>Headless-UI variant of the dashboard activation; see the paged-list overload.</summary>
+    public static IDisposable ActivateAndPump(this DashboardViewModel vm)
+    {
+        var activation = vm.Activator.Activate();
+        Pump(vm.LoadCommand.SettleAsync());
+        return activation;
+    }
+
+    private static void Pump(Task settled)
+    {
+        while (!settled.IsCompleted)
+            Dispatcher.UIThread.RunJobs();
+        if (settled.IsFaulted)
+            throw settled.Exception!;
     }
 }

@@ -58,7 +58,7 @@ public partial class ProcessReportsCommandHandlerTests
         public OutcomeFixture(Importer importer, params Report[] reports)
         {
             UnitOfWorkFactory = new FakeUnitOfWorkFactory(ReportRepo, FilingRepo);
-            ReportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>()).Returns(reports);
+            ReportRepo.StubPendingReports(reports.ToArray());
             ReportRepo.UpdateProcessingStateAsync(Arg.Any<Report>(), Arg.Any<CancellationToken>())
                 .Returns(Task.CompletedTask)
                 .AndDoes(ci => Persisted.Add((ci.Arg<Report>().ReportName, ci.Arg<Report>().Status)));

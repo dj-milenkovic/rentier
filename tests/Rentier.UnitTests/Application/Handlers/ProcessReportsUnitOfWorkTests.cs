@@ -70,7 +70,7 @@ public class ProcessReportsUnitOfWorkTests
         var reports = Enumerable.Range(1, reportCount)
             .Select(i => Report.Create(importer.Id, $"statement{i}.csv", [1, 2, 3], null, TestClock.TODAY))
             .ToList();
-        _reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>()).Returns(reports);
+        _reportRepo.StubPendingReports(reports.ToArray());
 
         // The failed-attempt path re-reads the report: serve a separate "persisted" copy, as the
         // database would, so status changes applied in memory before a failed commit don't leak.

@@ -129,7 +129,7 @@ public class FilingsViewHeadlessTests
         window.Show();
 
         // Act — activate triggers WhenActivated → LoadPageCommand
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -183,7 +183,7 @@ public class FilingsViewHeadlessTests
         window.Show();
 
         // Act — activate triggers load which will fail
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -214,7 +214,7 @@ public class FilingsViewHeadlessTests
         window.Show();
 
         // Act — activate triggers load
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -245,7 +245,7 @@ public class FilingsViewHeadlessTests
         window.Show();
 
         // Act
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -293,7 +293,7 @@ public class FilingsViewHeadlessTests
         window.Show();
 
         // Act — activate to process reactive subscriptions
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -321,7 +321,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -362,7 +362,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -425,7 +425,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -530,7 +530,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -583,7 +583,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -767,7 +767,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = new FilingsView { DataContext = vm }, Width = 1200, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -787,7 +787,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = new FilingsView { DataContext = vm }, Width = 1200, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -826,7 +826,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 1200, Height = 600 };
         window.Show();
 
-        vm.Activator.Activate();
+        vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -873,7 +873,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 1200, Height = 600 };
         window.Show();
 
-        vm.Activator.Activate();
+        vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 

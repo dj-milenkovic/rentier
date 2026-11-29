@@ -44,7 +44,7 @@ public class ReportsViewHeadlessTests
         window.Show();
 
         // Act
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -97,7 +97,7 @@ public class ReportsViewHeadlessTests
         window.Show();
 
         // Act — activation triggers WhenActivated → LoadReportsCommand.Execute()
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -116,7 +116,7 @@ public class ReportsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -142,7 +142,7 @@ public class ReportsViewHeadlessTests
         window.Show();
 
         // Act
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -171,7 +171,7 @@ public class ReportsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -194,7 +194,7 @@ public class ReportsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -218,7 +218,7 @@ public class ReportsViewHeadlessTests
         window.Show();
 
         // Act
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -271,7 +271,7 @@ public class ReportsViewHeadlessTests
         window.Show();
 
         // Act
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -293,7 +293,7 @@ public class ReportsViewHeadlessTests
         var window = new Window { Content = new ReportsView { DataContext = vm }, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -314,7 +314,7 @@ public class ReportsViewHeadlessTests
         var window = new Window { Content = new ReportsView { DataContext = vm }, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 

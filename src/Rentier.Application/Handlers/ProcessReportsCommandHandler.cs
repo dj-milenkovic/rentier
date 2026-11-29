@@ -55,13 +55,24 @@ public sealed class ProcessReportsCommandHandler
     {
         var holidays = await _holidayRepository.GetHolidayCalendarAsync(ct);
 
-        var initReports = await _reportRepository.GetByStatusAsync(ReportStatus.Init, ct);
+        var pendingIds = await _reportRepository.GetPendingIdsAsync(ct);
 
         var tally = new ProcessingTally();
 
-        foreach (var report in initReports)
+        foreach (var reportId in pendingIds)
         {
             ct.ThrowIfCancellationRequested();
+
+            // One statement in memory at a time (#191). Loaded outside the per-report try/catch: a
+            // storage failure here fails the run, like a failure of the up-front list did. Not an
+            // IAsyncEnumerable: an open reader would hold a read lock across the per-report commits.
+            var report = await _reportRepository.GetPendingAsync(reportId, ct);
+            if (report is null)
+            {
+                // Deleted or processed by someone else since the ids were listed.
+                _logger.ReportSkippedNoLongerPending(reportId);
+                continue;
+            }
 
             // Only processing and the commit sit inside the try: once the report is committed
             // its outcome is final, so nothing after that point may route it to the

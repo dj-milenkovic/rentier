@@ -50,6 +50,9 @@ internal static partial class ApplicationLog
     [LoggerMessage(3009, LogLevel.Information, "Report processing is already running; waiting for it to finish")]
     public static partial void ReportProcessingQueued(this ILogger logger);
 
+    [LoggerMessage(3010, LogLevel.Information, "Report {ReportId} is no longer pending; skipped")]
+    public static partial void ReportSkippedNoLongerPending(this ILogger logger, Guid reportId);
+
     // ── Exchange-rate resolution (4xxx) ──────────────────────────────────────
 
     [LoggerMessage(4001, LogLevel.Warning, "Rate resolved (cross-rate): {Currency} on {Date} = {BrokerRate} {Pivot} x NBS {PivotRate} ({PivotDate})")]
