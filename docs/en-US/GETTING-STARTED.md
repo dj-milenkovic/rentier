@@ -55,7 +55,7 @@ Packages of v1.3.0 and earlier, and the v1.3.1 packages without `-velopack` in t
 | macOS | Open the new DMG and drag `Rentier.app` into **Applications**, replacing the old one. |
 | Linux | Use the AppImage instead of the `.deb` or `.tar.gz` package. If you installed the `.deb`, remove it with `sudo apt remove rentier` so the old menu entry no longer starts the old version. |
 
-**Your data is not affected.** Rentier keeps its database, settings and logs in your user profile, not in the program folder: `%LocalAppData%\Rentier` on Windows, `~/Library/Application Support/Rentier` on macOS, and `~/.local/share/Rentier` on Linux. Switching packages, updating or uninstalling the program leaves that folder alone.
+**Your data is not affected.** Rentier keeps its database, settings and logs in your user profile, not in the program folder: `%LocalAppData%\Rentier` on Windows, `~/Library/Application Support/Rentier` on macOS, and `~/.local/share/Rentier` on Linux. Switching packages, updating or uninstalling the program leaves that folder alone. On macOS and Linux, Rentier makes that folder readable only by your user account.
 
 ---
 

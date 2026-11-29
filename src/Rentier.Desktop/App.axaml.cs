@@ -39,7 +39,7 @@ public partial class App : Avalonia.Application
         try
         {
             var dbPath = AppPaths.DatabasePath;
-            System.IO.Directory.CreateDirectory(AppPaths.RootDirectory);
+            AppPaths.EnsureRootDirectory();
 
             var services = new ServiceCollection();
 

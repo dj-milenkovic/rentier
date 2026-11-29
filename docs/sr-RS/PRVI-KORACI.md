@@ -55,7 +55,7 @@ Paketi v1.3.0 i stariji, kao i v1.3.1 paketi bez `-velopack` u nazivu, ne mogu s
 | macOS | Otvorite novi DMG i prevucite `Rentier.app` u **Applications**, tako da zameni stari. |
 | Linux | Umesto `.deb` ili `.tar.gz` paketa koristite AppImage. Ako ste instalirali `.deb`, uklonite ga komandom `sudo apt remove rentier`, da stara stavka u meniju više ne bi pokretala staru verziju. |
 
-**Vaši podaci ostaju netaknuti.** Rentier čuva bazu podataka, podešavanja i dnevnike u vašem korisničkom profilu, a ne u fascikli programa: `%LocalAppData%\Rentier` na Windows-u, `~/Library/Application Support/Rentier` na macOS-u i `~/.local/share/Rentier` na Linux-u. Prelazak na drugi paket, ažuriranje ili deinstalacija programa ne diraju tu fasciklu.
+**Vaši podaci ostaju netaknuti.** Rentier čuva bazu podataka, podešavanja i dnevnike u vašem korisničkom profilu, a ne u fascikli programa: `%LocalAppData%\Rentier` na Windows-u, `~/Library/Application Support/Rentier` na macOS-u i `~/.local/share/Rentier` na Linux-u. Prelazak na drugi paket, ažuriranje ili deinstalacija programa ne diraju tu fasciklu. Na macOS-u i Linux-u Rentier tu fasciklu čini dostupnom samo vašem korisničkom nalogu.
 
 ---
 
