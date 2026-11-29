@@ -173,6 +173,95 @@ public class MailboxSettingsViewModelTests
         await add.DidNotReceive().HandleAsync(Arg.Any<AddMailboxCommand>(), Arg.Any<CancellationToken>());
     }
 
+    private static async Task<MailboxSettingsViewModel> AddSavedMailboxAsync(Guid newId)
+    {
+        var addedDto = new MailboxDto(newId, "imap.new.com", 993, "new@example.com", null, null);
+        var query = MockQuery();
+        query.HandleAsync(Arg.Any<GetMailboxesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result<IReadOnlyList<MailboxDto>, Error>.Success(new List<MailboxDto>()),
+                Result<IReadOnlyList<MailboxDto>, Error>.Success(new List<MailboxDto> { addedDto }));
+        var add = MockAdd();
+        add.HandleAsync(Arg.Any<AddMailboxCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<Guid, Error>.Success(newId));
+        var vm = CreateVm(query: query, add: add);
+        vm.Activator.Activate();
+        vm.Host = "imap.new.com";
+        vm.Username = "new@example.com";
+
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+        return vm;
+    }
+
+    private static async Task<(MailboxSettingsViewModel Vm, ICommandHandler<UpdateMailboxCommand, Result<VoidResult, Error>> Update, MailboxDto Edited)>
+        EditSavedMailboxAsync()
+    {
+        var edited = MakeDto(host: "imap.edited.com");
+        var query = MockQuery();
+        query.HandleAsync(Arg.Any<GetMailboxesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result<IReadOnlyList<MailboxDto>, Error>.Success(new List<MailboxDto> { MakeDto(), edited }));
+        var update = MockUpdate();
+        update.HandleAsync(Arg.Any<UpdateMailboxCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<VoidResult, Error>.Success(VoidResult.Value));
+        var vm = CreateVm(query: query, update: update);
+        vm.Activator.Activate();
+        vm.SelectedMailbox = vm.Mailboxes[1];
+
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+        return (vm, update, edited);
+    }
+
+    [Fact]
+    public async Task SaveCommand_NewModeSucceeds_SelectsAddedMailbox()
+    {
+        var newId = Guid.NewGuid();
+
+        var vm = await AddSavedMailboxAsync(newId);
+
+        vm.SelectedMailbox!.Id.Should().Be(newId);
+    }
+
+    [Fact]
+    public async Task SaveCommand_NewModeSucceeds_SwitchesToEditMode()
+    {
+        var vm = await AddSavedMailboxAsync(Guid.NewGuid());
+
+        vm.IsEditMode.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SaveCommand_NewModeSucceeds_ShowsSuccessMessage()
+    {
+        var vm = await AddSavedMailboxAsync(Guid.NewGuid());
+
+        vm.SuccessMessage.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task SaveCommand_EditModeSucceeds_SendsSelectedMailboxId()
+    {
+        var (_, update, edited) = await EditSavedMailboxAsync();
+
+        await update.Received(1).HandleAsync(
+            Arg.Is<UpdateMailboxCommand>(c => c!.Id == edited.Id), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SaveCommand_EditModeSucceeds_ReselectsEditedMailbox()
+    {
+        var (vm, _, edited) = await EditSavedMailboxAsync();
+
+        vm.SelectedMailbox!.Id.Should().Be(edited.Id);
+    }
+
+    [Fact]
+    public async Task SaveCommand_EditModeSucceeds_ShowsSuccessMessage()
+    {
+        var (vm, _, _) = await EditSavedMailboxAsync();
+
+        vm.SuccessMessage.Should().NotBeNullOrEmpty();
+    }
+
     [Fact]
     public void DeleteCommand_CanExecute_OnlyWhenMailboxSelected()
     {

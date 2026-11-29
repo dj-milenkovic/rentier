@@ -242,7 +242,10 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
             if (!TryParseDate(record[3].Trim(), rowIndex, "interest ", errors, out var date)) continue;
             if (!TryParseDecimal(record[5].Trim(), rowIndex, ROW_AMOUNT_INVALID, "interest amount", errors, out var rawAmount)) continue;
 
-            var amount = Math.Abs(rawAmount); // always store positive
+            // Credit interest keeps its sign: a negative row is a reversal or adjustment that nets
+            // against the month's income, validated in RejectInvalidNetAmounts. Debit interest is a
+            // cost, never filed, and is stored as a magnitude.
+            var amount = type == InterestType.Credit ? rawAmount : Math.Abs(rawAmount);
             var key = (currency, date, type);
 
             if (dict.TryGetValue(key, out var existing))
@@ -263,10 +266,12 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
     /// Removes income events whose net amounts cannot be filed and reports each one, at the row
     /// of its first statement line:
     /// <list type="bullet">
-    /// <item>a dividend that nets negative (a reversal of income booked in an earlier statement)
-    /// — Error <c>DIVIDEND_NET_NEGATIVE</c>; the earlier filing needs a manual correction;</item>
-    /// <item>a dividend that nets to zero (fully reversed) — Warning <c>DIVIDEND_NET_ZERO</c>, no
-    /// filing; but Error <c>WHT_WITHOUT_INCOME</c> when withholding remains on it;</item>
+    /// <item>a dividend or credit interest that nets negative (a reversal of income booked in an
+    /// earlier statement) — Error <c>DIVIDEND_NET_NEGATIVE</c> / <c>INTEREST_NET_NEGATIVE</c>; the
+    /// earlier filing needs a manual correction;</item>
+    /// <item>one that nets to zero (fully reversed) — Warning <c>DIVIDEND_NET_ZERO</c> /
+    /// <c>INTEREST_NET_ZERO</c>, no filing; but Error <c>WHT_WITHOUT_INCOME</c> when withholding
+    /// remains on it;</item>
     /// <item>an event whose withholding nets negative (more refunded than withheld) — Error
     /// <c>WHT_NET_REFUND</c>.</item>
     /// </list>
@@ -281,7 +286,8 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
 
         foreach (var (key, dividend) in dividends.ToList())
         {
-            var error = NetAmountError(dividend);
+            var error = NetAmountError(NetKind.Dividend, dividend.EntityName, dividend.Date, dividend.Currency,
+                dividend.Amount, dividend.Withholding);
             if (error is null) continue;
 
             errors.Add(error with { RowNumber = dividendRows[key] });
@@ -290,35 +296,42 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
 
         foreach (var (key, credit) in interest.Where(i => i.Key.Type == InterestType.Credit).ToList())
         {
-            if (credit.Withholding >= 0) continue;
+            var error = NetAmountError(NetKind.CreditInterest, credit.EntityName, credit.Date, credit.Currency,
+                credit.Amount, credit.Withholding);
+            if (error is null) continue;
 
-            errors.Add(WhtNetRefund(credit.EntityName, credit.Date, credit.Currency, interestRows[key]));
+            errors.Add(error with { RowNumber = interestRows[key] });
             interest.Remove(key);
         }
 
         return errors;
     }
 
-    private static ParseError? NetAmountError(DividendRecord dividend)
+    private enum NetKind { Dividend, CreditInterest }
+
+    private static ParseError? NetAmountError(
+        NetKind kind, string entity, DateOnly date, string currency, decimal amount, decimal withholding)
     {
-        var (entity, date, currency) = (dividend.EntityName, dividend.Date, dividend.Currency);
+        var (label, codePrefix, what) = kind == NetKind.Dividend
+            ? ("Dividend", "DIVIDEND", "a dividend")
+            : ("Credit interest", "INTEREST", "credit interest");
 
-        if (dividend.Amount < 0)
-            return new ParseError("DIVIDEND_NET_NEGATIVE",
-                $"Dividend rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to {dividend.Amount}: " +
-                "a reversal of a dividend from an earlier statement. Correct the original filing manually.");
+        if (amount < 0)
+            return new ParseError($"{codePrefix}_NET_NEGATIVE",
+                $"{label} rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to {amount}: " +
+                $"a reversal of {what} from an earlier statement. Correct the original filing manually.");
 
-        if (dividend.Withholding < 0)
+        if (withholding < 0)
             return WhtNetRefund(entity, date, currency, rowNumber: null);
 
-        if (dividend.Amount == 0 && dividend.Withholding > 0)
+        if (amount == 0 && withholding > 0)
             return new ParseError("WHT_WITHOUT_INCOME",
-                $"Dividend rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to zero, " +
-                $"but {dividend.Withholding} withholding remains on them.");
+                $"{label} rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to zero, " +
+                $"but {withholding} withholding remains on them.");
 
-        if (dividend.Amount == 0)
-            return new ParseError("DIVIDEND_NET_ZERO",
-                $"Dividend rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to zero (fully reversed); no filing is needed.",
+        if (amount == 0)
+            return new ParseError($"{codePrefix}_NET_ZERO",
+                $"{label} rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to zero (fully reversed); no filing is needed.",
                 Severity: ParseSeverity.Warning);
 
         return null;

@@ -122,6 +122,8 @@ Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-3.20,...
 ```
 
 > Rentier obrađuje samo redove čiji opis sadrži **"Credit Interest"** ili **"Debit Interest"**. Drugi opisi kamata se ignorišu.
+>
+> Redovi pripisane kamate (Credit Interest) za isti datum i valutu sabiraju se sa svojim predznakom, pa negativan red "Credit Interest" (korekcija ili storno) umanjuje oporezivu kamatu za taj mesec. Odbitna kamata (Debit Interest) uvek se čita kao pozitivan iznos.
 
 ### Base Currency Exchange Rate
 ```
@@ -140,8 +142,8 @@ Base Currency Exchange Rate,Data,USD,2024-03-15,...,EUR,0.91723,...
 | Red `Interest,Data` sa "Credit Interest" | Moguća prijava sa vrstom dohodka **Interest** |
 | Red `Interest,Data` sa "Debit Interest" | Uvezeno ali nije korišćeno za poreske prijave (debit kamate nisu oporezivi dohodak u Srbiji — proverite sa savetnikom) |
 | Neupoređeni WHT red (nema odgovarajuće dividende) | Prijavljeno kao greška reda u izveštaju; nije kreirana prijava |
-| Redovi dividende čiji je zbir nula (potpuni storno) | Nema prijave; samo zabeleženo u logu |
-| Redovi dividende čiji je zbir negativan (samostalan storno) | Prijavljeno kao greška reda; ručno ispravite prvobitnu prijavu |
+| Redovi dividende ili pripisane kamate čiji je zbir nula (potpuni storno) | Nema prijave; samo zabeleženo u logu |
+| Redovi dividende ili pripisane kamate čiji je zbir negativan (samostalan storno) | Prijavljeno kao greška reda; ručno ispravite prvobitnu prijavu |
 | Bilo koja druga sekcija | Sasvim ignoriše |
 
 ---
@@ -164,8 +166,11 @@ Porez po odbitku je odbijen u drugoj valuti od dividende. Ovo je neuobičajeno a
 ### "DIVIDEND_NET_NEGATIVE"
 Redovi dividende za jednu akciju, datum i valutu daju negativan zbir — obično IBKR stornira dividendu isplaćenu u ranijem izveštaju. Prijava se ne kreira. Ručno ispravite (ili obrišite) prvobitnu prijavu.
 
+### "INTEREST_NET_NEGATIVE"
+Redovi pripisane kamate za jedan datum i valutu daju negativan zbir — obično IBKR stornira kamatu isplaćenu u ranijem izveštaju. Prijava se ne kreira. Ručno ispravite (ili obrišite) prvobitnu prijavu.
+
 ### "WHT_WITHOUT_INCOME"
-Dividenda je potpuno stornirana, ali je na njoj ostao porez po odbitku. Proverite izveštaj: storno poreza po odbitku može biti u kasnijem izveštaju.
+Dividenda ili pripisana kamata je potpuno stornirana, ali je na njoj ostao porez po odbitku. Proverite izveštaj: storno poreza po odbitku može biti u kasnijem izveštaju.
 
 ### "WHT_NET_REFUND"
 Za jednu isplatu stornirano je više poreza po odbitku nego što je zadržano (npr. povraćaj poreza iz ranijeg izveštaja). Prijava se ne kreira; ručno prilagodite prvobitnu prijavu.

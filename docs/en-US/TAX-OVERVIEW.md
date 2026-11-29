@@ -157,10 +157,10 @@ Yes, the rate is typically 10% (instead of 30%), which is credited in Serbia.
 **What if I miss a filing deadline?**
 Rentier does not block late filing; penalties are determined by the Tax Administration.
 
-**What if my broker corrects a dividend?**
+**What if my broker corrects a dividend or interest payment?**
 Rentier detects the correction and flags it in the log; the filing must be adjusted manually. Duplicates are ignored. Manual entries follow the same rule: adding a filing for the same income type, paying entity, date and currency as an existing one (in any letter case) is refused — edit or delete the existing filing instead.
 
-Within one statement, a reversal and a re-booked payment on the same date are netted. A payment that nets to zero (fully reversed) creates no filing. A reversal on its own (net negative, e.g. a reversal of a dividend paid in an earlier statement) is reported as an error: correct the original filing manually.
+Within one statement, a reversal and a re-booked payment on the same date are netted. A payment that nets to zero (fully reversed) creates no filing. This applies to dividends and to credit interest: a negative credit interest row lowers that month's taxable interest. A reversal on its own (net negative, e.g. a reversal of a dividend or interest paid in an earlier statement) is reported as an error: correct the original filing manually.
 
 **I receive income in two currencies on the same day — is that one filing or two?**
 Two. IBKR credits interest separately per currency (e.g. USD and EUR on the same month-end date), and each currency is its own income event with its own filing. Filings created before Rentier recorded the currency (versions before this change) still count as a match in any currency: if a second-currency payment from that period was flagged as a correction, delete the old filing and re-import the statement.

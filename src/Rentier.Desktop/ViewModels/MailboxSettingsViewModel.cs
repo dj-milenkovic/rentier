@@ -16,7 +16,7 @@ using Rentier.Desktop.Resources;
 
 namespace Rentier.Desktop.ViewModels;
 
-public sealed class MailboxSettingsViewModel : ReactiveObject, IActivatableViewModel
+public sealed class MailboxSettingsViewModel : BusyViewModelBase, IActivatableViewModel
 {
     private readonly IQueryHandler<GetMailboxesQuery, Result<IReadOnlyList<MailboxDto>, Error>> _queryHandler;
     private readonly ICommandHandler<AddMailboxCommand, Result<Guid, Error>> _addHandler;
@@ -30,8 +30,6 @@ public sealed class MailboxSettingsViewModel : ReactiveObject, IActivatableViewM
     private string _username = string.Empty;
     private string _password = string.Empty;
     private MailboxItemViewModel? _selectedMailbox;
-    private bool _isLoading;
-    private string? _errorMessage;
     private string? _successMessage;
     private bool _isEditMode;
 
@@ -63,18 +61,6 @@ public sealed class MailboxSettingsViewModel : ReactiveObject, IActivatableViewM
     {
         get => _selectedMailbox;
         set => this.RaiseAndSetIfChanged(ref _selectedMailbox, value);
-    }
-
-    public bool IsLoading
-    {
-        get => _isLoading;
-        private set => this.RaiseAndSetIfChanged(ref _isLoading, value);
-    }
-
-    public string? ErrorMessage
-    {
-        get => _errorMessage;
-        private set => this.RaiseAndSetIfChanged(ref _errorMessage, value);
     }
 
     public string? SuccessMessage
@@ -174,56 +160,38 @@ public sealed class MailboxSettingsViewModel : ReactiveObject, IActivatableViewM
         SuccessMessage = null;
     }
 
-    private async Task OnSaveAsync(CancellationToken ct)
+    protected override void OnBusyStarting() => SuccessMessage = null;
+
+    private Task OnSaveAsync(CancellationToken ct) =>
+        RunBusyAsync(
+            () => IsEditMode && SelectedMailbox is { } edited ? UpdateAsync(edited.Id, ct) : AddAsync(ct),
+            savedId => ShowSavedMailboxAsync(savedId, ct));
+
+    /// <summary>Saves the form over an existing mailbox; returns that mailbox's id.</summary>
+    private async Task<Result<Guid, Error>> UpdateAsync(Guid mailboxId, CancellationToken ct)
     {
-        IsLoading = true;
-        ErrorMessage = null;
-        SuccessMessage = null;
-        try
-        {
-            if (IsEditMode && SelectedMailbox != null)
-            {
-                // Capture the ID before ReloadAsync: Clear() causes the ListBox to deselect,
-                // setting SelectedMailbox to null, so we cannot read it afterwards.
-                var editedId = SelectedMailbox.Id;
-                var cmd = new UpdateMailboxCommand(SelectedMailbox.Id, Host, Port, Username, Password);
-                var result = await _updateHandler.HandleAsync(cmd, ct);
-                if (result.IsSuccess)
-                {
-                    await ReloadAsync(ct);
-                    SelectedMailbox = Mailboxes.FirstOrDefault(m => m.Id == editedId);
-                    Password = string.Empty;
-                    SuccessMessage = T(nameof(Strings.Mailboxes_SuccessMessage_Label));
-                }
-                else
-                {
-                    ErrorMessage = result.Error.Message;
-                }
-            }
-            else
-            {
-                var cmd = new AddMailboxCommand(Host, Port, Username, Password);
-                var result = await _addHandler.HandleAsync(cmd, ct);
-                if (result.IsSuccess)
-                {
-                    var newId = result.Value;
-                    await ReloadAsync(ct);
-                    var newItem = Mailboxes.FirstOrDefault(m => m.Id == newId);
-                    SelectedMailbox = newItem;
-                    IsEditMode = true;
-                    Password = string.Empty;
-                    SuccessMessage = T(nameof(Strings.Mailboxes_SuccessMessage_Label));
-                }
-                else
-                {
-                    ErrorMessage = result.Error.Message;
-                }
-            }
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        var result = await _updateHandler.HandleAsync(
+            new UpdateMailboxCommand(mailboxId, Host, Port, Username, Password), ct);
+        return result.IsSuccess
+            ? Result<Guid, Error>.Success(mailboxId)
+            : Result<Guid, Error>.Failure(result.Error);
+    }
+
+    /// <summary>Saves the form as a new mailbox; returns the new mailbox's id.</summary>
+    private Task<Result<Guid, Error>> AddAsync(CancellationToken ct) =>
+        _addHandler.HandleAsync(new AddMailboxCommand(Host, Port, Username, Password), ct);
+
+    /// <summary>
+    /// Reloads the list and selects the saved mailbox, which puts the form in edit mode for it.
+    /// The id is passed in because the reload's Clear() makes the ListBox deselect, so
+    /// <see cref="SelectedMailbox"/> cannot be read afterwards.
+    /// </summary>
+    private async Task ShowSavedMailboxAsync(Guid savedId, CancellationToken ct)
+    {
+        await ReloadAsync(ct);
+        SelectedMailbox = Mailboxes.FirstOrDefault(m => m.Id == savedId);
+        Password = string.Empty;
+        SuccessMessage = T(nameof(Strings.Mailboxes_SuccessMessage_Label));
     }
 
     private async Task OnDeleteAsync(CancellationToken ct)
@@ -237,62 +205,30 @@ public sealed class MailboxSettingsViewModel : ReactiveObject, IActivatableViewM
             T(nameof(Strings.Common_Cancel)));
         if (!confirmed) return;
 
-        IsLoading = true;
-        ErrorMessage = null;
-        SuccessMessage = null;
-        try
-        {
-            var cmd = new DeleteMailboxCommand(SelectedMailbox.Id);
-            var result = await _deleteHandler.HandleAsync(cmd, ct);
-            if (result.IsSuccess)
+        var toRemove = SelectedMailbox;
+        await RunBusyAsync(
+            () => _deleteHandler.HandleAsync(new DeleteMailboxCommand(toRemove.Id), ct),
+            _ =>
             {
-                var toRemove = SelectedMailbox;
                 SelectedMailbox = null;
                 Mailboxes.Remove(toRemove);
-            }
-            else
-            {
-                ErrorMessage = result.Error.Message;
-            }
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+            });
     }
 
-    private async Task LoadAsync(CancellationToken ct = default)
+    private Task LoadAsync(CancellationToken ct = default) =>
+        RunBusyAsync(() => _queryHandler.HandleAsync(new GetMailboxesQuery(), ct), ShowMailboxes);
+
+    private void ShowMailboxes(IReadOnlyList<MailboxDto> mailboxes)
     {
-        IsLoading = true;
-        ErrorMessage = null;
-        try
-        {
-            var result = await _queryHandler.HandleAsync(new GetMailboxesQuery(), ct);
-            if (result.IsSuccess)
-            {
-                Mailboxes.Clear();
-                foreach (var dto in result.Value)
-                    Mailboxes.Add(MailboxItemViewModel.From(dto));
-            }
-            else
-            {
-                ErrorMessage = result.Error.Message;
-            }
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        Mailboxes.Clear();
+        foreach (var dto in mailboxes)
+            Mailboxes.Add(MailboxItemViewModel.From(dto));
     }
 
     private async Task ReloadAsync(CancellationToken ct = default)
     {
         var result = await _queryHandler.HandleAsync(new GetMailboxesQuery(), ct);
         if (result.IsSuccess)
-        {
-            Mailboxes.Clear();
-            foreach (var dto in result.Value)
-                Mailboxes.Add(MailboxItemViewModel.From(dto));
-        }
+            ShowMailboxes(result.Value);
     }
 }

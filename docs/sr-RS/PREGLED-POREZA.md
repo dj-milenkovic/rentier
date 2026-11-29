@@ -159,9 +159,9 @@ Svaka isplata zahteva zasebnu prijavu.
 - **Šta ako zakasnim sa prijavom?**  
   Rentier ne blokira podnošenje; kazne određuje Poreska uprava.  
 
-- **Šta ako broker ispravi dividendu?**  
+- **Šta ako broker ispravi dividendu ili isplatu kamate?**  
   Rentier detektuje korekciju i označava je u logu; prijava se ručno prilagođava. Duplikati se ignorišu. Isto pravilo važi i za ručni unos: dodavanje prijave za istu vrstu prihoda, isplatioca, datum i valutu kao postojeća (bez obzira na velika i mala slova) se odbija — izmenite ili obrišite postojeću prijavu.  
-  U okviru jednog izveštaja, storno i ponovo knjižena isplata na isti datum se sabiraju. Isplata koja se potpuno poništi (zbir nula) ne stvara prijavu. Samostalan storno (negativan zbir, npr. storno dividende iz ranijeg izveštaja) prijavljuje se kao greška: ručno ispravite prvobitnu prijavu.  
+  U okviru jednog izveštaja, storno i ponovo knjižena isplata na isti datum se sabiraju. Isplata koja se potpuno poništi (zbir nula) ne stvara prijavu. Ovo važi za dividende i za pripisanu kamatu: negativan red pripisane kamate umanjuje oporezivu kamatu za taj mesec. Samostalan storno (negativan zbir, npr. storno dividende ili kamate iz ranijeg izveštaja) prijavljuje se kao greška: ručno ispravite prvobitnu prijavu.  
 
 - **Primam prihod u dve valute istog dana — da li je to jedna prijava ili dve?**  
   Dve. IBKR pripisuje kamatu posebno za svaku valutu (npr. USD i EUR na isti datum na kraju meseca), i svaka valuta je zaseban prihod sa sopstvenom prijavom. Prijave kreirane pre nego što je Rentier počeo da beleži valutu (verzije pre ove izmene) i dalje se poklapaju sa bilo kojom valutom: ako je isplata u drugoj valuti iz tog perioda označena kao korekcija, obrišite staru prijavu i ponovo uvezite izveštaj.  

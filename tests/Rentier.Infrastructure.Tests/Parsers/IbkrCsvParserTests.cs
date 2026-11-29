@@ -577,6 +577,111 @@ public sealed class IbkrCsvParserTests
         result.Errors.Should().ContainSingle(e => e.Code == "WHT_NET_REFUND");
     }
 
+    private static string CreditInterest(params string[] amounts)
+        => "Interest,Header,Currency,Date,Description,Amount\n" +
+           string.Concat(amounts.Select(a => $"Interest,Data,USD,2024-01-31,USD Credit Interest for Jan-2024,{a}\n"));
+
+    private static string CreditInterestWithholding(params string[] amounts)
+        => "Withholding Tax,Header,Currency,Date,Description,Amount\n" +
+           string.Concat(amounts.Select(a => $"Withholding Tax,Data,USD,2024-01-31,Withholding @ 20% on Credit Interest for Jan-2024,{a}\n"));
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestWithNegativeAdjustment_NetsAmount()
+    {
+        // A negative "Credit Interest" row is an adjustment: it lowers the month's taxable interest.
+        var result = await ParseAsync(CreditInterest("5.42", "-1.00"));
+
+        result.Interest.Should().ContainSingle().Which.Amount.Should().Be(4.42m);
+    }
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestWithNegativeAdjustment_ReportsNoDiagnostics()
+    {
+        var result = await ParseAsync(CreditInterest("5.42", "-1.00"));
+
+        result.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_LoneCreditInterestReversal_ReportsNetNegativeErrorAtItsRow()
+    {
+        var result = await ParseAsync(CreditInterest("-1.00"));
+
+        result.Errors.Should().ContainSingle()
+            .Which.Should().Match<ParseError>(e =>
+                e.Code == "INTEREST_NET_NEGATIVE" && e.Severity == ParseSeverity.Error && e.RowNumber == 2);
+    }
+
+    [Fact]
+    public async Task ParseAsync_LoneCreditInterestReversal_CreatesNoInterest()
+    {
+        var result = await ParseAsync(CreditInterest("-1.00"));
+
+        result.Interest.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestFullyReversed_ReportsNetZeroAsWarningOnly()
+    {
+        var result = await ParseAsync(CreditInterest("5.42", "-5.42"));
+
+        result.Errors.Should().ContainSingle()
+            .Which.Should().Match<ParseError>(e => e.Code == "INTEREST_NET_ZERO" && e.Severity == ParseSeverity.Warning);
+    }
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestFullyReversed_CreatesNoInterest()
+    {
+        var result = await ParseAsync(CreditInterest("5.42", "-5.42"));
+
+        result.Interest.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestFullyReversedButWhtRemains_ReportsWhtWithoutIncomeError()
+    {
+        var result = await ParseAsync(CreditInterest("5.42", "-5.42") + CreditInterestWithholding("-1.08"));
+
+        result.Errors.Should().ContainSingle()
+            .Which.Should().Match<ParseError>(e => e.Code == "WHT_WITHOUT_INCOME" && e.Severity == ParseSeverity.Error);
+    }
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestAndWhtBothFullyReversed_ReportsOnlyAWarning()
+    {
+        var result = await ParseAsync(CreditInterest("5.42", "-5.42") + CreditInterestWithholding("-1.08", "1.08"));
+
+        result.Errors.Should().ContainSingle().Which.Severity.Should().Be(ParseSeverity.Warning);
+    }
+
+    [Fact]
+    public async Task ParseAsync_DebitInterestRows_SumAsPositiveAmount()
+    {
+        var csv = """
+            Interest,Header,Currency,Date,Description,Amount
+            Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-3.20
+            Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-1.00
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Interest.Should().ContainSingle(r => r.Type == InterestType.Debit)
+            .Which.Amount.Should().Be(4.20m);
+    }
+
+    [Fact]
+    public async Task ParseAsync_DebitInterestRows_ReportNoDiagnostics()
+    {
+        var csv = """
+            Interest,Header,Currency,Date,Description,Amount
+            Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-3.20
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData("\"1,234.56\"", "1234.56")]
     [InlineData("24.00", "24.00")]

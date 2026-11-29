@@ -122,6 +122,8 @@ Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-3.20,...
 ```
 
 > Rentier only processes rows whose description contains **"Credit Interest"** or **"Debit Interest"**. Other interest descriptions are ignored.
+>
+> Credit interest rows on the same date and currency are added up with their sign, so a negative "Credit Interest" row (an adjustment or reversal) lowers that month's taxable interest. Debit interest is always read as a positive amount.
 
 ### Base Currency Exchange Rate
 ```
@@ -140,8 +142,8 @@ Base Currency Exchange Rate,Data,USD,2024-03-15,...,EUR,0.91723,...
 | An `Interest,Data` row with "Credit Interest" | A potential filing with income type **Interest** |
 | An `Interest,Data` row with "Debit Interest" | Imported but not used for tax filings (debit interest is not taxable income in Serbia — verify with your advisor) |
 | Unmatched WHT row (no corresponding dividend) | Reported as a row error on the report; no filing created |
-| Dividend rows that net to zero (fully reversed) | No filing; noted in the log only |
-| Dividend rows that net negative (a reversal on its own) | Reported as a row error; correct the original filing manually |
+| Dividend or credit interest rows that net to zero (fully reversed) | No filing; noted in the log only |
+| Dividend or credit interest rows that net negative (a reversal on its own) | Reported as a row error; correct the original filing manually |
 | Any other section | Ignored entirely |
 
 ---
@@ -164,8 +166,11 @@ The withholding tax was deducted in a different currency than the dividend. This
 ### "DIVIDEND_NET_NEGATIVE"
 The dividend rows for one stock, date and currency add up to a negative amount — typically IBKR reversing a dividend that was paid in an earlier statement. No filing is created. Correct (or delete) the original filing manually.
 
+### "INTEREST_NET_NEGATIVE"
+The credit interest rows for one date and currency add up to a negative amount — typically IBKR reversing interest that was paid in an earlier statement. No filing is created. Correct (or delete) the original filing manually.
+
 ### "WHT_WITHOUT_INCOME"
-The dividend was fully reversed, but withholding tax remains on it. Check the statement: the withholding reversal may be in a later statement.
+The dividend or credit interest was fully reversed, but withholding tax remains on it. Check the statement: the withholding reversal may be in a later statement.
 
 ### "WHT_NET_REFUND"
 More withholding tax was reversed than was withheld for one payment (e.g. a refund of withholding from an earlier statement). No filing is created; adjust the original filing manually.
