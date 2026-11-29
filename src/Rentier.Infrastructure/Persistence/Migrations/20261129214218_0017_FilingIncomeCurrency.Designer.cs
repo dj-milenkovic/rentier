@@ -11,7 +11,7 @@ using Rentier.Infrastructure.Persistence;
 namespace Rentier.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261129213203_0017_FilingIncomeCurrency")]
+    [Migration("20261129214218_0017_FilingIncomeCurrency")]
     partial class _0017_FilingIncomeCurrency
     {
         /// <inheritdoc />
@@ -40,6 +40,10 @@ namespace Rentier.Infrastructure.Persistence.Migrations
 
                     b.Property<decimal>("GrossTaxPayableRsd")
                         .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("IncomeCurrency")
+                        .HasMaxLength(3)
                         .HasColumnType("TEXT");
 
                     b.Property<DateOnly>("IncomeDate")
