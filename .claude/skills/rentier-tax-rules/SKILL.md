@@ -97,12 +97,20 @@ Examples: income 2024-03-01 → raw 2024-03-31 (Sunday) → **2024-04-01**; inco
   per-date, cached in SQLite, and a cached date is never refetched.
 - For dates without a published rate (weekends, holidays), the most recent prior
   business-day NBS rate applies.
+- **Walk-back only for dates that will never get their own list** (issue #201): a past
+  date, or today when today is not a working day. A future date → `RATE_NOT_FOUND`
+  (no walk-back); today on a working day with no list yet → `RATE_SOURCE_UNAVAILABLE`
+  (the report defers and retries). Manual entry rejects a future income date up front
+  with `DATE_IN_FUTURE` (`IncomeEvent.FromManualEntry`, local "today" from `TimeProvider`).
 - IBKR statement rates are a **fallback only**, for currencies NBS does not publish:
   `ExchangeRateResolver` applies them only when NBS answers `UNSUPPORTED_CURRENCY`
   (never on `RATE_NOT_FOUND` after the walk-back). The cross-rate is the statement's
-  `FromCurrency→ToCurrency` rate (preferring the event date's row) × the NBS rate of
-  `ToCurrency` (the account base currency, not necessarily USD), and the filing's
-  provenance is `ExchangeRateSourceType.CrossRate`.
+  `FromCurrency→ToCurrency` rate × the NBS rate of `ToCurrency` (the account base
+  currency, not necessarily USD), and the filing's provenance is
+  `ExchangeRateSourceType.CrossRate`. **Both legs share one date** (issue #199): the
+  broker row must be dated on the NBS pivot rate's `SourceDate` (the income date, or the
+  business day the walk-back reached). No such row → `CROSS_RATE_DATE_MISMATCH`; a
+  broker rate from any other date is never used.
 - No rate available at all → a processing error surfaced to the user. Never
   substitute, guess, or interpolate a rate.
 - **"Not published" ≠ "could not be fetched."** `ExchangeRateResolver` walks back

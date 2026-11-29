@@ -47,7 +47,7 @@ public class CrossRateSynthesisTests
         holidayRepo.GetHolidayConfAsync(Arg.Any<CancellationToken>())
             .Returns(new HolidayConfDto([], 2024, 2024));
 
-        var resolver = new ExchangeRateResolver(rateFetcher, NullLogger<ExchangeRateResolver>.Instance);
+        var resolver = new ExchangeRateResolver(rateFetcher, TestClock.Provider(), NullLogger<ExchangeRateResolver>.Instance);
 
         return new ProcessReportsCommandHandler(
             reportRepo, importerRepo, new FakeUnitOfWorkFactory(reportRepo, filingRepo), resolver,

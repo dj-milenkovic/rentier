@@ -65,6 +65,7 @@ public static class ErrorCodes
     public const string TICKER_REQUIRED = "TICKER_REQUIRED";
     public const string NET_EXCEEDS_GROSS = "NET_EXCEEDS_GROSS";
     public const string NET_NEGATIVE = "NET_NEGATIVE";
+    public const string DATE_IN_FUTURE = "DATE_IN_FUTURE";
     public const string RATE_NOT_FOUND = "RATE_NOT_FOUND";
 
     /// <summary>
@@ -79,6 +80,12 @@ public static class ErrorCodes
 
     /// <summary>NBS does not publish this currency; the only case where a broker cross-rate may apply.</summary>
     public const string UNSUPPORTED_CURRENCY = "UNSUPPORTED_CURRENCY";
+
+    /// <summary>
+    /// NBS does not publish the currency and the statement has a broker rate for it, but none dated
+    /// on the day whose NBS pivot rate applies. A rate from another date is never substituted.
+    /// </summary>
+    public const string CROSS_RATE_DATE_MISMATCH = "CROSS_RATE_DATE_MISMATCH";
 
     /// <summary>The NBS XML service could not be reached (network/HTTP failure).</summary>
     public const string NBS_HTTP_ERROR = "NBS_HTTP_ERROR";

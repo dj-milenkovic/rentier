@@ -15,15 +15,18 @@ public sealed class CreateManualFilingCommandHandler
 {
     private readonly IncomeEventFiler _filer;
     private readonly IHolidayRepository _holidayRepository;
+    private readonly TimeProvider _timeProvider;
     private readonly IFilingRepository _filingRepository;
 
     public CreateManualFilingCommandHandler(
         IExchangeRateResolver exchangeRateResolver,
         IHolidayRepository holidayRepository,
-        IFilingRepository filingRepository)
+        IFilingRepository filingRepository,
+        TimeProvider timeProvider)
     {
         _filer = new IncomeEventFiler(exchangeRateResolver);
         _holidayRepository = holidayRepository;
+        _timeProvider = timeProvider;
         _filingRepository = filingRepository;
     }
 
@@ -32,7 +35,7 @@ public sealed class CreateManualFilingCommandHandler
     {
         var incomeEvent = IncomeEvent.FromManualEntry(
             command.IncomeType, command.Ticker, command.IncomeDate,
-            command.Currency, command.GrossAmount, command.NetReceived);
+            command.Currency, command.GrossAmount, command.NetReceived, _timeProvider.GetLocalToday());
         if (!incomeEvent.IsSuccess)
             return Result<Guid, Error>.Failure(incomeEvent.Error);
 

@@ -73,8 +73,9 @@ Srpski porez = max(bruto srpski porez − WHT u RSD, 0)
 Svi iznosi se prijavljuju u **RSD**. Rentier koristi **srednji kurs NBS** na datum dohotka.
 
 - Ako kurs za taj dan nije objavljen (vikend/praznik), koristi se poslednji prethodni radni dan.  
+- Taj raniji kurs se nikada ne koristi za datum koji tek može da dobije sopstveni kurs: datum dohotka u budućnosti prijavljuje grešku (ručni unos sa budućim datumom se odbija), a dohodak sa današnjim datumom čeka da NBS objavi današnju kursnu listu — izveštaj se ponovo obrađuje pri sledećoj sinhronizaciji, a ručni unos traži da pokušate ponovo kasnije.  
 - Kursevi se čuvaju u lokalnoj SQLite bazi radi optimizacije.  
-- IBKR kursevi (`Base Currency Exchange Rate`) koriste se samo za valute koje NBS uopšte ne objavljuje: kurs iz izveštaja prema osnovnoj valuti računa × NBS kurs te osnovne valute. Takve prijave su označene kao obračunate unakrsnim kursom. Valuta koju NBS objavljuje nikada ne prelazi na IBKR kurs — čak ni kada NBS kurs nije pronađen u periodu unazad; ta prijava tada prijavljuje grešku.
+- IBKR kursevi (`Base Currency Exchange Rate`) koriste se samo za valute koje NBS uopšte ne objavljuje: kurs iz izveštaja prema osnovnoj valuti računa × NBS kurs te osnovne valute, oba na isti datum — datum NBS kursa koji važi za datum dohotka. Takve prijave su označene kao obračunate unakrsnim kursom. Ako izveštaj nema IBKR kurs za taj datum (izveštaji često sadrže kurseve samo za kraj perioda), Rentier nikada ne pozajmljuje kurs sa drugog datuma: prijava prijavljuje grešku i podnosi se ručno. Valuta koju NBS objavljuje nikada ne prelazi na IBKR kurs — čak ni kada NBS kurs nije pronađen u periodu unazad; ta prijava tada prijavljuje grešku.
 - Ako NBS **nije dostupna** (prekid mreže ili servisa), Rentier nikada ne koristi kurs nekog ranijeg dana niti IBKR kurs — NBS kurs za taj dan možda postoji. Umesto toga, ništa iz tog izveštaja se ne čuva, a izveštaj se automatski ponovo obrađuje pri sledećoj sinhronizaciji. Posle 3 neuspela pokušaja označava se kao **Greška**, uz prikazan razlog, kako bi mogao da se pregleda.
 
 ---
@@ -149,7 +150,7 @@ Svaka isplata zahteva zasebnu prijavu.
   Svaka se konvertuje nezavisno po kursu NBS.  
 
 - **Šta ako NBS nema kurs za valutu?**  
-  Ako NBS uopšte ne objavljuje valutu, unakrsni kurs se računa iz IBKR kursa iz izveštaja (vidi Kursni listovi). Ako ni on nije dostupan — ili NBS objavljuje valutu, ali kurs nije pronađen — prijava prijavljuje grešku i unosi se ručno.  
+  Ako NBS uopšte ne objavljuje valutu, unakrsni kurs se računa iz IBKR kursa iz izveštaja (vidi Kursni listovi). Ako ni on nije dostupan (ili izveštaj ima IBKR kurs samo za druge datume), ili NBS objavljuje valutu, ali kurs nije pronađen — prijava prijavljuje grešku i unosi se ručno.  
 
 - **Postoji li ugovor Srbija–SAD?**  
   Da, stopa je obično 10% (umesto 30%), što se kreditira u Srbiji.  

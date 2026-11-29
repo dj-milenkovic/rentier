@@ -7,6 +7,7 @@ using Rentier.Application.Parsing;
 using Rentier.Application.Services;
 using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
+using Rentier.Tests.Common.Fakes;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -22,7 +23,7 @@ public class ExchangeRateResolverCrossRateTests
     private static HolidayConf NoHolidays() => new(new List<DateOnly>());
 
     private static ExchangeRateResolver MakeResolver(IExchangeRateFetcher fetcher)
-        => new(fetcher, NullLogger<ExchangeRateResolver>.Instance);
+        => new(fetcher, TestClock.Provider(), NullLogger<ExchangeRateResolver>.Instance);
 
     private static IExchangeRateFetcher FetcherWhere(string unsupported, string pivot, decimal pivotRate)
     {
@@ -113,5 +114,92 @@ public class ExchangeRateResolverCrossRateTests
             Date, "MXN", NoHolidays(), brokerRates: broker, ct: TestContext.Current.CancellationToken);
 
         result.Value.Rate.RateToRsd.Should().Be(5m);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_BrokerRateOnlyForOtherDate_ReturnsError()
+    {
+        // Typical IBKR statement: FX rows only as of the period end, months after the dividend.
+        var fetcher = FetcherWhere("MXN", "USD", 100m);
+        IReadOnlyList<IbkrExchangeRate> broker = [new(new DateOnly(2024, 12, 31), "MXN", "USD", 0.04m)];
+
+        var result = await MakeResolver(fetcher).ResolveAsync(
+            Date, "MXN", NoHolidays(), brokerRates: broker, ct: TestContext.Current.CancellationToken);
+
+        result.Error.Code.Should().Be(ErrorCodes.CROSS_RATE_DATE_MISMATCH);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_BrokerRateOnlyForOtherDate_MessageNamesAvailableDates()
+    {
+        var fetcher = FetcherWhere("MXN", "USD", 100m);
+        IReadOnlyList<IbkrExchangeRate> broker = [new(new DateOnly(2024, 12, 31), "MXN", "USD", 0.04m)];
+
+        var result = await MakeResolver(fetcher).ResolveAsync(
+            Date, "MXN", NoHolidays(), brokerRates: broker, ct: TestContext.Current.CancellationToken);
+
+        result.Error.Message.Should().Contain("2024-12-31");
+    }
+
+    [Fact]
+    public async Task ResolveAsync_PivotFallsBack_BrokerLegUsesSameDate()
+    {
+        // Income on a Saturday: the NBS pivot walks back to Friday, so the broker leg must be
+        // Friday's row too, not Saturday's.
+        var saturday = new DateOnly(2024, 6, 15);
+        var friday = new DateOnly(2024, 6, 14);
+        var fetcher = WeekendFetcher(saturday, friday);
+        IReadOnlyList<IbkrExchangeRate> broker =
+        [
+            new(saturday, "MXN", "USD", 0.06m),
+            new(friday, "MXN", "USD", 0.05m),
+        ];
+
+        var result = await MakeResolver(fetcher).ResolveAsync(
+            saturday, "MXN", NoHolidays(), brokerRates: broker, ct: TestContext.Current.CancellationToken);
+
+        result.Value.Rate.RateToRsd.Should().Be(5m); // Friday 0.05 × Friday NBS 100
+    }
+
+    [Fact]
+    public async Task ResolveAsync_PivotFallsBack_SourceDateIsSharedLegDate()
+    {
+        var saturday = new DateOnly(2024, 6, 15);
+        var friday = new DateOnly(2024, 6, 14);
+        var fetcher = WeekendFetcher(saturday, friday);
+        IReadOnlyList<IbkrExchangeRate> broker = [new(friday, "MXN", "USD", 0.05m)];
+
+        var result = await MakeResolver(fetcher).ResolveAsync(
+            saturday, "MXN", NoHolidays(), brokerRates: broker, ct: TestContext.Current.CancellationToken);
+
+        result.Value.SourceDate.Should().Be(friday);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_PivotFallsBackButBrokerRateOnlyOnIncomeDate_ReturnsError()
+    {
+        // The legs would be a day apart (Saturday broker × Friday NBS): refuse rather than mix dates.
+        var saturday = new DateOnly(2024, 6, 15);
+        var friday = new DateOnly(2024, 6, 14);
+        var fetcher = WeekendFetcher(saturday, friday);
+        IReadOnlyList<IbkrExchangeRate> broker = [new(saturday, "MXN", "USD", 0.06m)];
+
+        var result = await MakeResolver(fetcher).ResolveAsync(
+            saturday, "MXN", NoHolidays(), brokerRates: broker, ct: TestContext.Current.CancellationToken);
+
+        result.Error.Code.Should().Be(ErrorCodes.CROSS_RATE_DATE_MISMATCH);
+    }
+
+    /// <summary>MXN unsupported; USD has no list on <paramref name="saturday"/> and 100 on <paramref name="friday"/>.</summary>
+    private static IExchangeRateFetcher WeekendFetcher(DateOnly saturday, DateOnly friday)
+    {
+        var fetcher = Substitute.For<IExchangeRateFetcher>();
+        fetcher.FetchRateAsync(Arg.Any<DateOnly>(), "MXN", Arg.Any<CancellationToken>())
+            .Returns(Result<ExchangeRate, Error>.Failure(new Error(ErrorCodes.UNSUPPORTED_CURRENCY, "not published")));
+        fetcher.FetchRateAsync(saturday, "USD", Arg.Any<CancellationToken>())
+            .Returns(Result<ExchangeRate, Error>.Failure(new Error(ErrorCodes.RATE_NOT_FOUND, "weekend")));
+        fetcher.FetchRateAsync(friday, "USD", Arg.Any<CancellationToken>())
+            .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(friday, "USD", 100m)));
+        return fetcher;
     }
 }

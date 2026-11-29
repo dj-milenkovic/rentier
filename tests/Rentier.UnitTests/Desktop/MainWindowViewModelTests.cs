@@ -58,6 +58,7 @@ public class MainWindowViewModelTests
         getProfileForManualFiling.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<TaxpayerProfileDto?, Error>.Success(null));
         services.AddTransient(_ => getProfileForManualFiling);
+        services.AddTransient<ManualFilingHandlers>();
 
         // Reports
         var syncMailbox = Substitute.For<ICommandHandler<SyncMailboxCommand, Result<SyncResult, Error>>>();

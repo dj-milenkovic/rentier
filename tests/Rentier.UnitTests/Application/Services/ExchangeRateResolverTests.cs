@@ -7,6 +7,7 @@ using Rentier.Application.Interfaces;
 using Rentier.Application.Services;
 using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
+using Rentier.Tests.Common.Fakes;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -16,7 +17,7 @@ public class ExchangeRateResolverTests
     private static HolidayConf NoHolidays() => new HolidayConf(new List<DateOnly>());
 
     private static ExchangeRateResolver MakeResolver(IExchangeRateFetcher fetcher)
-        => new ExchangeRateResolver(fetcher, NullLogger<ExchangeRateResolver>.Instance);
+        => new ExchangeRateResolver(fetcher, TestClock.Provider(), NullLogger<ExchangeRateResolver>.Instance);
 
     [Fact]
     public async Task ResolveAsync_ExactDateSuccess_ReturnsExactResolution()
