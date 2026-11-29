@@ -76,9 +76,10 @@ public class ManualFilingViewModelTests
         INavigationService? navigation = null,
         IConfirmationService? confirmation = null)
         => new ManualFilingViewModel(
-            calcHandler ?? MockCalculateHandler(),
-            createHandler ?? MockCreateHandler(),
-            profileQueryHandler ?? MockProfileQueryHandler(),
+            new ManualFilingHandlers(
+                calcHandler ?? MockCalculateHandler(),
+                createHandler ?? MockCreateHandler(),
+                profileQueryHandler ?? MockProfileQueryHandler()),
             confirmation ?? DesktopTestDoubles.Confirmation(),
             navigation ?? Substitute.For<INavigationService>(),
             ImmediateSequencer.Instance);
@@ -104,7 +105,7 @@ public class ManualFilingViewModelTests
     public void IncomeDateMaxYear_FixedClock_IsEndOfCurrentYear()
     {
         var vm = new ManualFilingViewModel(
-            MockCalculateHandler(), MockCreateHandler(), MockProfileQueryHandler(),
+            new ManualFilingHandlers(MockCalculateHandler(), MockCreateHandler(), MockProfileQueryHandler()),
             DesktopTestDoubles.Confirmation(), Substitute.For<INavigationService>(),
             ImmediateSequencer.Instance, timeProvider: TestClock.Provider());
 

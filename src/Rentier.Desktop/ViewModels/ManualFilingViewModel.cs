@@ -200,9 +200,7 @@ public sealed class ManualFilingViewModel : ReactiveObject, IActivatableViewMode
     private string T(string key) => _loc[key];
 
     public ManualFilingViewModel(
-        ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>> calculateHandler,
-        ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>> createHandler,
-        IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>> profileQueryHandler,
+        ManualFilingHandlers handlers,
         IConfirmationService confirmation,
         INavigationService navigation,
         ISequencer? scheduler = null,
@@ -212,9 +210,9 @@ public sealed class ManualFilingViewModel : ReactiveObject, IActivatableViewMode
         _loc = localization ?? LocalizationService.CreateEnglish();
         var today = (timeProvider ?? TimeProvider.System).GetLocalToday();
         IncomeDateMaxYear = new DateTimeOffset(today.Year, 12, 31, 0, 0, 0, TimeSpan.Zero);
-        _calculateHandler = calculateHandler;
-        _createHandler = createHandler;
-        _profileQueryHandler = profileQueryHandler;
+        _calculateHandler = handlers.Calculate;
+        _createHandler = handlers.Create;
+        _profileQueryHandler = handlers.GetProfile;
         _confirmation = confirmation;
         _navigation = navigation;
         scheduler ??= RxSchedulers.MainThreadScheduler;

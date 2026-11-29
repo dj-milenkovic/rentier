@@ -158,6 +158,7 @@ public static class CompositionRoot
         services.AddTransient<
             ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>,
             CreateManualFilingCommandHandler>();
+        services.AddTransient<ManualFilingHandlers>();
 
         // Dashboard handler
         services.AddTransient<
