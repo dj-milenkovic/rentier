@@ -164,15 +164,9 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
             var entity = StripIsin(description);
             var key = (entity, date, currency);
 
-            if (dict.TryGetValue(key, out var existing))
-            {
-                dict[key] = existing with { Amount = existing.Amount + amount };
-            }
-            else
-            {
-                dict[key] = new DividendRecord(date, currency, entity, amount);
-                firstRows[key] = rowIndex;
-            }
+            AddToEvent(dict, firstRows, key, rowIndex,
+                () => new DividendRecord(date, currency, entity, amount),
+                existing => existing with { Amount = existing.Amount + amount });
         }
 
         return (dict, firstRows, errors);
@@ -248,18 +242,32 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
             var amount = type == InterestType.Credit ? rawAmount : Math.Abs(rawAmount);
             var key = (currency, date, type);
 
-            if (dict.TryGetValue(key, out var existing))
-            {
-                dict[key] = existing with { Amount = existing.Amount + amount };
-            }
-            else
-            {
-                dict[key] = new InterestRecord(date, currency, "Interactive Brokers", amount, type);
-                firstRows[key] = rowIndex;
-            }
+            AddToEvent(dict, firstRows, key, rowIndex,
+                () => new InterestRecord(date, currency, "Interactive Brokers", amount, type),
+                existing => existing with { Amount = existing.Amount + amount });
         }
 
         return (dict, firstRows, errors);
+    }
+
+    /// <summary>
+    /// Adds one statement row to its income event: the first row for <paramref name="key"/>
+    /// creates the event and records its row number (where net-amount diagnostics point); later
+    /// rows are summed into it.
+    /// </summary>
+    private static void AddToEvent<TKey, TRecord>(
+        Dictionary<TKey, TRecord> events, Dictionary<TKey, int> firstRows, TKey key, int rowIndex,
+        Func<TRecord> create, Func<TRecord, TRecord> add)
+        where TKey : notnull
+    {
+        if (events.TryGetValue(key, out var existing))
+        {
+            events[key] = add(existing);
+            return;
+        }
+
+        events[key] = create();
+        firstRows[key] = rowIndex;
     }
 
     /// <summary>
