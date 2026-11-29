@@ -13,6 +13,11 @@ paths:
 - Bind to ViewModel observables only — **no event handlers in code-behind.**
 - **No UI-thread blocking.** All commands use `ReactiveCommand.CreateFromTask`; never
   block with `.Result`/`.Wait()`.
+- **Run use cases off the UI thread.** `CreateFromTask` starts on the UI thread and SQLite
+  `*Async` completes synchronously, so call Application handlers through
+  `BackgroundWork.RunAsync` (#190): capture UI state first, no ViewModel access inside the
+  lambda, mutate ViewModel state only after the `await`. Page queries are serialized (and stale
+  ones dropped) by `PagedSelectionViewModelBase`; override `QueryPageAsync` accordingly.
 - Standard ViewModel state properties: `IsLoading`, `ErrorMessage`, `HasItems` (or
   `HasData`). Every view that loads data binds to these three states.
 - Use `DataGrid` for lists. Dialogs go through the shared helpers in `Dialogs/`

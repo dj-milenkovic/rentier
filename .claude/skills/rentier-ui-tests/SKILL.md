@@ -198,6 +198,17 @@ vm.Filings.Should().ContainSingle(f => f.PayingEntity == "AAPL");
 vm.Filings[0].PayingEntity.Should().Be("AAPL"); // ❌ unless ordering is guaranteed
 ```
 
+### Handlers run off the UI thread (#190)
+
+Handler calls go through `BackgroundWork.RunAsync`, so a command no longer finishes synchronously
+inside `Execute().Subscribe()`. Never sleep or poll. Await deterministically with the helpers in
+`tests/Rentier.UnitTests/Desktop/ViewModelSettle.cs`: `await vm.ActivateAsync()` (waits for the
+initial load), `await vm.SomeCommand.RunAsync(arg)`, `await vm.LoadPageCommand.SettleAsync()` after a
+property change that triggers a reload; headless tests use `ActivateAndPump()` /
+`PumpUntilCompleted()`. To prove a handler is not called on the UI thread, use `UiThreadProbe`:
+call `probe.Capture()` from the handler substitute, start the command with
+`probe.StartUnderMarker(...)`, then `await probe.AssertHandlerRanOffMarkerAsync()`.
+
 ### Value Converter Tests
 
 Test `IValueConverter` implementations as plain `[Fact]` — no Avalonia runtime needed:
