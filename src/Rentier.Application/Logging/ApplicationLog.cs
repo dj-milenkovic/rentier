@@ -47,6 +47,9 @@ internal static partial class ApplicationLog
     [LoggerMessage(3008, LogLevel.Warning, "Report {ReportId} row {Row}: [{Code}]")]
     public static partial void ReportRowDiagnostic(this ILogger logger, Guid reportId, int? row, string code);
 
+    [LoggerMessage(3009, LogLevel.Information, "Report processing is already running; waiting for it to finish")]
+    public static partial void ReportProcessingQueued(this ILogger logger);
+
     // ── Exchange-rate resolution (4xxx) ──────────────────────────────────────
 
     [LoggerMessage(4001, LogLevel.Warning, "Rate resolved (cross-rate): {Currency} on {Date} = {BrokerRate} {Pivot} x NBS {PivotRate} ({PivotDate})")]

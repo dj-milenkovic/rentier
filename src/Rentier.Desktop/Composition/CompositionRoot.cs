@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
@@ -61,9 +62,15 @@ public static class CompositionRoot
 
         // Handlers that depend on Infrastructure services (sync and report processing)
         services.AddTransient<ISyncMailboxCommandHandler, SyncMailboxCommandHandler>();
-        services.AddTransient<
-            ICommandHandler<ProcessReportsCommand, Result<ProcessReportsResult, Error>>,
-            ProcessReportsCommandHandler>();
+        // One processing run at a time: the gate is a singleton, the handler a decorator over the real one.
+        services.AddSingleton<ReportProcessingGate>();
+        services.AddTransient<ProcessReportsCommandHandler>();
+        services.AddTransient<ICommandHandler<ProcessReportsCommand, Result<ProcessReportsResult, Error>>>(sp =>
+            new SerializedProcessReportsCommandHandler(
+                sp.GetRequiredService<ProcessReportsCommandHandler>(),
+                sp.GetRequiredService<ReportProcessingGate>(),
+                sp.GetRequiredService<TimeProvider>(),
+                sp.GetRequiredService<ILogger<SerializedProcessReportsCommandHandler>>()));
 
         // ViewModels — settings sub-ViewModels are singletons for in-session state persistence
         services.AddSingleton<ProfileSettingsViewModel>();
