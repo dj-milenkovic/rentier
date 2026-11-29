@@ -1,6 +1,5 @@
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives;
-using System.Reflection;
 using FluentAssertions;
 using NSubstitute;
 using Rentier.Application.Commands;
@@ -100,8 +99,7 @@ public class HolidaySettingsViewModelTests
     [Fact]
     public void AddRowCommand_WhenIsLoadingTrue_CannotExecute()
     {
-        var vm = CreateVm();
-        SetIsLoading(vm, true);
+        var vm = CreateVmWithSaveInFlight();
         bool? can = null;
         vm.AddRowCommand.CanExecute.Subscribe(v => can = v);
         can.Should().BeFalse();
@@ -110,8 +108,7 @@ public class HolidaySettingsViewModelTests
     [Fact]
     public void SaveCommand_WhenIsLoadingTrue_CannotExecute()
     {
-        var vm = CreateVm();
-        SetIsLoading(vm, true);
+        var vm = CreateVmWithSaveInFlight();
         bool? can = null;
         vm.SaveCommand.CanExecute.Subscribe(v => can = v);
         can.Should().BeFalse();
@@ -120,8 +117,7 @@ public class HolidaySettingsViewModelTests
     [Fact]
     public void FetchFromWebCommand_WhenIsLoadingTrue_CannotExecute()
     {
-        var vm = CreateVm();
-        SetIsLoading(vm, true);
+        var vm = CreateVmWithSaveInFlight();
         bool? can = null;
         vm.FetchFromWebCommand.CanExecute.Subscribe(v => can = v);
         can.Should().BeFalse();
@@ -130,9 +126,8 @@ public class HolidaySettingsViewModelTests
     [Fact]
     public void DeleteRowCommand_WhenIsLoadingTrue_CannotExecute()
     {
-        var vm = CreateVm();
+        var vm = CreateVmWithSaveInFlight();
         vm.SelectedEntry = new HolidayEntryViewModel();
-        SetIsLoading(vm, true);
         bool? can = null;
         vm.DeleteRowCommand.CanExecute.Subscribe(v => can = v);
         can.Should().BeFalse();
@@ -210,8 +205,15 @@ public class HolidaySettingsViewModelTests
         vm.FilteredEntries.Should().ContainSingle();
     }
 
-    private static void SetIsLoading(HolidaySettingsViewModel vm, bool value)
-        => typeof(HolidaySettingsViewModel)
-            .GetProperty(nameof(HolidaySettingsViewModel.IsLoading), BindingFlags.Public | BindingFlags.Instance)!
-            .SetValue(vm, value);
+    /// <summary>A ViewModel whose save never completes, so it stays loading.</summary>
+    private static HolidaySettingsViewModel CreateVmWithSaveInFlight()
+    {
+        var save = MockSaveHandler();
+        save.HandleAsync(Arg.Any<SaveHolidayConfCommand>(), Arg.Any<CancellationToken>())
+            .Returns(new TaskCompletionSource<Result<VoidResult, Error>>().Task);
+        var vm = CreateVm(save: save);
+        vm.SaveCommand.Execute().Subscribe();
+        vm.IsLoading.Should().BeTrue("the gating tests need a save in flight");
+        return vm;
+    }
 }

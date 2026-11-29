@@ -16,7 +16,7 @@ using Rentier.Desktop.Resources;
 
 namespace Rentier.Desktop.ViewModels;
 
-public sealed class HolidaySettingsViewModel : ReactiveObject, IActivatableViewModel
+public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableViewModel
 {
     private readonly IQueryHandler<GetHolidayConfQuery, Result<HolidayConfDto, Error>> _queryHandler;
     private readonly ICommandHandler<SaveHolidayConfCommand, Result<VoidResult, Error>> _saveHandler;
@@ -25,16 +25,12 @@ public sealed class HolidaySettingsViewModel : ReactiveObject, IActivatableViewM
 
     private int _startYear;
     private int _endYear;
-    private bool _isLoading;
-    private string? _errorMessage;
     private string? _successMessage;
     private HolidayEntryViewModel? _selectedEntry;
     private bool _hasUnsavedChanges;
 
     public int StartYear { get => _startYear; set => this.RaiseAndSetIfChanged(ref _startYear, value); }
     public int EndYear { get => _endYear; set => this.RaiseAndSetIfChanged(ref _endYear, value); }
-    public bool IsLoading { get => _isLoading; private set => this.RaiseAndSetIfChanged(ref _isLoading, value); }
-    public string? ErrorMessage { get => _errorMessage; private set => this.RaiseAndSetIfChanged(ref _errorMessage, value); }
     public string? SuccessMessage { get => _successMessage; private set => this.RaiseAndSetIfChanged(ref _successMessage, value); }
     public HolidayEntryViewModel? SelectedEntry { get => _selectedEntry; set => this.RaiseAndSetIfChanged(ref _selectedEntry, value); }
     public bool HasUnsavedChanges { get => _hasUnsavedChanges; private set => this.RaiseAndSetIfChanged(ref _hasUnsavedChanges, value); }
@@ -119,50 +115,39 @@ public sealed class HolidaySettingsViewModel : ReactiveObject, IActivatableViewM
         this.WhenActivated(RegisterActivation);
     }
 
-    private async Task OnSaveAsync(CancellationToken ct)
-    {
-        IsLoading = true;
-        ErrorMessage = null;
-        SuccessMessage = null;
-        try
-        {
-            var cmd = new SaveHolidayConfCommand(Entries.Select(e => e.ToDto()).ToList(), StartYear, EndYear);
-            var result = await _saveHandler.HandleAsync(cmd, ct);
-            if (result.IsSuccess) { SuccessMessage = T(nameof(Strings.Holidays_Saved_Confirmation)); HasUnsavedChanges = false; }
-            else { ErrorMessage = result.Error.Message; }
-        }
-        finally { IsLoading = false; }
-    }
+    protected override void OnBusyStarting() => SuccessMessage = null;
 
-    private async Task OnFetchAsync(CancellationToken ct)
-    {
-        IsLoading = true;
-        ErrorMessage = null;
-        SuccessMessage = null;
-        try
-        {
-            var cmd = new FetchHolidaysFromWebCommand(StartYear, EndYear);
-            var result = await _fetchHandler.HandleAsync(cmd, ct);
-            if (result.IsSuccess)
+    private Task OnSaveAsync(CancellationToken ct) =>
+        RunBusyAsync(
+            () => _saveHandler.HandleAsync(
+                new SaveHolidayConfCommand(Entries.Select(e => e.ToDto()).ToList(), StartYear, EndYear), ct),
+            _ =>
             {
-                var existingDates = Entries.Select(e => e.Date).ToHashSet();
-                // Filter before ordering: sorting the discarded duplicates is wasted work (S6607).
-                var newHolidays = result.Value
-                    .Where(d => !existingDates.Contains(d.Date))
-                    .DistinctBy(d => d.Date)
-                    .OrderBy(d => d.Date)
-                    .ToList();
+                SuccessMessage = T(nameof(Strings.Holidays_Saved_Confirmation));
+                HasUnsavedChanges = false;
+            });
 
-                foreach (var dto in newHolidays)
-                    Entries.Add(HolidayEntryViewModel.FromDto(dto));
+    private Task OnFetchAsync(CancellationToken ct) =>
+        RunBusyAsync(
+            () => _fetchHandler.HandleAsync(new FetchHolidaysFromWebCommand(StartYear, EndYear), ct),
+            MergeFetchedHolidays);
 
-                var added = newHolidays.Count;
-                if (added > 0) HasUnsavedChanges = true;
-                SuccessMessage = string.Format(T(nameof(Strings.Holidays_FetchFromWeb_Success)), added, EndYear - StartYear + 1);
-            }
-            else { ErrorMessage = result.Error.Message; }
-        }
-        finally { IsLoading = false; }
+    private void MergeFetchedHolidays(IReadOnlyList<HolidayEntryDto> fetched)
+    {
+        var existingDates = Entries.Select(e => e.Date).ToHashSet();
+        // Filter before ordering: sorting the discarded duplicates is wasted work (S6607).
+        var newHolidays = fetched
+            .Where(d => !existingDates.Contains(d.Date))
+            .DistinctBy(d => d.Date)
+            .OrderBy(d => d.Date)
+            .ToList();
+
+        foreach (var dto in newHolidays)
+            Entries.Add(HolidayEntryViewModel.FromDto(dto));
+
+        var added = newHolidays.Count;
+        if (added > 0) HasUnsavedChanges = true;
+        SuccessMessage = string.Format(T(nameof(Strings.Holidays_FetchFromWeb_Success)), added, EndYear - StartYear + 1);
     }
 
     private void RegisterActivation(MultipleDisposable disposables)
@@ -203,23 +188,15 @@ public sealed class HolidaySettingsViewModel : ReactiveObject, IActivatableViewM
             FilteredEntries.Add(entry);
     }
 
-    private async Task LoadAsync(CancellationToken ct = default)
-    {
-        IsLoading = true;
-        ErrorMessage = null;
-        try
-        {
-            var result = await _queryHandler.HandleAsync(new GetHolidayConfQuery(), ct);
-            if (result.IsSuccess)
+    private Task LoadAsync(CancellationToken ct = default) =>
+        RunBusyAsync(
+            () => _queryHandler.HandleAsync(new GetHolidayConfQuery(), ct),
+            conf =>
             {
                 Entries.Clear();
-                foreach (var dto in result.Value.Holidays) Entries.Add(HolidayEntryViewModel.FromDto(dto));
-                StartYear = result.Value.StartYear;
-                EndYear = result.Value.EndYear;
+                foreach (var dto in conf.Holidays) Entries.Add(HolidayEntryViewModel.FromDto(dto));
+                StartYear = conf.StartYear;
+                EndYear = conf.EndYear;
                 HasUnsavedChanges = false;
-            }
-            else { ErrorMessage = result.Error.Message; }
-        }
-        finally { IsLoading = false; }
-    }
+            });
 }
