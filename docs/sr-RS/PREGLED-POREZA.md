@@ -54,6 +54,7 @@ Srpski porez = max(bruto srpski porez − WHT u RSD, 0)
 - Ako je inostrana stopa ≥ 15%, dodatni porez u Srbiji nije potreban.  
 - Ako je niža (npr. 10% na američke dividende prema sporazumu Srbija–SAD), plaća se razlika u Srbiji.  
 - WHT se vezuje za isplatu kojoj pripada: WHT na dividendu za tu dividendu, a WHT na pripisanu kamatu za kamatu tog meseca.
+- Storna u istom izveštaju se prebijaju pre obračuna poreza: svi redovi jedne dividende (akcija, datum, valuta) ili pripisane kamate za jedan datum (valuta, datum) sabiraju se sa predznakom. Negativan zbir je greška pri uvozu, a za zbir nula se ne kreira prijava (vidite [IBKR instalacija](IBKR-INSTALACIJA.md#otklanjanje-grešaka)).
 
 **Primer:**
 

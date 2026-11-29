@@ -53,6 +53,7 @@ Serbian tax due = max(gross Serbian tax − WHT in RSD, 0)
 - If the foreign rate is ≥ 15%, no additional Serbian tax is due.
 - If it is lower (e.g. 10% on US dividends under the Serbia–US treaty), you pay the difference in Serbia.
 - Withholding is matched to the payment it belongs to: a dividend's WHT to that dividend, and WHT on credit interest to that month's interest.
+- Reversals in the same statement are netted before tax is computed: all rows of one dividend (stock, date, currency) or of one date's credit interest (currency, date) are added up with their sign. A negative total is an import error and a zero total creates no filing (see [IBKR Setup](IBKR-SETUP.md#troubleshooting)).
 
 **Example:**
 

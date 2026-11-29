@@ -129,7 +129,21 @@ Examples: income 2024-03-01 → raw 2024-03-31 (Sunday) → **2024-04-01**; inco
   produce income events; every other section is ignored.
 - **Each income event = one separate PP-OPO filing** (20 dividends → 20 filings).
 - Debit interest (margin interest paid to IBKR) is imported for completeness but
-  **never creates a filing** — it is not taxable income.
+  **never creates a filing** — it is not taxable income. IBKR books it negative; the
+  parser stores its magnitude (`Math.Abs`), summed per (currency, date).
+- **Reversals are netted with their sign** (`IbkrCsvParser`, issue #187): dividend rows
+  are summed per (entity, date, currency), credit-interest rows per (currency, date),
+  each row keeping its sign, so a negative row (reversal/adjustment) *reduces* the
+  income: credit 5.42 + credit −1.00 → 4.42. Never `Math.Abs` a credit or dividend row:
+  that would add the reversal and overstate taxable income. After WHT pairing,
+  `RejectInvalidNetAmounts` / `NetAmountError` drop every event whose net is not
+  positive: net < 0 → Error `DIVIDEND_NET_NEGATIVE` / `INTEREST_NET_NEGATIVE`; net = 0
+  with WHT left → Error `WHT_WITHOUT_INCOME`; net = 0 without WHT → Warning
+  `DIVIDEND_NET_ZERO` / `INTEREST_NET_ZERO`. None of these creates a filing. Netting is
+  per statement only: a reversal of an earlier statement's payment arrives as a lone
+  negative row (net-negative error, manual review), never as an edit of an existing
+  filing. Positive (reversal) WHT rows are still rejected as `WHT_POSITIVE_AMOUNT`,
+  not netted.
 - **Withholding is paired by the parser** (`IbkrCsvParser`): a dividend's WHT on
   (entity, date, currency); WHT whose description mentions "Credit Interest" onto the
   credit interest on (currency, date). Unpairable WHT is a `WHT_UNMATCHED` /

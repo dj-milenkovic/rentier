@@ -121,6 +121,12 @@ Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-3.20,...
 
 > Rentier obrađuje samo redove čiji opis sadrži **"Credit Interest"** ili **"Debit Interest"**. Drugi opisi kamata se ignorišu.
 
+> **Pripisana kamata se sabira sa predznakom, po valuti i datumu.** Negativan red "Credit Interest" je storno ili korekcija kamate koju vam je IBKR isplatio, pa ga Rentier oduzima: 5,42 i −1,00 na isti datum daju 4,42 oporezive kamate. Ako je zbir negativan, uvoz prijavljuje grešku `INTEREST_NET_NEGATIVE` i za taj datum se ne kreira prijava. Ako je zbir nula, ništa se ne prijavljuje (beleži se upozorenje), osim ako na njemu i dalje stoji porez po odbitku (`WHT_WITHOUT_INCOME`).
+>
+> **Odbitna kamata** (kamata koju plaćate IBKR-u, knjižena kao negativan iznos) čuva se kao pozitivan iznos i nikada ne kreira prijavu.
+>
+> Storno dividendi radi na isti način: svi redovi za istu akciju, datum i valutu sabiraju se sa predznakom (`DIVIDEND_NET_NEGATIVE` kada je zbir negativan).
+
 ### Base Currency Exchange Rate
 ```
 Base Currency Exchange Rate,Header,FromCurrency,Date,...,ToCurrency,Rate,...
@@ -135,9 +141,11 @@ Base Currency Exchange Rate,Data,USD,2024-03-15,...,EUR,0.91723,...
 |---|---|
 | Red `Dividends,Data` | Moguća prijava sa vrstom dohodka **Dividend** |
 | Upoređeni red `Withholding Tax,Data` | WHT kredit primenjuje se na odgovarajuću prijavu dividende |
-| Red `Interest,Data` sa "Credit Interest" | Moguća prijava sa vrstom dohodka **Interest** |
+| Red `Interest,Data` sa "Credit Interest" | Moguća prijava sa vrstom dohodka **Interest** (svi redovi pripisane kamate za istu valutu i datum sabiraju se sa predznakom, pa negativan red umanjuje iznos) |
+| Redovi dividende ili pripisane kamate čiji je zbir nula (potpun storno) | Nema prijave; beleži se upozorenje |
+| Redovi dividende ili pripisane kamate čiji je zbir negativan | Nema prijave; prijavljuje se kao greška pri uvozu |
 | Red `Interest,Data` sa "Debit Interest" | Uvezeno ali nije korišćeno za poreske prijave (debit kamate nisu oporezivi dohodak u Srbiji — proverite sa savetnikom) |
-| Neupoređeni WHT red (nema odgovarajuće dividende) | Logovano kao parse upozorenje; nije kreirana prijava |
+| Neupoređeni WHT red (nema odgovarajuće dividende) | Prijavljuje se kao greška pri uvozu; nije kreirana prijava |
 | Bilo koja druga sekcija | Sasvim ignoriše |
 
 ---
@@ -153,6 +161,12 @@ Vaša datoteka ne sadrži nijedan od četiri očekivana naziva sekcije. To obič
 Red poreza po odbiku se odnosi na akciju i datum za koji nije pronađena dividenda u istoj datoteci. Mogući uzroci:
 - Sekcija `Dividends` nije uključena u izvoz — ponovno izvezite sa omogućenom opcijom
 - Raspon datuma je previše uzan i propušta odgovarajuću dividendu
+
+### "DIVIDEND_NET_NEGATIVE" / "INTEREST_NET_NEGATIVE"
+Redovi jedne dividende (akcija, datum, valuta) ili pripisane kamate za jedan datum (valuta, datum) daju negativan zbir: datoteka sadrži više storna nego isplata. To obično znači da storno pripada isplati iz ranijeg izveštaja (na primer, IBKR je ovog meseca ispravio kamatu iz prošlog meseca). Prijava se ne kreira. Uporedite storno sa prvobitnom isplatom i, ako je već podneta prijava bila pogrešna, ispravite je ručno.
+
+### "WHT_WITHOUT_INCOME"
+Dividenda ili pripisana kamata za jedan datum je potpuno stornirana (zbir redova je nula), ali na njoj i dalje stoji porez po odbitku. Prijava se ne kreira. Pre nego što odlučite šta da prijavite, proverite da li je IBKR vratio i porez po odbitku (u ovom ili nekom kasnijem izveštaju).
 
 ### "WHT_CURRENCY_MISMATCH"
 Porez po odbitku je odbijen u drugoj valuti od dividende. Ovo je neuobičajeno ali može se desiti sa viševalutnim računima. Pregledajte raw CSV i konsultujte se sa savetnikom.

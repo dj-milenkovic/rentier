@@ -121,6 +121,12 @@ Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-3.20,...
 
 > Rentier only processes rows whose description contains **"Credit Interest"** or **"Debit Interest"**. Other interest descriptions are ignored.
 
+> **Credit interest is added up with its sign, per currency and date.** A negative "Credit Interest" row is a reversal or adjustment of interest IBKR paid you, so Rentier subtracts it: 5.42 and −1.00 on the same date give 4.42 of taxable interest. If the total is negative, the import reports `INTEREST_NET_NEGATIVE` and creates no filing for that date. If the total is zero, nothing is filed (a warning is logged), unless withholding is still left on it (`WHT_WITHOUT_INCOME`).
+>
+> **Debit interest** (interest you pay IBKR, booked as negative amounts) is stored as a positive amount and never creates a filing.
+>
+> Dividend reversals work the same way: all rows for the same stock, date and currency are added up with their sign (`DIVIDEND_NET_NEGATIVE` when the total is negative).
+
 ### Base Currency Exchange Rate
 ```
 Base Currency Exchange Rate,Header,FromCurrency,Date,...,ToCurrency,Rate,...
@@ -135,9 +141,11 @@ Base Currency Exchange Rate,Data,USD,2024-03-15,...,EUR,0.91723,...
 |---|---|
 | A `Dividends,Data` row | A potential filing with income type **Dividend** |
 | A matched `Withholding Tax,Data` row | WHT credit applied to the corresponding dividend filing |
-| An `Interest,Data` row with "Credit Interest" | A potential filing with income type **Interest** |
+| An `Interest,Data` row with "Credit Interest" | A potential filing with income type **Interest** (all credit-interest rows for the same currency and date are added up with their sign, so a negative row reduces the amount) |
+| Dividend or credit-interest rows that add up to zero (fully reversed) | No filing; logged as a warning |
+| Dividend or credit-interest rows that add up to a negative amount | No filing; reported as an import error |
 | An `Interest,Data` row with "Debit Interest" | Imported but not used for tax filings (debit interest is not taxable income in Serbia — verify with your advisor) |
-| Unmatched WHT row (no corresponding dividend) | Logged as a parse warning; no filing created |
+| Unmatched WHT row (no corresponding dividend) | Reported as an import error; no filing created |
 | Any other section | Ignored entirely |
 
 ---
@@ -153,6 +161,12 @@ Your file does not contain any of the four expected section names. This usually 
 The withholding tax row references a stock and date for which no dividend was found in the same file. Possible causes:
 - The `Dividends` section was not included in the export — re-export with it enabled
 - The date range is too narrow and misses the corresponding dividend
+
+### "DIVIDEND_NET_NEGATIVE" / "INTEREST_NET_NEGATIVE"
+The rows for one dividend (stock, date, currency) or for one date's credit interest (currency, date) add up to a negative amount: the file contains more reversals than payments. This usually means the reversal belongs to a payment from an earlier statement (for example, IBKR corrected last month's interest this month). No filing is created. Compare the reversal with the original payment and, if a filing you already submitted was wrong, correct it manually.
+
+### "WHT_WITHOUT_INCOME"
+A dividend or a date's credit interest was fully reversed (the rows add up to zero), but withholding tax is still recorded against it. No filing is created. Check whether IBKR also refunded the withholding (in this or a later statement) before you decide what to report.
 
 ### "WHT_CURRENCY_MISMATCH"
 The withholding tax was deducted in a different currency than the dividend. This is unusual but can happen with multi-currency accounts. Review the raw CSV and consult your tax advisor.

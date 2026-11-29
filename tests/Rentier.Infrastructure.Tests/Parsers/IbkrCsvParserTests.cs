@@ -417,6 +417,200 @@ public sealed class IbkrCsvParserTests
         result.Value.Errors.Should().ContainSingle(e => e.Code == "WHT_UNMATCHED" && e.Severity == ParseSeverity.Error);
     }
 
+    // ─── Contract clause: credit interest is netted with its sign per (currency, date)
+    // A negative "Credit Interest" row is a reversal/adjustment and reduces the month's income;
+    // debit interest keeps its magnitude and never creates a filing.
+
+    private static async Task<StatementParseResult> ParseCsvAsync(string csv)
+    {
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+        IStatementParser parser = new IbkrCsvParser(NullLogger<IbkrCsvParser>.Instance);
+        var result = await parser.ParseAsync(stream, TestContext.Current.CancellationToken);
+        result.IsSuccess.Should().BeTrue();
+        return result.Value;
+    }
+
+    private const string CREDIT_INTEREST_WITH_ADJUSTMENT_CSV = """
+        Interest,Header,Currency,Date,Description,Amount
+        Interest,Data,USD,2024-01-31,USD Credit Interest for Jan-2024,5.42
+        Interest,Data,USD,2024-01-31,USD Credit Interest for Jan-2024 - Adjustment,-1.00
+        Interest,Total,USD,,Total,4.42
+        """;
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestWithNegativeAdjustment_NetsAmount()
+    {
+        var parsed = await ParseCsvAsync(CREDIT_INTEREST_WITH_ADJUSTMENT_CSV);
+
+        parsed.Interest.Should().ContainSingle().Which.Amount.Should().Be(4.42m);
+    }
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestWithNegativeAdjustment_ProducesNoErrors()
+    {
+        var parsed = await ParseCsvAsync(CREDIT_INTEREST_WITH_ADJUSTMENT_CSV);
+
+        parsed.Errors.Should().BeEmpty();
+    }
+
+    private const string LONE_NEGATIVE_CREDIT_INTEREST_CSV = """
+        Interest,Header,Currency,Date,Description,Amount
+        Interest,Data,USD,2024-02-29,USD Credit Interest for Jan-2024 - Reversal,-1.00
+        """;
+
+    [Fact]
+    public async Task ParseAsync_LoneNegativeCreditInterest_ReportsNetNegativeError()
+    {
+        var parsed = await ParseCsvAsync(LONE_NEGATIVE_CREDIT_INTEREST_CSV);
+
+        parsed.Errors.Should().ContainSingle(e =>
+            e.Code == "INTEREST_NET_NEGATIVE" && e.Severity == ParseSeverity.Error && e.RowNumber == 2);
+    }
+
+    [Fact]
+    public async Task ParseAsync_LoneNegativeCreditInterest_DropsRecord()
+    {
+        var parsed = await ParseCsvAsync(LONE_NEGATIVE_CREDIT_INTEREST_CSV);
+
+        parsed.Interest.Should().BeEmpty();
+    }
+
+    private const string CREDIT_INTEREST_FULLY_REVERSED_CSV = """
+        Interest,Header,Currency,Date,Description,Amount
+        Interest,Data,USD,2024-01-31,USD Credit Interest for Jan-2024,5.42
+        Interest,Data,USD,2024-01-31,USD Credit Interest for Jan-2024 - Reversal,-5.42
+        """;
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestFullyReversed_ReportsNetZeroWarning()
+    {
+        var parsed = await ParseCsvAsync(CREDIT_INTEREST_FULLY_REVERSED_CSV);
+
+        parsed.Errors.Should().ContainSingle(e =>
+            e.Code == "INTEREST_NET_ZERO" && e.Severity == ParseSeverity.Warning);
+    }
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestFullyReversed_DropsRecord()
+    {
+        var parsed = await ParseCsvAsync(CREDIT_INTEREST_FULLY_REVERSED_CSV);
+
+        parsed.Interest.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_CreditInterestFullyReversedWithWithholding_ReportsWhtWithoutIncomeError()
+    {
+        var parsed = await ParseCsvAsync(CREDIT_INTEREST_FULLY_REVERSED_CSV + """
+
+            Withholding Tax,Header,Currency,Date,Description,Amount
+            Withholding Tax,Data,USD,2024-01-31,Withholding @ 20% on Credit Interest for Jan-2024,-1.08
+            """);
+
+        parsed.Errors.Should().ContainSingle(e =>
+            e.Code == "WHT_WITHOUT_INCOME" && e.Severity == ParseSeverity.Error);
+    }
+
+    [Fact]
+    public async Task ParseAsync_DebitInterestRows_SumsAsPositiveAmount()
+    {
+        var parsed = await ParseCsvAsync("""
+            Interest,Header,Currency,Date,Description,Amount
+            Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-3.20
+            Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-1.00
+            """);
+
+        parsed.Interest.Should().ContainSingle(r => r.Type == InterestType.Debit)
+            .Which.Amount.Should().Be(4.20m);
+    }
+
+    [Fact]
+    public async Task ParseAsync_DebitInterestRows_ProduceNoErrors()
+    {
+        var parsed = await ParseCsvAsync("""
+            Interest,Header,Currency,Date,Description,Amount
+            Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-3.20
+            """);
+
+        parsed.Errors.Should().BeEmpty();
+    }
+
+    // ─── Contract clause: dividend reversals are netted per (entity, date, currency) (issue #187)
+
+    private const string DIVIDEND_HEADER = """
+        Dividends,Header,Currency,Date,Description,Amount
+
+        """;
+
+    [Fact]
+    public async Task ParseAsync_DividendReversalThenReissue_NetsToCorrectedAmount()
+    {
+        var parsed = await ParseCsvAsync(DIVIDEND_HEADER + """
+            Dividends,Data,USD,2024-01-15,"AAPL(US0378331005) Cash Dividend",10.00
+            Dividends,Data,USD,2024-01-15,"AAPL(US0378331005) Cash Dividend - Reversal",-10.00
+            Dividends,Data,USD,2024-01-15,"AAPL(US0378331005) Cash Dividend",9.50
+            """);
+
+        parsed.Dividends.Should().ContainSingle().Which.Amount.Should().Be(9.50m);
+    }
+
+    private const string DIVIDEND_FULLY_REVERSED_ROWS = """
+        Dividends,Data,USD,2024-01-15,"AAPL(US0378331005) Cash Dividend",10.00
+        Dividends,Data,USD,2024-01-15,"AAPL(US0378331005) Cash Dividend - Reversal",-10.00
+        """;
+
+    [Fact]
+    public async Task ParseAsync_DividendReversalSameDay_ReportsNetZeroWarning()
+    {
+        var parsed = await ParseCsvAsync(DIVIDEND_HEADER + DIVIDEND_FULLY_REVERSED_ROWS);
+
+        parsed.Errors.Should().ContainSingle(e =>
+            e.Code == "DIVIDEND_NET_ZERO" && e.Severity == ParseSeverity.Warning);
+    }
+
+    [Fact]
+    public async Task ParseAsync_DividendReversalSameDay_DropsRecord()
+    {
+        var parsed = await ParseCsvAsync(DIVIDEND_HEADER + DIVIDEND_FULLY_REVERSED_ROWS);
+
+        parsed.Dividends.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_DividendReversedWithWithholdingRemaining_ReportsWhtWithoutIncomeError()
+    {
+        var parsed = await ParseCsvAsync(DIVIDEND_HEADER + DIVIDEND_FULLY_REVERSED_ROWS + """
+
+            Withholding Tax,Header,Currency,Date,Description,Amount
+            Withholding Tax,Data,USD,2024-01-15,"AAPL(US0378331005) Cash Dividend - US Tax",-1.50
+            """);
+
+        parsed.Errors.Should().ContainSingle(e =>
+            e.Code == "WHT_WITHOUT_INCOME" && e.Severity == ParseSeverity.Error);
+    }
+
+    private const string LONE_NEGATIVE_DIVIDEND_CSV = """
+        Dividends,Header,Currency,Date,Description,Amount
+        Dividends,Data,USD,2024-02-01,"AAPL(US0378331005) Cash Dividend - Reversal",-10.00
+        """;
+
+    [Fact]
+    public async Task ParseAsync_DividendReversalOnLaterDate_ReportsNetNegativeError()
+    {
+        var parsed = await ParseCsvAsync(LONE_NEGATIVE_DIVIDEND_CSV);
+
+        parsed.Errors.Should().ContainSingle(e =>
+            e.Code == "DIVIDEND_NET_NEGATIVE" && e.Severity == ParseSeverity.Error && e.RowNumber == 2);
+    }
+
+    [Fact]
+    public async Task ParseAsync_DividendReversalOnLaterDate_DropsRecord()
+    {
+        var parsed = await ParseCsvAsync(LONE_NEGATIVE_DIVIDEND_CSV);
+
+        parsed.Dividends.Should().BeEmpty();
+    }
+
     // ─── Contract clause: severity — lost income is an Error, FX-rate problems are Warnings
 
     [Fact]
