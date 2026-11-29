@@ -80,6 +80,13 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
             .Where(r => r.Id == id && r.Status == ReportStatus.Init)
             .FirstOrDefaultAsync(ct);
 
+    public Task<ReportAttachment?> GetAttachmentAsync(Guid id, CancellationToken ct = default)
+        => Db.Reports
+            .AsNoTracking()
+            .Where(r => r.Id == id)
+            .Select(r => new ReportAttachment(r.ReportName, r.AttachmentContent))
+            .FirstOrDefaultAsync(ct);
+
     public async Task<bool> ExistsByImporterAndNameAsync(Guid importerId, string reportName, CancellationToken ct = default)
         => await Db.Reports
             .AsNoTracking()

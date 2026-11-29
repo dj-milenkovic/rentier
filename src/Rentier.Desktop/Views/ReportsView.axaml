@@ -412,8 +412,8 @@
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
 
-        <!-- Actions column (unchanged) -->
-        <DataGridTemplateColumn Header="{Binding [Reports_Col_Actions], Source={StaticResource Localizer}}" Width="80" MinWidth="80" CanUserResize="False">
+        <!-- Actions column -->
+        <DataGridTemplateColumn Header="{Binding [Reports_Col_Actions], Source={StaticResource Localizer}}" Width="112" MinWidth="112" CanUserResize="False">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <StackPanel Orientation="Horizontal" Spacing="4" Margin="4,0">
@@ -423,6 +423,13 @@
                         ToolTip.Tip="{Binding [Reports_Tooltip_ViewFilings], Source={StaticResource Localizer}}"
                         Padding="6" Background="Transparent" BorderThickness="0">
                   <PathIcon Data="{StaticResource ViewFilingsIcon}" Width="16" Height="16" />
+                </Button>
+                <Button AutomationProperties.Name="{Binding [Reports_Tooltip_Download], Source={StaticResource Localizer}}"
+                        Command="{Binding DataContext.DownloadCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                        CommandParameter="{Binding Id}"
+                        ToolTip.Tip="{Binding [Reports_Tooltip_Download], Source={StaticResource Localizer}}"
+                        Padding="6" Background="Transparent" BorderThickness="0">
+                  <PathIcon Data="{StaticResource DownloadIcon}" Width="16" Height="16" />
                 </Button>
                 <Button AutomationProperties.Name="{Binding [Reports_Tooltip_Delete], Source={StaticResource Localizer}}"
                         Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"

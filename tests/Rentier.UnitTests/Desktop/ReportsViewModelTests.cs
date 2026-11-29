@@ -69,16 +69,20 @@ public class ReportsViewModelTests
         IReportImportDialogService? importDialog = null,
         INavigationService? navigation = null,
         ICommandHandler<BulkDeleteReportsCommand, Result<VoidResult, Error>>? bulkDelete = null,
-        ILocalizationService? localization = null)
+        ILocalizationService? localization = null,
+        IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>? getAttachment = null,
+        IFileSaveService? fileSave = null)
     {
         return new ReportsViewModel(
             new ReportsHandlers(
                 getReports ?? MakeGetReports(),
                 importHandler ?? MakeImportHandler(),
                 deleteHandler ?? MakeDeleteHandler(),
-                bulkDelete ?? MockBulkDeleteReports()),
+                bulkDelete ?? MockBulkDeleteReports(),
+                getAttachment ?? Substitute.For<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>()),
             confirmation ?? DesktopTestDoubles.Confirmation(),
             importDialog ?? DesktopTestDoubles.ImportDialog(),
+            fileSave ?? DesktopTestDoubles.FileSave(),
             navigation ?? Substitute.For<INavigationService>(),
             ImmediateSequencer.Instance,
             localization);
@@ -611,5 +615,112 @@ public class ReportsViewModelTests
 
         await probe.AssertHandlerRanOffMarkerAsync();
         await vm.DeleteCommand.SettleAsync();
+    }
+
+    // ── Download CSV (#191) ───────────────────────────────────────────────────
+
+    private static IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>> MakeAttachmentHandler(
+        Result<ReportAttachmentDto, Error> result)
+    {
+        var h = Substitute.For<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>();
+        h.HandleAsync(Arg.Any<GetReportAttachmentQuery>(), Arg.Any<CancellationToken>()).Returns(result);
+        return h;
+    }
+
+    private static Result<ReportAttachmentDto, Error> AttachmentOk(byte[]? content = null) =>
+        Result<ReportAttachmentDto, Error>.Success(new ReportAttachmentDto("statement.csv", content ?? [1, 2, 3]));
+
+    private static Result<ReportAttachmentDto, Error> AttachmentFailure(string code, string message = "handler message") =>
+        Result<ReportAttachmentDto, Error>.Failure(new Error(code, message));
+
+    [Fact]
+    public async Task DownloadCommand_AttachmentFound_SavesContentNameAndCsvPattern()
+    {
+        var fileSave = DesktopTestDoubles.FileSave();
+        var vm = CreateVm(getAttachment: MakeAttachmentHandler(AttachmentOk([9, 8, 7])), fileSave: fileSave);
+
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        await fileSave.Received(1).SaveAsync(Arg.Is<FileSaveRequest>(r =>
+            r.SuggestedFileName == "statement.csv" &&
+            r.Content.SequenceEqual(new byte[] { 9, 8, 7 }) &&
+            r.Patterns.SequenceEqual(new[] { "*.csv" })));
+    }
+
+    [Fact]
+    public async Task DownloadCommand_UserCancelsSaveDialog_ShowsNoError()
+    {
+        var fileSave = Substitute.For<IFileSaveService>();
+        fileSave.SaveAsync(Arg.Any<FileSaveRequest>()).Returns(false);
+        var vm = CreateVm(getAttachment: MakeAttachmentHandler(AttachmentOk()), fileSave: fileSave);
+
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        vm.ErrorMessage.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task DownloadCommand_ReportNotFound_ShowsLocalizedNotFoundError()
+    {
+        var fileSave = DesktopTestDoubles.FileSave();
+        var vm = CreateVm(
+            getAttachment: MakeAttachmentHandler(AttachmentFailure(ErrorCodes.REPORT_NOT_FOUND)), fileSave: fileSave);
+
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        vm.ErrorMessage.Should().Be("Report not found.");
+        await fileSave.DidNotReceive().SaveAsync(Arg.Any<FileSaveRequest>());
+    }
+
+    [Fact]
+    public async Task DownloadCommand_NoAttachment_ShowsLocalizedNoAttachmentError()
+    {
+        var vm = CreateVm(getAttachment: MakeAttachmentHandler(AttachmentFailure(ErrorCodes.REPORT_ATTACHMENT_MISSING)));
+
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        vm.ErrorMessage.Should().Be("This report has no CSV attachment.");
+    }
+
+    [Fact]
+    public async Task DownloadCommand_NoAttachmentInSerbian_ShowsSerbianError()
+    {
+        var vm = CreateVm(
+            getAttachment: MakeAttachmentHandler(AttachmentFailure(ErrorCodes.REPORT_ATTACHMENT_MISSING)),
+            localization: Serbian());
+
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        vm.ErrorMessage.Should().Be("Ovaj izveštaj nema CSV prilog.");
+    }
+
+    [Fact]
+    public async Task DownloadCommand_OtherFailure_ShowsHandlerMessage()
+    {
+        var vm = CreateVm(getAttachment: MakeAttachmentHandler(
+            AttachmentFailure(ErrorCodes.REPORT_ATTACHMENT_QUERY_FAILED, "disk on fire")));
+
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        vm.ErrorMessage.Should().Be("disk on fire");
+    }
+
+    [Fact]
+    public async Task DownloadCommand_Executed_InvokesHandlerOffTheCallerSynchronizationContext()
+    {
+        var probe = new UiThreadProbe();
+        var handler = Substitute.For<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>();
+        handler.HandleAsync(Arg.Any<GetReportAttachmentQuery>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                probe.Capture();
+                return Task.FromResult(AttachmentOk());
+            });
+        var vm = CreateVm(getAttachment: handler);
+
+        probe.StartUnderMarker(() => vm.DownloadCommand.Execute(Guid.NewGuid()).Subscribe());
+
+        await probe.AssertHandlerRanOffMarkerAsync();
+        await vm.DownloadCommand.SettleAsync();
     }
 }

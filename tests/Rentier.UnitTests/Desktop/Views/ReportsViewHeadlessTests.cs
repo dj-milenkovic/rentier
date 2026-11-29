@@ -70,6 +70,28 @@ public class ReportsViewHeadlessTests
     }
 
     [AvaloniaFact]
+    public void ReportsView_ActionColumn_RendersDownloadButtonWithAutomationName()
+    {
+        IReadOnlyList<ReportRowDto> rows = [MakeReportRowDto()];
+        var getReports = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
+        getReports.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result<ReportsPageResult, Error>.Success(new ReportsPageResult(rows, rows.Count, 1)));
+        var vm = CreateMinimalReportsViewModel(getReports);
+        var window = new Window { Content = new ReportsView { DataContext = vm }, Width = 800, Height = 600 };
+        window.Show();
+
+        using var activation = vm.ActivateAndPump();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+
+        window.GetVisualDescendants().OfType<Button>()
+            .Any(b => Avalonia.Automation.AutomationProperties.GetName(b) == GetLocalizedText("Reports_Tooltip_Download"))
+            .Should().BeTrue("each report row offers a Download CSV button");
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void ReportsView_WhenCreated_RendersWithoutError()
     {
         // Arrange
@@ -331,9 +353,11 @@ public class ReportsViewHeadlessTests
         var bulkDelete = Substitute.For<ICommandHandler<BulkDeleteReportsCommand, Result<VoidResult, Error>>>();
 
         return new ReportsViewModel(
-            new ReportsHandlers(getReports, importReport, deleteReport, bulkDelete),
+            new ReportsHandlers(getReports, importReport, deleteReport, bulkDelete,
+                Substitute.For<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>()),
             confirmation: DesktopTestDoubles.Confirmation(),
             importDialog: DesktopTestDoubles.ImportDialog(),
+            fileSave: DesktopTestDoubles.FileSave(),
             navigation: Substitute.For<INavigationService>(),
             scheduler: ImmediateSequencer.Instance);
     }

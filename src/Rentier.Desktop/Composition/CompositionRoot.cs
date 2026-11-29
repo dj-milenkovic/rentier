@@ -177,6 +177,9 @@ public static class CompositionRoot
             IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>,
             GetReportsQueryHandler>();
         services.AddTransient<
+            IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>,
+            GetReportAttachmentQueryHandler>();
+        services.AddTransient<
             ICommandHandler<ImportReportCommand, Result<Guid, Error>>,
             ImportReportCommandHandler>();
         services.AddTransient<

@@ -98,6 +98,7 @@ public class MainWindowViewModelSmokeTests
         // Other VM deps
         services.AddSingleton(Substitute.For<ICommandHandler<SyncMailboxCommand, Result<SyncResult, Error>>>());
         services.AddSingleton(getReports);
+        services.AddSingleton(Substitute.For<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>());
         services.AddSingleton(getDashboard);
         services.AddSingleton(Substitute.For<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>());
         services.AddSingleton(Substitute.For<ICommandHandler<DeleteReportCommand, Result<VoidResult, Error>>>());

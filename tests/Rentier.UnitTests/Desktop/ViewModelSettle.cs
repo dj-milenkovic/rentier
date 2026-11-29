@@ -72,7 +72,7 @@ internal static class ViewModelSettle
         where TRow : ReactiveObject, ISelectableRow
     {
         var activation = vm.Activator.Activate();
-        Pump(vm.LoadPageCommand.SettleAsync());
+        vm.LoadPageCommand.SettleAsync().PumpUntilCompleted();
         return activation;
     }
 
@@ -80,11 +80,12 @@ internal static class ViewModelSettle
     public static IDisposable ActivateAndPump(this DashboardViewModel vm)
     {
         var activation = vm.Activator.Activate();
-        Pump(vm.LoadCommand.SettleAsync());
+        vm.LoadCommand.SettleAsync().PumpUntilCompleted();
         return activation;
     }
 
-    private static void Pump(Task settled)
+    /// <summary>Pumps the UI dispatcher until <paramref name="settled"/> completes (headless tests only).</summary>
+    public static void PumpUntilCompleted(this Task settled)
     {
         while (!settled.IsCompleted)
             Dispatcher.UIThread.RunJobs();

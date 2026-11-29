@@ -298,4 +298,26 @@ public sealed class ReportRepositoryAttachmentTests : IAsyncLifetime
 
         _context.Entry(loaded!).State.Should().Be(EntityState.Detached);
     }
+
+    // ── Download ────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task GetAttachmentAsync_ExistingReport_ReturnsNameAndContent()
+    {
+        var report = await SeedAsync("statement.csv");
+
+        var attachment = await _repository.GetAttachmentAsync(report.Id, TestContext.Current.CancellationToken);
+
+        attachment.Should().NotBeNull();
+        attachment!.ReportName.Should().Be("statement.csv");
+        attachment.Content.Should().Equal(1, 2, 3);
+    }
+
+    [Fact]
+    public async Task GetAttachmentAsync_UnknownId_ReturnsNull()
+    {
+        var attachment = await _repository.GetAttachmentAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        attachment.Should().BeNull();
+    }
 }

@@ -619,7 +619,7 @@ public class FilingsViewHeadlessTests
     public void PaymentReferenceCell_WhenFiledOrPaid_AcceptsTypedInput(FilingStatus status)
     {
         // Arrange
-        var window = ShowFilingsRow(status, "REF-1", out _);
+        var window = ShowFilingsRow(status, "REF-1", out var vm);
         var box = FindPaymentRefTextBox(window, "REF-1");
         box.Should().NotBeNull($"a {status} row must render an editable payment-reference TextBox");
         box!.Focus();
@@ -632,7 +632,11 @@ public class FilingsViewHeadlessTests
         // Assert
         box.Text.Should().Be("XREF-1");
 
+        // Closing drops focus, which saves the edited reference and reloads the page off the UI
+        // thread. Let that finish so it cannot touch the torn-down window after the test.
         window.Close();
+        vm.SavePaymentRefCommand.SettleAsync().PumpUntilCompleted();
+        vm.LoadPageCommand.SettleAsync().PumpUntilCompleted();
     }
 
     /// <summary>

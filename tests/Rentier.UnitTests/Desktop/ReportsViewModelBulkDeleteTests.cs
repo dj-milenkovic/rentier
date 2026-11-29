@@ -51,9 +51,11 @@ public class ReportsViewModelBulkDeleteTests
                 getReports ?? MockGetReports(),
                 Substitute.For<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>(),
                 Substitute.For<ICommandHandler<DeleteReportCommand, Result<VoidResult, Error>>>(),
-                bulkDelete ?? MockBulkDelete()),
+                bulkDelete ?? MockBulkDelete(),
+                Substitute.For<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>()),
             confirmation ?? DesktopTestDoubles.Confirmation(),
             DesktopTestDoubles.ImportDialog(),
+            DesktopTestDoubles.FileSave(),
             Substitute.For<INavigationService>(),
             ImmediateSequencer.Instance);
     }
