@@ -61,4 +61,14 @@ internal static partial class ApplicationLog
 
     [LoggerMessage(4004, LogLevel.Error, "Rate resolution exhausted for {Currency} on {Date}. Tried: {TriedDates}")]
     public static partial void RateResolutionExhausted(this ILogger logger, string currency, DateOnly date, string triedDates);
+
+    [LoggerMessage(4005, LogLevel.Warning, "Cross-rate for {Currency} on {Date} not applied: no broker rate to {Pivot} dated {PivotDate}")]
+    public static partial void CrossRateDateMismatch(
+        this ILogger logger, string currency, DateOnly date, string pivot, DateOnly pivotDate);
+
+    [LoggerMessage(4006, LogLevel.Warning, "Rate for {Currency} on {Date} not resolved: date is after today ({Today})")]
+    public static partial void RateDateInFuture(this ILogger logger, string currency, DateOnly date, DateOnly today);
+
+    [LoggerMessage(4007, LogLevel.Warning, "Rate for {Currency} on {Date} not published yet today; deferring")]
+    public static partial void RateNotYetPublished(this ILogger logger, string currency, DateOnly date);
 }

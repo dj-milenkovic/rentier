@@ -53,7 +53,7 @@ public class ProcessReportsUnitOfWorkTests
             _reportRepo,
             _importerRepo,
             _unitOfWorkFactory,
-            new ExchangeRateResolver(_rateFetcher, NullLogger<ExchangeRateResolver>.Instance),
+            new ExchangeRateResolver(_rateFetcher, TestClock.Provider(), NullLogger<ExchangeRateResolver>.Instance),
             holidayRepo,
             _parser,
             NullLogger<ProcessReportsCommandHandler>.Instance,
