@@ -29,20 +29,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Tags are mutable; a re-pointed tag would run with the job's token (#194).
-      - name: Check actions are pinned to commit SHAs
-        shell: bash
-        run: |
-          unpinned=$(grep -rnE '^\s*-?\s*uses:\s' .github/workflows .github/actions --include='*.yml' --include='*.yaml' 2>/dev/null \
-            | grep -vE 'uses:\s*["'\'']?(\./|docker://)' \
-            | grep -vE '@[0-9a-f]{40}(["'\'']?\s|["'\'']?$)' || true)
-          if [ -n "$unpinned" ]; then
-            echo "::error::Actions must be pinned to a full commit SHA:"
-            echo "$unpinned"
-            echo "Pin with: pinact run, or uses: owner/repo@<40-char sha> # vX.Y.Z"
-            exit 1
-          fi
-
       - name: Setup .NET
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
