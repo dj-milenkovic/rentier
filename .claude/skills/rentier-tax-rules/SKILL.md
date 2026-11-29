@@ -135,10 +135,12 @@ Examples: income 2024-03-01 → raw 2024-03-31 (Sunday) → **2024-04-01**; inco
   credit interest on (currency, date). Unpairable WHT is a `WHT_UNMATCHED` /
   `WHT_CURRENCY_MISMATCH` diagnostic, never silently dropped.
 - **Reversals are netted, then validated** (issue #187). Dividend rows sum signed per
-  (entity, date, currency); WHT rows add `-amount`, so a positive WHT row (a reversal)
-  reduces the credit. After pairing: net dividend < 0 → `DIVIDEND_NET_NEGATIVE` (Error);
-  net 0 → `DIVIDEND_NET_ZERO` (Warning, no filing) or `WHT_WITHOUT_INCOME` (Error) if WHT
-  remains; net WHT < 0 → `WHT_NET_REFUND` (Error). Each drops the event. Amounts parse
+  (entity, date, currency) and credit-interest rows sum signed per (currency, date) — a
+  negative credit-interest row lowers the month's interest (debit interest keeps
+  `Math.Abs`). WHT rows add `-amount`, so a positive WHT row (a reversal) reduces the
+  credit. After pairing: net dividend / credit interest < 0 → `DIVIDEND_NET_NEGATIVE` /
+  `INTEREST_NET_NEGATIVE` (Error); net 0 → `DIVIDEND_NET_ZERO` / `INTEREST_NET_ZERO`
+  (Warning, no filing) or `WHT_WITHOUT_INCOME` (Error) if WHT remains; net WHT < 0 → `WHT_NET_REFUND` (Error). Each drops the event. Amounts parse
   with a leading sign, decimal point and thousands separators only — parentheses,
   currency symbols, exponents and trailing signs are `ROW_AMOUNT_INVALID`.
 - **Row diagnostics fail the event.** A parse diagnostic with `ParseSeverity.Error`
