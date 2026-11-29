@@ -33,6 +33,22 @@ public partial class ProcessReportsCommandHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_ReportDeletedAfterListing_RecordsNoFailedAttemptForIt()
+    {
+        var importer = MakeImporter();
+        var gone = MakeReportWithContent(importer.Id);
+        var reportRepo = Substitute.For<IReportRepository>();
+        reportRepo.StubPendingReports(gone);
+        reportRepo.GetPendingAsync(gone.Id, Arg.Any<CancellationToken>()).Returns((Report?)null);
+        var handler = MakeHandler(reportRepo: reportRepo);
+
+        await handler.HandleAsync(new ProcessReportsCommand(), TestContext.Current.CancellationToken);
+
+        // Skipped, not failed: a failed attempt would be written through UpdateProcessingStateAsync.
+        await reportRepo.DidNotReceive().UpdateProcessingStateAsync(Arg.Any<Report>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task HandleAsync_MultiplePendingReports_LoadsEachAttachmentJustBeforeProcessingIt()
     {
         var importer = MakeImporter();

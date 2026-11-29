@@ -695,6 +695,20 @@ public class ReportsViewModelTests
     }
 
     [Fact]
+    public async Task DownloadCommand_SucceedsAfterAFailedDownload_ClearsThePreviousError()
+    {
+        var getAttachment = Substitute.For<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>();
+        getAttachment.HandleAsync(Arg.Any<GetReportAttachmentQuery>(), Arg.Any<CancellationToken>())
+            .Returns(AttachmentFailure(ErrorCodes.REPORT_ATTACHMENT_MISSING), AttachmentOk());
+        var vm = CreateVm(getAttachment: getAttachment);
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        vm.ErrorMessage.Should().BeNull();
+    }
+
+    [Fact]
     public async Task DownloadCommand_OtherFailure_ShowsHandlerMessage()
     {
         var vm = CreateVm(getAttachment: MakeAttachmentHandler(

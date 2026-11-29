@@ -25,7 +25,10 @@ public interface IReportRepository
     /// </summary>
     Task<Report?> GetPendingAsync(Guid id, CancellationToken ct = default);
 
-    /// <summary>The report's name and attachment bytes, or null when the report does not exist. The only call besides processing that reads the BLOB.</summary>
+    /// <summary>
+    /// Only the report's name and attachment bytes, for an on-demand download (#191); null when the
+    /// report does not exist.
+    /// </summary>
     Task<ReportAttachment?> GetAttachmentAsync(Guid id, CancellationToken ct = default);
 
     Task<bool> ExistsByImporterAndNameAsync(Guid importerId, string reportName, CancellationToken ct = default);

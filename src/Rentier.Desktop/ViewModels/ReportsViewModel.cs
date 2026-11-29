@@ -227,6 +227,8 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
     /// <summary>Loads one report's CSV on demand (the grid never holds it, #191) and offers it as a download.</summary>
     private async Task DownloadAsync(Guid reportId, CancellationToken ct)
     {
+        // A previous download's error must not stay visible after this one succeeds.
+        ErrorMessage = null;
         var result = await BackgroundWork.RunAsync(
             () => _handlers.GetAttachment.HandleAsync(new GetReportAttachmentQuery(reportId), ct), ct);
 

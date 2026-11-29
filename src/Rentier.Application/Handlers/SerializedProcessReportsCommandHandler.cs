@@ -39,7 +39,7 @@ public sealed class SerializedProcessReportsCommandHandler
         if (!_gate.TryEnter())
         {
             command.Progress?.Report(new SyncProgressEntry(
-                _timeProvider.GetUtcNow(),
+                _timeProvider.GetLocalNow(),
                 "Waiting for another report-processing run to finish...",
                 SyncProgressSeverity.Info));
             _logger.ReportProcessingQueued();
