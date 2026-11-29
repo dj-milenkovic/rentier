@@ -193,6 +193,64 @@ public class TaxCalculationServiceTests
         result.GrossIncomeRsd.Should().Be(0.34m);
     }
 
+    // income, WHT, rate → expected gross, WHT, gross tax, due (all RSD).
+    // Values derived by hand with half-up rounding after every step (rentier-tax-rules steps 1-3).
+    public static TheoryData<decimal, decimal, decimal, decimal, decimal, decimal, decimal> PerStepRoundingCases => new()
+    {
+        { 0.30m, 0.03m, 117.21m, 35.16m, 3.52m, 5.27m, 1.75m },        // one unrounded expression gives 1.76
+        { 7.77m, 0.03m, 117.1234m, 910.05m, 3.51m, 136.51m, 133.00m }, // one unrounded expression gives 132.99
+        { 33.33m, 0m, 0.335m, 11.17m, 0.00m, 1.68m, 1.68m },           // gross tax taken from the ROUNDED gross; unrounded gives 1.67
+    };
+
+    [Theory]
+    [MemberData(nameof(PerStepRoundingCases))]
+    public void Calculate_PerStepRounding_FiledAmountsAreDefinedOnRoundedIntermediates(
+        decimal income, decimal wht, decimal rate,
+        decimal expectedGross, decimal expectedWht, decimal expectedGrossTax, decimal expectedDue)
+    {
+        var result = TaxCalculationService.Calculate(
+            new IncomeTaxInput(IncomeType.Dividend, "TEST", TestDate, income, "USD", wht, "USD"),
+            Rate(rate));
+
+        result.GrossIncomeRsd.Should().Be(expectedGross);
+        result.WhtPaidRsd.Should().Be(expectedWht);
+        result.GrossTaxPayableRsd.Should().Be(expectedGrossTax);
+        result.TaxPayableRsd.Should().Be(expectedDue);
+    }
+
+    [Fact]
+    public void Calculate_WhtExactlyEqualsGrossTax_TaxDueIsZero()
+    {
+        // 100 @ 100 → gross tax 1500.00; WHT 15 @ 100 → 1500.00
+        var result = TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, "TEST", TestDate, 100m, "USD", 15m, "USD"), Rate(100m));
+
+        result.GrossTaxPayableRsd.Should().Be(1500.00m);
+        result.WhtPaidRsd.Should().Be(1500.00m);
+        result.TaxPayableRsd.Should().Be(0.00m);
+    }
+
+    [Fact]
+    public void Calculate_WhtOneCentBelowGrossTax_TaxDueIsOneCent()
+    {
+        // WHT 14.9999 @ 100 → 1499.99 RSD, one cent under the 1500.00 gross tax
+        var result = TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, "TEST", TestDate, 100m, "USD", 14.9999m, "USD"), Rate(100m));
+
+        result.WhtPaidRsd.Should().Be(1499.99m);
+        result.GrossTaxPayableRsd.Should().Be(1500.00m);
+        result.TaxPayableRsd.Should().Be(0.01m);
+    }
+
+    [Fact]
+    public void Calculate_VeryLargeAmountWithFourDecimalRate_NoOverflowAndExact()
+    {
+        // 1,000,000,000 × 117.1234 = 117,123,400,000.00; × 0.15 = 17,568,510,000.00
+        var result = TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, "TEST", TestDate, 1_000_000_000m, "USD", 0m, "USD"), Rate(117.1234m));
+
+        result.GrossIncomeRsd.Should().Be(117_123_400_000.00m);
+        result.GrossTaxPayableRsd.Should().Be(17_568_510_000.00m);
+        result.TaxPayableRsd.Should().Be(17_568_510_000.00m);
+    }
+
     [Fact]
     public void Calculate_LowercaseIncomeCurrency_MatchesUppercaseRate()
     {
