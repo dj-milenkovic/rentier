@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Rentier.Application.Filings;
 using Rentier.Application.Enums;
 using Rentier.Application.Queries;
 using Rentier.Domain.Entities;
@@ -44,12 +45,26 @@ public class FilingRepositoryTests : IAsyncLifetime
     private static TaxpayerProfile MakeProfile()
         => new TaxpayerProfile(Guid.NewGuid(), "1234567890123", "John Doe", "Belgrade", "018");
 
-    private static Filing MakeFiling(Guid profileId, string entity = "ACME", DateOnly? date = null, decimal gross = 1000m)
+    private static Filing MakeFiling(
+        Guid profileId, string entity = "ACME", DateOnly? date = null, decimal gross = 1000m,
+        string? currency = "USD", IncomeType incomeType = IncomeType.Dividend)
     {
         var d = date ?? new DateOnly(2024, 6, 15);
         return Filing.CreateFromIncome(
-            new FilingInfo(IncomeType.Dividend, entity, d, gross, 150m, 150m, 0m),
-            profileId, d.AddDays(30), new FilingProvenance());
+            new FilingInfo(incomeType, entity, d, gross, 150m, 150m, 0m),
+            profileId, d.AddDays(30), new FilingProvenance(IncomeCurrency: currency));
+    }
+
+    private static IncomeEventKey Key(
+        Guid profileId, string entity, DateOnly date, string currency = "USD", IncomeType incomeType = IncomeType.Dividend)
+        => new(profileId, incomeType, entity, date, currency);
+
+    private async Task<TaxpayerProfile> SeedProfileAsync()
+    {
+        var profile = MakeProfile();
+        await _context.TaxpayerProfiles.AddAsync(profile, TestContext.Current.CancellationToken);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return profile;
     }
 
     [Fact]
@@ -171,7 +186,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         var date = new DateOnly(2024, 6, 15);
         await _repository.AddAsync(MakeFiling(profile.Id, "Interactive Brokers", date, 1000m), TestContext.Current.CancellationToken);
 
-        var result = await _repository.GetByIncomeEventAsync(profile.Id, "INTERACTIVE BROKERS", date, TestContext.Current.CancellationToken);
+        var result = await _repository.GetByIncomeEventAsync(Key(profile.Id, "INTERACTIVE BROKERS", date), TestContext.Current.CancellationToken);
 
         result.Should().ContainSingle();
     }
@@ -179,7 +194,7 @@ public class FilingRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task GetByIncomeEventAsync_UnknownTaxpayer_ReturnsEmpty()
     {
-        var result = await _repository.GetByIncomeEventAsync(Guid.NewGuid(), "ACME", new DateOnly(2024, 1, 1), TestContext.Current.CancellationToken);
+        var result = await _repository.GetByIncomeEventAsync(Key(Guid.NewGuid(), "ACME", new DateOnly(2024, 1, 1)), TestContext.Current.CancellationToken);
 
         result.Should().BeEmpty();
     }
@@ -196,7 +211,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(filing, TestContext.Current.CancellationToken);
 
         // Amount is not part of the key — a correction with a different gross must still match
-        var result = await _repository.GetByIncomeEventAsync(profile.Id, "ACME", date, TestContext.Current.CancellationToken);
+        var result = await _repository.GetByIncomeEventAsync(Key(profile.Id, "ACME", date), TestContext.Current.CancellationToken);
 
         result.Should().HaveCount(1);
         result[0].GrossIncomeRsd.Should().Be(1000m);
@@ -212,7 +227,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         var filing = MakeFiling(profile.Id, "ACME", new DateOnly(2024, 6, 15), 1000m);
         await _repository.AddAsync(filing, TestContext.Current.CancellationToken);
 
-        var result = await _repository.GetByIncomeEventAsync(profile.Id, "ACME", new DateOnly(2024, 6, 16), TestContext.Current.CancellationToken);
+        var result = await _repository.GetByIncomeEventAsync(Key(profile.Id, "ACME", new DateOnly(2024, 6, 16)), TestContext.Current.CancellationToken);
 
         result.Should().BeEmpty();
     }
@@ -228,9 +243,79 @@ public class FilingRepositoryTests : IAsyncLifetime
         var filing = MakeFiling(profile.Id, "ACME", date, 1000m);
         await _repository.AddAsync(filing, TestContext.Current.CancellationToken);
 
-        var result = await _repository.GetByIncomeEventAsync(profile.Id, "OTHER", date, TestContext.Current.CancellationToken);
+        var result = await _repository.GetByIncomeEventAsync(Key(profile.Id, "OTHER", date), TestContext.Current.CancellationToken);
 
         result.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetByIncomeEventAsync_SameEventDifferentCurrency_ReturnsEmpty()
+    {
+        // USD and EUR credit interest from one broker on one day are two income events (#186).
+        var profile = await SeedProfileAsync();
+        var date = new DateOnly(2024, 6, 30);
+        await _repository.AddAsync(MakeFiling(profile.Id, "Interactive Brokers", date, currency: "USD",
+            incomeType: IncomeType.Interest), TestContext.Current.CancellationToken);
+
+        var result = await _repository.GetByIncomeEventAsync(
+            Key(profile.Id, "Interactive Brokers", date, "EUR", IncomeType.Interest), TestContext.Current.CancellationToken);
+
+        result.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetByIncomeEventAsync_SameEventDifferentIncomeType_ReturnsEmpty()
+    {
+        var profile = await SeedProfileAsync();
+        var date = new DateOnly(2024, 6, 15);
+        await _repository.AddAsync(MakeFiling(profile.Id, "ACME", date, incomeType: IncomeType.Dividend),
+            TestContext.Current.CancellationToken);
+
+        var result = await _repository.GetByIncomeEventAsync(
+            Key(profile.Id, "ACME", date, incomeType: IncomeType.Interest), TestContext.Current.CancellationToken);
+
+        result.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetByIncomeEventAsync_CurrencyDiffersOnlyInCase_ReturnsFiling()
+    {
+        var profile = await SeedProfileAsync();
+        var date = new DateOnly(2024, 6, 15);
+        await _repository.AddAsync(MakeFiling(profile.Id, "ACME", date, currency: "USD"), TestContext.Current.CancellationToken);
+
+        var result = await _repository.GetByIncomeEventAsync(Key(profile.Id, "ACME", date, "usd"), TestContext.Current.CancellationToken);
+
+        result.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData("USD")]
+    [InlineData("EUR")]
+    public async Task GetByIncomeEventAsync_LegacyFilingWithoutCurrency_MatchesAnyCurrency(string currency)
+    {
+        // Filings created before migration 0017 have no currency; treating them as a different
+        // event would file every re-imported legacy event a second time.
+        var profile = await SeedProfileAsync();
+        var date = new DateOnly(2024, 6, 15);
+        await _repository.AddAsync(MakeFiling(profile.Id, "ACME", date, currency: null), TestContext.Current.CancellationToken);
+
+        var result = await _repository.GetByIncomeEventAsync(Key(profile.Id, "ACME", date, currency), TestContext.Current.CancellationToken);
+
+        result.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AddAsync_FilingWithIncomeCurrency_CurrencyPersisted()
+    {
+        var profile = await SeedProfileAsync();
+        var filing = MakeFiling(profile.Id, currency: "eur");
+        await _repository.AddAsync(filing, TestContext.Current.CancellationToken);
+        _context.ChangeTracker.Clear();
+
+        var loaded = await _repository.GetByIdAsync(filing.Id, TestContext.Current.CancellationToken);
+
+        loaded!.IncomeCurrency.Should().Be("EUR");
     }
 
     [Fact]

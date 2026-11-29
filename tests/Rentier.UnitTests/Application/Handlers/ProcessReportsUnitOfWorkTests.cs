@@ -4,6 +4,7 @@ using NSubstitute;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
+using Rentier.Application.Filings;
 using Rentier.Application.Handlers;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Parsing;
@@ -39,8 +40,7 @@ public class ProcessReportsUnitOfWorkTests
     {
         _unitOfWorkFactory = new FakeUnitOfWorkFactory(_reportRepo, _filingRepo);
 
-        _filingRepo.GetByIncomeEventAsync(
-                Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+        _filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Filing>());
         _rateFetcher.FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TEST_DATE, "USD", USD_RATE)));
@@ -195,12 +195,11 @@ public class ProcessReportsUnitOfWorkTests
     {
         var staged = new List<Filing>();
         _filingRepo.AddAsync(Arg.Do<Filing>(staged.Add), Arg.Any<CancellationToken>());
-        _filingRepo.GetByIncomeEventAsync(
-                Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+        _filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(), Arg.Any<CancellationToken>())
             .Returns(call => staged
-                .Where(f => f.TaxpayerProfileId == call.ArgAt<Guid>(0)
-                            && f.PayingEntity == call.ArgAt<string>(1)
-                            && f.IncomeDate == call.ArgAt<DateOnly>(2))
+                .Where(f => f.TaxpayerProfileId == call.ArgAt<IncomeEventKey>(0).TaxpayerProfileId
+                            && f.PayingEntity == call.ArgAt<IncomeEventKey>(0).PayingEntity
+                            && f.IncomeDate == call.ArgAt<IncomeEventKey>(0).IncomeDate)
                 .ToList());
     }
 
@@ -392,8 +391,7 @@ public class ProcessReportsUnitOfWorkTests
         // A database error while checking for duplicates must not be swallowed as one failed
         // event (which would commit the rest as PartialError and lose the event for good).
         ArrangeReports(1, Dividend("ACME Corp"), Dividend("Globex"));
-        _filingRepo.GetByIncomeEventAsync(
-                Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+        _filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(), Arg.Any<CancellationToken>())
             .Returns<IReadOnlyList<Filing>>(_ => throw new InvalidOperationException("database is locked"));
 
         var result = await ActAsync();

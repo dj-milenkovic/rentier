@@ -194,6 +194,23 @@ public sealed class MigrationUpgradeTests
         });
     }
 
+    /// <summary>
+    /// Migration 0017 adds Filings.IncomeCurrency. The currency of an existing filing was never
+    /// stored and cannot be derived from its RSD amounts, so it must stay NULL — which the
+    /// duplicate rule treats as "matches any currency" (#186).
+    /// </summary>
+    [Fact]
+    public async Task Upgrade_FromMigration0014_ExistingFilingsHaveNullIncomeCurrency()
+    {
+        await using var baseline = await MigrationBaselineFactory.CreateAtMigration0014Async();
+
+        await baseline.MigrateToLatestAsync();
+
+        await using var ctx = baseline.OpenContext();
+        var filings = await ctx.Filings.ToListAsync(TestContext.Current.CancellationToken);
+        filings.Should().NotBeEmpty().And.AllSatisfy(f => f.IncomeCurrency.Should().BeNull());
+    }
+
     [Fact]
     public async Task Upgrade_FromMigration0014_UserPreferencesPreserved()
     {

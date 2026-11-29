@@ -53,6 +53,7 @@ Serbian tax due = max(gross Serbian tax − WHT in RSD, 0)
 - If the foreign rate is ≥ 15%, no additional Serbian tax is due.
 - If it is lower (e.g. 10% on US dividends under the Serbia–US treaty), you pay the difference in Serbia.
 - Withholding is matched to the payment it belongs to: a dividend's WHT to that dividend, and WHT on credit interest to that month's interest.
+- A withholding reversal (a positive WHT row, e.g. when IBKR re-books WHT at a corrected rate) reduces the credit. If more is reversed than was withheld, the payment is reported as an error instead of being filed.
 
 **Example:**
 
@@ -157,7 +158,12 @@ Yes, the rate is typically 10% (instead of 30%), which is credited in Serbia.
 Rentier does not block late filing; penalties are determined by the Tax Administration.
 
 **What if my broker corrects a dividend?**
-Rentier detects the correction and flags it in the log; the filing must be adjusted manually. Duplicates are ignored. Manual entries follow the same rule: adding a filing for a paying entity and date that already has one (in any letter case) is refused — edit or delete the existing filing instead.
+Rentier detects the correction and flags it in the log; the filing must be adjusted manually. Duplicates are ignored. Manual entries follow the same rule: adding a filing for the same income type, paying entity, date and currency as an existing one (in any letter case) is refused — edit or delete the existing filing instead.
+
+Within one statement, a reversal and a re-booked payment on the same date are netted. A payment that nets to zero (fully reversed) creates no filing. A reversal on its own (net negative, e.g. a reversal of a dividend paid in an earlier statement) is reported as an error: correct the original filing manually.
+
+**I receive income in two currencies on the same day — is that one filing or two?**
+Two. IBKR credits interest separately per currency (e.g. USD and EUR on the same month-end date), and each currency is its own income event with its own filing. Filings created before Rentier recorded the currency (versions before this change) still count as a match in any currency: if a second-currency payment from that period was flagged as a correction, delete the old filing and re-import the statement.
 
 **What if a row in my statement can't be read?**
 The rest of the statement is still processed, but the statement is marked **Partial Error** (or **Error** if nothing could be filed) and the unreadable row is listed in the sync log, so no income is silently left out of your filings.

@@ -4,6 +4,7 @@ using NSubstitute;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
+using Rentier.Application.Filings;
 using Rentier.Application.Handlers;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Parsing;
@@ -81,7 +82,7 @@ public class ProcessReportsCommandHandlerPartialSuccessTests
             .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 108m)));
 
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                 Arg.Any<CancellationToken>()).Returns(Array.Empty<Filing>());
 
         var handler = MakeHandler(reportRepo, importerRepo, filingRepo, MakeResolver(fetcher), parser);
@@ -126,7 +127,7 @@ public class ProcessReportsCommandHandlerPartialSuccessTests
             .Returns(Result<ExchangeRate, Error>.Failure(new Error("UNSUPPORTED_CURRENCY", "CHF not supported")));
 
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                 Arg.Any<CancellationToken>()).Returns(Array.Empty<Filing>());
 
         var handler = MakeHandler(reportRepo, importerRepo, filingRepo, MakeResolver(fetcher), parser);
@@ -239,7 +240,7 @@ public class ProcessReportsCommandHandlerPartialSuccessTests
             .Returns(Result<ExchangeRate, Error>.Failure(new Error("UNSUPPORTED_CURRENCY", "XYZ not supported")));
 
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                 Arg.Any<CancellationToken>()).Returns(Array.Empty<Filing>());
 
         var handler = MakeHandler(reportRepo, importerRepo, filingRepo, MakeResolver(fetcher), parser);

@@ -442,5 +442,25 @@ public class PpOpoXmlSerializerTests
         var root = ParseRoot(bytes);
         root.Descendants(Ns1 + "VrstaPrijave").Single().Value.Should().Be("1");
     }
-}
 
+    // ── Year boundary (#189) ─────────────────────────────────────────────────
+
+    [Fact]
+    public void Serialize_IncomeDec31_ObracunskiPeriodIsDecemberOfIncomeYear()
+    {
+        var filing = MakeFiling(incomeDate: new DateOnly(2024, 12, 31), deadline: new DateOnly(2025, 1, 30));
+        var root = ParseRoot(_sut.Serialize(filing, MakeProfile(), string.Empty).Value);
+
+        root.Descendants(Ns1 + "ObracunskiPeriod").Single().Value.Should().Be("2024-12");
+    }
+
+    [Fact]
+    public void Serialize_IncomeDec31_DeadlineIsInNextYear()
+    {
+        var filing = MakeFiling(incomeDate: new DateOnly(2024, 12, 31), deadline: new DateOnly(2025, 1, 30));
+        var root = ParseRoot(_sut.Serialize(filing, MakeProfile(), string.Empty).Value);
+
+        root.Element(Ns1 + "PodaciOPrijavi")!.Element(Ns1 + "DatumDospelostiObaveze")!.Value
+            .Should().Be("2025-01-30");
+    }
+}

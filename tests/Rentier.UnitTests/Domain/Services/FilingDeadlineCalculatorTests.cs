@@ -192,4 +192,24 @@ public class FilingDeadlineCalculatorTests
             new DateOnly(2024, 1, 4), NoHolidays)
             .Should().Be(new DateOnly(2024, 2, 5));
     }
+
+    // ── Year boundary (#189) ──────────────────────────────────────────────
+    [Fact]
+    public void CalculateDeadline_IncomeDec31_ReturnsJan30NextYear()
+    {
+        // 2024-12-31 + 30 = 2025-01-30 (Thursday): the deadline falls in the next calendar year.
+        FilingDeadlineCalculator.CalculateDeadline(new DateOnly(2024, 12, 31), NoHolidays)
+            .Should().Be(new DateOnly(2025, 1, 30));
+    }
+
+    [Fact]
+    public void CalculateDeadline_IncomeDec2WithNewYearHolidays_ShiftsToJan3NextYear()
+    {
+        // 2024-12-02 + 30 = 2025-01-01 (Wed, holiday) → 01-02 (Thu, holiday) → 2025-01-03 (Fri).
+        var result = FilingDeadlineCalculator.CalculateDeadline(
+            new DateOnly(2024, 12, 2),
+            WithHolidays(new DateOnly(2025, 1, 1), new DateOnly(2025, 1, 2)));
+
+        result.Should().Be(new DateOnly(2025, 1, 3));
+    }
 }

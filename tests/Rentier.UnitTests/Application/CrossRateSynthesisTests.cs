@@ -4,6 +4,7 @@ using NSubstitute;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
+using Rentier.Application.Filings;
 using Rentier.Application.Handlers;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Parsing;
@@ -137,7 +138,7 @@ public class CrossRateSynthesisTests
                 : Result<ExchangeRate, Error>.Failure(usdError));
 
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Filing>());
         return (MakeHandler(reportRepo, importerRepo, filingRepo, rateFetcher, parser), filingRepo);
     }
@@ -276,7 +277,7 @@ public class CrossRateSynthesisTests
             .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "EUR", 117m)));
 
         var filingRepo = Substitute.For<IFilingRepository>();
-        filingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                 Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Filing>());
 

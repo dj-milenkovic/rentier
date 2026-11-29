@@ -58,7 +58,10 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
     public ValueTask DisposeAsync() => _fixture.DisposeAsync();
 
     private Task SeedRateAsync(DateOnly date, decimal rateToRsd, CancellationToken ct = default) =>
-        _fixture.Get<IExchangeRateCacheRepository>().SaveAsync(new ExchangeRate(date, "USD", rateToRsd), ct);
+        SeedRateAsync(date, "USD", rateToRsd, ct);
+
+    private Task SeedRateAsync(DateOnly date, string currency, decimal rateToRsd, CancellationToken ct = default) =>
+        _fixture.Get<IExchangeRateCacheRepository>().SaveAsync(new ExchangeRate(date, currency, rateToRsd), ct);
 
     // ── Golden path ───────────────────────────────────────────────────────────
 
@@ -126,6 +129,35 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
             new ImportReportCommand(_importerId, "dup_test.csv", HappyPathCsvBytes), ct);
         second.IsSuccess.Should().BeFalse(because: "same file name + same importer is a duplicate");
         second.Error.Code.Should().Be("REPORT_IMPORT_DUPLICATE");
+    }
+
+    // ── Same-day income in two currencies (#186) ──────────────────────────────
+
+    /// <summary>
+    /// IBKR credits month-end interest per currency, all from "Interactive Brokers" on one date.
+    /// Each currency is its own income event and must become its own filing.
+    /// Hand-computed: USD 5.00 × 117.5432 = 587.72 RSD; EUR 3.00 × 117.1700 = 351.51 RSD.
+    /// </summary>
+    [Fact]
+    public async Task ProcessReports_CsvWithUsdAndEurCreditInterestSameDate_CreatesBothFilings()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var monthEnd = new DateOnly(2024, 6, 28);
+        await SeedRateAsync(monthEnd, "USD", 117.5432m, ct);
+        await SeedRateAsync(monthEnd, "EUR", 117.1700m, ct);
+        var csv = Encoding.UTF8.GetBytes(
+            "Interest,Header,Currency,Date,Description,Amount\n" +
+            "Interest,Data,USD,2024-06-28,USD Credit Interest for Jun-2024,5.00\n" +
+            "Interest,Data,EUR,2024-06-28,EUR Credit Interest for Jun-2024,3.00\n" +
+            "Interest,Total,,,Total,8.00\n");
+
+        var handler = _fixture.Get<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>();
+        var result = await handler.HandleAsync(new ImportReportCommand(_importerId, "interest_jun.csv", csv), ct);
+        result.IsSuccess.Should().BeTrue(because: result.IsSuccess ? string.Empty : result.Error.Message);
+
+        var filings = await _fixture.Get<IFilingRepository>().GetAllAsync(ct);
+        filings.Select(f => (f.IncomeCurrency, f.GrossIncomeRsd)).Should().BeEquivalentTo(
+            [("USD", 587.72m), ("EUR", 351.51m)]);
     }
 
     // ── Broker correction (reversal + re-book in a later statement) ──────────

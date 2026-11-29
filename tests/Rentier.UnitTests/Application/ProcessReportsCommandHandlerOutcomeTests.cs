@@ -4,6 +4,7 @@ using NSubstitute.ExceptionExtensions;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
+using Rentier.Application.Filings;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Parsing;
 using Rentier.Application.Repositories;
@@ -68,7 +69,7 @@ public partial class ProcessReportsCommandHandlerTests
                 ReportRepo.GetByIdAsync(report.Id, Arg.Any<CancellationToken>()).Returns(stored);
             }
             ImporterRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
-            FilingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+            FilingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                     Arg.Any<CancellationToken>())
                 .Returns(Array.Empty<Filing>());
 
@@ -212,7 +213,7 @@ public partial class ProcessReportsCommandHandlerTests
         var importer = MakeImporter();
         var f = new OutcomeFixture(importer, MakeReportWithContent(importer.Id));
         f.ParserReturns(new DividendRecord(TestDate, "USD", "ACME Corp", 100m));
-        f.FilingRepo.GetByIncomeEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateOnly>(),
+        f.FilingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
                 Arg.Any<CancellationToken>())
             .Returns(new[] { MakeExistingFiling("ACME Corp", 11700m) });
 

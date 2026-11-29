@@ -1,4 +1,5 @@
 using Rentier.Application.Enums;
+using Rentier.Application.Filings;
 using Rentier.Application.Queries;
 using Rentier.Domain.Entities;
 
@@ -10,15 +11,18 @@ public interface IFilingRepository
     Task<IReadOnlyList<Filing>> GetAllAsync(CancellationToken ct = default);
 
     /// <summary>
-    /// Returns all filings for the same income event identified by (taxpayer, paying entity, income date),
-    /// regardless of amount; the paying entity is compared case-insensitively (ASCII). Used by
-    /// <see cref="Rentier.Application.Filings.IncomeEventFiler"/> to distinguish an exact duplicate
+    /// Returns all filings for the same income event as <paramref name="key"/> — same taxpayer,
+    /// income type, paying entity, income date and currency — regardless of amount. The paying
+    /// entity and currency are compared case-insensitively (ASCII). A filing created before the
+    /// currency was recorded (<see cref="Filing.IncomeCurrency"/> is null) matches every currency,
+    /// so re-importing an old statement stays idempotent.
+    /// Used by <see cref="Rentier.Application.Filings.IncomeEventFiler"/> to distinguish an exact duplicate
     /// (same gross — skip) from a correction (different gross — flag for manual review).
     /// When obtained from an <see cref="Rentier.Application.Interfaces.IUnitOfWork"/>, the result also reflects changes
     /// staged in that unit of work (staged inserts included, staged deletes excluded), so
     /// duplicates within one operation are detected before it commits.
     /// </summary>
-    Task<IReadOnlyList<Filing>> GetByIncomeEventAsync(Guid taxpayerProfileId, string payingEntity, DateOnly incomeDate, CancellationToken ct = default);
+    Task<IReadOnlyList<Filing>> GetByIncomeEventAsync(IncomeEventKey key, CancellationToken ct = default);
 
     Task<IReadOnlyList<Filing>> GetByReportIdAsync(Guid reportId, CancellationToken ct = default);
     Task AddAsync(Filing filing, CancellationToken ct = default);
