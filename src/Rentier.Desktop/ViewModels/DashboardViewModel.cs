@@ -124,7 +124,7 @@ public sealed class DashboardViewModel : BusyViewModelBase, IActivatableViewMode
         RunBusyAsync(
             async () =>
             {
-                var result = await _handler.HandleAsync(new GetDashboardQuery(), ct);
+                var result = await BackgroundWork.RunAsync(() => _handler.HandleAsync(new GetDashboardQuery(), ct), ct);
                 if (!result.IsSuccess)
                     HasData = false;
                 return result;

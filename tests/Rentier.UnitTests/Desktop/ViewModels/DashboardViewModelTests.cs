@@ -1,3 +1,4 @@
+using ReactiveUI;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
 using FluentAssertions;
@@ -78,7 +79,7 @@ public class DashboardViewModelTests
     }
 
     [Fact]
-    public void LoadCommand_OnSuccess_PopulatesCollections()
+    public async Task LoadCommand_OnSuccess_PopulatesCollections()
     {
         var dto = new DashboardDto(
             [MakeUpcoming("Corp A"), MakeUpcoming("Corp B")],
@@ -86,7 +87,7 @@ public class DashboardViewModelTests
             0, 0, 0, 0m, null);
         var vm = CreateVm(handler: MakeHandler(dto));
 
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.UpcomingDeadlines.Should().HaveCount(2);
         vm.OverdueFilings.Should().HaveCount(1);
@@ -94,12 +95,12 @@ public class DashboardViewModelTests
     }
 
     [Fact]
-    public void LoadCommand_OnSuccess_SetsStatCounts()
+    public async Task LoadCommand_OnSuccess_SetsStatCounts()
     {
         var dto = new DashboardDto([], [], 3, 2, 7, 0m, null);
         var vm = CreateVm(handler: MakeHandler(dto));
 
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.InitCount.Should().Be(3);
         vm.FiledCount.Should().Be(2);
@@ -108,54 +109,54 @@ public class DashboardViewModelTests
     }
 
     [Fact]
-    public void LoadCommand_OnSuccess_FormatsTotalUnpaid()
+    public async Task LoadCommand_OnSuccess_FormatsTotalUnpaid()
     {
         var dto = new DashboardDto([], [], 0, 0, 0, 1234.56m, null);
         var vm = CreateVm(handler: MakeHandler(dto));
 
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.TotalUnpaidDisplay.Should().Be("1,234.56 RSD");
     }
 
     [Fact]
-    public void LoadCommand_OnSuccess_SetsLastSyncDisplay()
+    public async Task LoadCommand_OnSuccess_SetsLastSyncDisplay()
     {
         var dto = new DashboardDto([], [], 0, 0, 0, 0m, new DateOnly(2024, 7, 15));
         var vm = CreateVm(handler: MakeHandler(dto));
 
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.LastSyncDisplay.Should().Be("2024-07-15");
     }
 
     [Fact]
-    public void LoadCommand_OnSuccess_LastSyncNull_ShowsNever()
+    public async Task LoadCommand_OnSuccess_LastSyncNull_ShowsNever()
     {
         var dto = EmptyDashboard();
         var vm = CreateVm(handler: MakeHandler(dto));
 
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.LastSyncDisplay.Should().Be("Never");
     }
 
     [Fact]
-    public void LoadCommand_LastSyncNullInSerbian_ShowsTranslatedNever()
+    public async Task LoadCommand_LastSyncNullInSerbian_ShowsTranslatedNever()
     {
         var vm = CreateVm(handler: MakeHandler(EmptyDashboard()), localization: Serbian());
 
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.LastSyncDisplay.Should().Be("Nikad");
     }
 
     [Fact]
-    public void LastSyncDisplay_AfterLanguageSwitch_FollowsNewLanguage()
+    public async Task LastSyncDisplay_AfterLanguageSwitch_FollowsNewLanguage()
     {
         var loc = Serbian();
         var vm = CreateVm(handler: MakeHandler(EmptyDashboard()), localization: loc);
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         loc.SetCulture("en");
 
@@ -163,38 +164,41 @@ public class DashboardViewModelTests
     }
 
     [Fact]
-    public void LoadCommand_OnFailure_SetsErrorMessage()
+    public async Task LoadCommand_OnFailure_SetsErrorMessage()
     {
         var vm = CreateVm(handler: MakeFailingHandler("Something went wrong"));
 
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.ErrorMessage.Should().Be("Something went wrong");
         vm.HasData.Should().BeFalse();
     }
 
     [Fact]
-    public void LoadCommand_WhenHandlerThrows_ResetsIsLoading()
+    public async Task LoadCommand_WhenHandlerThrows_ResetsIsLoading()
     {
         var handler = Substitute.For<IQueryHandler<GetDashboardQuery, Result<DashboardDto, Error>>>();
         handler.HandleAsync(Arg.Any<GetDashboardQuery>(), Arg.Any<CancellationToken>())
             .Returns<Task<Result<DashboardDto, Error>>>(_ => throw new InvalidOperationException("db down"));
         var vm = CreateVm(handler: handler);
 
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.IsLoading.Should().BeFalse();
     }
 
     [Fact]
-    public void LoadCommand_WhenHandlerThrows_ShowsExceptionMessage()
+    public async Task LoadCommand_WhenHandlerThrows_ShowsExceptionMessage()
     {
         var handler = Substitute.For<IQueryHandler<GetDashboardQuery, Result<DashboardDto, Error>>>();
         handler.HandleAsync(Arg.Any<GetDashboardQuery>(), Arg.Any<CancellationToken>())
             .Returns<Task<Result<DashboardDto, Error>>>(_ => throw new InvalidOperationException("db down"));
         var vm = CreateVm(handler: handler);
 
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
+        // ThrownExceptions can publish just after IsExecuting drops, so wait for the message itself.
+        await vm.WhenAnyValue(x => x.ErrorMessage).Where(m => m is not null)
+            .FirstAsync(TestContext.Current.CancellationToken);
 
         vm.ErrorMessage.Should().Be("db down");
     }
@@ -208,5 +212,24 @@ public class DashboardViewModelTests
         vm.NavigateToFilingsCommand.Execute().Subscribe();
 
         navigation.Received(1).NavigateToFilings(null);
+    }
+
+    [Fact]
+    public async Task LoadCommand_Executed_InvokesHandlerOffTheCallerSynchronizationContext()
+    {
+        var probe = new UiThreadProbe();
+        var handler = Substitute.For<IQueryHandler<GetDashboardQuery, Result<DashboardDto, Error>>>();
+        handler.HandleAsync(Arg.Any<GetDashboardQuery>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                probe.Capture();
+                return Task.FromResult(Result<DashboardDto, Error>.Success(EmptyDashboard()));
+            });
+        var vm = CreateVm(handler: handler);
+
+        probe.StartUnderMarker(() => vm.LoadCommand.Execute().Subscribe());
+
+        await probe.AssertHandlerRanOffMarkerAsync();
+        await vm.LoadCommand.SettleAsync();
     }
 }

@@ -87,7 +87,7 @@ public class FilingsViewHeadlessTests
     }
 
     [AvaloniaFact]
-    public void FilingsView_WhenNoFilingsLoaded_ShowsEmptyState()
+    public async Task FilingsView_WhenNoFilingsLoaded_ShowsEmptyState()
     {
         // Arrange
         var vm = CreateMinimalFilingsViewModel();
@@ -105,7 +105,7 @@ public class FilingsViewHeadlessTests
         window.Show();
 
         // Act - activate the VM to trigger initial load
-        using var activation = vm.Activator.Activate();
+        using var activation = await vm.ActivateAsync();
 
         // Assert - ViewModel should report IsEmpty when no filings loaded
         vm.IsEmpty.Should().BeTrue();

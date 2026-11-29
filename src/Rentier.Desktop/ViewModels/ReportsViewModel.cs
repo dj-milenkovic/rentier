@@ -115,8 +115,9 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
     protected override async Task<Result<PageOf<ReportRowViewModel>, Error>> QueryPageAsync(
         int page, int pageSize, CancellationToken ct)
     {
-        var result = await _handlers.GetReports.HandleAsync(
-            new GetReportsQuery(page, pageSize, _sortDescending, BuildFilter()), ct);
+        // UI state is read here, on the UI thread; only the handler runs on the pool (#190).
+        var query = new GetReportsQuery(page, pageSize, _sortDescending, BuildFilter());
+        var result = await BackgroundWork.RunAsync(() => _handlers.GetReports.HandleAsync(query, ct), ct);
 
         if (!result.IsSuccess)
             return Result<PageOf<ReportRowViewModel>, Error>.Failure(result.Error);
@@ -160,8 +161,8 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
 
         await RunBusyAsync(async () =>
         {
-            var result = await _handlers.ImportReport.HandleAsync(
-                new ImportReportCommand(selection.ImporterId, selection.FileName, selection.Content), ct);
+            var command = new ImportReportCommand(selection.ImporterId, selection.FileName, selection.Content);
+            var result = await BackgroundWork.RunAsync(() => _handlers.ImportReport.HandleAsync(command, ct), ct);
             // Reload even after a failed import (it may have stored part of the report), then
             // restore the import error, which the reload cleared.
             var errorToPreserve = result.IsSuccess ? null : result.Error.Message;
@@ -181,7 +182,8 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
             return;
 
         await RunBusyAsync(
-            () => _handlers.DeleteReport.HandleAsync(new DeleteReportCommand(reportId), ct),
+            () => BackgroundWork.RunAsync(
+                () => _handlers.DeleteReport.HandleAsync(new DeleteReportCommand(reportId), ct), ct),
             _ => ReloadAfterRemovalAsync(removedCount: 1, visibleCount, ct));
     }
 
@@ -200,8 +202,8 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         if (!await ConfirmDeleteAsync(T(nameof(Strings.BulkDelete_Reports_Confirmation_Title)), message))
             return;
 
-        var result = await _handlers.BulkDeleteReports.HandleAsync(
-            new BulkDeleteReportsCommand(selectedIds), ct);
+        var command = new BulkDeleteReportsCommand(selectedIds);
+        var result = await BackgroundWork.RunAsync(() => _handlers.BulkDeleteReports.HandleAsync(command, ct), ct);
 
         if (!result.IsSuccess)
         {
