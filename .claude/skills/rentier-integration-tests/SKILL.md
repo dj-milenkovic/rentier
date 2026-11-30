@@ -146,17 +146,17 @@ public async Task AddAsync_DuplicateTicker_ThrowsOrReturnsFailure() { ... }
 
 Always assert that values survive the EF Core value converter (stored as TEXT in SQLite):
 
+Seed, re-query through a fresh context, and assert the exact `DateOnly` and `decimal`
+values (never `DateTime`, never an approximate comparison):
+
 ```csharp
-// Seed
 ctx.Filings.Add(new Filing { PaymentDate = new DateOnly(2024, 3, 15), TaxPayableRsd = 1758.15m });
 await ctx.SaveChangesAsync();
 
-// Re-query from DB
 var loaded = await repo.GetByIdAsync(id, CancellationToken.None);
 
-// Assert exact values preserved
-loaded!.PaymentDate.Should().Be(new DateOnly(2024, 3, 15));   // DateOnly, not DateTime
-loaded.TaxPayableRsd.Should().Be(1758.15m);                    // exact decimal, not approx
+loaded!.PaymentDate.Should().Be(new DateOnly(2024, 3, 15));
+loaded.TaxPayableRsd.Should().Be(1758.15m);
 ```
 
 ---

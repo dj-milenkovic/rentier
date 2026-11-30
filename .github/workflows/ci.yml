@@ -19,9 +19,6 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
 jobs:
-  # ──────────────────────────────────────────────
-  # Format & vulnerability checks (fast-fail)
-  # ──────────────────────────────────────────────
   lint:
     name: Format & Security
     runs-on: ubuntu-latest
@@ -47,12 +44,12 @@ jobs:
       - name: Check formatting
         run: dotnet format Rentier.slnx --no-restore --verify-no-changes
 
+      - name: Check comment rule (ratchet)
+        run: dotnet run --project .github/tools/Rentier.CommentLint/Rentier.CommentLint.csproj -c Release -- check
+
       - name: Check vulnerable packages
         run: dotnet list Rentier.slnx package --vulnerable --include-transitive 2>&1 | tee vuln-report.txt && ! grep -qi "has the following vulnerable packages" vuln-report.txt
 
-  # ──────────────────────────────────────────────
-  # Migration tests (fast-fail gate, Ubuntu only)
-  # ──────────────────────────────────────────────
   migration-tests:
     name: Migration Tests
     needs: lint
@@ -86,9 +83,6 @@ jobs:
             --filter "FullyQualifiedName~Migration|FullyQualifiedName~DatabaseInitializer" \
             --logger "console;verbosity=normal"
 
-  # ──────────────────────────────────────────────
-  # Integration & Scenario tests (Ubuntu only)
-  # ──────────────────────────────────────────────
   integration-tests:
     name: Integration & Scenario Tests
     needs: [lint, migration-tests]
@@ -150,9 +144,6 @@ jobs:
           name: integration-test-results
           path: ./coverage-integration/**/*.trx
 
-  # ──────────────────────────────────────────────
-  # Build & Test matrix (Windows, macOS, Ubuntu)
-  # ──────────────────────────────────────────────
   build:
     name: Build & Test (${{ matrix.os }})
     needs: lint
@@ -173,7 +164,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0  # full history for SonarCloud
+          fetch-depth: 0
 
       - name: Setup .NET
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
@@ -187,14 +178,12 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'Directory.Packages.props') }}
           restore-keys: nuget-${{ runner.os }}-
 
-      # ── Build ────────────────────────────────
       - name: Restore (all projects)
         run: dotnet restore Rentier.slnx
 
       - name: Build (all projects)
         run: dotnet build Rentier.slnx --no-restore -c Release
 
-      # ── Test ─────────────────────────────────
       - name: Test
         shell: bash
         run: |
@@ -205,8 +194,7 @@ jobs:
             --results-directory ./coverage \
             --logger "trx;LogFileName=results-${{ matrix.os }}.trx" \
             --logger "console;verbosity=normal"
-     
-      # ── Artifacts ────────────────────────────
+
       - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -221,7 +209,6 @@ jobs:
           name: test-results-${{ matrix.os }}
           path: ./coverage/**/*.trx
 
-      # ── Step summary ─────────────────────────
       - name: Post summary
         if: always()
         shell: bash
@@ -229,7 +216,6 @@ jobs:
           echo "## 🧪 Test Results — ${{ matrix.os }}" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
-          # Count tests from TRX files
           total=0; passed=0; failed=0
           for trx in $(find ./coverage -name '*.trx' 2>/dev/null); do
             t=$(grep -Eo 'total="[0-9]+' "$trx" | cut -d'"' -f2 | head -1)
@@ -250,9 +236,6 @@ jobs:
             echo "✅ **All $total tests passed** (Build with -warnaserror)" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # ──────────────────────────────────────────────
-  # Coverage report (merge all platforms)
-  # ──────────────────────────────────────────────
   coverage:
     name: Coverage Report
     needs: [build, integration-tests]
@@ -283,7 +266,6 @@ jobs:
       - name: Merge & generate report
         shell: bash
         run: |
-          # Collect all Cobertura files (accounting for artifact nesting from merge-multiple: false)
           REPORTS=$(find ./coverage-raw -name 'coverage.opencover.xml' -type f | tr '\n' ';')
           if [ -z "$REPORTS" ]; then
             echo "⚠️ No coverage files found in ./coverage-raw" >> "$GITHUB_STEP_SUMMARY"
@@ -298,7 +280,6 @@ jobs:
             "-assemblyfilters:+Rentier.Domain;+Rentier.Application;+Rentier.Infrastructure;+Rentier.Desktop" \
             "-reporttypes:HtmlInline_AzurePipelines;Cobertura;TextSummary;MarkdownSummaryGithub"
 
-          # Extract line coverage percentage
           if [ -f ./coverage-report/Summary.txt ]; then
             LINE_COV=$(grep -oP 'Line coverage: \K[0-9.]+' ./coverage-report/Summary.txt || echo "N/A")
             BRANCH_COV=$(grep -oP 'Branch coverage: \K[0-9.]+' ./coverage-report/Summary.txt || echo "N/A")
@@ -315,10 +296,6 @@ jobs:
           name: coverage-report
           path: ./coverage-report
 
-      # Create or update one coverage comment per PR with `gh api` instead of a third-party
-      # action (third-party actions are a supply-chain risk in a job with pull-requests: write,
-      # see #194). The marker matches the one sticky-pull-request-comment wrote, so the comment
-      # it created earlier is reused. Same pattern as stryker.yml "Post mutation report to PR".
       - name: Post coverage to PR
         if: github.event_name == 'pull_request'
         env:
@@ -366,9 +343,6 @@ jobs:
           "
           fi
 
-  # ──────────────────────────────────────────────
-  # SonarCloud analysis (Ubuntu only)
-  # ──────────────────────────────────────────────
   sonar:
     name: SonarCloud Analysis
     needs: build
@@ -417,11 +391,6 @@ jobs:
           SONAR_ORGANIZATION: ${{ secrets.SONAR_ORGANIZATION }}
         shell: bash
         run: |
-          # Validate required secrets are present. Dependabot PRs (and PRs from forks)
-          # don't get repo secrets, so without this check the scanner falls through to
-          # `dotnet sonarscanner begin` with an empty token and fails with a cryptic
-          # "The format of the analysis property sonar.token= is invalid" error instead
-          # of explaining what's actually missing.
           if [ -z "$SONAR_TOKEN" ] || [ -z "$SONAR_PROJECT_KEY" ] || [ -z "$SONAR_ORGANIZATION" ]; then
             echo "⚠️ SonarCloud secrets not configured (SONAR_TOKEN/SONAR_PROJECT_KEY/SONAR_ORGANIZATION missing — expected on Dependabot/fork PRs). Skipping analysis."
             echo "SONAR_ANALYSIS_SKIPPED=true" >> "$GITHUB_ENV"
@@ -431,7 +400,6 @@ jobs:
 
           COV_PATHS=$(find ./coverage-raw -name 'coverage.opencover.xml' | paste -sd ',' -)
 
-          # Skip analysis if no coverage files found (no code changes)
           if [ -z "$COV_PATHS" ]; then
             echo "⚠️ No coverage files found. Skipping SonarCloud analysis (no code changes)."
             echo "SONAR_ANALYSIS_SKIPPED=true" >> "$GITHUB_ENV"
@@ -465,13 +433,13 @@ jobs:
 
       - name: Check Quality Gate
         if: env.SONAR_ANALYSIS_SKIPPED != 'true'
-        uses: sonarsource/sonarqube-quality-gate-action@7a5fffe8e523c40e0c740b6bc2712ab503e52efa # v1.2.1        
+        uses: sonarsource/sonarqube-quality-gate-action@7a5fffe8e523c40e0c740b6bc2712ab503e52efa # v1.2.1
         timeout-minutes: 5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           scanMetadataReportFile: .sonarqube/out/.sonar/report-task.txt
-          
+
       - name: Post summary
         shell: bash
         run: |
