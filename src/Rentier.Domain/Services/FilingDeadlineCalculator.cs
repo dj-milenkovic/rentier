@@ -28,8 +28,6 @@ public static class FilingDeadlineCalculator
             if (holidays.IsWorkingDay(candidate))
                 return candidate;
 
-            // Saturday jumps straight to Monday; Sunday or a holiday moves one day. Re-checked
-            // each step, since a shift can land on another holiday or weekend.
             candidate = candidate.AddDays(candidate.DayOfWeek == DayOfWeek.Saturday ? 2 : 1);
         }
 

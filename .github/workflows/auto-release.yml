@@ -1,24 +1,7 @@
 name: Auto Release
 
-# Manually triggered (workflow_dispatch) when ready to cut a release.
-# Scans every commit since the previous release tag, derives the highest Conventional
-# Commit bump among them, computes the next semver, creates an annotated git tag, then
-# builds all platforms and publishes a GitHub Release — all within this single workflow.
-#
-# Version bump rules (Conventional Commits):
-#   feat!: / fix!: / *!: or body contains "BREAKING CHANGE:" → MAJOR
-#   feat: / feat(scope):                                      → MINOR
-#   everything else                                           → PATCH
-#
-# Skip release: include [skip release] anywhere in the commit message.
-#
-# Dry run: tick "dry_run" (or dispatch with inputs[dry_run]=true), on any branch. Every job
-# builds, smoke-tests and verifies exactly as for a real release, but no tag is pushed and no
-# GitHub Release is created; the would-be release assets and notes are uploaded as one
-# workflow artifact, "release-preview-<version>", instead.
-
 on:
-  workflow_dispatch:  # disabled auto-trigger; run manually when ready to release
+  workflow_dispatch:
     inputs:
       dry_run:
         description: 'Dry run: build and verify every release asset, but create no tag and no release'
@@ -32,8 +15,6 @@ on:
 permissions:
   contents: read
 
-# Serialize releases so concurrent merges never compute the same tag.
-# cancel-in-progress: false ensures both releases still happen, just sequentially.
 concurrency:
   group: auto-release
   cancel-in-progress: false
@@ -43,22 +24,11 @@ env:
   PROJECT_PATH: src/Rentier.Desktop/Rentier.Desktop.csproj
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
-  # Velopack auto-update. Every release asset is a self-updating Velopack package (there is no
-  # separate non-updating set), plus one update feed per channel (releases.<channel>.json + .nupkg).
-  # Channels are named after the runtime: vpk adds the channel to file names only for
-  # non-default channels, so the OS defaults (win, linux) would collide in one release.
-  # The app reads the feed from REPO_URL (baked in via RentierUpdateFeedUrl), so a fork's
-  # build updates from the fork.
   PACK_ID: Rentier
   REPO_URL: https://github.com/${{ github.repository }}
-  # In-app release notes (What's new) start after this version: earlier PRs carry no
-  # "## Release note" section, so older versions are left out instead of showing a generic line.
   RELEASE_NOTES_SINCE: '1.4.0'
 
 jobs:
-  # ──────────────────────────────────────────────────────────────────
-  # 1. Resolve PR title → bump type → next semver tag
-  # ──────────────────────────────────────────────────────────────────
   compute-version:
     name: Compute next version
     runs-on: ubuntu-latest
@@ -91,11 +61,8 @@ jobs:
         id: bump
         if: steps.skip.outputs.skip == 'false'
         run: |
-          # Autorelease is manual now, so a single release can span many merges since
-          # the previous tag. Scan every commit in that range (the same range the
-          # release notes use) and take the HIGHEST bump: major > minor > patch.
           PREV_TAG=$(git tag --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
-          RANGE="${PREV_TAG:+$PREV_TAG..}HEAD"   # no prior tag → scan all history
+          RANGE="${PREV_TAG:+$PREV_TAG..}HEAD"
 
           if   git log "$RANGE" --no-merges --pretty=%s | grep -qP '^[a-z]+(\([^)]+\))?!:' \
             || git log "$RANGE" --no-merges --pretty=%b | grep -q 'BREAKING CHANGE:'; then
@@ -137,14 +104,6 @@ jobs:
           echo "tag=${NEW_TAG}"         >> "$GITHUB_OUTPUT"
           echo "Previous: ${LATEST}  →  Next: ${NEW_TAG} (${BUMP} bump)"
 
-  # ──────────────────────────────────────────────────────────────────
-  # 2. User-facing release notes (last 10 versions), shipped inside the app
-  #    (Settings > What's new) and inside each update (vpk --releaseNotes).
-  #    Built from the "## Release note" section of each merged PR's description
-  #    (versions after RELEASE_NOTES_SINCE); the file is never committed.
-  #    Runs before the tag: a release with no user-facing change stops here
-  #    unless "Release without user-facing changes" is ticked.
-  # ──────────────────────────────────────────────────────────────────
   release-notes:
     name: Build release notes
     needs: compute-version
@@ -175,8 +134,6 @@ jobs:
 
           while read -r ver; do
             [ -n "$ver" ] || continue
-            # The PRs of a version: squash commits "(#N)" since the tag before it. The version
-            # being released has no tag yet (or only a local one on a dry run), so it ends at HEAD.
             prev=$( (git tag --list 'v*'; echo "$ver") | sort -uV | grep -B1 -x "$ver" | head -n1 )
             [ "$prev" != "$ver" ] || prev=""
             end="$ver"; git rev-parse -q --verify "refs/tags/${ver}" >/dev/null || end=HEAD
@@ -184,8 +141,6 @@ jobs:
             git log "${prev:+${prev}..}${end}" --no-merges --format=%s \
               | grep -oE '\(#[0-9]+\)$' | tr -d '(#)' | sort -un \
               | while read -r pr; do
-                  # A missing description would read as "no release note", so a fetch that keeps
-                  # failing stops the release instead of dropping that PR's note.
                   for try in 1 2 3; do
                     gh api "repos/${REPO}/pulls/${pr}" --jq '.body // ""' > "pr-bodies/${ver}/${pr}.md" && break
                     rm -f "pr-bodies/${ver}/${pr}.md"
@@ -201,7 +156,6 @@ jobs:
       - name: Build release notes
         env:
           VERSION: ${{ needs.compute-version.outputs.version }}
-          # Without it, a release whose PRs have no release note stops here (before the tag).
           ALLOW_NO_USER_CHANGES: ${{ inputs.allow_no_user_changes }}
         run: |
           mkdir -p release-notes-app
@@ -213,18 +167,13 @@ jobs:
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          # Not "release-*": the release job downloads that pattern into the release assets.
           name: app-release-notes
           path: release-notes-app/release-notes.md
           if-no-files-found: error
           retention-days: 7
 
-  # ──────────────────────────────────────────────────────────────────
-  # 3. Create annotated git tag
-  # ──────────────────────────────────────────────────────────────────
   tag:
     name: Create git tag
-    # After the release notes: a release with no user-facing change stops before anything is tagged.
     needs: [compute-version, release-notes]
     if: needs.compute-version.outputs.skip == 'false'
     runs-on: ubuntu-latest
@@ -240,8 +189,6 @@ jobs:
         env:
           NEW_TAG: ${{ needs.compute-version.outputs.tag }}
           NEW_VERSION: ${{ needs.compute-version.outputs.version }}
-          # GITHUB_TOKEN tag pushes don't re-trigger push.tags workflows, but the
-          # build + release jobs below run directly in this same workflow run.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
@@ -265,9 +212,6 @@ jobs:
             echo "| Tag | \`${NEW_TAG}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # ──────────────────────────────────────────────────────────────────
-  # Windows x64 — Velopack portable ZIP + InnoSetup installer of that layout
-  # ──────────────────────────────────────────────────────────────────
   build-windows:
     needs: [compute-version, tag, release-notes]
     if: needs.compute-version.outputs.skip == 'false'
@@ -311,8 +255,6 @@ jobs:
         run: dotnet tool restore
 
       - name: Download previous Velopack release (delta base)
-        # The previous release's full package lets vpk build a small delta update. The first
-        # release that carries a Velopack feed has no predecessor, so this fails exactly once.
         continue-on-error: true
         shell: pwsh
         run: dotnet vpk download github --repoUrl "${{ env.REPO_URL }}" --channel win-x64 -o velopack --token "${{ github.token }}" -x
@@ -321,10 +263,6 @@ jobs:
         shell: pwsh
         env:
           VERSION: ${{ needs.compute-version.outputs.version }}
-        # --noInst is required: Velopack's own Setup.exe installs to %LocalAppData%\<packId>,
-        # which for "Rentier" is the user data folder, and it replaces that folder on install.
-        # The portable layout is shipped inside InnoSetup instead, which installs it to
-        # %LocalAppData%\Programs\Rentier (the install folder, never the data folder).
         run: >
           dotnet vpk pack
           --packId $env:PACK_ID --packTitle Rentier --packAuthors Rentier
@@ -339,8 +277,6 @@ jobs:
         env:
           VERSION: ${{ needs.compute-version.outputs.version }}
         run: |
-          # assets.<channel>.json lists exactly the files this pack created, so the downloaded
-          # previous-release package is never re-published.
           $assets = Get-Content velopack/assets.win-x64.json -Raw | ConvertFrom-Json
           New-Item -ItemType Directory -Force feed-out | Out-Null
           $assets | Where-Object { $_.Type -in 'Full', 'Delta' } |
@@ -381,10 +317,6 @@ jobs:
           path: feed-out/*
           if-no-files-found: error
 
-  # ──────────────────────────────────────────────────────────────────
-  # macOS — Velopack's self-updating Rentier.app in a .dmg  (x64 and ARM64)
-  # R2R intentionally excluded: not beneficial for Avalonia on macOS.
-  # ──────────────────────────────────────────────────────────────────
   build-macos:
     needs: [compute-version, tag, release-notes]
     if: needs.compute-version.outputs.skip == 'false'
@@ -430,7 +362,6 @@ jobs:
         run: dotnet tool restore
 
       - name: Download previous Velopack release (delta base)
-        # Fails exactly once: the first release with a Velopack feed has no predecessor.
         continue-on-error: true
         run: dotnet vpk download github --repoUrl "${REPO_URL}" --channel "${{ matrix.rid }}" -o velopack --token "${{ github.token }}" -x
 
@@ -438,8 +369,6 @@ jobs:
         env:
           VERSION: ${{ needs.compute-version.outputs.version }}
           RID: ${{ matrix.rid }}
-        # vpk builds its own self-updating Rentier.app (Info.plist included). Its .pkg installer
-        # is not published — the DMG below remains the macOS download.
         run: >
           dotnet vpk pack
           --packId "${PACK_ID}" --packTitle Rentier --packAuthors Rentier
@@ -456,7 +385,6 @@ jobs:
         run: |
           brew install create-dmg
 
-          # assets.<channel>.json lists exactly the files this pack created.
           ASSETS="velopack/assets.${RID}.json"
           mkdir -p feed-out velopack-dmg
           jq -r '.[] | select(.Type == "Full" or .Type == "Delta") | .RelativeFileName' "$ASSETS" \
@@ -468,8 +396,6 @@ jobs:
           ditto -x -k "velopack/${PORTABLE}" velopack-dmg
           [ -d velopack-dmg/Rentier.app ] || { echo "::error::Rentier.app missing from ${PORTABLE}"; exit 1; }
 
-          # create-dmg returns exit code 2 when it skips setting a background
-          # image (which is fine). Treat only real failures as errors.
           create-dmg \
             --volname "Rentier" \
             --volicon "Assets/Icons/rentier.icns" \
@@ -491,9 +417,6 @@ jobs:
         env:
           RID: ${{ matrix.rid }}
         run: |
-          # The DMG holds this same Rentier.app, and it is the only macOS download: run it before
-          # release. --smoke-test-update fails unless Velopack accepts the bundle as installed.
-          # macos-latest is Apple silicon, so the osx-x64 app runs under Rosetta 2.
           if [ "$RID" = "osx-x64" ] && ! arch -x86_64 /usr/bin/true 2>/dev/null; then
             sudo softwareupdate --install-rosetta --agree-to-license
           fi
@@ -520,10 +443,6 @@ jobs:
           path: feed-out/*
           if-no-files-found: error
 
-  # ──────────────────────────────────────────────────────────────────
-  # Linux x64 — Velopack AppImage
-  # R2R intentionally excluded: not beneficial for Avalonia on Linux.
-  # ──────────────────────────────────────────────────────────────────
   build-linux:
     needs: [compute-version, tag, release-notes]
     if: needs.compute-version.outputs.skip == 'false'
@@ -562,13 +481,10 @@ jobs:
           -p:RentierReleaseNotesPath=${{ github.workspace }}/release-notes-app/release-notes.md
           -o ./publish/linux-x64
 
-      # The AppImage is the only Linux package: a .deb would install root-owned files under
-      # /usr/lib, which the app cannot replace, so it could never update itself.
       - name: Restore .NET tools (vpk)
         run: dotnet tool restore
 
       - name: Download previous Velopack release (delta base)
-        # Fails exactly once: the first release with a Velopack feed has no predecessor.
         continue-on-error: true
         run: dotnet vpk download github --repoUrl "${REPO_URL}" --channel linux-x64 -o velopack --token "${{ github.token }}" -x
 
@@ -588,7 +504,6 @@ jobs:
         env:
           VERSION: ${{ needs.compute-version.outputs.version }}
         run: |
-          # assets.<channel>.json lists exactly the files this pack created.
           ASSETS=velopack/assets.linux-x64.json
           mkdir -p feed-out
           jq -r '.[] | select(.Type == "Full" or .Type == "Delta") | .RelativeFileName' "$ASSETS" \
@@ -603,9 +518,6 @@ jobs:
         env:
           VERSION: ${{ needs.compute-version.outputs.version }}
         run: |
-          # The AppImage is the only Linux download: run it before release, through its own
-          # entry point, so Velopack sees what a user's copy sees. APPIMAGE_EXTRACT_AND_RUN=1
-          # runs it without FUSE. --smoke-test-update fails unless Velopack accepts it as installed.
           APP="./Rentier-${VERSION}-linux-x64.AppImage"
           chmod +x "$APP"
           for arg in --smoke-test --smoke-test-update; do
@@ -625,10 +537,6 @@ jobs:
           path: feed-out/*
           if-no-files-found: error
 
-  # ──────────────────────────────────────────────────────────────────
-  # Windows artifact smoke test — validates the portable ZIP and the installer before
-  # publishing the GitHub Release.
-  # ──────────────────────────────────────────────────────────────────
   smoke-test-windows:
     name: Windows Artifact Smoke Test
     needs: [compute-version, build-windows]
@@ -651,8 +559,6 @@ jobs:
           if (-not $zip) { throw "Win-x64 ZIP not found in downloaded artifact" }
           Expand-Archive -Path $zip.FullName -DestinationPath ./velopack-extracted -Force
 
-          # Without Update.exe + current\ next to the launcher, Velopack reports the app as not
-          # installed and the in-app updater silently does nothing.
           foreach ($f in 'Rentier.exe', 'Update.exe', 'current\Rentier.Desktop.exe', 'current\sq.version') {
             if (-not (Test-Path "./velopack-extracted/$f")) { throw "Velopack layout is missing $f" }
           }
@@ -663,9 +569,6 @@ jobs:
             throw "Smoke test exited with code $($proc.ExitCode) — artifact is not functional"
           }
 
-          # --smoke-test exits before Velopack starts, so it cannot see whether Velopack accepts
-          # this layout. --smoke-test-update runs after VelopackApp.Run() and fails when the app
-          # would report "not installed" (every update check skipped, nothing logged to the user).
           $proc = Start-Process ./velopack-extracted/current/Rentier.Desktop.exe `
             -ArgumentList "--smoke-test-update" -PassThru -Wait -NoNewWindow
           if ($proc.ExitCode -ne 0) {
@@ -676,10 +579,6 @@ jobs:
       - name: Install, smoke test and uninstall the installer
         shell: pwsh
         run: |
-          # setup.exe is the main Windows download: install it per-user (silently, into a temp
-          # folder), check that Velopack accepts the installed layout and that the Rentier.exe
-          # launcher (what the shortcuts start) runs the app, then uninstall it and check that the
-          # user data folder and its files survived.
           $setup = Get-ChildItem ./artifact -Filter "Rentier-*-win-x64-setup.exe" -Recurse |
             Select-Object -First 1
           if (-not $setup) { throw "Win-x64 installer not found in downloaded artifact" }
@@ -697,8 +596,6 @@ jobs:
             if (-not (Test-Path (Join-Path $dir $f))) { throw "Installed layout is missing $f" }
           }
 
-          # The portable ZIP step above already created the user data folder. Start from none, so
-          # the checks below see what the installed copy does.
           $data = Join-Path $env:LOCALAPPDATA 'Rentier'
           $smokeDb = Join-Path $data 'rentier-smoke.db'
           Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
@@ -710,10 +607,6 @@ jobs:
           }
           if (-not (Test-Path $smokeDb)) { throw "The installed app's --smoke-test did not create $smokeDb" }
 
-          # The shortcuts start Rentier.exe, Velopack's launcher, not the app itself. It starts
-          # current\Rentier.Desktop.exe with the same arguments and exits without waiting, so its
-          # exit code says nothing about the app: check that the app ran (the smoke database is
-          # created again) and has exited.
           Remove-Item $smokeDb -Force
           $proc = Start-Process (Join-Path $dir 'Rentier.exe') -ArgumentList '--smoke-test' -PassThru -Wait
           if ($proc.ExitCode -ne 0) { throw "Launcher Rentier.exe exited with code $($proc.ExitCode)" }
@@ -723,15 +616,12 @@ jobs:
             Start-Sleep -Seconds 2
           }
 
-          # Uninstalling must leave the user data folder and every file in it alone, not just
-          # the folder itself.
           $sentinel = Join-Path $data 'uninstall-must-keep-this.txt'
           Set-Content -Path $sentinel -Value 'user data'
 
           $proc = Start-Process (Join-Path $dir 'unins000.exe') -PassThru -Wait `
             -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
           if ($proc.ExitCode -ne 0) { throw "Uninstaller exited with code $($proc.ExitCode)" }
-          # The uninstaller hands over to a temporary copy of itself, so wait for the files to go.
           $deadline = (Get-Date).AddSeconds(120)
           while ((Test-Path (Join-Path $dir 'Rentier.exe')) -or (Test-Path (Join-Path $dir 'current'))) {
             if ((Get-Date) -gt $deadline) { throw "Uninstall did not remove the installed files" }
@@ -742,15 +632,12 @@ jobs:
           }
           Write-Host "INSTALLER SMOKE TEST PASSED"
 
-  # ──────────────────────────────────────────────────────────────────
-  # Create GitHub Release with all artifacts + checksums
-  # ──────────────────────────────────────────────────────────────────
   release:
     needs: [compute-version, tag, release-notes, build-windows, build-macos, build-linux, smoke-test-windows]
     if: needs.compute-version.outputs.skip == 'false'
     runs-on: ubuntu-latest
     permissions:
-      contents: write  # create GitHub Release + upload release assets
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -771,8 +658,6 @@ jobs:
 
       - name: Merge Velopack feeds into dist (fail on any name collision)
         run: |
-          # Each channel's files must have unique names: in one GitHub release a duplicate
-          # would silently replace another channel's package.
           for f in feeds/*/*; do
             name=$(basename "$f")
             if [ -e "dist/$name" ]; then
@@ -812,8 +697,6 @@ jobs:
         env:
           VERSION: ${{ needs.compute-version.outputs.version }}
         run: |
-          # The installed app finds updates only through releases.<channel>.json; a release
-          # without a valid feed is exactly the silent failure this pipeline used to ship.
           failed=0
           for ch in win-x64 osx-arm64 osx-x64 linux-x64; do
             feed="releases.${ch}.json"
@@ -828,7 +711,6 @@ jobs:
               echo "::error::$feed references $pkg, which is not in the release"; failed=1
             elif [ -s ../release-notes-app/release-notes.md ] && [ -z "$(jq -r --arg v "$VERSION" \
                 '.Assets[] | select(.Version == $v and .Type == "Full") | .NotesMarkdown // ""' "$feed")" ]; then
-              # The app's "What's new" on the update bar reads these notes from the feed.
               echo "::error::$feed has no release notes for ${VERSION} (vpk pack --releaseNotes)"; failed=1
             else
               echo "${ch}: ${pkg}"
@@ -845,8 +727,6 @@ jobs:
         env:
           VERSION: ${{ needs.compute-version.outputs.version }}
           TAG: ${{ needs.compute-version.outputs.tag }}
-          # From compute-version, not "second-newest tag": a dry run pushes no new tag, so the
-          # newest tag is then the previous release.
           PREV_TAG: ${{ needs.compute-version.outputs.prev_tag }}
         run: |
           {

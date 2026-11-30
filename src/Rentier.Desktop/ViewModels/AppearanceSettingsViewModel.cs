@@ -30,19 +30,16 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
         _selectedTheme = themeService.GetPreference();
         _selectedLanguage = localizationService.CurrentCultureCode;
 
-        // Auto-apply theme whenever the selection changes (no separate Save button needed).
         this.WhenAnyValue(x => x.SelectedTheme)
             .Skip(1)
             .Subscribe(p => _themeService.SetPreference(p));
 
-        // T031: When language changes, call SetCulture and persist to DB
         this.WhenAnyValue(x => x.SelectedLanguage)
             .Skip(1)
             .DistinctUntilChanged()
             .Subscribe(code =>
             {
                 _localizationService.SetCulture(code);
-                // Fire-and-forget persistence
                 _ = setPreferenceHandler.HandleAsync(new SetUserPreferenceCommand(UserPreferenceKeys.LANGUAGE, code));
             });
     }

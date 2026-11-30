@@ -4,7 +4,6 @@ using Rentier.Domain.Enums;
 
 namespace Rentier.Desktop.Converters;
 
-/// <summary>Maps ReportStatus enum values to localized display strings.</summary>
 public static class ReportStatusDisplayConverter
 {
     public static readonly IValueConverter Instance =

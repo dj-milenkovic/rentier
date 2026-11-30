@@ -5,10 +5,6 @@ using Xunit;
 
 namespace Rentier.UnitTests;
 
-/// <summary>
-/// Unit tests for SyncProgressEntryViewModel — covers Icon derivation for every
-/// severity value, message pass-through, timestamp formatting, and severity pass-through.
-/// </summary>
 public class SyncProgressEntryViewModelTests
 {
     private static SyncProgressEntryViewModel Make(

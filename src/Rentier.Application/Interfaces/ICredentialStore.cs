@@ -9,7 +9,6 @@ namespace Rentier.Application.Interfaces;
 /// </summary>
 public interface ICredentialStore
 {
-    /// <summary>Saves (or overwrites) a credential in the OS credential store.</summary>
     Task<Result<VoidResult, Error>> SaveCredentialAsync(
         string key, string secret, CancellationToken ct = default);
 

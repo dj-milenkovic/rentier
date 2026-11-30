@@ -10,8 +10,6 @@ public class LocalizationServiceTests
 {
     private readonly LocalizationService _sut = new();
 
-    // ── Indexer returns correct strings by culture ────────────────────────────
-
     [Fact]
     public void Indexer_EnglishCulture_ReturnsEnglishString()
     {
@@ -35,24 +33,16 @@ public class LocalizationServiceTests
     [Fact]
     public void Indexer_DefaultCulture_IsSrLatn()
     {
-        // Default is sr-Latn per spec
         var sut = new LocalizationService();
 
         sut["Nav_Dashboard"].Should().Be("Kontrolna tabla");
     }
 
-    // ── Fallback chain ────────────────────────────────────────────────────────
-
     [Fact]
     public void Indexer_KeyMissingInCurrentCulture_FallsBackToSrLatn()
     {
-        // Set English culture; use a key that only exists in Serbian
-        // (All keys should be in both, but this tests the fallback mechanism)
         _sut.SetCulture("en");
 
-        // Nav_Dashboard exists in English, so let's test with a key that
-        // would be missing if English doesn't have it → falls back to sr-Latn
-        // Since all keys are in English, test that English strings are returned
         _sut["Nav_Settings"].Should().Be("Settings");
     }
 
@@ -65,8 +55,6 @@ public class LocalizationServiceTests
 
         result.Should().Be("[NonExistentKey_XYZ]");
     }
-
-    // ── SetCulture ────────────────────────────────────────────────────────────
 
     [Fact]
     public void SetCulture_RaisesPropertyChanged()
@@ -98,26 +86,20 @@ public class LocalizationServiceTests
         _sut.CurrentCultureCode.Should().Be("en");
     }
 
-    // ── FR-008: SetCulture must not mutate ViewModel input data ──────────────
-
     [Fact]
     public void SetCulture_DoesNotMutateExternalState()
     {
-        // Simulate a ViewModel with user-entered data (a plain string property)
-        // SetCulture should not affect it — only the Localizer indexer output changes
         string userInput = "My user data";
 
         _sut.SetCulture("en");
-        var afterEn = userInput; // unchanged
+        var afterEn = userInput;
 
         _sut.SetCulture("sr-Latn");
-        var afterSr = userInput; // still unchanged
+        var afterSr = userInput;
 
         afterEn.Should().Be("My user data");
         afterSr.Should().Be("My user data");
     }
-
-    // ── FR-008: Translation parity — every English key must exist in Serbian ─
 
     [Fact]
     public void TranslationParity_AllEnglishKeysHaveSerbianTranslations()
@@ -138,9 +120,6 @@ public class LocalizationServiceTests
     [Fact]
     public void LocalizedKeys_UsedInViewsAndViewModels_AllExistInEnglishStrings()
     {
-        // Parity alone is not enough: a key missing from BOTH languages renders as "[Key]".
-        // The update bar shipped that way, because its keys existed only in Strings.resx,
-        // which LocalizationService does not read.
         var englishKeys = typeof(Strings)
             .GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
             .Select(p => p.Name)

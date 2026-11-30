@@ -9,7 +9,6 @@
     x:CompileBindings="False"
     x:DataType="vm:ImporterSettingsViewModel">
   <Grid ColumnDefinitions="250,*">
-    <!-- Left panel: importer list -->
     <DockPanel Grid.Column="0">
       <Button DockPanel.Dock="Bottom"
               Command="{Binding AddNewCommand}"
@@ -29,10 +28,8 @@
       </ListBox>
     </DockPanel>
 
-    <!-- Right panel: form -->
     <ScrollViewer Grid.Column="1">
       <StackPanel Margin="16" Spacing="8" MaxWidth="640" HorizontalAlignment="Left">
-        <!-- Form title: an empty form is the "add new" form, so say so. -->
         <TextBlock Text="{Binding [Importers_Form_NewTitle], Source={StaticResource Localizer}}"
                    IsVisible="{Binding !IsEditMode}"
                    FontSize="16" FontWeight="SemiBold" />
@@ -73,8 +70,6 @@
                   PlaceholderText="{Binding [Importers_NoMailbox_Placeholder], Source={StaticResource Localizer}}">
           <ComboBox.ItemTemplate>
             <DataTemplate>
-              <!-- Hidden without a mailbox: otherwise the empty selection box rendered a
-                   stray " @ " over the "no mailbox" placeholder. -->
               <TextBlock IsVisible="{Binding Host, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}">
                 <Run Text="{Binding Username}" /><Run Text=" @ " /><Run Text="{Binding Host}" />
               </TextBlock>

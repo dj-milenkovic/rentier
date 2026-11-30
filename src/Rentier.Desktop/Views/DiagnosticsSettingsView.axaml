@@ -4,11 +4,9 @@
              x:Class="Rentier.Desktop.Views.DiagnosticsSettingsView"
              x:DataType="vm:DiagnosticsSettingsViewModel"
              x:CompileBindings="False">
-  <!-- Scrolls when the window is short or text is enlarged. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
   <StackPanel Spacing="24" Margin="20">
 
-    <!-- Section header -->
     <StackPanel Spacing="4">
       <TextBlock Text="{Binding [Diagnostics_Header], Source={StaticResource Localizer}}"
                  FontSize="18" FontWeight="SemiBold"
@@ -18,7 +16,6 @@
                  Foreground="{DynamicResource RentierTextSecondaryBrush}" />
     </StackPanel>
 
-    <!-- Debug logging card -->
     <Border Classes="card"
             BorderBrush="{DynamicResource RentierBorderBrush}"
             BorderThickness="1">
@@ -33,7 +30,6 @@
       </StackPanel>
     </Border>
 
-    <!-- Log folder card -->
     <Border Classes="card"
             BorderBrush="{DynamicResource RentierBorderBrush}"
             BorderThickness="1">

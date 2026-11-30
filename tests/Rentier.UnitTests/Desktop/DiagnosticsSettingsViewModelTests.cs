@@ -43,8 +43,6 @@ public class DiagnosticsSettingsViewModelTests
             diagnostics, launcher, setPreference);
     }
 
-    // ── Toggling while a save is still running ─────────────────────────────────
-
     /// <summary>
     /// Turns Debug on, then off again while the first preference write is still pending, then
     /// lets the write finish. Returns the harness and the preference values saved, in order.
@@ -61,8 +59,8 @@ public class DiagnosticsSettingsViewModelTests
         h.SetPreference.When(x => x.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>()))
             .Do(ci => saved.Add(ci.Arg<SetUserPreferenceCommand>().Value));
 
-        h.Vm.IsDebugLoggingEnabled = true;   // first save is now in flight
-        h.Vm.IsDebugLoggingEnabled = false;  // must be queued, not dropped
+        h.Vm.IsDebugLoggingEnabled = true;
+        h.Vm.IsDebugLoggingEnabled = false;
         firstSave.SetResult(Result<VoidResult, Error>.Success(VoidResult.Value));
 
         for (var i = 0; i < 100 && saved.Count < 2; i++)
@@ -91,8 +89,6 @@ public class DiagnosticsSettingsViewModelTests
         });
     }
 
-    // ── Localised messages ─────────────────────────────────────────────────────
-
     [Fact]
     public void IsDebugLoggingEnabled_PreferenceSaveFails_ShowsMessageInCurrentCulture()
     {
@@ -112,8 +108,6 @@ public class DiagnosticsSettingsViewModelTests
 
         h.Vm.ErrorMessage.Should().StartWith(SrLatnStrings.All["Diagnostics_OpenFolderFailed"]);
     }
-
-    // ── Initial state ──────────────────────────────────────────────────────────
 
     [Theory]
     [InlineData(true)]
@@ -142,8 +136,6 @@ public class DiagnosticsSettingsViewModelTests
     {
         Build().Vm.ErrorMessage.Should().BeEmpty();
     }
-
-    // ── Toggle ─────────────────────────────────────────────────────────────────
 
     [Fact]
     public void IsDebugLoggingEnabled_SetTrue_EnablesDebugLoggingOnService()
@@ -219,8 +211,6 @@ public class DiagnosticsSettingsViewModelTests
         h.Vm.ErrorMessage.Should().NotBeEmpty();
         h.Diagnostics.Received(1).SetDebugLogging(true);
     }
-
-    // ── Open logs folder ───────────────────────────────────────────────────────
 
     [Fact]
     public void OpenLogsFolderCommand_Executed_OpensTheLogDirectory()

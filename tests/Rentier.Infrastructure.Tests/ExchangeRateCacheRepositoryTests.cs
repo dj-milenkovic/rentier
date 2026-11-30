@@ -151,16 +151,11 @@ public class ExchangeRateCacheRepositoryTests
 
             await repo.SaveAsync(new ExchangeRate(date, "EUR", 117.5952m), TestContext.Current.CancellationToken);
 
-            // lowercase lookup should still find the record
             var result = await repo.GetAsync(date, "eur", TestContext.Current.CancellationToken);
             result.Should().NotBeNull();
             result!.Currency.Should().Be("EUR");
         }
     }
-
-    // ── Long-lived repository (issue #119) ──────────────────────────────────
-    // Handlers keep their repositories — and the context behind each — for as long as their page
-    // is open, so a repository must never act on a copy cached by one of its earlier calls.
 
     private static AppDbContext CreateOtherContext(SqliteConnection conn)
         => new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options);
@@ -197,7 +192,6 @@ public class ExchangeRateCacheRepositoryTests
             await using var otherContext = CreateOtherContext(conn);
             await new ExchangeRateCacheRepository(otherContext).SaveAsync(new ExchangeRate(date, "EUR", 1m), ct);
 
-            // Same value this context cached earlier: it must still be written over the newer row.
             await repo.SaveBatchAsync([new ExchangeRate(date, "EUR", 117.5952m)], ct);
 
             var stored = await otherContext.ExchangeRateCache.AsNoTracking().SingleAsync(ct);

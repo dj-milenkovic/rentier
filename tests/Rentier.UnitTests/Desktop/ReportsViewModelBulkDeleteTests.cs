@@ -184,8 +184,6 @@ public class ReportsViewModelBulkDeleteTests
         vm.ErrorMessage.Should().NotBeNullOrEmpty();
     }
 
-    // ── IsAllSelected tests (Feature 028) ──────────────────────────────────
-
     [Fact]
     public void IsAllSelected_WhenNoRowsSelected_ReturnsFalse()
     {
@@ -265,21 +263,17 @@ public class ReportsViewModelBulkDeleteTests
         var vm = CreateVm(getReports: MockGetReports(MakeDto(), MakeDto(), MakeDto(), MakeDto(), MakeDto()));
         using var _ = vm.Activator.Activate();
 
-        // 0/5 selected → false
         vm.IsAllSelected.Should().BeFalse();
 
-        // 2/5 selected → null (indeterminate)
         vm.Rows[0].IsSelected = true;
         vm.Rows[1].IsSelected = true;
         vm.IsAllSelected.Should().BeNull();
 
-        // 5/5 selected → true
         vm.Rows[2].IsSelected = true;
         vm.Rows[3].IsSelected = true;
         vm.Rows[4].IsSelected = true;
         vm.IsAllSelected.Should().BeTrue();
 
-        // back to 0/5 → false
         foreach (var row in vm.Rows) row.IsSelected = false;
         vm.IsAllSelected.Should().BeFalse();
     }
@@ -302,11 +296,9 @@ public class ReportsViewModelBulkDeleteTests
         var vm = CreateVm(getReports: getReports);
         using var _ = vm.Activator.Activate();
 
-        // Select all
         foreach (var row in vm.Rows) row.IsSelected = true;
         vm.IsAllSelected.Should().BeTrue();
 
-        // Simulate reload with fresh unselected rows
         var freshPage = new ReportsPageResult(
             new[] { MakeDto(), MakeDto(), MakeDto() }, 3, 1);
         getReports.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())

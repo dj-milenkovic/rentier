@@ -38,7 +38,6 @@ public sealed class Filing
     /// </summary>
     public string? IncomeCurrency { get; private set; }
 
-    // EF Core parameterless constructor
     private Filing() { }
 
     // Internal constructor used for EF Core hydration and test seeding.
@@ -52,7 +51,6 @@ public sealed class Filing
         Status = status;
     }
 
-    /// <summary>Creates a Filing from a computed income event.</summary>
     public static Filing CreateFromIncome(
         FilingInfo info,
         Guid taxpayerProfileId,
@@ -70,8 +68,6 @@ public sealed class Filing
         if (info.TaxPayableRsd < 0)
             throw new DomainException("TaxPayableRsd must not be negative");
 
-        // WHT paid by a foreign broker can legitimately exceed the computed Serbian gross tax
-        // (over-withholding). The credit is capped at gross, so the net payable clamps to zero.
         var expectedTaxPayable = Math.Max(info.GrossTaxPayableRsd - info.WhtPaidRsd, 0m);
         if (info.TaxPayableRsd != expectedTaxPayable)
             throw new DomainException(

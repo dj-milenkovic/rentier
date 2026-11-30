@@ -40,12 +40,10 @@ public sealed class LocalizationService : ILocalizationService
     {
         get
         {
-            // Try current culture
             var currentDict = GetDictionary(_currentCultureCode);
             if (currentDict is not null && currentDict.TryGetValue(key, out var value) && !string.IsNullOrEmpty(value))
                 return value;
 
-            // Fallback to Serbian
             if (_currentCultureCode != SR_LATN)
             {
                 var srDict = GetDictionary(SR_LATN);
@@ -53,7 +51,6 @@ public sealed class LocalizationService : ILocalizationService
                     return srValue;
             }
 
-            // Fallback to English (neutral)
             if (_englishStrings.TryGetValue(key, out var enValue) && !string.IsNullOrEmpty(enValue))
                 return enValue;
 

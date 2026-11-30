@@ -11,17 +11,11 @@ namespace Rentier.Application.Logging;
 /// </summary>
 internal static partial class ApplicationLog
 {
-    // ── Handler infrastructure (1xxx) ────────────────────────────────────────
-
     [LoggerMessage(1001, LogLevel.Error, "[{Caller}] Unexpected failure")]
     public static partial void UnexpectedHandlerFailure(this ILogger logger, Exception exception, string? caller);
 
-    // ── Mailboxes (2xxx) ─────────────────────────────────────────────────────
-
     [LoggerMessage(2001, LogLevel.Warning, "Failed to delete credential for mailbox {MailboxId}: [{Code}]")]
     public static partial void MailboxCredentialDeleteFailed(this ILogger logger, Guid mailboxId, string code);
-
-    // ── Report processing (3xxx) ─────────────────────────────────────────────
 
     [LoggerMessage(3001, LogLevel.Error, "Report {ReportId} failed unexpectedly")]
     public static partial void ReportFailedUnexpectedly(this ILogger logger, Exception exception, Guid reportId);
@@ -46,8 +40,6 @@ internal static partial class ApplicationLog
 
     [LoggerMessage(3008, LogLevel.Warning, "Report {ReportId} row {Row}: [{Code}]")]
     public static partial void ReportRowDiagnostic(this ILogger logger, Guid reportId, int? row, string code);
-
-    // ── Exchange-rate resolution (4xxx) ──────────────────────────────────────
 
     [LoggerMessage(4001, LogLevel.Warning, "Rate resolved (cross-rate): {Currency} on {Date} = {BrokerRate} {Pivot} x NBS {PivotRate} ({PivotDate})")]
     public static partial void RateResolvedByCrossRate(

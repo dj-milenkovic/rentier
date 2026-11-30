@@ -78,9 +78,6 @@ public class NavigationEntry : ReactiveObject
         set => this.RaiseAndSetIfChanged(ref _isExpanded, value);
     }
 
-    /// <summary>
-    /// Child entries owned by this group. Empty for non-group entries.
-    /// </summary>
     public IReadOnlyList<NavigationEntry> Children { get; set; } = [];
 
     /// <summary>

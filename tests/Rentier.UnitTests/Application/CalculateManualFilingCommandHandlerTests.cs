@@ -20,8 +20,6 @@ public class CalculateManualFilingCommandHandlerTests
     private static readonly Guid ProfileId = Guid.NewGuid();
     private static readonly DateOnly TestDate = new(2024, 6, 17);
 
-    // ── Helpers ──────────────────────────────────────────────────────────────
-
     private static HolidayConfDto MakeHolidayDto()
         => new HolidayConfDto([], 2024, 2024);
 
@@ -55,8 +53,6 @@ public class CalculateManualFilingCommandHandlerTests
     private static CalculateManualFilingCommand ValidCommand(decimal? netReceived = 85.00m)
         => new(ProfileId, IncomeType.Dividend, "AAPL", TestDate, "USD", 100.00m, netReceived);
 
-    // ── Happy Path (US1) ─────────────────────────────────────────────────────
-
     [Fact]
     public async Task HandleAsync_ValidCommandWithWht_ReturnsSuccessPreviewDto()
     {
@@ -85,7 +81,6 @@ public class CalculateManualFilingCommandHandlerTests
         var result = await handler.HandleAsync(cmd, TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
-        // 100 USD * 108.50 RSD/USD = 10,850.00 RSD
         result.Value.GrossIncomeRsd.Should().Be(10_850.00m);
     }
 
@@ -98,11 +93,8 @@ public class CalculateManualFilingCommandHandlerTests
         var result = await handler.HandleAsync(cmd, TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
-        // WHT = 100 - 85 = 15 USD; 15 * 108.50 = 1627.50 RSD
         result.Value.WhtPaidRsd.Should().Be(1627.50m);
     }
-
-    // ── No-WHT Path (US2) ─────────────────────────────────────────────────────
 
     [Fact]
     public async Task HandleAsync_NoWht_WhtPaidRsdIsZero()
@@ -127,8 +119,6 @@ public class CalculateManualFilingCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.TaxPayableRsd.Should().Be(result.Value.GrossTaxPayableRsd);
     }
-
-    // ── Validation Failures (US3) ─────────────────────────────────────────────
 
     [Theory]
     [InlineData("")]
@@ -203,8 +193,6 @@ public class CalculateManualFilingCommandHandlerTests
         result.Error.Code.Should().Be("NET_NEGATIVE");
     }
 
-    // ── Rate Resolution Failures (US3) ────────────────────────────────────────
-
     [Fact]
     public async Task HandleAsync_RateFetchReturnsFailure_ReturnsRateNotFoundError()
     {
@@ -224,8 +212,6 @@ public class CalculateManualFilingCommandHandlerTests
     [Fact]
     public async Task HandleAsync_NbsUnreachable_ReturnsRateSourceUnavailableError()
     {
-        // Rate adapters report network failures as NBS_HTTP_ERROR; the resolver's message (not a
-        // generic RATE_NOT_FOUND) must reach the user.
         var fetcher = Substitute.For<IExchangeRateFetcher>();
         fetcher.FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Result<ExchangeRate, Error>.Failure(new Error(ErrorCodes.NBS_HTTP_ERROR, "network down")));

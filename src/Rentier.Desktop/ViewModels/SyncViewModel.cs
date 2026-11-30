@@ -25,7 +25,6 @@ public sealed class SyncViewModel : ReactiveObject, IActivatableViewModel
     private readonly TimeProvider _timeProvider;
     private CancellationTokenSource? _cts;
 
-    // ── Running state ────────────────────────────────────────────────────────
     private bool _isRunning;
     public bool IsRunning
     {
@@ -67,7 +66,6 @@ public sealed class SyncViewModel : ReactiveObject, IActivatableViewModel
     private readonly ObservableAsPropertyHelper<string?> _errorSummaryMessage;
     public string? ErrorSummaryMessage => _errorSummaryMessage.Value;
 
-    // ── Sync mode selection ─────────────────────────────────────────────────
     public SyncMode[] AvailableSyncModes { get; } = Enum.GetValues<SyncMode>();
 
     private SyncMode _selectedSyncMode = SyncMode.Incremental;
@@ -97,7 +95,6 @@ public sealed class SyncViewModel : ReactiveObject, IActivatableViewModel
     public DateTimeOffset TodayOffset =>
         new(_timeProvider.GetLocalToday().ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
-    // ── Derived observables ──────────────────────────────────────────────────
     private readonly ObservableAsPropertyHelper<bool> _isReplayFromDateMode;
     public bool IsReplayFromDateMode => _isReplayFromDateMode.Value;
 
@@ -132,7 +129,6 @@ public sealed class SyncViewModel : ReactiveObject, IActivatableViewModel
     private readonly ObservableAsPropertyHelper<string?> _validationError;
     public string? ValidationError => _validationError.Value;
 
-    // ── Commands ─────────────────────────────────────────────────────────────
     public ReactiveCommand<RxVoid, RxVoid> SyncCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> CancelCommand { get; }
 
@@ -179,7 +175,6 @@ public sealed class SyncViewModel : ReactiveObject, IActivatableViewModel
             return (string?)null;
         }).ToProperty(this, x => x.ValidationError);
 
-        // Already-imported reports are always skipped: the summary must not promise anything else.
         modeStream.CombineLatest(dateStream, (_, _) => RxVoid.Default)
             .Subscribe(_ => this.RaisePropertyChanged(nameof(ImpactSummary)));
         _loc.CultureChanged.Subscribe(_ => this.RaisePropertyChanged(nameof(ImpactSummary)));
@@ -205,7 +200,6 @@ public sealed class SyncViewModel : ReactiveObject, IActivatableViewModel
                 .Subscribe(v => IsRunning = v)
                 .DisposeWith(disposables);
 
-            // Surface unhandled exceptions from SyncCommand via ErrorMessage
             SyncCommand.ThrownExceptions
                 .Subscribe(ex =>
                 {
@@ -227,11 +221,6 @@ public sealed class SyncViewModel : ReactiveObject, IActivatableViewModel
 
         try
         {
-            // Use scheduler-dispatched progress so ImmediateScheduler in tests runs callbacks
-            // synchronously, and MainThreadScheduler in production stays on the UI thread.
-            // System.Threading.Progress<T> posts via SynchronizationContext.Post() which is
-            // async and causes a race condition on macOS where the callback may arrive after
-            // the await returns.
             var progress = new SchedulerProgress<SyncProgressEntry>(
                 entry => LogEntries.Add(new SyncProgressEntryViewModel(entry)),
                 _scheduler);

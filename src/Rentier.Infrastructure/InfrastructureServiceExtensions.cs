@@ -35,9 +35,6 @@ public static class InfrastructureServiceExtensions
     public static async Task AddInfrastructureServicesAsync(
         this IServiceCollection services, string dbPath, ILogger startupLogger)
     {
-        // Transient lifetime is intentional: this is a desktop (Avalonia) app with no DI request scope.
-        // Each service gets its own DbContext, so a repository resolved from DI commits each write on its own.
-        // Operations that must commit several writes atomically go through IUnitOfWorkFactory instead.
         services.AddDbContext<AppDbContext>(
             opt => opt.UseSqlite($"Data Source={dbPath}"),
             ServiceLifetime.Transient);
@@ -47,7 +44,6 @@ public static class InfrastructureServiceExtensions
         services.AddTransient<IMailboxRepository, MailboxRepository>();
         services.AddTransient<IImporterRepository, ImporterRepository>();
 
-        // Credential store: resolved at startup via platform factory
         var factoryResult = await CredentialStoreFactory.CreateAsync();
         if (factoryResult.IsSuccess)
         {
@@ -57,7 +53,6 @@ public static class InfrastructureServiceExtensions
         }
         else
         {
-            // Code only: the message can embed environment details from the platform exception.
             startupLogger.CredentialStoreUnavailable(factoryResult.Error.Code);
             services.AddSingleton<ICredentialStore>(new NullCredentialStore(factoryResult.Error));
         }

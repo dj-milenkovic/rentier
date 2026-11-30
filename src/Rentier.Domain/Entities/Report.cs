@@ -41,7 +41,6 @@ public sealed class Report
     /// </summary>
     public string? LastProcessingError { get; private set; }
 
-    // EF Core parameterless constructor
     private Report() { }
 
     /// <summary>Creates a new Report from an email attachment or a manual CSV import.</summary>

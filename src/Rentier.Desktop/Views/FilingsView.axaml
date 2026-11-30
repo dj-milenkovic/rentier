@@ -8,21 +8,16 @@
     x:Class="Rentier.Desktop.Views.FilingsView"
     x:CompileBindings="False">
   <reactive:ReactiveUserControl.Resources>
-    <!-- Closed shapes only: PathIcon fills geometry, so open line paths render as blobs or nothing. -->
     <StreamGeometry x:Key="AdvanceStatusIcon">M4 11 H15.2 L10.6 6.4 L12 5 L19 12 L12 19 L10.6 17.6 L15.2 13 H4 Z</StreamGeometry>
     <StreamGeometry x:Key="ExportPpOpoXmlIcon">M11 3 H13 V12.2 L16.6 8.6 L18 10 L12 16 L6 10 L7.4 8.6 L11 12.2 Z M5 19 H19 V21 H5 Z</StreamGeometry>
-    <!-- T006: SortArrowConverter — registered here (view-scoped; only used in FilingsView column headers) -->
     <local:SortArrowConverter x:Key="SortArrowConverter" />
-    <!-- Feature 050: FilterActiveConverter — colours the funnel icon when a filter is active -->
     <local:FilterActiveConverter x:Key="FilterActiveConverter" />
   </reactive:ReactiveUserControl.Resources>
 
   <DockPanel>
 
-    <!-- Filter toggle bar -->
     <DockPanel DockPanel.Dock="Top" Margin="8,8,8,4">
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <!-- Report filter chip: visible only when a ReportIdFilter is active -->
         <Border IsVisible="{Binding HasReportFilter}"
                 Background="{DynamicResource RentierCardElevatedBrush}"
                 BorderBrush="{DynamicResource RentierBorderBrush}"
@@ -48,7 +43,6 @@
               DockPanel.Dock="Right" />
     </DockPanel>
 
-    <!-- Bulk selection toolbar -->
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="8,0,8,4">
       <Button Content="{Binding DeleteSelectedLabel}"
               Command="{Binding BulkDeleteCommand}"
@@ -56,11 +50,9 @@
               Foreground="{DynamicResource RentierDangerForegroundBrush}" />
     </StackPanel>
 
-    <!-- Loading indicator -->
     <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True"
                  IsVisible="{Binding IsLoading}" Height="6" MinHeight="6" />
 
-    <!-- Error banner -->
     <Grid DockPanel.Dock="Top" Margin="8,0"
           IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <Grid.ColumnDefinitions>
@@ -73,26 +65,21 @@
               Command="{Binding ClearErrorCommand}" VerticalAlignment="Center" Margin="4,0,0,0" />
     </Grid>
 
-    <!-- Pagination bar -->
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8"
                 Margin="8" HorizontalAlignment="Center">
       <Button Content="{Binding [Filings_Page_Previous], Source={StaticResource Localizer}}"
               Command="{Binding PreviousPageCommand}" />
-      <!-- MinWidth: the indicator is first measured as "… 1 of 1" and was clipped once the
-           total grew, because the centered pager did not re-measure it. -->
       <TextBlock Text="{Binding PageIndicator}" VerticalAlignment="Center" MinWidth="96" TextAlignment="Center" />
       <Button Content="{Binding [Filings_Page_Next], Source={StaticResource Localizer}}"
               Command="{Binding NextPageCommand}" />
     </StackPanel>
 
-    <!-- Filings DataGrid + empty-state hint; this Grid is the DockPanel fill child -->
     <Grid>
       <Grid.RowDefinitions>
         <RowDefinition Height="*" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
 
-      <!-- Filings DataGrid - feature 050: filter row removed; filters are flyout Popups in column headers -->
       <DataGrid Grid.Row="0" x:Name="FilingsGrid"
                 ItemsSource="{Binding Rows}"
                 AutoGenerateColumns="False"
@@ -109,7 +96,6 @@
         </DataGrid.Styles>
         <DataGrid.Columns>
 
-          <!-- Selection checkbox column -->
           <DataGridTemplateColumn Width="40" CanUserSort="False">
             <DataGridTemplateColumn.Header>
               <Grid Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -379,7 +365,6 @@
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
 
-          <!-- Tax Payable column — sortable (feature 046), no filter -->
           <DataGridTemplateColumn Width="140" MinWidth="128" Tag="TaxPayable" CanUserSort="True">
             <DataGridTemplateColumn.Header>
               <StackPanel Orientation="Horizontal" Spacing="4" Cursor="Hand">
@@ -402,7 +387,6 @@
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
 
-          <!-- Payment Reference column — template header with filter flyout (feature 050) -->
           <DataGridTemplateColumn Width="172" MinWidth="110" Tag="PaymentReference" CanUserSort="False">
             <DataGridTemplateColumn.Header>
               <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
@@ -445,8 +429,6 @@
             </DataGridTemplateColumn.Header>
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
-                <!-- Issue #65: a read-only TextBox looks editable and silently swallows
-                     keystrokes, so editable and locked rows get different controls. -->
                 <Panel Margin="4,0">
                   <TextBox Text="{Binding PaymentReference}"
                            IsVisible="{Binding IsPaymentReferenceEditable}"
@@ -468,13 +450,11 @@
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
 
-          <!-- Actions column -->
           <DataGridTemplateColumn Header="{Binding [Filings_Col_Actions], Source={StaticResource Localizer}}" Width="104" MinWidth="104" CanUserResize="False" CanUserSort="False">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
                 <StackPanel Orientation="Horizontal" Spacing="2"
                             HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <!-- Fixed-width slot keeps export/delete aligned on rows that cannot advance (Paid). -->
                   <Panel Width="24">
                   <Button Command="{Binding AdvanceStatusCommand}"
                           IsVisible="{Binding HasNextStatus}"
@@ -505,7 +485,6 @@
         </DataGrid.Columns>
       </DataGrid>
 
-      <!-- Empty state: subtle hint below the always-visible DataGrid -->
       <StackPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,24">
         <TextBlock x:Name="EmptyStateHint"
                    IsVisible="{Binding IsEmpty}"

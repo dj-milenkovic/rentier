@@ -8,7 +8,6 @@
     x:CompileBindings="False"
     x:DataType="vm:MailboxSettingsViewModel">
   <Grid ColumnDefinitions="250,*">
-    <!-- Left panel: mailbox list -->
     <DockPanel Grid.Column="0">
       <Button DockPanel.Dock="Bottom"
               Command="{Binding AddNewCommand}"
@@ -25,10 +24,8 @@
       </ListBox>
     </DockPanel>
 
-    <!-- Right panel: form -->
     <ScrollViewer Grid.Column="1">
       <StackPanel Margin="16" Spacing="8" MaxWidth="640" HorizontalAlignment="Left">
-        <!-- Form title: an empty form is the "add new" form, so say so. -->
         <TextBlock Text="{Binding [Mailboxes_Form_NewTitle], Source={StaticResource Localizer}}"
                    IsVisible="{Binding SelectedMailbox, Converter={x:Static ObjectConverters.IsNull}}"
                    FontSize="16" FontWeight="SemiBold" />

@@ -34,7 +34,6 @@ public class FilingsViewHeadlessTests
     [AvaloniaFact]
     public void Window_WhenShown_DoesNotThrow()
     {
-        // Arrange + Act
         var window = new Window
         {
             Title = "Test Window",
@@ -43,7 +42,6 @@ public class FilingsViewHeadlessTests
         };
         window.Show();
 
-        // Assert
         window.IsVisible.Should().BeTrue();
 
         window.Close();
@@ -52,17 +50,14 @@ public class FilingsViewHeadlessTests
     [AvaloniaFact]
     public void FilingsView_WhenCreated_DoesNotThrow()
     {
-        // Arrange + Act
         var view = new FilingsView();
 
-        // Assert
         view.Should().NotBeNull();
     }
 
     [AvaloniaFact]
     public void FilingsView_WithMockedViewModel_RendersWithoutErrors()
     {
-        // Arrange
         var vm = CreateMinimalFilingsViewModel();
         var view = new FilingsView
         {
@@ -76,10 +71,8 @@ public class FilingsViewHeadlessTests
             Height = 600
         };
 
-        // Act
         window.Show();
 
-        // Assert
         view.DataContext.Should().Be(vm);
         window.IsVisible.Should().BeTrue();
 
@@ -89,7 +82,6 @@ public class FilingsViewHeadlessTests
     [AvaloniaFact]
     public void FilingsView_WhenNoFilingsLoaded_ShowsEmptyState()
     {
-        // Arrange
         var vm = CreateMinimalFilingsViewModel();
         var view = new FilingsView
         {
@@ -104,10 +96,8 @@ public class FilingsViewHeadlessTests
         };
         window.Show();
 
-        // Act - activate the VM to trigger initial load
         using var activation = vm.Activator.Activate();
 
-        // Assert - ViewModel should report IsEmpty when no filings loaded
         vm.IsEmpty.Should().BeTrue();
         vm.Rows.Should().BeEmpty();
 
@@ -117,7 +107,6 @@ public class FilingsViewHeadlessTests
     [AvaloniaFact]
     public void FilingsView_WhenFilingsLoaded_DataGridHasCorrectRowCount()
     {
-        // Arrange
         var rows = new[] { MakeFilingRowDto(), MakeFilingRowDto(), MakeFilingRowDto() };
         var getFilings = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
         getFilings.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
@@ -128,12 +117,10 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        // Act — activate triggers WhenActivated → LoadPageCommand
         using var activation = vm.Activator.Activate();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert
         var dataGrid = window.GetVisualDescendants().OfType<DataGrid>().First();
         ((IEnumerable)dataGrid.ItemsSource!).Cast<object>().Count().Should().Be(3);
         vm.HasItems.Should().BeTrue();
@@ -144,7 +131,6 @@ public class FilingsViewHeadlessTests
     [AvaloniaFact]
     public void FilingsView_WhenIsLoading_ProgressBarIsVisible()
     {
-        // Arrange — stuck TCS keeps the load pending so IsLoading stays true
         var tcs = new TaskCompletionSource<Result<FilingsPageResult, Error>>();
         var getFilings = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
         getFilings.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
@@ -155,16 +141,13 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        // Act — trigger load directly without activating
         vm.LoadPageCommand.Execute().Subscribe();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert
         var progressBar = window.GetVisualDescendants().OfType<ProgressBar>().First();
         progressBar.IsVisible.Should().BeTrue();
 
-        // Cleanup
         tcs.TrySetCanceled();
         window.Close();
     }
@@ -172,7 +155,6 @@ public class FilingsViewHeadlessTests
     [AvaloniaFact]
     public void FilingsView_WhenErrorOccurs_ErrorBannerIsVisible()
     {
-        // Arrange
         var getFilings = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
         getFilings.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<FilingsPageResult, Error>.Failure(Error.Infrastructure("Test error")));
@@ -182,15 +164,12 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        // Act — activate triggers load which will fail
         using var activation = vm.Activator.Activate();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert — VM state reflects the error
         vm.ErrorMessage.Should().NotBeNullOrEmpty();
 
-        // Assert — the error TextBlock is visible in the visual tree
         var errorTextBlock = window.GetVisualDescendants()
             .OfType<TextBlock>()
             .FirstOrDefault(tb => tb.IsVisible && tb.Text == vm.ErrorMessage);
@@ -202,7 +181,6 @@ public class FilingsViewHeadlessTests
     [AvaloniaFact]
     public void FilingsView_WhenHasItems_DataGridIsVisible()
     {
-        // Arrange
         var rows = new[] { MakeFilingRowDto(), MakeFilingRowDto(), MakeFilingRowDto() };
         var getFilings = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
         getFilings.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
@@ -213,15 +191,12 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        // Act — activate triggers load
         using var activation = vm.Activator.Activate();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert — VM reports items loaded
         vm.HasItems.Should().BeTrue();
 
-        // Assert — DataGrid is visible when items are present
         var dataGrid = window.GetVisualDescendants()
             .OfType<DataGrid>()
             .FirstOrDefault(g => g.IsVisible);
@@ -233,7 +208,6 @@ public class FilingsViewHeadlessTests
     [AvaloniaFact]
     public void FilingsView_ActionAndHeaderColumns_RenderQaFixes()
     {
-        // Arrange
         var rows = new[] { MakeFilingRowDto() };
         var getFilings = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
         getFilings.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
@@ -244,14 +218,11 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 1000, Height = 600 };
         window.Show();
 
-        // Act
         using var activation = vm.Activator.Activate();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert
         var dataGrid = window.GetVisualDescendants().OfType<DataGrid>().First();
-        // Feature 050: column headers are StackPanels (label + filter button); find the TextBlock
         var statusHeaderPanel = dataGrid.Columns[1].Header as Avalonia.Controls.StackPanel;
         statusHeaderPanel.Should().NotBeNull("Status column header is a StackPanel with a label and filter button");
         var statusLabelBlock = statusHeaderPanel!.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault();
@@ -280,28 +251,21 @@ public class FilingsViewHeadlessTests
         window.Close();
     }
 
-    // ── 044: Always-visible DataGrid tests (T003, T007, T008, T009, T011) ───
-
-    /// <summary>T003 — DataGrid is visible even when the ViewModel has zero rows.</summary>
     [AvaloniaFact]
     public void DataGrid_IsAlwaysVisible_WhenViewModelHasZeroRows()
     {
-        // Arrange — ViewModel with empty filings
         var vm = CreateMinimalFilingsViewModel();
         var view = new FilingsView { DataContext = vm };
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        // Act — activate to process reactive subscriptions
         using var activation = vm.Activator.Activate();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert — IsEmpty is true (zero rows) …
         vm.IsEmpty.Should().BeTrue();
         vm.Rows.Should().BeEmpty();
 
-        // … and yet the DataGrid is still visible
         var dataGrid = window.GetVisualDescendants()
             .OfType<DataGrid>()
             .FirstOrDefault(g => g.Name == "FilingsGrid");
@@ -311,11 +275,9 @@ public class FilingsViewHeadlessTests
         window.Close();
     }
 
-    /// <summary>T007 — Empty-state TextBlock AND DataGrid co-exist when IsEmpty.</summary>
     [AvaloniaFact]
     public void EmptyStateMessage_IsVisibleBelowGrid_WhenNoFilings()
     {
-        // Arrange
         var vm = CreateMinimalFilingsViewModel();
         var view = new FilingsView { DataContext = vm };
         var window = new Window { Content = view, Width = 800, Height = 600 };
@@ -325,20 +287,14 @@ public class FilingsViewHeadlessTests
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert precondition — ViewModel correctly computes empty state
         vm.IsEmpty.Should().BeTrue("ViewModel must report IsEmpty when Rows is empty and not loading");
 
-        // Assert — DataGrid is still visible (feature 044 core requirement)
         var dataGrid = window.GetVisualDescendants()
             .OfType<DataGrid>()
             .FirstOrDefault(g => g.Name == "FilingsGrid");
         dataGrid.Should().NotBeNull();
         dataGrid!.IsVisible.Should().BeTrue("DataGrid must be visible regardless of row count");
 
-        // Assert — EmptyStateHint TextBlock exists in the visual tree alongside the DataGrid.
-        // The AXAML binding IsVisible="{Binding IsEmpty}" ensures it becomes visible when IsEmpty=true.
-        // (In headless tests, binding propagation timing can vary; the ViewModel state assertion above
-        //  is the authoritative check that the binding will display correctly at runtime.)
         var emptyTextBlock = window.GetVisualDescendants()
             .OfType<TextBlock>()
             .FirstOrDefault(tb => tb.Name == "EmptyStateHint");
@@ -347,11 +303,9 @@ public class FilingsViewHeadlessTests
         window.Close();
     }
 
-    /// <summary>T008 — Empty-state TextBlock is hidden when filings exist.</summary>
     [AvaloniaFact]
     public void EmptyStateMessage_IsHidden_WhenFilingsExist()
     {
-        // Arrange — return one row
         var rows = new[] { MakeFilingRowDto() };
         var getFilings = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
         getFilings.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
@@ -366,11 +320,8 @@ public class FilingsViewHeadlessTests
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert precondition
         vm.HasItems.Should().BeTrue();
 
-        // Assert — no visible TextBlock with the empty-state styling
-        // (when items exist, IsEmpty=false, so EmptyStateHint.IsVisible should be false)
         var emptyTextBlock = window.GetVisualDescendants()
             .OfType<TextBlock>()
             .FirstOrDefault(tb => tb.Name == "EmptyStateHint");
@@ -380,11 +331,9 @@ public class FilingsViewHeadlessTests
         window.Close();
     }
 
-    /// <summary>T009 — DataGrid stays visible while IsLoading; empty-state message is hidden.</summary>
     [AvaloniaFact]
     public void DataGrid_RemainsVisible_DuringLoadingState()
     {
-        // Arrange — keep the load pending so IsLoading stays true
         var tcs = new TaskCompletionSource<Result<FilingsPageResult, Error>>();
         var getFilings = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
         getFilings.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
@@ -395,31 +344,25 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        // Trigger load directly without activating (keeps loading state)
         vm.LoadPageCommand.Execute().Subscribe();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert — DataGrid is visible during loading (always-visible, feature 044)
         var dataGrid = window.GetVisualDescendants()
             .OfType<DataGrid>()
             .FirstOrDefault(g => g.Name == "FilingsGrid");
         dataGrid.Should().NotBeNull();
         dataGrid!.IsVisible.Should().BeTrue("DataGrid must remain visible during loading state");
 
-        // Assert — IsEmpty is false while loading (ViewModel correctly blocks empty state during load)
         vm.IsEmpty.Should().BeFalse("IsEmpty must be false when IsLoading is true");
 
-        // Cleanup
         tcs.TrySetCanceled();
         window.Close();
     }
 
-    /// <summary>T011 — Select-all checkbox IsEnabled is still correctly bound to HasItems.</summary>
     [AvaloniaFact]
     public void SelectAllCheckbox_IsDisabled_WhenNoFilings()
     {
-        // Arrange — empty ViewModel
         var vm = CreateMinimalFilingsViewModel();
         var view = new FilingsView { DataContext = vm };
         var window = new Window { Content = view, Width = 800, Height = 600 };
@@ -429,10 +372,8 @@ public class FilingsViewHeadlessTests
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert precondition — no filings
         vm.HasItems.Should().BeFalse();
 
-        // Assert — the three-state select-all checkbox is disabled (bound to HasItems)
         var selectAllCheckbox = window.GetVisualDescendants()
             .OfType<CheckBox>()
             .FirstOrDefault(cb => cb.IsThreeState);
@@ -442,12 +383,9 @@ public class FilingsViewHeadlessTests
         window.Close();
     }
 
-    // ── Filter chip tests (T006 + T008) ─────────────────────────────────────
-
     [AvaloniaFact]
     public void FilterChip_WhenReportFilterActive_IsVisible()
     {
-        // Arrange
         var vm = CreateMinimalFilingsViewModel();
         vm.ReportIdFilter = Guid.NewGuid();
 
@@ -457,10 +395,8 @@ public class FilingsViewHeadlessTests
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Act — find the chip Border by checking for a visible Border with a StackPanel child
         var chipBorder = FindChipBorder(window);
 
-        // Assert
         chipBorder.Should().NotBeNull("chip Border should be present in visual tree when ReportIdFilter is set");
         chipBorder!.IsVisible.Should().BeTrue();
 
@@ -470,7 +406,6 @@ public class FilingsViewHeadlessTests
     [AvaloniaFact]
     public void FilterChip_WhenNoReportFilter_IsNotVisible()
     {
-        // Arrange — no ReportIdFilter set
         var vm = CreateMinimalFilingsViewModel();
 
         var view = new FilingsView { DataContext = vm };
@@ -479,10 +414,8 @@ public class FilingsViewHeadlessTests
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Act
         var chipBorder = FindChipBorder(window);
 
-        // Assert — chip Border either absent or not visible
         var isChipVisible = chipBorder?.IsVisible ?? false;
         isChipVisible.Should().BeFalse("chip Border should not be visible when no ReportIdFilter is active");
 
@@ -492,7 +425,6 @@ public class FilingsViewHeadlessTests
     [AvaloniaFact]
     public void FilterChip_DismissButton_WhenClicked_ChipDisappears()
     {
-        // Arrange
         var vm = CreateMinimalFilingsViewModel();
         vm.ReportIdFilter = Guid.NewGuid();
 
@@ -502,29 +434,22 @@ public class FilingsViewHeadlessTests
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Verify chip is initially visible
         var chipBorder = FindChipBorder(window);
         chipBorder.Should().NotBeNull();
         chipBorder!.IsVisible.Should().BeTrue();
 
-        // Act — execute the command directly (simulates ✕ button click)
         vm.ClearReportFilterCommand.Execute(RxVoid.Default).Subscribe();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert — chip Border is now hidden
         chipBorder.IsVisible.Should().BeFalse("chip should collapse after ClearReportFilterCommand executes");
 
         window.Close();
     }
 
-    // ── 046: Sort arrow headers and toolbar cleanup tests (T005, T010, T012) ─
-
-    /// <summary>T005 — Sortable column headers contain a PathIcon for the sort arrow.</summary>
     [AvaloniaFact]
     public void FilingsView_SortableColumnHeaders_ContainArrowPathIcon()
     {
-        // Arrange
         var vm = CreateMinimalFilingsViewModel();
         var view = new FilingsView { DataContext = vm };
         var window = new Window { Content = view, Width = 800, Height = 600 };
@@ -534,10 +459,8 @@ public class FilingsViewHeadlessTests
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Act — access the DataGrid and inspect column header objects.
         var dataGrid = window.GetVisualDescendants().OfType<DataGrid>().First();
 
-        // Columns 2-5: IncomeType, PayingEntity, FilingDeadline, TaxPayable
         var sortableIndices = new[] { 2, 3, 4, 5 };
         foreach (var idx in sortableIndices)
         {
@@ -552,11 +475,9 @@ public class FilingsViewHeadlessTests
         window.Close();
     }
 
-    /// <summary>T010 — Toolbar contains no RadioButton filter toggles (US2 removal).</summary>
     [AvaloniaFact]
     public void FilingsView_WhenRendered_RadioButtonsNotPresent()
     {
-        // Arrange
         var vm = CreateMinimalFilingsViewModel();
         var view = new FilingsView { DataContext = vm };
         var window = new Window { Content = view, Width = 800, Height = 600 };
@@ -565,7 +486,6 @@ public class FilingsViewHeadlessTests
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert — Unpaid/All radio buttons removed from toolbar (FR-007)
         var radioButtons = window.GetVisualDescendants().OfType<RadioButton>().ToList();
         radioButtons.Should().BeEmpty(
             "the Unpaid/All filter RadioButton controls must be removed from the toolbar (feature 046, FR-007)");
@@ -573,11 +493,9 @@ public class FilingsViewHeadlessTests
         window.Close();
     }
 
-    /// <summary>T012 — Non-sortable column headers (checkbox, status, payment ref, actions) contain no PathIcon.</summary>
     [AvaloniaFact]
     public void FilingsView_NonSortableColumns_DoNotHaveArrowIcons()
     {
-        // Arrange
         var vm = CreateMinimalFilingsViewModel();
         var view = new FilingsView { DataContext = vm };
         var window = new Window { Content = view, Width = 800, Height = 600 };
@@ -589,7 +507,6 @@ public class FilingsViewHeadlessTests
 
         var dataGrid = window.GetVisualDescendants().OfType<DataGrid>().First();
 
-        // Columns 0=checkbox, 1=status, 6=paymentRef, 7=actions — non-sortable
         var nonSortableIndices = new[] { 0, 1, 6, 7 };
         foreach (var idx in nonSortableIndices)
         {
@@ -601,7 +518,6 @@ public class FilingsViewHeadlessTests
             }
             else
             {
-                // header is a string, Grid, or null — no PathIcon possible
                 header.Should().NotBeOfType<StackPanel>(
                     $"non-sortable column {idx} should not use a sort-arrow StackPanel header");
             }
@@ -610,26 +526,21 @@ public class FilingsViewHeadlessTests
         window.Close();
     }
 
-    // ── Issue #65: Payment Reference cell editability ────────────────────────
-
     /// <summary>Filed and Paid rows must expose a TextBox that actually accepts keystrokes.</summary>
     [AvaloniaTheory]
     [InlineData(FilingStatus.Filed)]
     [InlineData(FilingStatus.Paid)]
     public void PaymentReferenceCell_WhenFiledOrPaid_AcceptsTypedInput(FilingStatus status)
     {
-        // Arrange
         var window = ShowFilingsRow(status, "REF-1", out _);
         var box = FindPaymentRefTextBox(window, "REF-1");
         box.Should().NotBeNull($"a {status} row must render an editable payment-reference TextBox");
         box!.Focus();
         Dispatcher.UIThread.RunJobs();
 
-        // Act — caret sits at position 0 after Focus(), so the character prepends
         window.KeyTextInput("X");
         Dispatcher.UIThread.RunJobs();
 
-        // Assert
         box.Text.Should().Be("XREF-1");
 
         window.Close();
@@ -642,10 +553,8 @@ public class FilingsViewHeadlessTests
     [AvaloniaFact]
     public void PaymentReferenceCell_WhenInit_DoesNotRenderAnEditableTextBox()
     {
-        // Arrange + Act
         var window = ShowFilingsRow(FilingStatus.Init, "REF-1", out _);
 
-        // Assert
         FindPaymentRefTextBox(window, "REF-1").Should().BeNull(
             "an Init row must not present a TextBox that accepts focus but discards input");
 
@@ -656,10 +565,8 @@ public class FilingsViewHeadlessTests
     [AvaloniaFact]
     public void PaymentReferenceCell_WhenInit_ShowsReferenceAsStaticText()
     {
-        // Arrange + Act
         var window = ShowFilingsRow(FilingStatus.Init, "REF-1", out _);
 
-        // Assert
         window.GetVisualDescendants()
             .OfType<TextBlock>()
             .Any(t => t.IsVisible && t.Text == "REF-1")
@@ -690,7 +597,6 @@ public class FilingsViewHeadlessTests
     [AvaloniaFact]
     public void PaymentReferenceCell_WhenPaidAndEnterPressed_SendsTypedReferenceToHandler()
     {
-        // Arrange
         var updateRef = Substitute.For<ICommandHandler<UpdatePaymentReferenceCommand, Result<VoidResult, Error>>>();
         updateRef.HandleAsync(Arg.Any<UpdatePaymentReferenceCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result<VoidResult, Error>.Success(VoidResult.Value));
@@ -704,11 +610,9 @@ public class FilingsViewHeadlessTests
         window.KeyTextInput("X");
         Dispatcher.UIThread.RunJobs();
 
-        // Act
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         Dispatcher.UIThread.RunJobs();
 
-        // Assert — note `c!`: nullable warnings are errors in this solution
         updateRef.Received(1).HandleAsync(
             Arg.Is<UpdatePaymentReferenceCommand>(c => c!.PaymentReference == "XREF-1"),
             Arg.Any<CancellationToken>());
@@ -724,7 +628,6 @@ public class FilingsViewHeadlessTests
     [AvaloniaFact]
     public void PaymentReferenceCell_WhenFocusLostAfterEdit_SendsTypedReferenceToHandler()
     {
-        // Arrange
         var updateRef = Substitute.For<ICommandHandler<UpdatePaymentReferenceCommand, Result<VoidResult, Error>>>();
         updateRef.HandleAsync(Arg.Any<UpdatePaymentReferenceCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result<VoidResult, Error>.Success(VoidResult.Value));
@@ -738,11 +641,9 @@ public class FilingsViewHeadlessTests
         window.KeyTextInput("X");
         Dispatcher.UIThread.RunJobs();
 
-        // Act — user clicks away instead of pressing Enter
         TopLevel.GetTopLevel(box)!.FocusManager!.Focus(null, NavigationMethod.Unspecified, KeyModifiers.None);
         Dispatcher.UIThread.RunJobs();
 
-        // Assert
         updateRef.Received(1).HandleAsync(
             Arg.Is<UpdatePaymentReferenceCommand>(c => c!.PaymentReference == "XREF-1"),
             Arg.Any<CancellationToken>());
@@ -750,15 +651,10 @@ public class FilingsViewHeadlessTests
         window.Close();
     }
 
-    // -------------------------------------------------------------------------
-    // Helpers
-    // -------------------------------------------------------------------------
-
     /// <summary>
     /// Finds the report filter chip <see cref="Border"/> in the visual tree.
     /// The chip is the Border whose direct child is a StackPanel containing a TextBlock and a Button (✕).
     /// </summary>
-    // ── State shown after a load completes (bindings must refresh once IsLoading turns false) ──
 
     [AvaloniaFact]
     public void FilingsView_LoadReturnsNoRows_ShowsEmptyStateHint()
@@ -919,7 +815,6 @@ public class FilingsViewHeadlessTests
             scheduler: ImmediateSequencer.Instance);
     }
 
-    /// <summary>Creates a sample <see cref="FilingRowDto"/> for test data.</summary>
     private static FilingRowDto MakeFilingRowDto(Guid? id = null) => new(
         id ?? Guid.NewGuid(),
         FilingStatus.Init,

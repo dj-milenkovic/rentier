@@ -20,18 +20,15 @@ public sealed class EnumFilterFlyoutViewModel<T> : ReactiveObject, IColumnFilter
     private readonly Signal<RxVoid> _applied = new();
     private bool _isOpen;
     private bool _isActive;
-    private HashSet<T>? _committed; // null = all selected (no filter active)
+    private HashSet<T>? _committed;
 
-    /// <summary>Fires each time the user clicks Apply.</summary>
     public IObservable<RxVoid> Applied => _applied.AsObservable();
 
-    /// <summary>Whether the flyout popup is currently open.</summary>
     public bool IsOpen
     {
         get => _isOpen;
         set
         {
-            // Sync working copy from committed state when the flyout is opened.
             if (value && !_isOpen)
                 SyncWorkingFromCommitted();
             this.RaiseAndSetIfChanged(ref _isOpen, value);
@@ -45,7 +42,6 @@ public sealed class EnumFilterFlyoutViewModel<T> : ReactiveObject, IColumnFilter
         private set => this.RaiseAndSetIfChanged(ref _isActive, value);
     }
 
-    /// <summary>Working-copy checkbox items shown inside the flyout.</summary>
     public ObservableCollection<CheckableItem<T>> WorkingItems { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> ToggleOpenCommand { get; }
@@ -80,7 +76,6 @@ public sealed class EnumFilterFlyoutViewModel<T> : ReactiveObject, IColumnFilter
 
             if (checkedValues.Count == WorkingItems.Count)
             {
-                // All selected → treat as "no filter"
                 _committed = null;
                 IsActive = false;
             }

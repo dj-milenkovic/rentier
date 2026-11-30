@@ -6,9 +6,7 @@
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
-    <!-- Rentier design system: theme color tokens (loaded before Controls so tokens are available) -->
     <StyleInclude Source="avares://Rentier.Desktop/Assets/Styles/Theme.axaml" />
-    <!-- Rentier control overrides: corner radii, sidebar, accent button, etc. -->
     <StyleInclude Source="avares://Rentier.Desktop/Assets/Styles/Controls.axaml" />
   </Application.Styles>
     <Application.Resources>
@@ -16,7 +14,6 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://Rentier.Desktop/Assets/Icons.axaml" />
       </ResourceDictionary.MergedDictionaries>
-      <!-- Localizer resource is set programmatically in App.axaml.cs -->
     </ResourceDictionary>
   </Application.Resources>
   <Application.DataTemplates>

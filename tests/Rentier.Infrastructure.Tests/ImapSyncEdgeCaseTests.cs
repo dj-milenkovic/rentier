@@ -96,8 +96,6 @@ public class ImapSyncEdgeCaseTests
         return client;
     }
 
-    // ── Cursor never moves past a failed message ──────────────────────────────
-
     [Fact]
     public async Task SyncAsync_LowerUidFailsHigherUidSucceeds_SavesCursorBelowFailedUid()
     {
@@ -126,9 +124,6 @@ public class ImapSyncEdgeCaseTests
         mailbox.Cursor.Should().BeOfType<MailboxCursor.SyncedTo>().Which.Uid.Should().Be(99);
     }
 
-    // ── BuildReportName static helpers ────────────────────────────────────────
-
-    /// <summary>S16: Non-ASCII (Serbian Cyrillic) subject is preserved in the report name.</summary>
     [Fact]
     public void BuildReportName_CyrillicSubject_PreservedInReportName()
     {
@@ -157,10 +152,7 @@ public class ImapSyncEdgeCaseTests
     public void BuildReportName_ExactlyAt500Chars_NotTruncated()
     {
         var date = new DateOnly(2024, 3, 15);
-        // "2024-03-15_" = 11 chars, "_" + "x" = 2 chars → subject fills the rest
-        // Total = 11 + subjectLen + 1 + fileLen = 500
-        var fileName = "a.csv"; // 5
-        // subjectLen = 500 - 11 - 1 - 5 = 483
+        var fileName = "a.csv";
         var subject = new string('S', 483);
 
         var result = ImapMailboxSyncService.BuildReportName(date, subject, fileName);
@@ -180,12 +172,6 @@ public class ImapSyncEdgeCaseTests
         result.Should().HaveLength(500);
     }
 
-    // ── Missing Date header → fall back to today ───────────────────────────────
-
-    /// <summary>
-    /// S16: When a message has no Date header (MimeKit returns DateTimeOffset.MinValue),
-    /// the sync service falls back to today's UTC date and creates the report.
-    /// </summary>
     [Fact]
     public async Task SyncAsync_MessageWithMissingDateHeader_FallsBackToTodayAndCreatesReport()
     {
@@ -193,10 +179,8 @@ public class ImapSyncEdgeCaseTests
         var importer = MakeImporter(mailbox.Id);
         var (reportRepo, mailboxRepo, credStore) = MakeDefaultDependencies();
 
-        // Message with NO Date header — MimeKit sets Date to DateTimeOffset.MinValue
         var message = new MimeMessage();
         message.Subject = "Dividend statement";
-        // Intentionally do NOT set message.Date → it stays at DateTimeOffset.MinValue
         var bodyBuilder = new BodyBuilder { TextBody = "body" };
         bodyBuilder.Attachments.Add("statement.csv", Encoding.UTF8.GetBytes("col1,col2\n1,2"));
         message.Body = bodyBuilder.ToMessageBody();
@@ -209,18 +193,11 @@ public class ImapSyncEdgeCaseTests
         result.IsSuccess.Should().BeTrue();
         result.Value.ReportsCreated.Should().Be(1);
 
-        // The report name should use today's date (not 0001-01-01)
         await reportRepo.Received(1).AddAsync(
             Arg.Is<Report>(r => r!.ReportName.StartsWith(DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd"))),
             Arg.Any<CancellationToken>());
     }
 
-    // ── Base64 attachment decoding ─────────────────────────────────────────────
-
-    /// <summary>
-    /// S16: An attachment with explicit base64 content-transfer-encoding must be
-    /// decoded correctly so the stored content matches the original bytes.
-    /// </summary>
     [Fact]
     public async Task SyncAsync_Base64EncodedAttachment_DecodesAndStoresCorrectContent()
     {
@@ -230,14 +207,12 @@ public class ImapSyncEdgeCaseTests
 
         var originalContent = Encoding.UTF8.GetBytes("col1,col2\nval1,val2");
 
-        // Build message with base64-encoded attachment via MimeKit BodyBuilder
         var message = new MimeMessage
         {
             Subject = "Dividend statement",
             Date = new DateTimeOffset(2024, 3, 15, 10, 0, 0, TimeSpan.Zero)
         };
         var bodyBuilder = new BodyBuilder { TextBody = "body" };
-        // Add attachment — BodyBuilder/MimePart will use base64 encoding by default for binary
         var part = (MimePart)bodyBuilder.Attachments.Add("statement.csv", originalContent);
         part.ContentTransferEncoding = ContentEncoding.Base64;
         message.Body = bodyBuilder.ToMessageBody();
@@ -256,8 +231,6 @@ public class ImapSyncEdgeCaseTests
         savedContent.Should().Equal(originalContent);
     }
 
-    // ── Duplicate name skip ───────────────────────────────────────────────────
-
     [Fact]
     public async Task SyncAsync_AttachmentAlreadyExists_SkipsWithoutCreatingReport()
     {
@@ -265,7 +238,6 @@ public class ImapSyncEdgeCaseTests
         var importer = MakeImporter(mailbox.Id);
         var (reportRepo, mailboxRepo, credStore) = MakeDefaultDependencies();
 
-        // Return "already exists" for any report name check
         reportRepo.ExistsByImporterAndNameAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(true);
 

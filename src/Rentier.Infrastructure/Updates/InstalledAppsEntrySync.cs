@@ -79,7 +79,6 @@ public sealed class InstalledAppsEntrySync
                 changed = true;
             }
 
-            // Installers up to v1.3.1 put the version into the name too ("Rentier 1.3.1").
             if (_entry.GetString(DISPLAY_NAME) != APP_DISPLAY_NAME)
             {
                 _entry.SetString(DISPLAY_NAME, APP_DISPLAY_NAME);
@@ -90,8 +89,6 @@ public sealed class InstalledAppsEntrySync
                 _logger.InstalledAppsEntryUpdated(installedVersion);
             return Result<bool, Error>.Success(changed);
         }
-        // Infrastructure boundary: a locked or unreadable key must never stop the app from
-        // starting; the Apps list just keeps its old version.
         catch (Exception ex)
         {
             _logger.InstalledAppsEntryUpdateFailed(ex);

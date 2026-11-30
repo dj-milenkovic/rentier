@@ -34,8 +34,6 @@ internal sealed class TimeAndDateHolidayScraper : IHolidayImporter
             response.EnsureSuccessStatusCode();
             html = await response.Content.ReadAsStringAsync(cancellationToken);
         }
-        // TaskCanceledException is an HttpClient timeout unless the caller cancelled —
-        // caller cancellation must propagate, not become HOLIDAY_IMPORT_FAILED.
         catch (Exception ex) when (
             ex is HttpRequestException
             || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
@@ -72,8 +70,6 @@ internal sealed class TimeAndDateHolidayScraper : IHolidayImporter
 
             return Result<IReadOnlyList<HolidayEntryDto>, Error>.Success(results);
         }
-        // Boundary translation: scraping third-party HTML can fail in ways that cannot be
-        // enumerated, so everything except cancellation becomes HOLIDAY_PARSE_ERROR.
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.HolidayParseFailed(ex, year);
@@ -82,8 +78,6 @@ internal sealed class TimeAndDateHolidayScraper : IHolidayImporter
         }
     }
 
-    // Extracted from ImportAsync (S3776 cognitive complexity) — walks the holiday
-    // table rows, keeping the first occurrence of each date.
     private static List<HolidayEntryDto> ParseHolidays(IElement table, int year)
     {
         var rows = table.QuerySelectorAll("tr");

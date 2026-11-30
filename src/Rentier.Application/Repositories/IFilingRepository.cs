@@ -29,7 +29,6 @@ public interface IFilingRepository
     Task UpdateAsync(Filing filing, CancellationToken ct = default);
     Task DeleteAsync(Guid id, CancellationToken ct = default);
 
-    /// <summary>Returns a paged, optionally-filtered list of filings ordered by the specified column.</summary>
     Task<(IReadOnlyList<Filing> Items, int TotalCount)> GetPagedAsync(
         FilingFilterMode filter,
         int skip,
@@ -75,9 +74,6 @@ public interface IFilingRepository
     /// </summary>
     Task<IReadOnlyList<Filing>> GetOverdueAsync(DateOnly today, CancellationToken ct = default);
 
-    /// <summary>
-    /// Returns aggregate counts by status and the total unpaid tax amount.
-    /// </summary>
     Task<(int InitCount, int FiledCount, int PaidCount, decimal TotalUnpaidRsd)> GetFilingStatsAsync(CancellationToken ct = default);
 
 

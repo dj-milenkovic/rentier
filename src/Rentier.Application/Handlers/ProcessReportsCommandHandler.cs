@@ -63,28 +63,17 @@ public sealed class ProcessReportsCommandHandler
         {
             ct.ThrowIfCancellationRequested();
 
-            // Only processing and the commit sit inside the try: once the report is committed
-            // its outcome is final, so nothing after that point may route it to the
-            // failed-attempt path (which would count it twice).
             ReportOutcome outcome;
             try
             {
                 outcome = await ProcessAndCommitReportAsync(report, holidays, ct);
             }
-            // Only the caller's cancellation stops the run. An OperationCanceledException without
-            // it (e.g. an internal timeout) is an unexpected failure of this report, handled below.
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 throw;
             }
-            // Per-report isolation boundary: one report failing unexpectedly (DB error, a failed
-            // commit, a bug) must not abort the remaining reports. The catch only classifies —
-            // all I/O for the outcome happens in RecordOutcomeAsync, which never throws.
             catch (Exception ex)
             {
-                // The report's unit of work is already disposed, so everything it staged
-                // (filings, status) was discarded.
-                // The exception is attached (the log renders it safely); its message is never put in the template.
                 _logger.ReportFailedUnexpectedly(ex, report.Id);
                 outcome = new ReportOutcome.AttemptFailed(ex.Message);
             }
@@ -121,9 +110,6 @@ public sealed class ProcessReportsCommandHandler
         {
             case ReportOutcome.AttemptFailed failedAttempt:
                 {
-                    // Nothing was persisted. Record the attempt so the failure is visible and
-                    // bounded: the report stays Init and is retried by the next run, until
-                    // MAX_PROCESSING_ATTEMPTS failures move it to Error for manual attention.
                     var attempt = await RecordFailedAttemptAsync(report, failedAttempt.Reason, ct);
                     tally.Count(attempt);
                     severity = attempt.Kind == FailedAttemptKind.Exhausted
@@ -133,11 +119,8 @@ public sealed class ProcessReportsCommandHandler
                     break;
                 }
 
-            // ── Committed outcomes: bookkeeping only from here on ──
             case ReportOutcome.Rejected rejected:
-                // Data integrity failure (no attachment, missing importer, parse error) — not an unexpected exception
                 tally.Count(ReportStatus.Error);
-                // Code only: the message can quote parsed statement content (amounts, tickers).
                 _logger.ReportRejected(report.Id, rejected.Error.Code);
                 severity = SyncProgressSeverity.Error;
                 message = $"Report '{report.ReportName}': processing error — {rejected.Error.Message}.";
@@ -242,7 +225,6 @@ public sealed class ProcessReportsCommandHandler
 
         if (processing is ReportProcessing.Deferred deferred)
         {
-            // Not committed: the staged filings are discarded with the unit of work.
             return new ReportOutcome.AttemptFailed(deferred.Reason);
         }
 
@@ -254,9 +236,6 @@ public sealed class ProcessReportsCommandHandler
                 await unitOfWork.Reports.UpdateProcessingStateAsync(report, ct);
                 await unitOfWork.SaveChangesAsync(ct);
             }
-            // Repositories do not return Result, so a failure to save the rejection is translated
-            // here: the rejection — not the storage error — stays the reason recorded on the
-            // failed attempt, so the cause is not masked. Cancellation propagates.
             catch (Exception persistEx) when (persistEx is not OperationCanceledException)
             {
                 _logger.ReportRejectionNotSaved(persistEx, report.Id, rejection.Error.Code);
@@ -293,12 +272,9 @@ public sealed class ProcessReportsCommandHandler
         {
             await using var unitOfWork = _unitOfWorkFactory.Create();
 
-            // Re-read rather than reuse the in-memory instance: a failed commit may already have
-            // applied a status to it that never reached the database.
             var persisted = await unitOfWork.Reports.GetByIdAsync(report.Id, ct);
             if (persisted is null || persisted.Status != ReportStatus.Init)
             {
-                // Deleted (or processed elsewhere) while this run was working on it.
                 _logger.ReportNoLongerPending(report.Id, persisted?.Status.ToString() ?? "deleted");
                 return new ReportFailedAttempt(report.Id, report.ReportName, reason, 0, FailedAttemptKind.ReportGone);
             }
@@ -309,7 +285,6 @@ public sealed class ProcessReportsCommandHandler
 
             if (exhausted)
             {
-                // No reason text: it is the raw failure message and can embed statement content.
                 _logger.ReportMarkedError(report.Id, persisted.ProcessingAttempts);
             }
 
@@ -320,8 +295,6 @@ public sealed class ProcessReportsCommandHandler
         {
             throw;
         }
-        // Deliberately broad: this runs on the failure path, so its own failure must not replace
-        // the original reason or stop the run; the report simply stays Init and is retried.
         catch (Exception ex)
         {
             _logger.ReportAttemptNotRecorded(ex, report.Id);
@@ -401,9 +374,6 @@ public sealed class ProcessReportsCommandHandler
         var failed = 0;
         var errors = new List<FilingCreationError>();
 
-        // A row the parser could not use (bad amount/date, unpaired withholding) is income that
-        // never became an event: count it as a failed event so the report cannot end as Processed
-        // with tax silently under- or over-stated.
         foreach (var parseError in parsed.Errors)
         {
             if (parseError.Severity == ParseSeverity.Error)
@@ -413,15 +383,10 @@ public sealed class ProcessReportsCommandHandler
             }
             else
             {
-                // Never the parser message: it embeds the raw cell value (rates, amounts).
                 _logger.ReportRowDiagnostic(report.Id, parseError.RowNumber, parseError.Code);
             }
         }
 
-        // Dividends first, then credit-side interest, preserving error-list ordering. The unit of
-        // work's filing repository includes filings staged earlier in this report, so a repeated or
-        // corrected event inside the same statement is detected before commit. Storage failures are
-        // not caught: they fail the whole report, which is retried, instead of losing an event.
         foreach (var incomeEvent in ToIncomeEvents(parsed))
         {
             ct.ThrowIfCancellationRequested();
@@ -434,13 +399,10 @@ public sealed class ProcessReportsCommandHandler
                     break;
 
                 case FilingOutcome.AlreadyFiled:
-                    // Same income event imported from an earlier statement — idempotent skip.
                     succeeded++;
                     break;
 
                 case FilingOutcome.Failed { Error.Code: ErrorCodes.RATE_SOURCE_UNAVAILABLE } unavailable:
-                    // The rate may exist but could not be fetched: committing now would turn a
-                    // temporary outage into a permanent event failure. Defer the whole report.
                     return new ReportProcessing.Deferred(unavailable.Error.Message);
 
                 case FilingOutcome.Failed rejected:

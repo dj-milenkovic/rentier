@@ -62,7 +62,6 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
         {
             await _db.Database.MigrateAsync(timeoutCts.Token);
         }
-        // Only our timeout is translated; a caller's cancellation propagates unchanged.
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
             _logger.MigrationTimedOut((int)_timeout.TotalSeconds, pending);

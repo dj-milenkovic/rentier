@@ -31,7 +31,6 @@ public sealed class FilingRowViewModel : ReactiveObject, ISelectableRow
         set => this.RaiseAndSetIfChanged(ref _isSelected, value);
     }
 
-    /// <summary>Filing deadline formatted as yyyy-MM-dd.</summary>
     public string DeadlineDisplay => FilingDeadline.ToString("yyyy-MM-dd");
 
     /// <summary>
@@ -41,7 +40,6 @@ public sealed class FilingRowViewModel : ReactiveObject, ISelectableRow
     public string TaxPayableDisplay =>
         TaxPayable.ToString("N2", CultureInfo.InvariantCulture) + " RSD";
 
-    /// <summary>Localised display label for the current status (used by the read-only badge).</summary>
     public string StatusDisplayText => StatusText(Status);
 
     private readonly ILocalizationService _loc;
@@ -59,21 +57,16 @@ public sealed class FilingRowViewModel : ReactiveObject, ISelectableRow
     public IReadOnlyList<FilingStatus> AvailableNextStatuses =>
         FilingLifecycle.NextStatus(Status) is { } next ? [next] : [];
 
-    /// <summary>True when there is at least one valid next status to advance to.</summary>
     public bool HasNextStatus => AvailableNextStatuses.Count > 0;
 
-    /// <summary>Tooltip text for the advance-status button.</summary>
     public string AdvanceStatusTooltip => HasNextStatus
         ? string.Format(_loc[nameof(Strings.Filings_Tooltip_AdvanceStatus)], StatusText(AvailableNextStatuses[0]))
         : _loc[nameof(Strings.Filings_Tooltip_AdvanceStatus_None)];
 
-    /// <summary>Per-row command to advance this filing to its next status.</summary>
     public ReactiveCommand<RxVoid, RxVoid> AdvanceStatusCommand { get; }
 
-    /// <summary>Per-row command to export this filing as PP-OPO XML.</summary>
     public ReactiveCommand<RxVoid, RxVoid> ExportCommand { get; }
 
-    /// <summary>Per-row command to delete this filing.</summary>
     public ReactiveCommand<RxVoid, RxVoid> DeleteCommand { get; }
 
     private FilingRowViewModel(
@@ -99,7 +92,6 @@ public sealed class FilingRowViewModel : ReactiveObject, ISelectableRow
         DeleteCommand = ReactiveCommand.Create(() => delete(Id));
     }
 
-    /// <summary>Creates a FilingRowViewModel from a FilingRowDto with action delegates for row-level commands.</summary>
     public static FilingRowViewModel From(
         FilingRowDto dto,
         Action<(Guid Id, FilingStatus NewStatus)> advanceStatus,

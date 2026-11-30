@@ -96,9 +96,9 @@ public class BusinessDayResolverTests
         var from = new DateOnly(2024, 1, 8);
         var holidays = new HolidayConf(new List<DateOnly>
         {
-            new(2024, 1, 5), // Friday - holiday
-            new(2024, 1, 4), // Thursday - holiday
-            new(2024, 1, 3), // Wednesday - holiday
+            new(2024, 1, 5),
+            new(2024, 1, 4),
+            new(2024, 1, 3),
         });
         var results = BusinessDayResolver.WalkBackward(from, holidays, maxLookbackDays: 3).ToList();
         results.Should().BeEmpty();
@@ -124,7 +124,6 @@ public class BusinessDayResolverTests
     [Fact]
     public void WalkBackward_WhenHolidaysIsNull_ThrowsDomainException()
     {
-        // Enumerate to trigger the guard (lazy method)
         var act = () => BusinessDayResolver.WalkBackward(new DateOnly(2024, 1, 8), null!).ToList();
 
         act.Should().Throw<DomainException>()
@@ -150,7 +149,6 @@ public class BusinessDayResolverTests
     [Fact]
     public void FindPreviousBusinessDay_OnHolidayWeekday_WalksBackward()
     {
-        // Monday Jan 8 is a holiday — should walk back to Friday Jan 5
         var monday = new DateOnly(2024, 1, 8);
         var holidays = new HolidayConf(new List<DateOnly> { monday });
 
@@ -162,17 +160,16 @@ public class BusinessDayResolverTests
     [Fact]
     public void FindPreviousBusinessDay_WhenNoBusinessDayFound_ThrowsDomainException()
     {
-        // Saturday Jan 13 + all weekdays Jan 4-12 blocked → no business day within 10 days
         var saturday = new DateOnly(2024, 1, 13);
         var holidays = new HolidayConf(new List<DateOnly>
         {
-            new(2024, 1, 4),  // Thursday
-            new(2024, 1, 5),  // Friday
-            new(2024, 1, 8),  // Monday
-            new(2024, 1, 9),  // Tuesday
-            new(2024, 1, 10), // Wednesday
-            new(2024, 1, 11), // Thursday
-            new(2024, 1, 12), // Friday
+            new(2024, 1, 4),
+            new(2024, 1, 5),
+            new(2024, 1, 8),
+            new(2024, 1, 9),
+            new(2024, 1, 10),
+            new(2024, 1, 11),
+            new(2024, 1, 12),
         });
 
         var act = () => BusinessDayResolver.FindPreviousBusinessDay(saturday, holidays);
@@ -213,7 +210,7 @@ public class BusinessDayResolverTests
     public void WalkBackward_MultidayHolidayBlock_SkipsAllNonBusinessDays()
     {
         var holidays = new HolidayConf(new List<DateOnly> { new(2024, 2, 16) });
-        var from = new DateOnly(2024, 2, 18); // Sunday
+        var from = new DateOnly(2024, 2, 18);
         var first = BusinessDayResolver.WalkBackward(from, holidays).First();
         first.Should().Be(new DateOnly(2024, 2, 15));
     }

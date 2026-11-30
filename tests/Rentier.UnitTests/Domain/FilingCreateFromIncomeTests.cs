@@ -29,7 +29,6 @@ public class FilingCreateFromIncomeTests
     [Fact]
     public void CreateFromIncome_AllZeroAmounts_Succeeds()
     {
-        // Zero income is valid input to the tax calculator, so a zero filing must be accepted.
         var act = () => Filing.CreateFromIncome(
             new FilingInfo(IncomeType.Interest, "IBKR", TestDate, 0m, 0m, 0m, 0m),
             ProfileId, Deadline, new FilingProvenance());
@@ -163,7 +162,6 @@ public class FilingCreateFromIncomeTests
     [Fact]
     public void CreateFromIncome_TaxPayableDoesNotMatchFormula_ThrowsDomainException()
     {
-        // grossTax=100, wht=0 → expected taxPayable = max(100-0,0) = 100; passing 50 is wrong
         var act = () => Filing.CreateFromIncome(
             new FilingInfo(IncomeType.Dividend, "ACME", TestDate, 1000m, 0m, 100m, 50m),
             ProfileId, Deadline, new FilingProvenance());
@@ -174,8 +172,6 @@ public class FilingCreateFromIncomeTests
     [Fact]
     public void CreateFromIncome_WhtExceedsGrossTax_ZeroTaxPayableIsValid()
     {
-        // Over-withholding is valid in Serbian law; credit clamps to zero
-        // grossTax=100, wht=150 → expected taxPayable = max(100-150,0) = 0
         var filing = Filing.CreateFromIncome(
             new FilingInfo(IncomeType.Dividend, "ACME", TestDate, 1000m, 150m, 100m, 0m),
             ProfileId, Deadline, new FilingProvenance());
@@ -220,8 +216,8 @@ public class FilingCreateFromIncomeTests
     [Fact]
     public void CreateFromIncome_WithFallbackProvenance_SetsFallbackSourceDate()
     {
-        var incomeDate = new DateOnly(2024, 1, 13); // Saturday
-        var fallbackDate = new DateOnly(2024, 1, 12); // Friday
+        var incomeDate = new DateOnly(2024, 1, 13);
+        var fallbackDate = new DateOnly(2024, 1, 12);
         var filing = Filing.CreateFromIncome(
             new FilingInfo(IncomeType.Dividend, "Test Co", incomeDate, 100m, 0m, 15m, 15m),
             Guid.NewGuid(), new DateOnly(2024, 2, 15),

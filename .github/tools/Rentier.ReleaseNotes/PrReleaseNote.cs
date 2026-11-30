@@ -68,8 +68,6 @@ public sealed partial record PrReleaseNote(bool HasSection, string English, stri
                 continue;
             }
 
-            // Any other heading at the EN/SR level or above ends the note: for "## Release note",
-            // the next "##" or "###" (e.g. "### Screenshots" or "## Testing").
             var heading = AnyHeading().Match(line);
             if (heading.Success && heading.Groups["marks"].Length <= level + 1)
                 break;

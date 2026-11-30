@@ -27,7 +27,6 @@ public sealed class ReportRowViewModel : ReactiveObject, ISelectableRow
         set => this.RaiseAndSetIfChanged(ref _isSelected, value);
     }
 
-    /// <summary>Import date formatted as yyyy-MM-dd.</summary>
     public string ImportDateDisplay => ImportDate.ToString("yyyy-MM-dd");
 
     /// <summary>Email date formatted as yyyy-MM-dd, or empty string when absent.</summary>
@@ -45,6 +44,5 @@ public sealed class ReportRowViewModel : ReactiveObject, ISelectableRow
         DisplayName = dto.DisplayName;
     }
 
-    /// <summary>Creates a ReportRowViewModel from a ReportRowDto.</summary>
     public static ReportRowViewModel From(ReportRowDto dto) => new(dto);
 }

@@ -360,8 +360,6 @@ public class GetReportsQueryHandlerTests
     [Fact]
     public async Task HandleAsync_FilingCountFilter_ReturnsRepositoryRowsAndTotalUnchanged()
     {
-        // The repository applies the filter in SQL, so the handler must not filter the page
-        // again: rows, TotalCount and TotalPages all describe the same filtered set.
         var importer = MakeImporter();
         var r1 = MakeReport(importer.Id, "r1.csv");
         _reportRepo.GetPagedAsync(

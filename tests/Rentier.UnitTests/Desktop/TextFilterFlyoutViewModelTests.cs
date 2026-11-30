@@ -7,8 +7,6 @@ namespace Rentier.UnitTests.Desktop;
 
 public class TextFilterFlyoutViewModelTests
 {
-    // ── Default state ────────────────────────────────────────────────────────
-
     [Fact]
     public void DefaultState_WorkingTextNull_IsActiveFalse_IsOpenFalse()
     {
@@ -19,8 +17,6 @@ public class TextFilterFlyoutViewModelTests
         vm.IsOpen.Should().BeFalse();
         vm.GetCommittedValue().Should().BeNull();
     }
-
-    // ── Apply ────────────────────────────────────────────────────────────────
 
     [Fact]
     public void Apply_WithNonEmptyText_CommitsTextAndIsActiveTrue()
@@ -38,10 +34,10 @@ public class TextFilterFlyoutViewModelTests
     {
         var vm = new TextFilterFlyoutViewModel();
         vm.WorkingText = "ACME";
-        vm.ApplyCommand.Execute().Subscribe(); // commit ACME
+        vm.ApplyCommand.Execute().Subscribe();
 
-        vm.IsOpen = true;           // re-open
-        vm.WorkingText = "";        // clear text in flyout
+        vm.IsOpen = true;
+        vm.WorkingText = "";
         vm.ApplyCommand.Execute().Subscribe();
 
         vm.GetCommittedValue().Should().BeNull();
@@ -86,17 +82,15 @@ public class TextFilterFlyoutViewModelTests
         vm.IsOpen.Should().BeFalse();
     }
 
-    // ── Open → sync working from committed ──────────────────────────────────
-
     [Fact]
     public void OpenFlyout_WhenFilterActive_SyncsWorkingTextFromCommitted()
     {
         var vm = new TextFilterFlyoutViewModel { WorkingText = "ACME" };
-        vm.ApplyCommand.Execute().Subscribe(); // commit "ACME"
+        vm.ApplyCommand.Execute().Subscribe();
 
-        vm.WorkingText = "Changed";  // modify working externally
+        vm.WorkingText = "Changed";
 
-        vm.IsOpen = true;  // opening should reset WorkingText to committed
+        vm.IsOpen = true;
 
         vm.WorkingText.Should().Be("ACME");
     }
@@ -105,7 +99,6 @@ public class TextFilterFlyoutViewModelTests
     public void OpenFlyout_WhenNoFilter_WorkingTextIsNull()
     {
         var vm = new TextFilterFlyoutViewModel();
-        // No committed value
         vm.WorkingText = "Pending";
 
         vm.IsOpen = true;
@@ -113,23 +106,19 @@ public class TextFilterFlyoutViewModelTests
         vm.WorkingText.Should().BeNull("no committed value, working text resets");
     }
 
-    // ── Dismiss without Apply ────────────────────────────────────────────────
-
     [Fact]
     public void DismissWithoutApply_DoesNotChangeCommittedValue()
     {
         var vm = new TextFilterFlyoutViewModel { WorkingText = "ACME" };
-        vm.ApplyCommand.Execute().Subscribe(); // commit "ACME"
+        vm.ApplyCommand.Execute().Subscribe();
 
         vm.IsOpen = true;
-        vm.WorkingText = "Different"; // edit in flyout
-        vm.IsOpen = false;            // dismiss without apply
+        vm.WorkingText = "Different";
+        vm.IsOpen = false;
 
         vm.GetCommittedValue().Should().Be("ACME");
         vm.IsActive.Should().BeTrue();
     }
-
-    // ── Clear ────────────────────────────────────────────────────────────────
 
     [Fact]
     public void Clear_ResetsCommittedAndWorkingTextAndIsActive()
@@ -155,8 +144,6 @@ public class TextFilterFlyoutViewModelTests
 
         appliedCount.Should().Be(0);
     }
-
-    // ── ToggleOpen ───────────────────────────────────────────────────────────
 
     [Fact]
     public void ToggleOpenCommand_TogglesIsOpen()

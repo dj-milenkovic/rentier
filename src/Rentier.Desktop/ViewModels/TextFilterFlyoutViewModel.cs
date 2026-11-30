@@ -19,30 +19,25 @@ public sealed class TextFilterFlyoutViewModel : ReactiveObject, IColumnFilter
     private string? _committed;
     private string? _workingText;
 
-    /// <summary>Fires each time the user clicks Apply.</summary>
     public IObservable<RxVoid> Applied => _applied.AsObservable();
 
-    /// <summary>Whether the flyout popup is currently open.</summary>
     public bool IsOpen
     {
         get => _isOpen;
         set
         {
-            // Sync working text from committed state when the flyout is opened.
             if (value && !_isOpen)
                 WorkingText = _committed;
             this.RaiseAndSetIfChanged(ref _isOpen, value);
         }
     }
 
-    /// <summary>True when a non-empty text filter is committed.</summary>
     public bool IsActive
     {
         get => _isActive;
         private set => this.RaiseAndSetIfChanged(ref _isActive, value);
     }
 
-    /// <summary>The text currently visible in the flyout text box (working copy).</summary>
     public string? WorkingText
     {
         get => _workingText;

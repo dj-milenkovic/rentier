@@ -174,7 +174,6 @@ public class MailboxTests
     {
         var mailbox = Mailbox.Create("imap.example.com", 993, "user@example.com", TestClock.TODAY);
         var act = () => mailbox.UpdateCursor(null!);
-        // Without the guard, null falls through the switch to "Unknown MailboxCursor subtype".
         act.Should().Throw<DomainException>().WithMessage("*Cursor must not be null*");
     }
 }

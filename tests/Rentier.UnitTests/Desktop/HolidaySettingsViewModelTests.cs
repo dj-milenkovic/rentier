@@ -85,7 +85,6 @@ public class HolidaySettingsViewModelTests
             Arg.Any<CancellationToken>());
     }
 
-    // T005: Date mutation
     [Fact]
     public void HolidayEntryViewModel_DateProperty_CanBeSetAndRead()
     {
@@ -95,7 +94,6 @@ public class HolidaySettingsViewModelTests
         entry.Date.Should().Be(expected);
     }
 
-    // T014: Command gating when IsLoading
     [Fact]
     public void AddRowCommand_WhenIsLoadingTrue_CannotExecute()
     {
@@ -133,7 +131,6 @@ public class HolidaySettingsViewModelTests
         can.Should().BeFalse();
     }
 
-    // T015: HasItems
     [Fact]
     public void HasItems_WhenEntriesEmpty_ReturnsFalse()
     {
@@ -152,8 +149,6 @@ public class HolidaySettingsViewModelTests
     [Fact]
     public void HasItems_RaisesPropertyChanged_WhenEntriesCountChanges()
     {
-        // The CollectionChanged→HasItems notification is wired inside WhenActivated,
-        // so the ViewModel must be activated before adding entries.
         var queryHandler = MockQueryHandler();
         queryHandler.HandleAsync(Arg.Any<GetHolidayConfQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<HolidayConfDto, Error>.Success(

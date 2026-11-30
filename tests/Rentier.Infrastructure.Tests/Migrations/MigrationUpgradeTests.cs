@@ -12,8 +12,6 @@ namespace Rentier.Infrastructure.Tests.Migrations;
 [Trait("Category", "Integration")]
 public sealed class MigrationUpgradeTests
 {
-    // ── Baseline A: migration 0010 → latest ──────────────────────────────────
-
     /// <summary>
     /// Upgrading from migration 0010 (the last "foundation" migration) to the latest
     /// schema must not delete any rows or mutate existing values.
@@ -76,7 +74,6 @@ public sealed class MigrationUpgradeTests
 
         await using var ctx = baseline.OpenContext();
 
-        // All pre-existing filings must have NULL for columns added in 0011 and 0013
         var filings = await ctx.Filings.ToListAsync(TestContext.Current.CancellationToken);
         filings.Should().AllSatisfy(f =>
         {
@@ -94,10 +91,6 @@ public sealed class MigrationUpgradeTests
     {
         await using var baseline = await MigrationBaselineFactory.CreateAtMigration0010Async();
 
-        // Seed reports that have an EmailDate value so we can verify it was not
-        // affected. The seed data already includes reports with and without EmailDate,
-        // but at baseline 0010 the EmailDate column doesn't exist yet.
-        // After migration 0012 adds it, all pre-existing rows should be NULL.
         await baseline.MigrateToLatestAsync();
 
         await using var ctx = baseline.OpenContext();
@@ -116,8 +109,6 @@ public sealed class MigrationUpgradeTests
         await using var ctx = baseline.OpenContext();
         var prefs = await ctx.UserPreferences.ToListAsync(TestContext.Current.CancellationToken);
 
-        // The table must exist (migration 0014 created it) and be empty
-        // (no data was present before the migration).
         prefs.Should().BeEmpty(
             because: "UserPreferences table is new in migration 0014 and had no prior rows");
     }
@@ -130,7 +121,6 @@ public sealed class MigrationUpgradeTests
 
         await using var ctx = baseline.OpenContext();
 
-        // Every filing must have a valid TaxpayerProfile
         var filingProfileIds = await ctx.Filings
             .Select(f => f.TaxpayerProfileId)
             .Distinct()
@@ -153,7 +143,6 @@ public sealed class MigrationUpgradeTests
 
         await using var ctx = baseline.OpenContext();
 
-        // Spot-check the first EUR rate — seeded as 117.123456 exactly
         var eurRate = await ctx.ExchangeRateCache
             .Where(r => r.Currency == "EUR" && r.Date == new DateOnly(2024, 3, 1))
             .Select(r => r.RateToRsd)
@@ -162,8 +151,6 @@ public sealed class MigrationUpgradeTests
         eurRate.Should().Be(117.123456m,
             because: "ExchangeRateCache.RateToRsd uses decimal(18,6) precision and must survive migration");
     }
-
-    // ── Baseline B: migration 0014 → latest ──────────────────────────────────
 
     /// <summary>
     /// Upgrading from migration 0014 (last April migration) to the latest schema
@@ -236,8 +223,6 @@ public sealed class MigrationUpgradeTests
         await using var ctx = baseline.OpenContext();
         var mailbox = await ctx.Mailboxes.SingleAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        // The cursor is a discriminated union backed by two private fields.
-        // After migration, the SyncedTo variant must be restored correctly.
         mailbox.Cursor.Should().BeOfType<Domain.ValueObjects.MailboxCursor.SyncedTo>(
             because: "mailbox was seeded with a SyncedTo cursor; it must survive migration intact");
 
@@ -245,8 +230,6 @@ public sealed class MigrationUpgradeTests
         synced.Date.Should().Be(new DateOnly(2024, 1, 1));
         synced.Uid.Should().Be(42L);
     }
-
-    // ── Helpers ──────────────────────────────────────────────────────────────
 
     private static async Task<int> CountFilingsAsync(MigrationBaselineFactory baseline)
     {

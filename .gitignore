@@ -1,4 +1,3 @@
-# .NET build artifacts
 bin/
 obj/
 *.user
@@ -8,7 +7,6 @@ obj/
 project.lock.json
 project.fragment.lock.json
 
-# IDE files
 .vs/
 .vscode/
 .idea/
@@ -21,20 +19,17 @@ project.fragment.lock.json
 *.codeworksession
 *.sln.iml
 
-# ReSharper / Rider
 ._*
 .ReSharper*
 */.ReSharper.user
 *.ReSharper.user
 
-# Visual Studio profiler
 *.psess
 *.vsp
 *.vspx
 *.sap
 .vspx
 
-# OS metadata
 .DS_Store
 .DS_Store?
 ._*
@@ -46,13 +41,11 @@ desktop.ini
 .AppleDouble
 .LSOverride
 
-# NuGet
 packages/
 .nuget/
 *.nupkg
 *.snupkg
 
-# Build results
 [Dd]ebug/
 [Rr]elease/
 [Rr]eleases/
@@ -67,13 +60,11 @@ bld/
 [Ll]og/
 [Ll]ogs/
 
-# Local database files
 *.db
 *.sqlite
 *.sqlite3
 *.mdb
 
-# Test results
 TestResults/
 coverage/
 *.coverage
@@ -83,7 +74,6 @@ opencover.xml
 CodeCoverage/
 !.github/workflows/*
 
-# Environment & secrets
 .env
 .env.*
 .env.local
@@ -94,7 +84,6 @@ appsettings.*.json
 !appsettings.json
 launchSettings.json
 
-# Temporary files
 *.tmp
 *.temp
 *.log
@@ -103,50 +92,40 @@ launchSettings.json
 *~
 .#*
 
-# Build artifacts
 artifacts/
 PublishProfiles/
 publish/
 *.publish.xml
 *.publishproj
 
-# EF Core migrations backup
 *.sql.bak
 efpt.config.json
 
 sonar-project.properties
 
-# Documentation
 docs/_build/
 site/
 
-# Diagnostic files
 diag/
 dump/
 *.dmp
 *.stackdump
 
-# Package managers
 /.dotnet/
 /global.json
 
-# Local CI/CD artifacts
 /.github/workflows/local/
 /ci/local/
 
-# IDE temporary files
 .vscode/settings.json
 .vscode/launch.json
 .vscode/tasks.json
 
-# Platform-specific
 Thumbs.db
 .AppleDouble
 
-# Superpowers / plan scaffolding
 .superpowers/
 
-# Ruflo / Claude Flow runtime and auto-generated scaffolding
 .claude-flow/
 .ruflo/
 .rvf/
@@ -177,5 +156,4 @@ Thumbs.db
 .claude/skills/v3-*/
 .claude/skills/verification-quality/
 
-# Graphify output is a local build artifact (regenerate with `python -m graphify update .`)
 graphify-out/

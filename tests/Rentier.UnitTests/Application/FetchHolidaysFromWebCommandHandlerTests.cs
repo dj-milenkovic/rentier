@@ -84,7 +84,6 @@ public class FetchHolidaysFromWebCommandHandlerTests
     [Fact]
     public async Task HandleAsync_DuplicateDatesAcrossYears_DeduplicatesByDate()
     {
-        // Same date published in both calls (edge case: same date returned for different year queries)
         var date = new DateOnly(2024, 12, 31);
         var holidays1 = new List<HolidayEntryDto> { new(date, "New Year's Eve") };
         var holidays2 = new List<HolidayEntryDto> { new(date, "New Year's Eve (duplicate)") };
@@ -97,7 +96,6 @@ public class FetchHolidaysFromWebCommandHandlerTests
         var result = await _handler.HandleAsync(new FetchHolidaysFromWebCommand(2024, 2025), TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
-        // De-duplicated by date: only the first occurrence (from 2024) kept
         result.Value.Should().HaveCount(1);
         result.Value[0].Name.Should().Be("New Year's Eve");
     }

@@ -55,7 +55,6 @@ internal sealed class LoggingSession
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Logging is diagnostic only; a read-only profile must not stop the app.
             session = CreateDisabled(logDirectory);
         }
 

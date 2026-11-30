@@ -10,7 +10,6 @@ using Rentier.Desktop.Services;
 
 namespace Rentier.Desktop.Dialogs;
 
-/// <summary>Localized texts for <see cref="ReleaseNotesDialogHelper"/>.</summary>
 internal sealed record ReleaseNotesDialogLabels(string Title, string UpdateNow, string Close, string OlderReleases);
 
 /// <summary>

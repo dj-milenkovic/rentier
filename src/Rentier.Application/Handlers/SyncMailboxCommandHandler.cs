@@ -29,7 +29,6 @@ public sealed class SyncMailboxCommandHandler : ISyncMailboxCommandHandler
     {
         var allImporters = await _importerRepository.GetAllAsync(ct);
 
-        // Group importers by mailbox — skip importers with no mailbox assigned
         var byMailbox = allImporters
             .Where(i => i.MailboxId != null)
             .GroupBy(i => i.MailboxId!.Value)

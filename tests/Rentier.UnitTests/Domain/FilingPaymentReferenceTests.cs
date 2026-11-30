@@ -86,7 +86,6 @@ public class FilingPaymentReferenceTests
     [Fact]
     public void SetPaymentReference_OnInitFiling_ThrowsDomainException()
     {
-        // Nothing has been submitted yet, so there is no payment to reference (issue #65).
         var filing = MakeInitFiling();
 
         var act = () => filing.SetPaymentReference("REF-001");
@@ -107,7 +106,6 @@ public class FilingPaymentReferenceTests
     [Fact]
     public void SetPaymentReference_OnPaidFiling_Stores()
     {
-        // A reference forgotten while Filed can still be recorded after payment.
         var filing = MakeFiling();
         filing.AdvanceStatus(FilingStatus.Paid);
 

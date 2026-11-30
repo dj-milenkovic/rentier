@@ -38,7 +38,6 @@ public sealed class MarkdownView : Decorator
         .DisableHtml()
         .Build();
 
-    /// <summary>The Markdown to show.</summary>
     public string? Markdown
     {
         get => GetValue(MarkdownProperty);
@@ -52,7 +51,6 @@ public sealed class MarkdownView : Decorator
             Child = Render(Markdown);
     }
 
-    /// <summary>Builds the control tree for <paramref name="markdown"/>.</summary>
     internal static StackPanel Render(string? markdown)
     {
         var panel = new StackPanel { Spacing = 6 };

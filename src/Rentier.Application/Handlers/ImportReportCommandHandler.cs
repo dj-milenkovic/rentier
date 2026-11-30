@@ -40,14 +40,12 @@ public sealed class ImportReportCommandHandler
         HandlerHelper.ExecuteAsync<Guid>(
             async () =>
             {
-                // Step 1: Validate CSV format before anything is persisted
                 using var stream = new MemoryStream(command.CsvContent);
                 var parseResult = await _statementParser.ParseAsync(stream, ct);
                 if (!parseResult.IsSuccess)
                     return Result<Guid, Error>.Failure(
                         new Error(ErrorCodes.REPORT_IMPORT_INVALID_CSV, parseResult.Error.Message));
 
-                // Step 2: Duplicate check
                 var exists = await _reportRepository.ExistsByImporterAndNameAsync(
                     command.ImporterId, command.FileName, ct);
                 if (exists)
@@ -55,19 +53,15 @@ public sealed class ImportReportCommandHandler
                         new Error(ErrorCodes.REPORT_IMPORT_DUPLICATE,
                             $"A report named ''{command.FileName}'' already exists for this importer."));
 
-                // Step 3: Persist
                 var report = Report.Create(
                     command.ImporterId, command.FileName, command.CsvContent, null,
                     importDate: _timeProvider.GetLocalToday());
                 await _reportRepository.AddAsync(report, ct);
 
-                // Step 4: Run pipeline for all Init reports
                 var processResult = await _processReports.HandleAsync(new ProcessReportsCommand(), ct);
                 if (!processResult.IsSuccess)
                     return Result<Guid, Error>.Failure(processResult.Error);
 
-                // The report is saved either way, but if its own processing failed without
-                // persisting anything the user must be told — it is not a successful import.
                 var failedAttempt = processResult.Value.FailedAttempts?
                     .FirstOrDefault(a => a.ReportId == report.Id && a.Kind != FailedAttemptKind.ReportGone);
                 if (failedAttempt is not null)

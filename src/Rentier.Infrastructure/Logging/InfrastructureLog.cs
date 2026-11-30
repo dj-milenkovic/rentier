@@ -10,8 +10,6 @@ namespace Rentier.Infrastructure.Logging;
 /// </summary>
 internal static partial class InfrastructureLog
 {
-    // ── NBS exchange rates (1xxx) ────────────────────────────────────────────
-
     [LoggerMessage(1001, LogLevel.Debug, "NBS rate cache hit: {Currency} on {Date}")]
     public static partial void NbsCacheHit(this ILogger logger, string currency, DateOnly date);
 
@@ -36,8 +34,6 @@ internal static partial class InfrastructureLog
     [LoggerMessage(1008, LogLevel.Warning, "Failed to write NBS rates to cache for {Date}. Rates will be re-fetched next time.")]
     public static partial void NbsApiCacheWriteFailed(this ILogger logger, Exception exception, DateOnly date);
 
-    // ── IBKR statement parsing (2xxx) ────────────────────────────────────────
-
     [LoggerMessage(2001, LogLevel.Warning, "Could not read the statement as CSV")]
     public static partial void StatementUnreadable(this ILogger logger, Exception exception);
 
@@ -49,8 +45,6 @@ internal static partial class InfrastructureLog
 
     [LoggerMessage(2004, LogLevel.Warning, "Unexpected failure while parsing the statement")]
     public static partial void StatementParseFailed(this ILogger logger, Exception exception);
-
-    // ── Holiday import (3xxx) ────────────────────────────────────────────────
 
     [LoggerMessage(3001, LogLevel.Warning, "Holiday import request failed for {Year}")]
     public static partial void HolidayRequestFailed(this ILogger logger, Exception exception, int year);
@@ -66,8 +60,6 @@ internal static partial class InfrastructureLog
 
     [LoggerMessage(3005, LogLevel.Warning, "Failed to parse the holiday page for {Year}")]
     public static partial void HolidayParseFailed(this ILogger logger, Exception exception, int year);
-
-    // ── Mailbox sync (4xxx) ──────────────────────────────────────────────────
 
     [LoggerMessage(4001, LogLevel.Information, "Syncing mailbox {MailboxId} with {ImporterCount} importers")]
     public static partial void MailboxSyncStarted(this ILogger logger, Guid mailboxId, int importerCount);
@@ -92,8 +84,6 @@ internal static partial class InfrastructureLog
 
     [LoggerMessage(4008, LogLevel.Warning, "Importer {ImporterId} failed")]
     public static partial void ImporterFailed(this ILogger logger, Exception exception, Guid importerId);
-
-    // ── Startup (5xxx) ───────────────────────────────────────────────────────
 
     [LoggerMessage(5001, LogLevel.Information, "Credential store provider: {Provider}")]
     public static partial void CredentialStoreSelected(this ILogger logger, string provider);
@@ -130,8 +120,6 @@ internal static partial class InfrastructureLog
 
     [LoggerMessage(5011, LogLevel.Warning, "Updating the installed apps entry failed; Settings > Apps keeps showing the old version")]
     public static partial void InstalledAppsEntryUpdateFailed(this ILogger logger, Exception exception);
-
-    // ── Persistence (6xxx) ───────────────────────────────────────────────────
 
     [LoggerMessage(6001, LogLevel.Error, "Transaction rollback failed after a holiday save error.")]
     public static partial void HolidayRollbackFailed(this ILogger logger, Exception exception);

@@ -8,7 +8,6 @@ namespace Rentier.Domain.ValueObjects;
 /// </summary>
 public abstract record MailboxCursor
 {
-    // Sealed to prevent external subtypes.
     private MailboxCursor() { }
 
     /// <summary>No sync has ever occurred for this mailbox.</summary>

@@ -65,8 +65,6 @@ public class EnsureHolidaysSeededCommandHandlerTests
             Arg.Any<CancellationToken>());
     }
 
-    // ── Year boundary: the seeded range follows the LOCAL calendar year ─────────
-
     // 2025-12-31 23:30 UTC is already 2026-01-01 00:30 in Serbia (UTC+1).
     private static readonly DateTimeOffset NEW_YEARS_EVE_LATE_UTC = new(2025, 12, 31, 23, 30, 0, TimeSpan.Zero);
 
@@ -97,7 +95,6 @@ public class EnsureHolidaysSeededCommandHandlerTests
     [Fact]
     public async Task HandleAsync_UtcNewYearAlreadyPassedButLocalHasNot_SeedsFromLocalYear()
     {
-        // 2026-01-01 03:00 UTC is still 2025-12-31 22:00 at UTC-5.
         var range = await SeedAtAsync(
             new DateTimeOffset(2026, 1, 1, 3, 0, 0, TimeSpan.Zero), TimeSpan.FromHours(-5));
 

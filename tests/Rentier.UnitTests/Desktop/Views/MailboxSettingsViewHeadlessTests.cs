@@ -16,25 +16,18 @@ using Xunit;
 
 namespace Rentier.UnitTests;
 
-/// <summary>
-/// Headless UI tests for <see cref="MailboxSettingsView"/>.
-/// Verifies rendering and control state — only what cannot be covered at the ViewModel level.
-/// </summary>
 [Trait("Category", "UI")]
 public class MailboxSettingsViewHeadlessTests
 {
     [AvaloniaFact]
     public void MailboxSettingsView_WhenCreated_RendersWithoutError()
     {
-        // Arrange
         var vm = CreateMinimalMailboxSettingsViewModel();
         var view = new MailboxSettingsView { DataContext = vm };
         var window = new Window { Content = view, Width = 800, Height = 600 };
 
-        // Act
         window.Show();
 
-        // Assert
         view.Should().NotBeNull();
         window.IsVisible.Should().BeTrue();
 
@@ -44,7 +37,6 @@ public class MailboxSettingsViewHeadlessTests
     [AvaloniaFact]
     public void MailboxSettingsView_WhenMailboxesLoaded_ListBoxShowsCorrectCount()
     {
-        // Arrange
         var dto1 = new MailboxDto(Guid.NewGuid(), "imap.gmail.com", 993, "user1@example.com", null, null);
         var dto2 = new MailboxDto(Guid.NewGuid(), "imap.outlook.com", 993, "user2@example.com", null, null);
 
@@ -54,7 +46,6 @@ public class MailboxSettingsViewHeadlessTests
 
         var vm = CreateMinimalMailboxSettingsViewModel(queryHandler);
 
-        // Act — activate triggers WhenActivated → LoadAsync
         using var activation = vm.Activator.Activate();
         Dispatcher.UIThread.RunJobs();
 
@@ -64,7 +55,6 @@ public class MailboxSettingsViewHeadlessTests
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert
         vm.Mailboxes.Should().HaveCount(2);
         var listBox = window.GetVisualDescendants().OfType<ListBox>().First();
         listBox.ItemCount.Should().Be(2);
@@ -75,7 +65,6 @@ public class MailboxSettingsViewHeadlessTests
     [AvaloniaFact]
     public void MailboxSettingsView_WhenNoMailboxSelected_DeleteButtonIsDisabled()
     {
-        // Arrange: load one mailbox but do not select any item.
         var dto = new MailboxDto(Guid.NewGuid(), "imap.gmail.com", 993, "user@example.com", null, null);
         var queryHandler = Substitute.For<IQueryHandler<GetMailboxesQuery, Result<IReadOnlyList<MailboxDto>, Error>>>();
         queryHandler.HandleAsync(Arg.Any<GetMailboxesQuery>(), Arg.Any<CancellationToken>())
@@ -85,7 +74,6 @@ public class MailboxSettingsViewHeadlessTests
         using var activation = vm.Activator.Activate();
         Dispatcher.UIThread.RunJobs();
 
-        // SelectedMailbox should be null after load (no auto-select)
         vm.SelectedMailbox = null;
 
         var view = new MailboxSettingsView { DataContext = vm };
@@ -94,13 +82,11 @@ public class MailboxSettingsViewHeadlessTests
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert
         vm.SelectedMailbox.Should().BeNull();
         var deleteBtn = window.GetVisualDescendants()
             .OfType<Button>()
             .FirstOrDefault(b => b.Command == vm.DeleteCommand);
 
-        // Verify binding is in place and command reports CanExecute=false.
         deleteBtn.Should().NotBeNull("the Delete button should be bound to DeleteCommand");
         deleteBtn!.Command?.CanExecute(deleteBtn.CommandParameter).Should().BeFalse(
             "no mailbox is selected so canDelete should be false");
@@ -111,7 +97,6 @@ public class MailboxSettingsViewHeadlessTests
     [AvaloniaFact]
     public void MailboxSettingsView_WhenMailboxSelected_DeleteButtonIsEnabled()
     {
-        // Arrange
         var dto = new MailboxDto(Guid.NewGuid(), "imap.gmail.com", 993, "user@example.com", null, null);
 
         var queryHandler = Substitute.For<IQueryHandler<GetMailboxesQuery, Result<IReadOnlyList<MailboxDto>, Error>>>();
@@ -120,7 +105,6 @@ public class MailboxSettingsViewHeadlessTests
 
         var vm = CreateMinimalMailboxSettingsViewModel(queryHandler);
 
-        // Act — load mailboxes then select the first one
         using var activation = vm.Activator.Activate();
         Dispatcher.UIThread.RunJobs();
 
@@ -132,7 +116,6 @@ public class MailboxSettingsViewHeadlessTests
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert
         var deleteBtn = window.GetVisualDescendants()
             .OfType<Button>()
             .FirstOrDefault(b => b.Command == vm.DeleteCommand);
@@ -146,14 +129,12 @@ public class MailboxSettingsViewHeadlessTests
     [AvaloniaFact]
     public void MailboxSettingsView_WhenLoadFails_ErrorMessageIsVisible()
     {
-        // Arrange
         var queryHandler = Substitute.For<IQueryHandler<GetMailboxesQuery, Result<IReadOnlyList<MailboxDto>, Error>>>();
         queryHandler.HandleAsync(Arg.Any<GetMailboxesQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<IReadOnlyList<MailboxDto>, Error>.Failure(Error.Infrastructure("Connection failed")));
 
         var vm = CreateMinimalMailboxSettingsViewModel(queryHandler);
 
-        // Act — activate triggers WhenActivated → LoadAsync → sets ErrorMessage
         using var activation = vm.Activator.Activate();
         Dispatcher.UIThread.RunJobs();
 
@@ -163,7 +144,6 @@ public class MailboxSettingsViewHeadlessTests
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert
         vm.ErrorMessage.Should().NotBeNullOrEmpty();
 
         var errBlock = window.GetVisualDescendants()
@@ -174,10 +154,6 @@ public class MailboxSettingsViewHeadlessTests
 
         window.Close();
     }
-
-    // -------------------------------------------------------------------------
-    // Helpers
-    // -------------------------------------------------------------------------
 
     private static MailboxSettingsViewModel CreateMinimalMailboxSettingsViewModel(
         IQueryHandler<GetMailboxesQuery, Result<IReadOnlyList<MailboxDto>, Error>>? queryHandler = null)

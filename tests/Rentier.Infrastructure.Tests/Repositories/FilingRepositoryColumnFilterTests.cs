@@ -37,7 +37,6 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         _repository = new FilingRepository(_context);
 
-        // Single profile shared by all tests in this class
         _profile = new TaxpayerProfile(Guid.NewGuid(), "1234567890123", "Test User", "Belgrade", "018");
         await _context.TaxpayerProfiles.AddAsync(_profile, TestContext.Current.CancellationToken);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -49,8 +48,6 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
         await _connection.DisposeAsync();
     }
 
-    // ── helper factories ────────────────────────────────────────────────────
-
     private Filing MakeDividend(string entity, DateOnly incomeDate, decimal tax = 100m)
         => Filing.CreateFromIncome(
             new FilingInfo(IncomeType.Dividend, entity, incomeDate, 1000m, 0m, tax, tax),
@@ -60,8 +57,6 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
         => Filing.CreateFromIncome(
             new FilingInfo(IncomeType.Interest, entity, incomeDate, 500m, 0m, tax, tax),
             _profile.Id, incomeDate.AddDays(30), new FilingProvenance());
-
-    // ── multi-select Statuses (feature 050) ────────────────────────────────
 
     [Fact]
     public async Task GetPagedAsync_MultiSelectStatuses_ReturnsAllMatchingStatuses()
@@ -113,18 +108,15 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
     [Fact]
     public async Task GetPagedAsync_MultiSelectStatuses_EmptySet_ReturnsAll()
     {
-        // Statuses with Count == 0 must be treated as "no filter" (guard: Count: > 0)
         await _repository.AddAsync(MakeDividend("Co1", new DateOnly(2024, 1, 1)), TestContext.Current.CancellationToken);
         await _repository.AddAsync(MakeDividend("Co2", new DateOnly(2024, 2, 1)), TestContext.Current.CancellationToken);
 
-        var cf = new FilingColumnFilter(Statuses: new HashSet<FilingStatus>());  // empty — no filter applied
+        var cf = new FilingColumnFilter(Statuses: new HashSet<FilingStatus>());
         var (items, total) = await _repository.GetPagedAsync(
             FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(2);
     }
-
-    // ── multi-select IncomeTypes (feature 050) ──────────────────────────────
 
     [Fact]
     public async Task GetPagedAsync_MultiSelectIncomeTypes_ReturnsAllMatchingTypes()
@@ -159,14 +151,10 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
         items[0].IncomeType.Should().Be(IncomeType.Interest);
     }
 
-    // ── FilingDeadlineText (feature 050) ────────────────────────────────────
-
     [Fact]
     public async Task GetPagedAsync_FilterByFilingDeadlineText_MatchesYear()
     {
-        // Deadline is incomeDate + 30 days, stored in SQLite as "yyyy-MM-dd" TEXT.
-        // Searching "2024" should only match the 2024 deadline.
-        var f2024 = MakeDividend("Co2024", new DateOnly(2024, 1, 1)); // deadline → 2024-01-31
+        var f2024 = MakeDividend("Co2024", new DateOnly(2024, 1, 1));
         var f2025 = Filing.CreateFromIncome(
             new FilingInfo(IncomeType.Dividend, "Co2025", new DateOnly(2025, 1, 1), 1000m, 0m, 100m, 100m),
             _profile.Id, new DateOnly(2025, 1, 31), new FilingProvenance());
@@ -195,8 +183,6 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
         items.Should().BeEmpty();
     }
 
-    // ── PaymentReference text filter ────────────────────────────────────────
-
     [Fact]
     public async Task GetPagedAsync_FilterByPaymentReference_ReturnsMatchingFilings()
     {
@@ -219,9 +205,7 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
     [Fact]
     public async Task GetPagedAsync_FilterByPaymentReference_NullReferences_NotReturned()
     {
-        // Filing with a null PaymentReference must not appear when a reference filter is set
         var fNoRef = MakeDividend("NoRefCo", new DateOnly(2024, 1, 1));
-        // fNoRef.PaymentReference is null by default — not set
         await _repository.AddAsync(fNoRef, TestContext.Current.CancellationToken);
 
         var cf = new FilingColumnFilter(PaymentReference: "ABC");
@@ -231,8 +215,6 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
         total.Should().Be(0);
         items.Should().BeEmpty();
     }
-
-    // ── Pagination edge cases ───────────────────────────────────────────────
 
     [Fact]
     public async Task GetPagedAsync_SkipBeyondLastPage_ReturnsEmptyItemsWithCorrectTotal()

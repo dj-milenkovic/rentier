@@ -73,7 +73,6 @@ public partial class ProcessReportsCommandHandlerTests
                     Arg.Any<CancellationToken>())
                 .Returns(Array.Empty<Filing>());
 
-            // USD resolves at 117; every other currency has no rate.
             RateFetcher.FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(ci => ci.ArgAt<string>(1) == "USD"
                     ? Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 117m))
@@ -313,8 +312,6 @@ public partial class ProcessReportsCommandHandlerTests
     [Fact]
     public async Task HandleAsync_InternalCancellationWithoutCallerCancelling_KeepsReportPendingAndContinues()
     {
-        // An OperationCanceledException the caller did not ask for (e.g. an internal timeout) is an
-        // unexpected failure of that report, not a reason to abandon the remaining reports.
         var importer = MakeImporter();
         var brokenImporterId = Guid.NewGuid();
         var broken = Report.Create(brokenImporterId, "broken.csv", [1, 2, 3], null, TestClock.TODAY);
@@ -329,15 +326,10 @@ public partial class ProcessReportsCommandHandlerTests
         (result.Value.ReportsPendingRetry, result.Value.ReportsProcessed).Should().Be((1, 1));
     }
 
-    // ── Rejection commit failures ────────────────────────────────────────────
-    // Saving a rejection can fail like any commit. The rejection is the cause, so it — not the
-    // storage error — must be what the failed attempt records and what the user is told.
-
     private OutcomeFixture RejectionWhoseCommitFails()
     {
         var importer = MakeImporter();
         var f = new OutcomeFixture(importer, Report.Create(importer.Id, "empty.csv", null, null, TestClock.TODAY));
-        // Unit of work #1 commits the rejection (fails); #2 records the failed attempt.
         f.UnitOfWorkFactory.SaveFailure = ordinal => ordinal == 1 ? new InvalidOperationException("disk full") : null;
         return f;
     }

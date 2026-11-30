@@ -51,7 +51,6 @@ public class PaginationValidatorTests
     [Fact]
     public void Validate_LargestPageWhoseOffsetFits_ReturnsNull()
     {
-        // (21474837 - 1) * 100 = 2147483600 <= int.MaxValue
         var result = PaginationValidator.Validate<string>(new FakeQuery(21_474_837, 100));
 
         result.Should().BeNull();
@@ -124,7 +123,6 @@ public class PaginationValidatorTests
     [Fact]
     public void Page_ValidatedFirst_BeforePageSize()
     {
-        // When both are invalid, Page is checked first
         var result = PaginationValidator.Validate<string>(new FakeQuery(0, 0));
 
         result.Should().NotBeNull();

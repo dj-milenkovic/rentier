@@ -87,8 +87,6 @@ public sealed class IncomeEventFiler
                     "(e.g. a broker correction). Review and adjust the filing manually."));
         }
 
-        // A business-rule violation (DomainException) fails this one event; anything else — e.g. a
-        // database error — propagates, so the caller can retry rather than lose the event.
         try
         {
             var filing = Filing.CreateFromIncome(

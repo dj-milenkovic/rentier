@@ -20,7 +20,7 @@ public class DiRegistrationSmokeTests
     public void ServiceCollection_WithSubstituteStubs_ResolvesAllApplicationInterfaces()
     {
         var services = new ServiceCollection();
-        services.AddLogging(); // as the composition root does: handlers require ILogger<T>
+        services.AddLogging();
 
         services.AddSingleton(Substitute.For<IFilingRepository>());
         services.AddSingleton(Substitute.For<IReportRepository>());
@@ -45,18 +45,14 @@ public class DiRegistrationSmokeTests
         provider.GetRequiredService<ICommandHandler<SyncMailboxCommand, Result<SyncResult, Error>>>().Should().NotBeNull();
     }
 
-    // ── T036: New language/preference services resolve correctly ──────────────
-
     [Fact]
     public void ServiceCollection_LocalizationAndPreferenceServices_AllResolveSuccessfully()
     {
         var services = new ServiceCollection();
-        services.AddLogging(); // as the composition root does: handlers require ILogger<T>
+        services.AddLogging();
 
-        // Register stubs for dependencies
         services.AddSingleton(Substitute.For<IUserPreferenceRepository>());
 
-        // Register the actual services under test
         services.AddSingleton<ILocalizationService, LocalizationService>();
         services.AddTransient<
             IQueryHandler<GetUserPreferenceQuery, Result<string?, Error>>,
@@ -79,7 +75,7 @@ public class DiRegistrationSmokeTests
     public void ServiceCollection_FilingHandlers_AllResolveSuccessfully()
     {
         var services = new ServiceCollection();
-        services.AddLogging(); // as the composition root does: handlers require ILogger<T>
+        services.AddLogging();
         services.AddSingleton(Substitute.For<IFilingRepository>());
 
         services.AddTransient<
@@ -111,7 +107,7 @@ public class DiRegistrationSmokeTests
     public void ServiceCollection_ReportHandlers_AllResolveSuccessfully()
     {
         var services = new ServiceCollection();
-        services.AddLogging(); // as the composition root does: handlers require ILogger<T>
+        services.AddLogging();
         services.AddSingleton(Substitute.For<IReportRepository>());
         services.AddSingleton(Substitute.For<IFilingRepository>());
         services.AddSingleton(Substitute.For<IImporterRepository>());

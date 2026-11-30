@@ -59,13 +59,11 @@ public sealed class MigrationBaselineFactory : IAsyncDisposable
     public static Task<MigrationBaselineFactory> CreateAtMigration0014Async()
         => CreateAsync(Migration0014Id);
 
-    /// <summary>Opens a new AppDbContext against the baseline database connection.</summary>
     public AppDbContext OpenContext()
         => new(new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_connection)
             .Options);
 
-    /// <summary>Applies all remaining pending migrations to the baseline database.</summary>
     public async Task MigrateToLatestAsync()
     {
         await using var ctx = OpenContext();
@@ -79,8 +77,6 @@ public sealed class MigrationBaselineFactory : IAsyncDisposable
         SqliteConnection.ClearPool(_connection);
         await DeleteDatabaseFilesAsync(_dbPath);
     }
-
-    // ── Factory ───────────────────────────────────────────────────────────
 
     private static async Task<MigrationBaselineFactory> CreateAsync(string targetMigration)
     {
@@ -96,7 +92,6 @@ public sealed class MigrationBaselineFactory : IAsyncDisposable
             await migrator.MigrateAsync(targetMigration);
         }
 
-        // Seed stable entities via EF (their schema is the same at both baselines).
         Guid importerId;
         await using (var ctx = new AppDbContext(options))
         {
@@ -118,9 +113,6 @@ public sealed class MigrationBaselineFactory : IAsyncDisposable
             await ctx.ExchangeRateCache.AddRangeAsync(SeedDataBuilder.ExchangeRates());
             await ctx.SaveChangesAsync();
 
-            // Seed schema-evolving entities using raw SQL matching the baseline column set.
-            // FK enforcement is temporarily disabled so the raw inserts succeed even though
-            // EF's value converters may format GUIDs differently than a plain string compare.
             bool is0014 = targetMigration == Migration0014Id;
             await ctx.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF");
             await InsertReportsRawAsync(conn, importerId, includeEmailDate: is0014);
@@ -132,8 +124,6 @@ public sealed class MigrationBaselineFactory : IAsyncDisposable
 
         return new MigrationBaselineFactory(path, conn);
     }
-
-    // ── Raw SQL seeders (Reports & Filings schema differs per baseline) ────
 
     /// <param name="importerId"></param>
     /// <param name="includeEmailDate">True at 0014 baseline; false at 0010 baseline.</param>
@@ -185,7 +175,6 @@ public sealed class MigrationBaselineFactory : IAsyncDisposable
         var primaryId = SeedDataBuilder.PrimaryProfileId.ToString();
         var secondaryId = SeedDataBuilder.SecondaryProfileId.ToString();
 
-        // (profileId, incomeType, entity, incomeDate, gross, wht, grossTax, tax)
         var rows = new[]
         {
             (primaryId, 0, "Apple Inc", "2024-03-15", 123456.78m, 18518.52m, 18518.52m, 0.00m),
@@ -196,7 +185,6 @@ public sealed class MigrationBaselineFactory : IAsyncDisposable
             (secondaryId, 0, "NIS AD Novi Sad", "2024-08-15", 33000.00m, 0.00m, 4950.00m, 4950.00m),
         };
 
-        // Status values: 0=Init (rows 0,3,4,5), 1=Filed (row 1), 2=Paid (row 2)
         var statuses = new[] { 0, 1, 2, 0, 0, 0 };
 
         string cols = includeTicker

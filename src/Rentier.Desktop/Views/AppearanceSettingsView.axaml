@@ -5,11 +5,9 @@
              x:Class="Rentier.Desktop.Views.AppearanceSettingsView"
              x:DataType="vm:AppearanceSettingsViewModel"
              x:CompileBindings="False">
-  <!-- Scrolls when the window is short or text is enlarged. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
   <StackPanel Spacing="24" Margin="20">
 
-    <!-- Section header -->
     <StackPanel Spacing="4">
       <TextBlock Text="{Binding [Appearance_Header], Source={StaticResource Localizer}}"
                  FontSize="18" FontWeight="SemiBold"
@@ -19,7 +17,6 @@
                  Foreground="{DynamicResource RentierTextSecondaryBrush}" />
     </StackPanel>
 
-    <!-- Theme selection card -->
     <Border Classes="card"
             BorderBrush="{DynamicResource RentierBorderBrush}"
             BorderThickness="1">
@@ -46,7 +43,6 @@
       </StackPanel>
     </Border>
 
-    <!-- Language selection card -->
     <Border Classes="card"
             BorderBrush="{DynamicResource RentierBorderBrush}"
             BorderThickness="1">
@@ -56,7 +52,6 @@
                    Foreground="{DynamicResource RentierTextPrimaryBrush}" />
 
         <StackPanel Spacing="10">
-          <!-- Labels are hardcoded per FR-006 — NOT localizer-bound -->
           <RadioButton Content="English"
                        IsChecked="{Binding IsEnglish, Mode=TwoWay}"
                        GroupName="Language" />

@@ -1,27 +1,3 @@
-# SessionStart hook: keep the Graphify knowledge graph present and current, and
-# tell the session it exists so the graphify skill actually gets used.
-#
-# Runs in the primary checkout AND in linked worktrees (graphify's own git hooks
-# skip worktrees, and only refresh a graph that already exists, so on their own
-# they never bootstrap one). graphify-out/ is gitignored, so every checkout
-# builds its own.
-#
-#   no graph            -> build in the background (AST-only, no LLM, no API cost)
-#   graph built for an
-#   older HEAD          -> incremental `graphify update .` in the background
-#   graph current       -> nothing to build
-#
-# Whatever this script writes to stdout is added to the session's context.
-# Fails open (exit 0) on any problem: a missing graph must never block a session.
-# But never *silently*: every failure prints a "Graphify: ..." line into the session
-# context, and the background worker records its outcome in a status file next to
-# its log so the next session start can report a failed build.
-#
-# Works on Windows, Linux and macOS (PowerShell 7+; `-WindowStyle` is Windows-only).
-#
-#   -Build <dir>  internal: the detached worker that runs the rebuild and then
-#                 records the HEAD it was built for in graphify-out/.built-head.
-
 param([string]$Build)
 
 $ErrorActionPreference = 'Stop'
@@ -42,7 +18,7 @@ if ($Build) {
     $status = Join-Path ([System.IO.Path]::GetTempPath()) "graphify-session-$((Split-Path $Build -Leaf)).log.status"
     try {
         Set-Location -LiteralPath $Build
-        $env:PYTHONHASHSEED = '0'   # deterministic Louvain clustering, same as graphify's git hooks
+        $env:PYTHONHASHSEED = '0'
         $python = Find-GraphifyPython
         if (-not $python) {
             Set-Content -LiteralPath $status -Value 'failed: python with the graphify package not found'
@@ -106,11 +82,7 @@ try {
                 -ArgumentList ($workerArgs | ForEach-Object { "`"$_`"" }) `
                 -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru
         } else {
-            # Unix: Start-Process pipes the child's output through THIS process, so the worker
-            # would die (SIGPIPE) the moment the hook exits. Let a detached shell redirect to the
-            # files natively instead, in its own session (setsid, where available) so it outlives us.
             $shScript = 'log=$1; shift; if command -v setsid >/dev/null 2>&1; then set -- setsid "$@"; fi; nohup "$@" >"$log" 2>"$log.err" </dev/null &'
-            # ProcessStartInfo.ArgumentList passes each argument verbatim (no re-quoting).
             $psi = [System.Diagnostics.ProcessStartInfo]::new('sh')
             $psi.WorkingDirectory = $top
             foreach ($arg in (@('-c', $shScript, 'sh', $log, $pwsh) + $workerArgs)) { $psi.ArgumentList.Add($arg) }

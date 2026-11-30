@@ -83,7 +83,6 @@ public class UserPreferenceRepositoryTests : IAsyncLifetime
         var pref = new UserPreference("Language", "en");
         await _repository.SaveAsync(pref, TestContext.Current.CancellationToken);
 
-        // Update via domain method then save again
         pref.UpdateValue("sr-Latn");
         await _repository.SaveAsync(pref, TestContext.Current.CancellationToken);
 
@@ -104,10 +103,6 @@ public class UserPreferenceRepositoryTests : IAsyncLifetime
         theme!.Value.Should().Be("Dark");
     }
 
-    // ── Long-lived repository (issue #119) ──────────────────────────────────
-    // Pages keep their handlers — and the context behind each repository — for as long as they
-    // are open, so a repository must never serve a copy cached by one of its earlier calls.
-
     private AppDbContext CreateOtherContext()
         => new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
 
@@ -116,7 +111,7 @@ public class UserPreferenceRepositoryTests : IAsyncLifetime
     {
         var ct = TestContext.Current.CancellationToken;
         await _repository.SaveAsync(new UserPreference("Language", "en"), ct);
-        await _repository.GetAsync("Language", ct); // cache the old copy in this context
+        await _repository.GetAsync("Language", ct);
         await using var otherContext = CreateOtherContext();
         var other = new UserPreferenceRepository(otherContext);
         var changed = (await other.GetAsync("Language", ct))!;

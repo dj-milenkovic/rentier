@@ -9,17 +9,14 @@
     x:CompileBindings="False">
   <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="16" RowSpacing="16">
 
-    <!-- Loading indicator -->
     <ProgressBar Grid.Row="0" IsVisible="{Binding IsLoading}" IsIndeterminate="True" Height="4" />
 
-    <!-- Error banner -->
     <TextBlock Grid.Row="0"
                IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                Text="{Binding ErrorMessage}"
                Foreground="{DynamicResource RentierDangerForegroundBrush}"
                TextWrapping="Wrap" Margin="0,4" />
 
-    <!-- Summary Cards -->
     <Border Grid.Row="1"
             Background="{DynamicResource RentierCardBrush}"
             BorderBrush="{DynamicResource RentierBorderBrush}"
@@ -57,7 +54,6 @@
                HorizontalAlignment="Center" VerticalAlignment="Center"
                Foreground="{DynamicResource RentierTextSecondaryBrush}" Margin="0,8" />
 
-    <!-- Overdue Filings -->
     <StackPanel Grid.Row="2"
                 IsVisible="{Binding HasOverdueFilings}">
       <Border Background="{DynamicResource RentierDangerBackgroundBrush}"
@@ -67,8 +63,6 @@
                    FontWeight="Bold"
                    Foreground="{DynamicResource RentierDangerForegroundBrush}" />
       </Border>
-      <!-- Capped height so a long overdue list scrolls instead of pushing the
-           upcoming-deadlines grid off screen. -->
       <ScrollViewer MaxHeight="168" HorizontalScrollBarVisibility="Disabled">
         <ItemsControl ItemsSource="{Binding OverdueFilings}" Margin="0,0,12,0">
           <ItemsControl.ItemTemplate>
@@ -94,7 +88,6 @@
       </ScrollViewer>
     </StackPanel>
 
-    <!-- Upcoming Deadlines DataGrid -->
     <Grid Grid.Row="3" RowDefinitions="Auto,*">
       <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
         <TextBlock Text="{Binding [Dashboard_UpcomingDeadlines], Source={StaticResource Localizer}}" FontWeight="Bold" VerticalAlignment="Center" />

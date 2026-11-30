@@ -1,6 +1,5 @@
 namespace Rentier.Desktop.Services;
 
-/// <summary>Opens a folder in the operating system's file manager.</summary>
 public interface IFolderLauncher
 {
     /// <summary>

@@ -29,9 +29,6 @@ public interface IReportRepository
     /// </summary>
     Task DeleteManyAsync(IReadOnlyList<Guid> ids, CancellationToken ct = default);
 
-    /// <summary>
-    /// Returns a paged, filtered list of reports and the total count matching the filter.
-    /// </summary>
     Task<(IReadOnlyList<Report> Items, int TotalCount)> GetPagedAsync(
         ReportColumnFilter? filter,
         int skip,

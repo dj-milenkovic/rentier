@@ -52,13 +52,6 @@ public class PpOpoXmlSerializerSnapshotTests
         await Verify(xml, "xml");
     }
 
-    // ── T009: Interest income type snapshot ───────────────────────────────────
-
-    /// <summary>
-    /// Verifies that serializing an Interest-type filing produces XML where
-    /// SifraVrstePrihoda contains the interest code (111401000) rather than
-    /// the dividend code (111402000).
-    /// </summary>
     [Fact]
     public async Task Serialize_InterestIncomeFiling_MatchesSnapshot()
     {
@@ -81,12 +74,6 @@ public class PpOpoXmlSerializerSnapshotTests
         await Verify(xml, "xml");
     }
 
-    // ── T010: Payment reference snapshot ─────────────────────────────────────
-
-    /// <summary>
-    /// Verifies that a filing with a payment reference string produces XML where
-    /// the reference appears in the correct element (Ostalo).
-    /// </summary>
     [Fact]
     public async Task Serialize_FilingWithPaymentReference_MatchesSnapshot()
     {
@@ -111,8 +98,6 @@ public class PpOpoXmlSerializerSnapshotTests
 
         await Verify(xml, "xml");
     }
-
-    // ── T011: Fully-populated filing snapshot ─────────────────────────────────
 
     /// <summary>
     /// Regression baseline for a fully-populated filing (all optional fields set,

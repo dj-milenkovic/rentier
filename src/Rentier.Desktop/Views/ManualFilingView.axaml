@@ -11,15 +11,12 @@
   <ScrollViewer>
     <StackPanel Spacing="12" Margin="16" MaxWidth="520">
 
-      <!-- Title -->
       <TextBlock Text="{Binding [ManualFiling_Title], Source={StaticResource Localizer}}"
                  FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8" />
 
-      <!-- Loading indicator -->
       <ProgressBar IsIndeterminate="True"
                    IsVisible="{Binding IsLoading}" Height="6" MinHeight="6" />
 
-      <!-- No-profile info callout (blue, informational) -->
       <Border IsVisible="{Binding HasNoProfile}"
               Background="{DynamicResource RentierInfoBackgroundBrush}"
               BorderBrush="{DynamicResource RentierAccentBrush}" BorderThickness="1"
@@ -28,7 +25,6 @@
                    Foreground="{DynamicResource RentierInfoForegroundBrush}" TextWrapping="Wrap" />
       </Border>
 
-      <!-- Error banner (real errors only, not no-profile) -->
       <Grid IsVisible="{Binding HasActualError}">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
@@ -40,7 +36,6 @@
                 Command="{Binding ClearErrorCommand}" VerticalAlignment="Center" Margin="4,0,0,0" />
       </Grid>
 
-      <!-- Income Type -->
       <StackPanel Spacing="4">
         <TextBlock Text="{Binding [ManualFiling_IncomeType_Label], Source={StaticResource Localizer}}" FontWeight="SemiBold" />
         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -55,7 +50,6 @@
         </StackPanel>
       </StackPanel>
 
-      <!-- Ticker -->
       <StackPanel Spacing="4">
         <TextBlock Text="{Binding [ManualFiling_Ticker_Label], Source={StaticResource Localizer}}" FontWeight="SemiBold" />
         <TextBox Text="{Binding Ticker, Mode=TwoWay}"
@@ -63,7 +57,6 @@
                  PlaceholderText="e.g. AAPL" />
       </StackPanel>
 
-      <!-- Income Date -->
       <StackPanel Spacing="4">
         <TextBlock Text="{Binding [ManualFiling_IncomeDate_Label], Source={StaticResource Localizer}}" FontWeight="SemiBold" />
         <DatePicker SelectedDate="{Binding IncomeDate, Mode=TwoWay}"
@@ -71,7 +64,6 @@
                     IsEnabled="{Binding IsLoading, Converter={x:Static local:InvertBoolConverter.Instance}}" />
       </StackPanel>
 
-      <!-- Currency -->
       <StackPanel Spacing="4">
         <TextBlock Text="{Binding [ManualFiling_Currency_Label], Source={StaticResource Localizer}}" FontWeight="SemiBold" />
         <ComboBox ItemsSource="{Binding AvailableCurrencies}"
@@ -80,7 +72,6 @@
                   MinWidth="120" />
       </StackPanel>
 
-      <!-- Gross Amount -->
       <StackPanel Spacing="4">
         <TextBlock Text="{Binding [ManualFiling_GrossAmount_Label], Source={StaticResource Localizer}}" FontWeight="SemiBold" />
         <TextBox Text="{Binding GrossAmountText, Mode=TwoWay}"
@@ -88,7 +79,6 @@
                  PlaceholderText="e.g. 100.00" />
       </StackPanel>
 
-      <!-- Net Received -->
       <StackPanel Spacing="4">
         <TextBlock Text="{Binding [ManualFiling_NetReceived_Label], Source={StaticResource Localizer}}" FontWeight="SemiBold" />
         <TextBox Text="{Binding NetReceivedText, Mode=TwoWay}"
@@ -96,7 +86,6 @@
                  PlaceholderText="e.g. 85.00" />
       </StackPanel>
 
-      <!-- Payment Notes -->
       <StackPanel Spacing="4">
         <TextBlock Text="{Binding [ManualFiling_PaymentNotes_Label], Source={StaticResource Localizer}}" FontWeight="SemiBold" />
         <TextBox Text="{Binding PaymentNotesText, Mode=TwoWay}"
@@ -105,7 +94,6 @@
                  PlaceholderText="{Binding [PaymentNotes_DefaultHint], Source={StaticResource Localizer}}" />
       </StackPanel>
 
-      <!-- Action Buttons -->
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Content="{Binding [ManualFiling_Calculate_Button], Source={StaticResource Localizer}}"
                 Command="{Binding CalculateCommand}" />
@@ -116,7 +104,6 @@
                 Command="{Binding CancelCommand}" />
       </StackPanel>
 
-      <!-- Preview Panel -->
       <Border IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNotNull}}"
               BorderBrush="{DynamicResource SystemAccentColor}"
               BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,8,0,0">

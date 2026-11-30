@@ -56,7 +56,6 @@ internal static class GlobalExceptionLogging
         }
         catch (Exception ex) when (ex is NotSupportedException or ArgumentException)
         {
-            // Read-only or restricted Data dictionary: logging twice beats not logging.
         }
 
         return true;

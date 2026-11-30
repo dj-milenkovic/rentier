@@ -33,14 +33,11 @@ public sealed class ScenarioFixture : IAsyncLifetime
 
         await services.AddInfrastructureServicesAsync(_dbPath, NullLogger.Instance);
 
-        // Override externals — last registration wins in .NET DI
         services.AddSingleton<ICredentialStore>(new FakeCredentialStore());
         services.AddSingleton(NSubstitute.Substitute.For<IMailboxSyncService>());
 
-        // The clock is registered by the Desktop composition root in production.
         services.AddSingleton(TimeProvider.System);
 
-        // Application layer: command handlers
         services.AddTransient<
             ICommandHandler<ProcessReportsCommand, Result<ProcessReportsResult, Error>>,
             ProcessReportsCommandHandler>();

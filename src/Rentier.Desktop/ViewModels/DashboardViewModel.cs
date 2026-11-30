@@ -109,7 +109,6 @@ public sealed class DashboardViewModel : BusyViewModelBase, IActivatableViewMode
 
         this.WhenActivated((MultipleDisposable disposables) =>
         {
-            // Subscribe before the first Execute so an exception thrown by the initial load is shown.
             LoadCommand.ThrownExceptions
                 .Subscribe(ex => ErrorMessage = ex.Message)
                 .DisposeWith(disposables);

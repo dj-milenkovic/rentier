@@ -39,7 +39,6 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
     public string? YearRangeValidationMessage =>
         EndYear < StartYear ? T(nameof(Strings.Holidays_YearRange_Error)) : null;
 
-    /// <summary>Returns true when the Entries collection is non-empty.</summary>
     public bool HasItems => Entries.Count > 0;
 
     public ObservableCollection<HolidayEntryViewModel> Entries { get; } = new();
@@ -47,7 +46,6 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
     /// <summary>Entries filtered to the current StartYear–EndYear range. The DataGrid binds to this.</summary>
     public ObservableCollection<HolidayEntryViewModel> FilteredEntries { get; } = new();
 
-    /// <summary>True when FilteredEntries is empty (no holidays in the selected range).</summary>
     public bool IsFilteredEmpty => FilteredEntries.Count == 0;
 
     public ReactiveCommand<RxVoid, RxVoid> AddRowCommand { get; }
@@ -75,11 +73,9 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
         _fetchHandler = fetchHandler;
         _scheduler = scheduler ?? RxSchedulers.MainThreadScheduler;
 
-        // Keep IsFilteredEmpty in sync with FilteredEntries
         FilteredEntries.CollectionChanged += (_, _) =>
             this.RaisePropertyChanged(nameof(IsFilteredEmpty));
 
-        // Rebuild when year range changes; also refresh year-range validation message
         this.WhenAnyValue(x => x.StartYear, x => x.EndYear)
             .Subscribe(_ =>
             {
@@ -89,7 +85,6 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
 
         var notLoading = this.WhenAnyValue(x => x.IsLoading).Select(l => !l);
 
-        // Disable Save and Fetch when the year range is invalid
         var yearRangeValid = this.WhenAnyValue(x => x.StartYear, x => x.EndYear, (s, e) => e >= s);
         var canSaveOrFetch = notLoading.CombineLatest(yearRangeValid, (nl, rv) => nl && rv);
 
@@ -135,7 +130,6 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
     private void MergeFetchedHolidays(IReadOnlyList<HolidayEntryDto> fetched)
     {
         var existingDates = Entries.Select(e => e.Date).ToHashSet();
-        // Filter before ordering: sorting the discarded duplicates is wasted work (S6607).
         var newHolidays = fetched
             .Where(d => !existingDates.Contains(d.Date))
             .DistinctBy(d => d.Date)
@@ -152,8 +146,6 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
 
     private void RegisterActivation(MultipleDisposable disposables)
     {
-        // Raise HasItems when collection size changes and rebuild the filtered view.
-        // Managed here so the subscription is tied to the activation lifecycle.
         NotifyCollectionChangedEventHandler onEntriesChanged = (_, _) =>
         {
             this.RaisePropertyChanged(nameof(HasItems));
@@ -179,7 +171,6 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
     {
         FilteredEntries.Clear();
 
-        // Always include newly-added rows (DateOnly.MinValue = not yet set)
         var visible = Entries.Where(entry =>
             entry.Date == DateOnly.MinValue ||
             (entry.Date.Year >= StartYear && entry.Date.Year <= EndYear));

@@ -20,11 +20,8 @@ public sealed class GetDashboardQueryHandler(
         HandlerHelper.ExecuteAsync(
             async () =>
             {
-                // Deadlines are calendar dates the taxpayer must meet, so "overdue" and
-                // "upcoming" are judged against the user's local date, not the UTC date.
                 var today = timeProvider.GetLocalToday();
 
-                // Run sequentially — SQLite is not thread-safe with EF Core
                 var upcoming = await filingRepo.GetUpcomingAsync(today, 30, ct);
                 var overdue = await filingRepo.GetOverdueAsync(today, ct);
                 var stats = await filingRepo.GetFilingStatsAsync(ct);

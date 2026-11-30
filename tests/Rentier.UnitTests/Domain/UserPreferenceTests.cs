@@ -7,8 +7,6 @@ namespace Rentier.UnitTests.Domain;
 
 public class UserPreferenceTests
 {
-    // ── Valid construction ────────────────────────────────────────────────────
-
     [Fact]
     public void Constructor_ValidKeyValue_SetsProperties()
     {
@@ -25,8 +23,6 @@ public class UserPreferenceTests
 
         pref.Key.Should().Be("Language");
     }
-
-    // ── Key constraints ───────────────────────────────────────────────────────
 
     [Fact]
     public void Constructor_EmptyKey_ThrowsDomainException()
@@ -64,8 +60,6 @@ public class UserPreferenceTests
         pref.Key.Should().HaveLength(100);
     }
 
-    // ── Value constraints ─────────────────────────────────────────────────────
-
     [Fact]
     public void Constructor_NullValue_ThrowsArgumentNullException()
     {
@@ -100,8 +94,6 @@ public class UserPreferenceTests
 
         pref.Value.Should().BeEmpty();
     }
-
-    // ── UpdateValue ───────────────────────────────────────────────────────────
 
     [Fact]
     public void UpdateValue_ValidValue_UpdatesValue()

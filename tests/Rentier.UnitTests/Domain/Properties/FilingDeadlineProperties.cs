@@ -12,9 +12,6 @@ namespace Rentier.UnitTests;
 /// </summary>
 public class FilingDeadlineProperties
 {
-    /// <summary>
-    /// Empty holiday configuration for property tests.
-    /// </summary>
     private static readonly HolidayConf EmptyHolidays = new(Array.Empty<DateOnly>());
 
     /// <summary>
@@ -27,10 +24,9 @@ public class FilingDeadlineProperties
         PositiveInt monthVal,
         PositiveInt dayVal)
     {
-        // Generate valid dates between 2020-2029
         var year = 2020 + (yearOffset.Get % 10);
-        var month = (monthVal.Get % 12) + 1; // 1-12
-        var day = (dayVal.Get % 28) + 1; // 1-28 (safe for all months)
+        var month = (monthVal.Get % 12) + 1;
+        var day = (dayVal.Get % 28) + 1;
 
         var paymentDate = new DateOnly(year, month, day);
 
@@ -40,8 +36,6 @@ public class FilingDeadlineProperties
 
         return (deadline >= minimumDeadline).ToProperty();
     }
-
-    // ── T005: Deadline never falls on weekend or public holiday ───────────────
 
     /// <summary>
     /// Verifies that the filing deadline never lands on a Saturday, Sunday, or
@@ -62,8 +56,6 @@ public class FilingDeadlineProperties
         var day = (dayVal.Get % 28) + 1;
         var incomeDate = new DateOnly(year, month, day);
 
-        // Generate up to 3 distinct weekday holidays near the candidate deadline
-        // Keep them sparse (within 20-day window) so MaxIterations (14) is never hit
         var baseCandidate = incomeDate.AddDays(30);
         var potentialHolidays = new[]
         {
@@ -72,7 +64,6 @@ public class FilingDeadlineProperties
             baseCandidate.AddDays(holiday3Offset.Get % 7),
         };
 
-        // Only use weekday holidays to avoid pathological weekend-holiday chains
         var holidays = potentialHolidays
             .Where(d => d.DayOfWeek != DayOfWeek.Saturday && d.DayOfWeek != DayOfWeek.Sunday)
             .Distinct()
@@ -81,8 +72,6 @@ public class FilingDeadlineProperties
 
         var conf = new HolidayConf(holidays);
 
-        // With at most 3 weekday holidays in a 7-day window, we'll never exceed
-        // MaxIterations (14) — the calculator is guaranteed to find a working day.
         var deadline = FilingDeadlineCalculator.CalculateDeadline(incomeDate, conf);
 
         bool notSaturday = deadline.DayOfWeek != DayOfWeek.Saturday;

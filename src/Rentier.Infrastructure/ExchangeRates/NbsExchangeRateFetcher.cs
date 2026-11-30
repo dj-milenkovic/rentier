@@ -28,28 +28,21 @@ public sealed class NbsExchangeRateFetcher : IExchangeRateFetcher
     public async Task<Result<ExchangeRate, Error>> FetchRateAsync(
         DateOnly date, string currency, CancellationToken ct = default)
     {
-        // Step 1: Validate currency
         var upperCurrency = currency.ToUpperInvariant();
         if (!NbsCurrencies.IsSupported(upperCurrency))
             return Result<ExchangeRate, Error>.Failure(
                 new Error(ErrorCodes.UNSUPPORTED_CURRENCY,
                     $"Currency '{upperCurrency}' is not supported by NBS."));
 
-        // Step 2: Cache lookup
         var cached = await _cache.GetAsync(date, upperCurrency, ct);
         if (cached is not null)
             return Result<ExchangeRate, Error>.Success(cached);
 
-        // Step 3: Build NBS URL — date format MUST be MM/dd/yyyy (US month-first).
-        // IMPORTANT: use CultureInfo.InvariantCulture — the '/' in a format string is
-        // the culture-specific date separator, which on Serbian/European locales becomes '.'
-        // (producing "01.15.2024" instead of "01/15/2024", which NBS rejects).
         var dateStr = date.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture);
         var url = $"https://webservices.nbs.rs/CommunicationOfficeService1_3/" +
                   $"ExchangeRateXmlService.asmx/GetAllExchangeRates" +
                   $"?InputDate={dateStr}&CurrencyCodeCo=0";
 
-        // Step 4: HTTP GET
         string xml;
         try
         {
@@ -59,11 +52,8 @@ public sealed class NbsExchangeRateFetcher : IExchangeRateFetcher
                     new Error(ErrorCodes.NBS_HTTP_ERROR,
                         $"NBS returned {(int)response.StatusCode} {response.StatusCode}."));
 
-            // Step 5: Read body
             xml = await response.Content.ReadAsStringAsync(ct);
         }
-        // TaskCanceledException is an HttpClient timeout unless the caller cancelled —
-        // caller cancellation must propagate, not become NBS_HTTP_ERROR.
         catch (Exception ex) when (
             ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
         {
@@ -71,7 +61,6 @@ public sealed class NbsExchangeRateFetcher : IExchangeRateFetcher
                 new Error(ErrorCodes.NBS_HTTP_ERROR, ex.Message));
         }
 
-        // Step 6: Parse XML — LocalName used to avoid namespace binding fragility
         XDocument doc;
         try { doc = XDocument.Parse(xml); }
         catch (System.Xml.XmlException ex)
@@ -81,9 +70,6 @@ public sealed class NbsExchangeRateFetcher : IExchangeRateFetcher
                     $"Failed to parse NBS XML: {ex.Message}"));
         }
 
-        // Step 7-8: Extract entries (empty = weekend / Serbian holiday) and build the
-        // batch of supported-currency rates. "No entries" and "no supported rate among
-        // the entries" both surface as the same RATE_NOT_FOUND error below.
         var allRates = ParseRatesFromXml(doc, date);
 
         if (allRates.Count == 0)
@@ -91,15 +77,12 @@ public sealed class NbsExchangeRateFetcher : IExchangeRateFetcher
                 new Error(ErrorCodes.RATE_NOT_FOUND,
                     $"No NBS exchange rate published for {date:yyyy-MM-dd}."));
 
-        // Step 9: Batch cache all rates for this date — non-fatal if write fails
         try { await _cache.SaveBatchAsync(allRates, ct); }
         catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or InvalidOperationException)
         {
-            // Cache write failure is non-fatal; the fetched rates are still returned below.
             _logger.NbsApiCacheWriteFailed(ex, date);
         }
 
-        // Step 10: Return requested rate from parsed batch (not re-queried from DB)
         var result = allRates.FirstOrDefault(r =>
             string.Equals(r.Currency, upperCurrency, StringComparison.OrdinalIgnoreCase));
 
@@ -110,8 +93,6 @@ public sealed class NbsExchangeRateFetcher : IExchangeRateFetcher
                     $"Currency '{upperCurrency}' not found in NBS response for {date:yyyy-MM-dd}."));
     }
 
-    // Extracted from FetchRateAsync (S3776 cognitive complexity) — parses the
-    // <ExchangeRateXml> entries and keeps only rates for NbsCurrencies.
     private static List<ExchangeRate> ParseRatesFromXml(XDocument doc, DateOnly date)
     {
         var entries = doc.Descendants()

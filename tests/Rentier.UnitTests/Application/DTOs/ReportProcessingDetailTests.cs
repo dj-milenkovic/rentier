@@ -4,13 +4,8 @@ using Xunit;
 
 namespace Rentier.UnitTests;
 
-/// <summary>
-/// T005 — Unit tests for ReportProcessingDetail.ClassifySeverity and ToLogMessage.
-/// </summary>
 public class ReportProcessingDetailTests
 {
-    // ── ClassifySeverity ─────────────────────────────────────────────────────
-
     [Fact]
     public void ClassifySeverity_AllSuccess_ReturnsInfo()
     {
@@ -21,7 +16,6 @@ public class ReportProcessingDetailTests
     [Fact]
     public void ClassifySeverity_EmptyReport_ReturnsInfo()
     {
-        // Empty report: 0 created, 0 failed — treated as all-success
         var severity = ReportProcessingDetail.ClassifySeverity(created: 0, failed: 0);
         severity.Should().Be(SyncProgressSeverity.Info);
     }
@@ -52,8 +46,6 @@ public class ReportProcessingDetailTests
     {
         ReportProcessingDetail.ClassifySeverity(created, failed).Should().Be(expected);
     }
-
-    // ── ToLogMessage ─────────────────────────────────────────────────────────
 
     [Fact]
     public void ToLogMessage_FormatsCorrectly()

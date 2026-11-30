@@ -25,7 +25,7 @@ public class ExportFilingCommandHandlerTests
     public ExportFilingCommandHandlerTests()
     {
         _serializer.Serialize(Arg.Any<Filing>(), Arg.Any<TaxpayerProfile>(), Arg.Any<string>())
-            .Returns(Result<byte[], Error>.Success("<?"u8.ToArray())); // minimal non-empty byte array
+            .Returns(Result<byte[], Error>.Success("<?"u8.ToArray()));
 
         _sut = new ExportFilingCommandHandler(_filings, _profiles, _reports, _importers, _serializer);
     }
@@ -177,8 +177,6 @@ public class ExportFilingCommandHandlerTests
 
         _serializer.Received(1).Serialize(filing, profile, "Isplata na brokerski račun");
     }
-
-    // ── T013: New filename convention tests ───────────────────────────────────
 
     [Fact]
     public async Task HandleAsync_FilingWithTicker_UsesTickerInFilename()

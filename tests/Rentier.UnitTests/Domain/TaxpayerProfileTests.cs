@@ -36,11 +36,11 @@ public class TaxpayerProfileTests
     }
 
     [Theory]
-    [InlineData("123456789012")]   // 12 digits — too short
-    [InlineData("12345678901234")] // 14 digits — too long
-    [InlineData("123456789012a")]  // non-numeric
-    [InlineData("")]               // empty
-    [InlineData("   ")]            // whitespace
+    [InlineData("123456789012")]
+    [InlineData("12345678901234")]
+    [InlineData("123456789012a")]
+    [InlineData("")]
+    [InlineData("   ")]
     public void Constructor_InvalidJmbg_ThrowsDomainException(string badJmbg)
     {
         var act = () => new TaxpayerProfile(TestId, badJmbg, ValidFullName, ValidAddress, ValidOpstinaCode);
@@ -106,12 +106,12 @@ public class TaxpayerProfileTests
     }
 
     [Theory]
-    [InlineData("34000")]  // postal/PAK code — too many digits
-    [InlineData("7101")]   // 4 digits — old incorrect format
-    [InlineData("18")]     // 2 digits — too short
-    [InlineData("abc")]    // non-numeric
-    [InlineData("01A")]    // mixed
-    [InlineData("11001")]  // 5 digits
+    [InlineData("34000")]
+    [InlineData("7101")]
+    [InlineData("18")]
+    [InlineData("abc")]
+    [InlineData("01A")]
+    [InlineData("11001")]
     public void Constructor_InvalidOpstinaCodeFormat_ThrowsDomainException(string badCode)
     {
         var act = () => new TaxpayerProfile(TestId, ValidJmbg, ValidFullName, ValidAddress, badCode);

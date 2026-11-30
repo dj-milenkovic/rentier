@@ -160,8 +160,6 @@ public class ReportTests
         act.Should().NotThrow();
     }
 
-    // ── Bounded retry: failed attempts, rejection reason ────────────────────
-
     private const int MAX_ATTEMPTS = 3;
 
     private static Report NewReport() => Report.Create(Guid.NewGuid(), "statement.csv", [1, 2, 3], null, TestClock.TODAY);

@@ -18,10 +18,6 @@ public sealed class IbkrCsvParserTests
                ?? throw new InvalidOperationException($"Fixture not found: {resourceName}");
     }
 
-    // ─── Contract clause: entity name extraction ──────────────────────────────
-    // IStatementParser promises to extract the ticker from descriptions of the form
-    // "TICKER(ISIN) Suffix…" and to return the full description when no ISIN is present.
-
     [Theory]
     [InlineData("AAPL(US0378331005) Cash Dividend USD 0.24 per Share", "AAPL")]
     [InlineData("MSFT(US5949181045) Dividend", "MSFT")]
@@ -57,8 +53,6 @@ public sealed class IbkrCsvParserTests
         result.Value.Dividends[0].EntityName.Should().Be("No ISIN Here");
     }
 
-    // ─── Contract clause: successful parse ───────────────────────────────────
-
     [Fact]
     public async Task ParseAsync_HappyPath_ReturnsAllSectionsClean()
     {
@@ -87,8 +81,6 @@ public sealed class IbkrCsvParserTests
         rate.Rate.Should().Be(1.0943m);
     }
 
-    // ─── Contract clause: dividend aggregation per (entity, date, currency) ──
-
     [Fact]
     public async Task ParseAsync_MultipleDividendsSameEntity_AggregatesAmounts()
     {
@@ -113,8 +105,6 @@ public sealed class IbkrCsvParserTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Dividends.Count.Should().Be(2);
     }
-
-    // ─── Contract clause: WHT matching and aggregation per (entity, date, currency)
 
     [Fact]
     public async Task ParseAsync_MultipleWhtSameEntity_AggregatesAmounts()
@@ -149,9 +139,9 @@ public sealed class IbkrCsvParserTests
         result.Value.Dividends.Count.Should().Be(1);
         result.Value.Dividends[0].EntityName.Should().Be("ACME");
         result.Value.Dividends[0].Currency.Should().Be("USD");
-        result.Value.Dividends[0].Amount.Should().Be(0.35m); // 0.09 + 0.26
+        result.Value.Dividends[0].Amount.Should().Be(0.35m);
 
-        result.Value.Dividends[0].Withholding.Should().Be(0.11m); // 0.03 + 0.08
+        result.Value.Dividends[0].Withholding.Should().Be(0.11m);
     }
 
     /// <summary>
@@ -175,11 +165,8 @@ public sealed class IbkrCsvParserTests
 
         result.Value.Dividends[0].Withholding.Should().Be(0.11m);
 
-        // Custom-statement FX rows are 4-column (no date) — silently skipped, not an error
         result.Value.EmbeddedRates.Should().BeEmpty();
     }
-
-    // ─── Contract clause: interest classification (credit vs debit) ──────────
 
     [Fact]
     public async Task ParseAsync_InterestDebitCredit_ReturnsSeparateRecords()
@@ -194,8 +181,6 @@ public sealed class IbkrCsvParserTests
         result.Value.Interest.Should().Contain(r => r.Type == InterestType.Credit && r.Amount > 0);
         result.Value.Interest.Should().Contain(r => r.Type == InterestType.Debit && r.Amount > 0);
     }
-
-    // ─── Contract clause: recoverable anomalies produce ParseError, not failure
 
     [Fact]
     public async Task ParseAsync_WhtCurrencyMismatch_AddsParseError()
@@ -258,7 +243,6 @@ public sealed class IbkrCsvParserTests
     [Fact]
     public async Task ParseAsync_PositiveWhtWithNoPriorWithholding_ReportsWhtNetRefundAndDropsDividend()
     {
-        // A positive WHT row is a withholding reversal; on its own it nets to a refund.
         var csv = """
             Dividends,Header,Currency,Date,Description,Amount
             Dividends,Data,USD,2024-01-15,"AAPL(US0378331005) Cash Dividend",24.00
@@ -292,8 +276,6 @@ public sealed class IbkrCsvParserTests
         result.Value.Errors.Should().ContainSingle(e => e.Code == "RATE_NON_POSITIVE");
     }
 
-    // ─── Contract clause: fatal errors produce Result.Failure ────────────────
-
     [Fact]
     public async Task ParseAsync_CsvWithNoKnownSections_ReturnsInvalidFormatError()
     {
@@ -309,8 +291,6 @@ public sealed class IbkrCsvParserTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("INVALID_FORMAT");
     }
-
-    // ─── CSV reader configuration (guards against library default changes) ───────
 
     [Fact]
     public async Task ParseAsync_Utf8BomPrefix_ParsesFirstSectionRow()
@@ -352,7 +332,6 @@ public sealed class IbkrCsvParserTests
     [Fact]
     public async Task ParseAsync_SemicolonHeavyLeadingLine_StillSplitsOnCommas()
     {
-        // A reader that auto-detects the separator would split the whole file on ';'.
         var csv = """
             Statement,Data,Title;A;B;C;D;E;F;G;H
             Dividends,Header,Currency,Date,Description,Amount
@@ -366,8 +345,6 @@ public sealed class IbkrCsvParserTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Dividends.Should().ContainSingle().Which.Amount.Should().Be(24.00m);
     }
-
-    // ─── Contract clause: withholding on credit interest is paired onto the interest event
 
     private const string INTEREST_WITH_WHT_CSV = """
         Interest,Header,Currency,Date,Description,Amount
@@ -415,8 +392,6 @@ public sealed class IbkrCsvParserTests
         result.Value.Errors.Should().ContainSingle(e => e.Code == "WHT_UNMATCHED" && e.Severity == ParseSeverity.Error);
     }
 
-    // ─── Contract clause: severity — lost income is an Error, FX-rate problems are Warnings
-
     [Fact]
     public async Task ParseAsync_MalformedDividendRow_ErrorSeverity()
     {
@@ -442,8 +417,6 @@ public sealed class IbkrCsvParserTests
 
         result.Value.Errors.Should().ContainSingle().Which.Severity.Should().Be(ParseSeverity.Warning);
     }
-
-    // ─── Reversals and numeric formats (#187) ─────────────────────────────────
 
     private static async Task<StatementParseResult> ParseAsync(string csv)
     {
@@ -497,8 +470,6 @@ public sealed class IbkrCsvParserTests
     [Fact]
     public async Task ParseAsync_LoneDividendReversal_ReportsNetNegativeErrorAtItsRow()
     {
-        // A reversal of a dividend paid in an earlier statement: never a negative filing, and
-        // never a crash in the tax calculation — the user corrects the earlier filing.
         var result = await ParseAsync(Dividends("-10.00"));
 
         result.Errors.Should().ContainSingle()
@@ -517,7 +488,6 @@ public sealed class IbkrCsvParserTests
     [Fact]
     public async Task ParseAsync_PositiveWhtReversal_NetsAgainstOriginalWithholding()
     {
-        // IBKR re-books withholding at a corrected rate: -3.60, +3.60 (reversal), -2.40.
         var result = await ParseAsync(Dividends("24.00") + Withholding("-3.60", "3.60", "-2.40"));
 
         result.Dividends.Should().ContainSingle().Which.Withholding.Should().Be(2.40m);
@@ -588,7 +558,6 @@ public sealed class IbkrCsvParserTests
     [Fact]
     public async Task ParseAsync_CreditInterestWithNegativeAdjustment_NetsAmount()
     {
-        // A negative "Credit Interest" row is an adjustment: it lowers the month's taxable interest.
         var result = await ParseAsync(CreditInterest("5.42", "-1.00"));
 
         result.Interest.Should().ContainSingle().Which.Amount.Should().Be(4.42m);

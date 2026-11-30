@@ -21,7 +21,7 @@ namespace Rentier.UnitTests.Application.Handlers;
 public class ProcessReportsCommandHandlerPartialSuccessTests
 {
     private readonly Guid ProfileId = Guid.NewGuid();
-    private static readonly DateOnly TestDate = new(2024, 6, 17); // Monday
+    private static readonly DateOnly TestDate = new(2024, 6, 17);
 
     private static HolidayConfDto MakeHolidayDto()
         => new HolidayConfDto([], 2024, 2024);

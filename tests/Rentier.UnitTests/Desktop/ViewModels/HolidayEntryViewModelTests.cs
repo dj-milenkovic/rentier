@@ -5,10 +5,6 @@ using Xunit;
 
 namespace Rentier.UnitTests;
 
-/// <summary>
-/// Unit tests for HolidayEntryViewModel — covers FromDto round-trip,
-/// property accessors, and the RaiseAndSetIfChanged setter.
-/// </summary>
 public class HolidayEntryViewModelTests
 {
     private static readonly HolidayEntryDto SampleDto =

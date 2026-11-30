@@ -16,7 +16,6 @@ public sealed class ImporterRepository : IImporterRepository
 
     public async Task<Importer?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        // The context outlives one operation: never serve a copy cached by an earlier call (#119).
         _db.ChangeTracker.Clear();
         return await _db.Importers.FindAsync([id], ct);
     }
@@ -35,7 +34,6 @@ public sealed class ImporterRepository : IImporterRepository
 
     public async Task UpdateAsync(Importer importer, CancellationToken ct = default)
     {
-        // Forget any copy cached by an earlier call so it can't conflict with the incoming one.
         _db.ChangeTracker.Clear();
         _db.Importers.Update(importer);
         await _db.SaveChangesAsync(ct);
