@@ -1,0 +1,68 @@
+# 0011. Release pipeline, installers and self-updates
+
+- Status: Accepted
+- Date: 2026-11-30
+
+## Context
+
+Rentier ships for Windows, macOS and Linux and updates itself through Velopack. Earlier
+releases shipped packages that silently never updated. The release workflow
+(`.github/workflows/auto-release.yml`), the InnoSetup script
+(`.github/installers/rentier-setup.iss`) and `ReleasePackagingContractTests` encode these
+decisions.
+
+## Decision
+
+**Versioning**
+- Releases are cut manually (`workflow_dispatch`). The bump is the highest Conventional
+  Commit bump among all commits since the previous tag: `!` or `BREAKING CHANGE:` →
+  major, `feat` → minor, else patch. `[skip release]` skips. Releases are serialised
+  (`cancel-in-progress: false`) so concurrent runs never compute the same tag.
+- Dry run builds, smoke-tests and verifies everything, pushes no tag, creates no release,
+  and uploads the would-be assets as one artifact.
+
+**Release notes**
+- In-app notes (Settings > What's new, and `vpk --releaseNotes`) are built from each merged
+  PR's `## Release note` section for the last 10 versions after `RELEASE_NOTES_SINCE`;
+  older PRs have no such section. The file is never committed.
+- Notes are built before tagging: a release with no user-facing change stops before
+  anything is tagged unless explicitly allowed. A PR description that cannot be fetched
+  stops the release rather than dropping that note.
+- `PrReleaseNote` treats any heading at the EN/SR level or above as the end of the note.
+
+**Packages**
+- Every asset is a self-updating Velopack package, plus one feed per channel
+  (`releases.<channel>.json` + `.nupkg`). Channels are named after the runtime because
+  default channel names would collide in one release; duplicate file names across
+  channels fail the release (one would silently replace another).
+- The feed URL is baked in at build time (`RentierUpdateFeedUrl`), so a fork's build
+  updates from the fork; it is build configuration, not a source literal.
+- The previous release's full package lets `vpk` build a delta; the very first Velopack
+  release has none.
+- Windows: `vpk --noInst` because Velopack's own `Setup.exe` installs to
+  `%LocalAppData%\Rentier`, which is the user data folder, and replaces it on install. The
+  portable layout ships inside an InnoSetup installer instead: per-user only, to
+  `%LocalAppData%\Programs\Rentier`, same `AppId` as every earlier installer. An all-users
+  install (HKLM) cannot be replaced per-user, so setup asks the user to uninstall it first.
+  The Apps entry name carries no version (the app rewrites `DisplayVersion` after updates);
+  shortcuts start `Rentier.exe`, Velopack's launcher stub. Uninstall touches the install
+  folder only, never user data.
+- macOS: Velopack's self-updating `Rentier.app` in a DMG; its `.pkg` is not published. Linux:
+  the AppImage only; a `.deb` installs root-owned files the app cannot replace. ReadyToRun is
+  off on macOS and Linux (no benefit for Avalonia there).
+
+**Verification before publishing**
+- Every package is the only download for its OS, so each is smoke-tested: `--smoke-test`
+  (exits before Velopack) and `--smoke-test-update` (fails unless Velopack accepts the
+  layout as installed). Windows installs `setup.exe` silently, checks the launcher starts
+  the app, uninstalls, and checks user data survived. macOS runs the x64 app under
+  Rosetta 2; Linux runs the AppImage through its own entry point
+  (`APPIMAGE_EXTRACT_AND_RUN=1`, no FUSE).
+- A release without a valid feed fails: installed apps find updates only through it.
+- The previous tag comes from the version computation, not "second-newest tag", because a
+  dry run pushes no tag.
+
+## Consequences
+
+`ReleasePackagingContractTests` reads the workflow and installer script; change them
+together.
