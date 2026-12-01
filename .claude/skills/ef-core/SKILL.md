@@ -22,6 +22,26 @@ edit a shipped one.
 - Separate entity configurations using IEntityTypeConfiguration
 - Consider using DbContextFactory pattern for console apps or tests
 
+## DbContext Lifetime in Rentier (issue #222)
+
+Rentier is a desktop app: there is no request scope, and most services are resolved from the
+root container, which is never disposed and keeps every disposable it creates. So:
+
+- **Never inject `AppDbContext`.** Only `IDbContextFactory<AppDbContext>` is registered for
+  consumers (`AddDbContextFactory`). `DbContextInjectionTests` fails the build on a public
+  constructor that takes `AppDbContext`.
+- **One context per repository call**: `await using var db = await _dbFactory.CreateDbContextAsync(ct);`
+  at the top of each method. Each call starts with an empty change tracker, so a read always
+  reflects the database now and a write never saves a stale cached copy (issue #119). Do not
+  add `ChangeTracker.Clear()` guards; they are unnecessary by construction.
+- An entity returned by a repository is **detached**. To save changes, pass it back to the
+  repository's `UpdateAsync` (which attaches it to a fresh context); never rely on a context
+  remembering what an earlier call loaded.
+- **Atomic multi-write operations** go through `IUnitOfWorkFactory`. `EfUnitOfWork` owns one
+  context (created through the factory) shared by repositories created with
+  `XRepository.ForUnitOfWork(db)`; in that mode `UnitOfWorkAwareRepository.OpenAsync` lends the
+  shared context and writes are only staged until `SaveChangesAsync`.
+
 ## Entity Design
 
 - Use meaningful primary keys (consider natural vs surrogate keys)
@@ -61,7 +81,7 @@ edit a shipped one.
 - Batch your SaveChanges() calls
 - Implement concurrency control for multi-user scenarios
 - Consider using transactions for multiple operations
-- Use appropriate DbContext lifetimes (scoped for web apps)
+- Use appropriate DbContext lifetimes (in Rentier: one per repository call, see above)
 
 ## Security
 
