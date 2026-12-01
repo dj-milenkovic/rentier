@@ -73,6 +73,17 @@ public sealed class AppPathsTests : IDisposable
     }
 
     [Fact]
+    public void EnsurePrivateDirectory_WindowsAcls_CreatesDirectoryAndReturnsTrue()
+    {
+        var path = NewPath();
+
+        var result = AppPaths.EnsurePrivateDirectory(path, useWindowsAcls: true);
+
+        result.Should().BeTrue();
+        Directory.Exists(path).Should().BeTrue();
+    }
+
+    [Fact]
     public void TryRestrictToOwner_SetterSucceeds_AppliesOwnerOnlyAndReturnsTrue()
     {
         string? appliedPath = null;

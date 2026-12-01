@@ -31,9 +31,16 @@ internal static class AppPaths
     public static bool EnsureRootDirectory() => EnsurePrivateDirectory(RootDirectory);
 
     /// <summary>Testable core of <see cref="EnsureRootDirectory"/>; creation failures propagate.</summary>
-    internal static bool EnsurePrivateDirectory(string path)
+    internal static bool EnsurePrivateDirectory(string path) => EnsurePrivateDirectory(path, useWindowsAcls: false);
+
+    /// <param name="path">Folder to create.</param>
+    /// <param name="useWindowsAcls">
+    /// Forces the Windows path so tests can cover it on any OS. Windows itself always takes it; that
+    /// check also lets the platform analyzer (CA1416) accept the Unix-only calls below.
+    /// </param>
+    internal static bool EnsurePrivateDirectory(string path, bool useWindowsAcls)
     {
-        if (OperatingSystem.IsWindows())
+        if (useWindowsAcls || OperatingSystem.IsWindows())
         {
             // Per-user LocalAppData ACLs already restrict access.
             Directory.CreateDirectory(path);
