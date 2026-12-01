@@ -302,14 +302,17 @@ public sealed class ReportRepositoryAttachmentTests : IAsyncLifetime
     // ── Download ────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task GetAttachmentAsync_ExistingReport_ReturnsNameAndContent()
+    public async Task GetAttachmentAsync_ExistingReport_ReturnsImporterDatesAndContent()
     {
-        var report = await SeedAsync("statement.csv");
+        var emailDate = new DateOnly(2026, 11, 19);
+        var report = await SeedAsync("statement.csv", emailDate);
 
         var attachment = await _repository.GetAttachmentAsync(report.Id, TestContext.Current.CancellationToken);
 
         attachment.Should().NotBeNull();
-        attachment!.ReportName.Should().Be("statement.csv");
+        attachment!.ImporterId.Should().Be(_importer.Id);
+        attachment.ImportDate.Should().Be(TestClock.TODAY);
+        attachment.EmailDate.Should().Be(emailDate);
         attachment.Content.Should().Equal(1, 2, 3);
     }
 
