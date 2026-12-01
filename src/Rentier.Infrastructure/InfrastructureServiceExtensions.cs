@@ -40,7 +40,9 @@ public static class InfrastructureServiceExtensions
         // Operations that must commit several writes atomically go through IUnitOfWorkFactory instead.
         services.AddDbContext<AppDbContext>(
             opt => opt.UseSqlite($"Data Source={dbPath}"),
-            ServiceLifetime.Transient);
+            contextLifetime: ServiceLifetime.Transient,
+            optionsLifetime: ServiceLifetime.Singleton);
+        services.AddDbContextFactory<AppDbContext>(opt => opt.UseSqlite($"Data Source={dbPath}"));
         services.AddTransient<ITaxpayerProfileRepository, TaxpayerProfileRepository>();
         services.AddTransient<IHolidayRepository, HolidayRepository>();
         services.AddHttpClient<IHolidayImporter, TimeAndDateHolidayScraper>();
