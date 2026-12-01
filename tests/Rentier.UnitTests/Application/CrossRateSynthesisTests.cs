@@ -77,8 +77,7 @@ public class CrossRateSynthesisTests
         var report = MakeReportWithContent(importer.Id);
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>())
-            .Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
@@ -119,7 +118,7 @@ public class CrossRateSynthesisTests
         var report = MakeReportWithContent(importer.Id);
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>()).Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
         reportRepo.GetByIdAsync(report.Id, Arg.Any<CancellationToken>()).Returns(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
@@ -180,8 +179,7 @@ public class CrossRateSynthesisTests
         var report = MakeReportWithContent(importer.Id);
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>())
-            .Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
@@ -221,8 +219,7 @@ public class CrossRateSynthesisTests
         var report = MakeReportWithContent(importer.Id);
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>())
-            .Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
@@ -259,8 +256,7 @@ public class CrossRateSynthesisTests
         var report = MakeReportWithContent(importer.Id);
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>())
-            .Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);

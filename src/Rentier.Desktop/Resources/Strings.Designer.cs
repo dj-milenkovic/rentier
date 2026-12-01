@@ -197,6 +197,11 @@ public static class Strings
     public static string Filings_Tooltip_Delete => "Delete filing";
     public static string Filings_Col_Actions => "Actions";
     public static string Reports_Tooltip_ViewFilings => "View linked filings";
+    public static string Reports_Tooltip_Download => "Download CSV";
+    public static string Reports_Download_SaveDialog_Title => "Save report CSV";
+    public static string Reports_Download_Filter_Csv => "CSV files (*.csv)";
+    public static string Reports_Download_Error_NotFound => "Report not found.";
+    public static string Reports_Download_Error_NoAttachment => "This report has no CSV attachment.";
     public static string Reports_Tooltip_Delete => "Delete report";
     public static string ManualFiling_Title => "New Filing";
     public static string ManualFiling_IncomeType_Label => "Income Type";

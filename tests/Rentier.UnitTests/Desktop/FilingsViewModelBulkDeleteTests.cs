@@ -61,21 +61,21 @@ public class FilingsViewModelBulkDeleteTests
     }
 
     [Fact]
-    public void SelectedCount_WhenNoRowsSelected_IsZero()
+    public async Task SelectedCount_WhenNoRowsSelected_IsZero()
     {
         var dto = MakeDto();
         var vm = CreateVm(getFilings: MockGetFilings(dto));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.SelectedCount.Should().Be(0);
     }
 
     [Fact]
-    public void SelectedCount_WhenRowIsSelected_UpdatesReactively()
+    public async Task SelectedCount_WhenRowIsSelected_UpdatesReactively()
     {
         var dto = MakeDto();
         var vm = CreateVm(getFilings: MockGetFilings(dto));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.Rows[0].IsSelected = true;
 
@@ -83,21 +83,21 @@ public class FilingsViewModelBulkDeleteTests
     }
 
     [Fact]
-    public void HasSelection_IsFalseWhenNoRowsSelected()
+    public async Task HasSelection_IsFalseWhenNoRowsSelected()
     {
         var dto = MakeDto();
         var vm = CreateVm(getFilings: MockGetFilings(dto));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.HasSelection.Should().BeFalse();
     }
 
     [Fact]
-    public void HasSelection_IsTrueWhenARowIsSelected()
+    public async Task HasSelection_IsTrueWhenARowIsSelected()
     {
         var dto = MakeDto();
         var vm = CreateVm(getFilings: MockGetFilings(dto));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.Rows[0].IsSelected = true;
 
@@ -105,12 +105,12 @@ public class FilingsViewModelBulkDeleteTests
     }
 
     [Fact]
-    public void DeleteSelectedLabel_ReflectsSelectedCount()
+    public async Task DeleteSelectedLabel_ReflectsSelectedCount()
     {
         var dto1 = MakeDto();
         var dto2 = MakeDto();
         var vm = CreateVm(getFilings: MockGetFilings(dto1, dto2));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.Rows[0].IsSelected = true;
         vm.Rows[1].IsSelected = true;
@@ -119,26 +119,26 @@ public class FilingsViewModelBulkDeleteTests
     }
 
     [Fact]
-    public void SelectAllCommand_SetsAllRowsSelected()
+    public async Task SelectAllCommand_SetsAllRowsSelected()
     {
         var vm = CreateVm(getFilings: MockGetFilings(MakeDto(), MakeDto(), MakeDto()));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
-        vm.SelectAllCommand.Execute().Subscribe();
+        await vm.SelectAllCommand.RunAsync();
 
         vm.Rows.Should().OnlyContain(r => r.IsSelected);
         vm.SelectedCount.Should().Be(3);
     }
 
     [Fact]
-    public void ClearSelectionCommand_ClearsAllSelections()
+    public async Task ClearSelectionCommand_ClearsAllSelections()
     {
         var vm = CreateVm(getFilings: MockGetFilings(MakeDto(), MakeDto()));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.Rows[0].IsSelected = true;
         vm.Rows[1].IsSelected = true;
-        vm.ClearSelectionCommand.Execute().Subscribe();
+        await vm.ClearSelectionCommand.RunAsync();
 
         vm.Rows.Should().OnlyContain(r => !r.IsSelected);
         vm.SelectedCount.Should().Be(0);
@@ -152,10 +152,10 @@ public class FilingsViewModelBulkDeleteTests
             getFilings: MockGetFilings(MakeDto()),
             bulkDelete: bulkDelete,
             confirmation: DesktopTestDoubles.Confirmation(false));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.Rows[0].IsSelected = true;
-        vm.BulkDeleteCommand.Execute().Subscribe();
+        await vm.BulkDeleteCommand.RunAsync();
 
         await bulkDelete.DidNotReceive()
             .HandleAsync(Arg.Any<BulkDeleteFilingsCommand>(), Arg.Any<CancellationToken>());
@@ -171,11 +171,11 @@ public class FilingsViewModelBulkDeleteTests
             getFilings: MockGetFilings(MakeDto(id1), MakeDto(id2)),
             bulkDelete: bulkDelete,
             confirmation: DesktopTestDoubles.Confirmation(true));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.Rows[0].IsSelected = true;
         vm.Rows[1].IsSelected = true;
-        vm.BulkDeleteCommand.Execute().Subscribe();
+        await vm.BulkDeleteCommand.RunAsync();
 
         await bulkDelete.Received(1).HandleAsync(
             Arg.Is<BulkDeleteFilingsCommand>(c =>
@@ -186,33 +186,33 @@ public class FilingsViewModelBulkDeleteTests
     }
 
     [Fact]
-    public void BulkDeleteCommand_OnSuccess_ReloadsAndClearsSelection()
+    public async Task BulkDeleteCommand_OnSuccess_ReloadsAndClearsSelection()
     {
         var getFilings = MockGetFilings(MakeDto());
         var vm = CreateVm(
             getFilings: getFilings,
             bulkDelete: MockBulkDelete(success: true),
             confirmation: DesktopTestDoubles.Confirmation(true));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.Rows[0].IsSelected = true;
-        vm.BulkDeleteCommand.Execute().Subscribe();
+        await vm.BulkDeleteCommand.RunAsync();
 
         // After reload with fresh rows, selected count should be 0
         vm.SelectedCount.Should().Be(0);
     }
 
     [Fact]
-    public void BulkDeleteCommand_OnFailure_SetsErrorMessage()
+    public async Task BulkDeleteCommand_OnFailure_SetsErrorMessage()
     {
         var vm = CreateVm(
             getFilings: MockGetFilings(MakeDto()),
             bulkDelete: MockBulkDelete(success: false),
             confirmation: DesktopTestDoubles.Confirmation(true));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.Rows[0].IsSelected = true;
-        vm.BulkDeleteCommand.Execute().Subscribe();
+        await vm.BulkDeleteCommand.RunAsync();
 
         vm.ErrorMessage.Should().NotBeNullOrEmpty();
     }
@@ -220,19 +220,19 @@ public class FilingsViewModelBulkDeleteTests
     // ── IsAllSelected tests (Feature 028) ──────────────────────────────────
 
     [Fact]
-    public void IsAllSelected_WhenNoRowsSelected_ReturnsFalse()
+    public async Task IsAllSelected_WhenNoRowsSelected_ReturnsFalse()
     {
         var vm = CreateVm(getFilings: MockGetFilings(MakeDto(), MakeDto(), MakeDto(), MakeDto(), MakeDto()));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.IsAllSelected.Should().BeFalse();
     }
 
     [Fact]
-    public void IsAllSelected_WhenAllRowsSelected_ReturnsTrue()
+    public async Task IsAllSelected_WhenAllRowsSelected_ReturnsTrue()
     {
         var vm = CreateVm(getFilings: MockGetFilings(MakeDto(), MakeDto(), MakeDto(), MakeDto(), MakeDto()));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         foreach (var row in vm.Rows) row.IsSelected = true;
 
@@ -240,10 +240,10 @@ public class FilingsViewModelBulkDeleteTests
     }
 
     [Fact]
-    public void IsAllSelected_WhenSomeRowsSelected_ReturnsNull()
+    public async Task IsAllSelected_WhenSomeRowsSelected_ReturnsNull()
     {
         var vm = CreateVm(getFilings: MockGetFilings(MakeDto(), MakeDto(), MakeDto(), MakeDto(), MakeDto()));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.Rows[0].IsSelected = true;
         vm.Rows[1].IsSelected = true;
@@ -252,10 +252,10 @@ public class FilingsViewModelBulkDeleteTests
     }
 
     [Fact]
-    public void IsAllSelected_SetTrue_SelectsAllRows()
+    public async Task IsAllSelected_SetTrue_SelectsAllRows()
     {
         var vm = CreateVm(getFilings: MockGetFilings(MakeDto(), MakeDto(), MakeDto(), MakeDto(), MakeDto()));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.IsAllSelected = true;
 
@@ -264,10 +264,10 @@ public class FilingsViewModelBulkDeleteTests
     }
 
     [Fact]
-    public void IsAllSelected_SetTrue_FromIndeterminate_SelectsAllRows()
+    public async Task IsAllSelected_SetTrue_FromIndeterminate_SelectsAllRows()
     {
         var vm = CreateVm(getFilings: MockGetFilings(MakeDto(), MakeDto(), MakeDto(), MakeDto(), MakeDto()));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         vm.Rows[0].IsSelected = true;
         vm.Rows[1].IsSelected = true;
@@ -279,10 +279,10 @@ public class FilingsViewModelBulkDeleteTests
     }
 
     [Fact]
-    public void IsAllSelected_SetFalse_DeselectsAllRows()
+    public async Task IsAllSelected_SetFalse_DeselectsAllRows()
     {
         var vm = CreateVm(getFilings: MockGetFilings(MakeDto(), MakeDto(), MakeDto(), MakeDto(), MakeDto()));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         foreach (var row in vm.Rows) row.IsSelected = true;
 
@@ -293,10 +293,10 @@ public class FilingsViewModelBulkDeleteTests
     }
 
     [Fact]
-    public void IsAllSelected_UpdatesWhenRowSelectionChanges()
+    public async Task IsAllSelected_UpdatesWhenRowSelectionChanges()
     {
         var vm = CreateVm(getFilings: MockGetFilings(MakeDto(), MakeDto(), MakeDto(), MakeDto(), MakeDto()));
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         // 0/5 selected → false
         vm.IsAllSelected.Should().BeFalse();
@@ -318,10 +318,10 @@ public class FilingsViewModelBulkDeleteTests
     }
 
     [Fact]
-    public void IsAllSelected_WhenNoRows_ReturnsFalse()
+    public async Task IsAllSelected_WhenNoRows_ReturnsFalse()
     {
         var vm = CreateVm(getFilings: MockGetFilings());
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         var ex = Record.Exception(() => vm.IsAllSelected);
         ex.Should().BeNull();
@@ -329,11 +329,11 @@ public class FilingsViewModelBulkDeleteTests
     }
 
     [Fact]
-    public void IsAllSelected_RecalculatesAfterRowsReloaded()
+    public async Task IsAllSelected_RecalculatesAfterRowsReloaded()
     {
         var getFilings = MockGetFilings(MakeDto(), MakeDto(), MakeDto());
         var vm = CreateVm(getFilings: getFilings);
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         // Select all
         foreach (var row in vm.Rows) row.IsSelected = true;
@@ -345,14 +345,14 @@ public class FilingsViewModelBulkDeleteTests
                 new FilingsPageResult(
                     new[] { MakeDto(), MakeDto(), MakeDto() },
                     3, 1)));
-        vm.LoadPageCommand.Execute().Subscribe();
+        await vm.LoadPageCommand.RunAsync();
 
         vm.SelectedCount.Should().Be(0);
         vm.IsAllSelected.Should().BeFalse();
     }
 
     [Fact]
-    public void BulkDeleteCommand_RowsReplacedWhileDeleting_StepsBackFromEmptiedPage()
+    public async Task BulkDeleteCommand_RowsReplacedWhileDeleting_StepsBackFromEmptiedPage()
     {
         // Page 2 shows two rows; the user selects and deletes both. While the delete is awaited
         // another reload replaces Rows with three rows — the step-back decision must still be
@@ -374,11 +374,11 @@ public class FilingsViewModelBulkDeleteTests
             });
         vm = CreateVm(getFilings: getFilings, bulkDelete: bulkDelete,
             confirmation: DesktopTestDoubles.Confirmation(true));
-        using var _ = vm.Activator.Activate();
-        vm.NextPageCommand.Execute().Subscribe();
-        vm.SelectAllCommand.Execute().Subscribe();
+        using var _ = await vm.ActivateAsync();
+        await vm.NextPageCommand.RunAsync();
+        await vm.SelectAllCommand.RunAsync();
 
-        vm.BulkDeleteCommand.Execute().Subscribe();
+        await vm.BulkDeleteCommand.RunAsync();
 
         vm.CurrentPage.Should().Be(1);
     }

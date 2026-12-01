@@ -18,6 +18,9 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
 {
     private readonly ReportsHandlers _handlers;
     private readonly IReportImportDialogService _importDialog;
+    private readonly IFileSaveService _fileSave;
+
+    private const string DOWNLOAD_FILE_PATTERN = "*.csv";
 
     private bool _sortDescending = true;
 
@@ -51,6 +54,7 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
     public ReactiveCommand<Guid, RxVoid> DeleteCommand { get; }
     public ReactiveCommand<Guid, RxVoid> ViewFilingsCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> BulkDeleteCommand { get; }
+    public ReactiveCommand<Guid, RxVoid> DownloadCommand { get; }
 
     // Keep LoadReportsCommand as an alias for backward compat with existing AXAML / tests
     public ReactiveCommand<RxVoid, RxVoid> LoadReportsCommand => LoadPageCommand;
@@ -59,12 +63,14 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         ReportsHandlers handlers,
         IConfirmationService confirmation,
         IReportImportDialogService importDialog,
+        IFileSaveService fileSave,
         INavigationService navigation,
         ISequencer? scheduler = null,
         ILocalizationService? localization = null) : base(confirmation, scheduler ?? RxSchedulers.MainThreadScheduler, localization)
     {
         _handlers = handlers;
         _importDialog = importDialog;
+        _fileSave = fileSave;
 
         NameFilter = new TextFilterFlyoutViewModel();
         ImporterFilter = new TextFilterFlyoutViewModel();
@@ -90,6 +96,9 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         ViewFilingsCommand = ReactiveCommand.Create<Guid>(
             id => navigation.NavigateToFilings(id), outputScheduler: _scheduler);
 
+        DownloadCommand = ReactiveCommand.CreateFromTask<Guid>(
+            DownloadAsync, outputScheduler: _scheduler);
+
         BulkDeleteCommand = ReactiveCommand.CreateFromTask(
             OnBulkDeleteAsync,
             this.WhenAnyValue(x => x.HasSelection),
@@ -109,14 +118,16 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
             ImportCommand.ThrownExceptions,
             DeleteCommand.ThrownExceptions,
             ViewFilingsCommand.ThrownExceptions,
-            BulkDeleteCommand.ThrownExceptions);
+            BulkDeleteCommand.ThrownExceptions,
+            DownloadCommand.ThrownExceptions);
     }
 
     protected override async Task<Result<PageOf<ReportRowViewModel>, Error>> QueryPageAsync(
         int page, int pageSize, CancellationToken ct)
     {
-        var result = await _handlers.GetReports.HandleAsync(
-            new GetReportsQuery(page, pageSize, _sortDescending, BuildFilter()), ct);
+        // UI state is read here, on the UI thread; only the handler runs on the pool (#190).
+        var query = new GetReportsQuery(page, pageSize, _sortDescending, BuildFilter());
+        var result = await BackgroundWork.RunAsync(() => _handlers.GetReports.HandleAsync(query, ct), ct);
 
         if (!result.IsSuccess)
             return Result<PageOf<ReportRowViewModel>, Error>.Failure(result.Error);
@@ -160,8 +171,8 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
 
         await RunBusyAsync(async () =>
         {
-            var result = await _handlers.ImportReport.HandleAsync(
-                new ImportReportCommand(selection.ImporterId, selection.FileName, selection.Content), ct);
+            var command = new ImportReportCommand(selection.ImporterId, selection.FileName, selection.Content);
+            var result = await BackgroundWork.RunAsync(() => _handlers.ImportReport.HandleAsync(command, ct), ct);
             // Reload even after a failed import (it may have stored part of the report), then
             // restore the import error, which the reload cleared.
             var errorToPreserve = result.IsSuccess ? null : result.Error.Message;
@@ -181,7 +192,8 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
             return;
 
         await RunBusyAsync(
-            () => _handlers.DeleteReport.HandleAsync(new DeleteReportCommand(reportId), ct),
+            () => BackgroundWork.RunAsync(
+                () => _handlers.DeleteReport.HandleAsync(new DeleteReportCommand(reportId), ct), ct),
             _ => ReloadAfterRemovalAsync(removedCount: 1, visibleCount, ct));
     }
 
@@ -200,8 +212,8 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         if (!await ConfirmDeleteAsync(T(nameof(Strings.BulkDelete_Reports_Confirmation_Title)), message))
             return;
 
-        var result = await _handlers.BulkDeleteReports.HandleAsync(
-            new BulkDeleteReportsCommand(selectedIds), ct);
+        var command = new BulkDeleteReportsCommand(selectedIds);
+        var result = await BackgroundWork.RunAsync(() => _handlers.BulkDeleteReports.HandleAsync(command, ct), ct);
 
         if (!result.IsSuccess)
         {
@@ -210,5 +222,34 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         }
 
         await ReloadAfterRemovalAsync(selectedIds.Count, visibleCount, ct);
+    }
+
+    /// <summary>Loads one report's CSV on demand (the grid never holds it, #191) and offers it as a download.</summary>
+    private async Task DownloadAsync(Guid reportId, CancellationToken ct)
+    {
+        // A previous download's error must not stay visible after this one succeeds.
+        ErrorMessage = null;
+        var result = await BackgroundWork.RunAsync(
+            () => _handlers.GetAttachment.HandleAsync(new GetReportAttachmentQuery(reportId), ct), ct);
+
+        if (!result.IsSuccess)
+        {
+            ErrorMessage = result.Error.Code switch
+            {
+                ErrorCodes.REPORT_NOT_FOUND => T(nameof(Strings.Reports_Download_Error_NotFound)),
+                ErrorCodes.REPORT_ATTACHMENT_MISSING => T(nameof(Strings.Reports_Download_Error_NoAttachment)),
+                _ => result.Error.Message,
+            };
+            return;
+        }
+
+        // After the await, so on the UI thread, which the native save dialog needs. A cancelled
+        // dialog (false) is not an error.
+        await _fileSave.SaveAsync(new FileSaveRequest(
+            T(nameof(Strings.Reports_Download_SaveDialog_Title)),
+            result.Value.SuggestedFileName,
+            result.Value.Content,
+            T(nameof(Strings.Reports_Download_Filter_Csv)),
+            [DOWNLOAD_FILE_PATTERN]));
     }
 }

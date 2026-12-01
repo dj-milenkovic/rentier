@@ -113,6 +113,13 @@ LoadCommand = ReactiveCommand.CreateFromTask(ct =>
 - Subscribe `ThrownExceptions` **before** the first `Execute()` in `WhenActivated`, or an
   exception from the initial load is lost.
 
+**Off the UI thread (#190).** `ReactiveCommand.CreateFromTask` starts its body on the UI thread and
+SQLite `*Async` calls complete synchronously, so wrap the handler call in
+`BackgroundWork.RunAsync(() => handler.HandleAsync(...), ct)`. Read UI state (filters, sort,
+selection) before the lambda, touch no ViewModel inside it, and map rows / set properties after the
+`await`. `PagedSelectionViewModelBase.LoadPageAsync` serializes page queries (one `DbContext` per
+handler) and drops superseded ones.
+
 Standard state properties for data-loading ViewModels: `IsLoading`, `ErrorMessage`,
 and a has-content flag (`HasData`/`HasItems`). Every data-loading View binds all three.
 

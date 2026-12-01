@@ -242,7 +242,10 @@ public sealed class SyncViewModel : ReactiveObject, IActivatableViewModel
                     _timeProvider.GetLocalToday())
                 : new SyncParameters(SelectedSyncMode);
 
-            var result = await _handler.HandleAsync(new SyncAllCommand(parameters), progress, _cts.Token);
+            // Local copy: the lambda runs on the thread pool, and finally nulls _cts (#190).
+            var token = _cts.Token;
+            var result = await BackgroundWork.RunAsync(
+                () => _handler.HandleAsync(new SyncAllCommand(parameters), progress, token), token);
 
             if (result.IsSuccess)
             {

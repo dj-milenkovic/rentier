@@ -87,7 +87,7 @@ public class FilingsViewHeadlessTests
     }
 
     [AvaloniaFact]
-    public void FilingsView_WhenNoFilingsLoaded_ShowsEmptyState()
+    public async Task FilingsView_WhenNoFilingsLoaded_ShowsEmptyState()
     {
         // Arrange
         var vm = CreateMinimalFilingsViewModel();
@@ -105,7 +105,7 @@ public class FilingsViewHeadlessTests
         window.Show();
 
         // Act - activate the VM to trigger initial load
-        using var activation = vm.Activator.Activate();
+        using var activation = await vm.ActivateAsync();
 
         // Assert - ViewModel should report IsEmpty when no filings loaded
         vm.IsEmpty.Should().BeTrue();
@@ -129,7 +129,7 @@ public class FilingsViewHeadlessTests
         window.Show();
 
         // Act — activate triggers WhenActivated → LoadPageCommand
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -183,7 +183,7 @@ public class FilingsViewHeadlessTests
         window.Show();
 
         // Act — activate triggers load which will fail
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -214,7 +214,7 @@ public class FilingsViewHeadlessTests
         window.Show();
 
         // Act — activate triggers load
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -245,7 +245,7 @@ public class FilingsViewHeadlessTests
         window.Show();
 
         // Act
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -293,7 +293,7 @@ public class FilingsViewHeadlessTests
         window.Show();
 
         // Act — activate to process reactive subscriptions
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -321,7 +321,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -362,7 +362,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -425,7 +425,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -530,7 +530,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -583,7 +583,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -619,7 +619,7 @@ public class FilingsViewHeadlessTests
     public void PaymentReferenceCell_WhenFiledOrPaid_AcceptsTypedInput(FilingStatus status)
     {
         // Arrange
-        var window = ShowFilingsRow(status, "REF-1", out _);
+        var window = ShowFilingsRow(status, "REF-1", out var vm);
         var box = FindPaymentRefTextBox(window, "REF-1");
         box.Should().NotBeNull($"a {status} row must render an editable payment-reference TextBox");
         box!.Focus();
@@ -632,7 +632,11 @@ public class FilingsViewHeadlessTests
         // Assert
         box.Text.Should().Be("XREF-1");
 
+        // Closing drops focus, which saves the edited reference and reloads the page off the UI
+        // thread. Let that finish so it cannot touch the torn-down window after the test.
         window.Close();
+        vm.SavePaymentRefCommand.SettleAsync().PumpUntilCompleted();
+        vm.LoadPageCommand.SettleAsync().PumpUntilCompleted();
     }
 
     /// <summary>
@@ -767,7 +771,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = new FilingsView { DataContext = vm }, Width = 1200, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -787,7 +791,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = new FilingsView { DataContext = vm }, Width = 1200, Height = 600 };
         window.Show();
 
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -826,7 +830,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 1200, Height = 600 };
         window.Show();
 
-        vm.Activator.Activate();
+        vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -873,7 +877,7 @@ public class FilingsViewHeadlessTests
         var window = new Window { Content = view, Width = 1200, Height = 600 };
         window.Show();
 
-        vm.Activator.Activate();
+        vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 

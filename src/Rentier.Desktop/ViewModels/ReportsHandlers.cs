@@ -15,4 +15,5 @@ public sealed record ReportsHandlers(
     IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>> GetReports,
     ICommandHandler<ImportReportCommand, Result<Guid, Error>> ImportReport,
     ICommandHandler<DeleteReportCommand, Result<VoidResult, Error>> DeleteReport,
-    ICommandHandler<BulkDeleteReportsCommand, Result<VoidResult, Error>> BulkDeleteReports);
+    ICommandHandler<BulkDeleteReportsCommand, Result<VoidResult, Error>> BulkDeleteReports,
+    IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>> GetAttachment);

@@ -9,6 +9,9 @@
   <!-- Lucide chevron-right — 24×24 viewport -->
   <StreamGeometry x:Key="ViewFilingsIcon">M9 18 15 12 9 6</StreamGeometry>
 
+  <!-- Download arrow into a tray (closed shapes, so PathIcon can fill it) — 24×24 viewport -->
+  <StreamGeometry x:Key="DownloadIcon">M11 3 H13 V12.2 L16.6 8.6 L18 10 L12 16 L6 10 L7.4 8.6 L11 12.2 Z M5 19 H19 V21 H5 Z</StreamGeometry>
+
   <!-- ── Navigation icons (Lucide MIT — 24×24 viewport) ─────────────────── -->
 
   <!-- App logo — lightning bolt (⚡) -->
