@@ -5,43 +5,43 @@ using Rentier.Infrastructure.Persistence;
 
 namespace Rentier.Infrastructure.Repositories;
 
+/// <summary>
+/// Every method opens its own short-lived context (issue #222), so a read always reflects the
+/// database as it is now and a save never collides with a copy cached by an earlier call.
+/// </summary>
 public sealed class TaxpayerProfileRepository : ITaxpayerProfileRepository
 {
-    private readonly AppDbContext _db;
+    private readonly IDbContextFactory<AppDbContext> _dbFactory;
 
-    public TaxpayerProfileRepository(AppDbContext db)
+    public TaxpayerProfileRepository(IDbContextFactory<AppDbContext> dbFactory)
     {
-        _db = db;
+        _dbFactory = dbFactory;
     }
 
     public async Task<TaxpayerProfile?> GetAsync(CancellationToken ct = default)
     {
-        // A tracking query returns an instance cached by an earlier call without refreshing its
-        // values, and the context outlives one operation, so start from the current state (#119).
-        _db.ChangeTracker.Clear();
-        return await _db.TaxpayerProfiles.FirstOrDefaultAsync(ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.TaxpayerProfiles.FirstOrDefaultAsync(ct);
     }
 
     public async Task SaveAsync(TaxpayerProfile profile, CancellationToken ct = default)
     {
-        // Forget any copy cached by an earlier call so Update on the incoming instance
-        // doesn't trigger a tracking conflict.
-        _db.ChangeTracker.Clear();
-
-        bool exists = await _db.TaxpayerProfiles.AnyAsync(ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        bool exists = await db.TaxpayerProfiles.AnyAsync(ct);
         if (!exists)
         {
-            _db.TaxpayerProfiles.Add(profile);
+            db.TaxpayerProfiles.Add(profile);
         }
         else
         {
-            _db.TaxpayerProfiles.Update(profile);
+            db.TaxpayerProfiles.Update(profile);
         }
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task DeleteAsync(CancellationToken ct = default)
     {
-        await _db.TaxpayerProfiles.ExecuteDeleteAsync(ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        await db.TaxpayerProfiles.ExecuteDeleteAsync(ct);
     }
 }

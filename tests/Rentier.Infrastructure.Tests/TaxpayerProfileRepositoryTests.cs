@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Rentier.Domain.Entities;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
+using Rentier.Infrastructure.Tests.Persistence;
 using Xunit;
 
 namespace Rentier.Infrastructure.Tests;
@@ -27,7 +28,7 @@ public class TaxpayerProfileRepositoryTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        _repository = new TaxpayerProfileRepository(_context);
+        _repository = new TaxpayerProfileRepository(new TestDbContextFactory(_connection));
     }
 
     [Fact]
@@ -95,7 +96,7 @@ public class TaxpayerProfileRepositoryTests : IAsyncLifetime
         await _repository.GetAsync(ct); // cache the old copy in this context
         await using var otherContext = new AppDbContext(
             new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
-        await new TaxpayerProfileRepository(otherContext).SaveAsync(
+        await new TaxpayerProfileRepository(new TestDbContextFactory(_connection)).SaveAsync(
             new TaxpayerProfile(id, "1234567890123", "New Name", "New Addr", "049"), ct);
 
         var result = await _repository.GetAsync(ct);
