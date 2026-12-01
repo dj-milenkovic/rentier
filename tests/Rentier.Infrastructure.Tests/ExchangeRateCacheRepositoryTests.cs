@@ -159,9 +159,10 @@ public class ExchangeRateCacheRepositoryTests
         }
     }
 
-    // ── Long-lived repository (issue #119) ──────────────────────────────────
-    // Handlers keep their repositories — and the context behind each — for as long as their page
-    // is open, so a repository must never act on a copy cached by one of its earlier calls.
+    // ── Long-lived repository (issues #119, #222) ───────────────────────────
+    // Pages keep their handlers, and so their repositories, for as long as they are open. A
+    // repository must never act on a copy cached by one of its earlier calls; each call opens
+    // its own context, and these tests pin that a row changed elsewhere is seen as it is now.
 
     private static AppDbContext CreateOtherContext(SqliteConnection conn)
         => new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options);

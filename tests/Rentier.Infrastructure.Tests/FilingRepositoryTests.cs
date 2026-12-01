@@ -106,9 +106,10 @@ public class FilingRepositoryTests : IAsyncLifetime
         result.Should().BeNull();
     }
 
-    // ── Long-lived repository (issue #119) ──────────────────────────────────
-    // The Filings page keeps its handlers — and the context behind each repository — for as long
-    // as it is open, so a repository must never serve a copy cached by one of its earlier calls.
+    // ── Long-lived repository (issues #119, #222) ───────────────────────────
+    // Pages keep their handlers, and so their repositories, for as long as they are open. A
+    // repository must never act on a copy cached by one of its earlier calls; each call opens
+    // its own context, and these tests pin that a row changed elsewhere is seen as it is now.
 
     private async Task<(Filing Filing, FilingRepository Other, AppDbContext OtherContext)> SeedFiledWithSecondRepositoryAsync()
     {
@@ -130,7 +131,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
         var (filing, other, otherContext) = await SeedFiledWithSecondRepositoryAsync();
         await using var _ = otherContext;
-        await _repository.GetByIdAsync(filing.Id, ct); // cache the Filed copy in this context
+        await _repository.GetByIdAsync(filing.Id, ct); // an earlier call that read the Filed row
         var paid = (await other.GetByIdAsync(filing.Id, ct))!;
         paid.AdvanceStatus(FilingStatus.Paid);
         await other.UpdateAsync(paid, ct);
@@ -146,7 +147,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
         var (filing, other, otherContext) = await SeedFiledWithSecondRepositoryAsync();
         await using var _ = otherContext;
-        await _repository.GetByIdAsync(filing.Id, ct); // cache the Filed copy in this context
+        await _repository.GetByIdAsync(filing.Id, ct); // an earlier call that read the Filed row
         var paid = (await other.GetByIdAsync(filing.Id, ct))!;
         paid.AdvanceStatus(FilingStatus.Paid);
         await other.UpdateAsync(paid, ct);
@@ -167,7 +168,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
         var (filing, other, otherContext) = await SeedFiledWithSecondRepositoryAsync();
         await using var _ = otherContext;
-        await _repository.GetByIdAsync(filing.Id, ct); // cache the copy in this context
+        await _repository.GetByIdAsync(filing.Id, ct); // an earlier call that read the row
         await other.DeleteAsync(filing.Id, ct);
 
         var result = await _repository.GetByIdAsync(filing.Id, ct);

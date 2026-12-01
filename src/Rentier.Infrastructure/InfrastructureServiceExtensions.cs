@@ -35,13 +35,11 @@ public static class InfrastructureServiceExtensions
     public static async Task AddInfrastructureServicesAsync(
         this IServiceCollection services, string dbPath, ILogger startupLogger)
     {
-        // Transient lifetime is intentional: this is a desktop (Avalonia) app with no DI request scope.
-        // Each service gets its own DbContext, so a repository resolved from DI commits each write on its own.
-        // Operations that must commit several writes atomically go through IUnitOfWorkFactory instead.
-        services.AddDbContext<AppDbContext>(
-            opt => opt.UseSqlite($"Data Source={dbPath}"),
-            contextLifetime: ServiceLifetime.Transient,
-            optionsLifetime: ServiceLifetime.Singleton);
+        // A context factory, never an injected context: this desktop app resolves most services from
+        // the root container, which is never disposed and keeps every disposable it creates (#222).
+        // Each repository call opens and disposes its own context, so a write commits on its own and a
+        // read never sees a copy cached by an earlier call (#119). Operations that must commit several
+        // writes atomically go through IUnitOfWorkFactory, whose unit of work owns one shared context.
         services.AddDbContextFactory<AppDbContext>(opt => opt.UseSqlite($"Data Source={dbPath}"));
         services.AddTransient<ITaxpayerProfileRepository, TaxpayerProfileRepository>();
         services.AddTransient<IHolidayRepository, HolidayRepository>();

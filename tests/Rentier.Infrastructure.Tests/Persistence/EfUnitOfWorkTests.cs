@@ -33,7 +33,7 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
         await _connection.OpenAsync(ct);
 
         _options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options;
-        _factory = new EfUnitOfWorkFactory(_options);
+        _factory = new EfUnitOfWorkFactory(new TestDbContextFactory(_connection));
 
         _profile = new TaxpayerProfile(Guid.NewGuid(), "1234567890123", "John Doe", "Belgrade", "018");
         var importer = Importer.Create("Test Importer");

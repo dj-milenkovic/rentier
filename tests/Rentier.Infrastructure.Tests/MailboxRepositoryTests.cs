@@ -112,9 +112,10 @@ public class MailboxRepositoryTests : IAsyncLifetime
         await act.Should().NotThrowAsync();
     }
 
-    // ── Long-lived repository (issue #119) ──────────────────────────────────
-    // Pages keep their handlers — and the context behind each repository — for as long as they
-    // are open, so a repository must never serve a copy cached by one of its earlier calls.
+    // ── Long-lived repository (issues #119, #222) ───────────────────────────
+    // Pages keep their handlers, and so their repositories, for as long as they are open. A
+    // repository must never act on a copy cached by one of its earlier calls; each call opens
+    // its own context, and these tests pin that a row changed elsewhere is seen as it is now.
 
     private AppDbContext CreateOtherContext()
         => new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);

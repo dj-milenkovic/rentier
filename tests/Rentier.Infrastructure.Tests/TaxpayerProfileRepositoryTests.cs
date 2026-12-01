@@ -83,9 +83,10 @@ public class TaxpayerProfileRepositoryTests : IAsyncLifetime
         result.Should().BeNull();
     }
 
-    // ── Long-lived repository (issue #119) ──────────────────────────────────
-    // Pages keep their handlers — and the context behind each repository — for as long as they
-    // are open, so a repository must never serve a copy cached by one of its earlier calls.
+    // ── Long-lived repository (issues #119, #222) ───────────────────────────
+    // Pages keep their handlers, and so their repositories, for as long as they are open. A
+    // repository must never act on a copy cached by one of its earlier calls; each call opens
+    // its own context, and these tests pin that a row changed elsewhere is seen as it is now.
 
     [Fact]
     public async Task GetAsync_ProfileSavedThroughAnotherContext_ReturnsCurrentValues()
@@ -93,7 +94,7 @@ public class TaxpayerProfileRepositoryTests : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
         var id = Guid.NewGuid();
         await _repository.SaveAsync(new TaxpayerProfile(id, "1234567890123", "Old Name", "Old Addr", "049"), ct);
-        await _repository.GetAsync(ct); // cache the old copy in this context
+        await _repository.GetAsync(ct); // an earlier call that read the old row
         await using var otherContext = new AppDbContext(
             new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
         await new TaxpayerProfileRepository(new TestDbContextFactory(_connection)).SaveAsync(
