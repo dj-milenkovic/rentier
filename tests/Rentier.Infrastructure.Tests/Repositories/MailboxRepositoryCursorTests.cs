@@ -5,6 +5,7 @@ using Rentier.Domain.Entities;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
+using Rentier.Infrastructure.Tests.Persistence;
 using Rentier.Tests.Common.Fakes;
 
 namespace Rentier.Infrastructure.Tests.Repositories;
@@ -32,7 +33,7 @@ public class MailboxRepositoryCursorTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        _repository = new MailboxRepository(_context);
+        _repository = new MailboxRepository(new TestDbContextFactory(_connection));
     }
 
     public async ValueTask DisposeAsync()

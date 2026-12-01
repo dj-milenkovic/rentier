@@ -5,6 +5,7 @@ using Rentier.Domain.Entities;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
+using Rentier.Infrastructure.Tests.Persistence;
 using Rentier.Tests.Common.Fakes;
 
 namespace Rentier.Infrastructure.Tests;
@@ -28,7 +29,7 @@ public class MailboxRepositoryTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        _repository = new MailboxRepository(_context);
+        _repository = new MailboxRepository(new TestDbContextFactory(_connection));
     }
 
     [Fact]
@@ -125,7 +126,7 @@ public class MailboxRepositoryTests : IAsyncLifetime
         var mailbox = MakeMailbox();
         await _repository.AddAsync(mailbox, ct);
         await using var otherContext = CreateOtherContext();
-        var other = new MailboxRepository(otherContext);
+        var other = new MailboxRepository(new TestDbContextFactory(_connection));
         var advanced = (await other.GetByIdAsync(mailbox.Id, ct))!;
         var cursor = new MailboxCursor.SyncedTo(new DateOnly(2024, 6, 1), 42L);
         advanced.UpdateCursor(cursor);
@@ -143,7 +144,7 @@ public class MailboxRepositoryTests : IAsyncLifetime
         var mailbox = MakeMailbox();
         await _repository.AddAsync(mailbox, ct);
         await using var otherContext = CreateOtherContext();
-        await new MailboxRepository(otherContext).DeleteAsync(mailbox.Id, ct);
+        await new MailboxRepository(new TestDbContextFactory(_connection)).DeleteAsync(mailbox.Id, ct);
 
         var result = await _repository.GetByIdAsync(mailbox.Id, ct);
 
