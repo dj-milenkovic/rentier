@@ -7,56 +7,54 @@ using Rentier.Infrastructure.Persistence;
 namespace Rentier.Infrastructure.Repositories;
 
 /// <summary>
-/// Shared commit behaviour for repositories that can take part in an <see cref="IUnitOfWork"/>.
+/// Shared context and commit behaviour for repositories that can take part in an
+/// <see cref="IUnitOfWork"/>.
 /// <list type="bullet">
-/// <item><b>Standalone</b> (the DI registration): the repository owns its context and every
-/// write method commits immediately as a complete single-statement operation.</item>
-/// <item><b>Staging</b> (created by <see cref="EfUnitOfWork"/>): writes are only staged on the
-/// shared context; the owning unit of work commits them atomically.</item>
+/// <item><b>Standalone</b> (the DI registration): every method opens its own short-lived
+/// context from <see cref="IDbContextFactory{TContext}"/> and disposes it before returning, so
+/// each write commits immediately and each read reflects the database as it is now. Nothing is
+/// cached between calls, so an entity loaded by one call can never be written back stale by a
+/// later one (issue #119), and no context outlives its operation (issue #222).</item>
+/// <item><b>Staging</b> (created by <see cref="EfUnitOfWork"/>): every method works on the unit
+/// of work's shared context and only stages its writes; the unit of work commits them
+/// atomically and owns the context's lifetime.</item>
 /// </list>
 /// </summary>
 public abstract class UnitOfWorkAwareRepository
 {
-    // private protected: only Infrastructure repositories can derive, and only EfUnitOfWork
-    // (via the derived types' internal constructors) can create a staging instance.
-    private protected UnitOfWorkAwareRepository(AppDbContext db, bool isStaging)
-    {
-        Db = db;
-        IsStaging = isStaging;
-    }
+    private readonly IDbContextFactory<AppDbContext>? _dbFactory;
+    private readonly AppDbContext? _sharedDb;
 
-    private protected AppDbContext Db { get; }
+    // private protected: only Infrastructure repositories can derive, and only EfUnitOfWork
+    // (via the derived types' internal ForUnitOfWork factories) can create a staging instance.
+    private protected UnitOfWorkAwareRepository(IDbContextFactory<AppDbContext> dbFactory)
+        => _dbFactory = dbFactory;
+
+    private protected UnitOfWorkAwareRepository(AppDbContext sharedDb)
+        => _sharedDb = sharedDb;
 
     /// <summary>True when owned by a unit of work, i.e. writes are staged rather than committed.</summary>
-    private protected bool IsStaging { get; }
-
-    /// <summary>Commits immediately when standalone; a no-op while staging.</summary>
-    private protected Task CommitIfStandaloneAsync(CancellationToken ct)
-        => IsStaging ? Task.CompletedTask : Db.SaveChangesAsync(ct);
+    private protected bool IsStaging => _sharedDb is not null;
 
     /// <summary>
-    /// Loads an entity by key as it is <b>now</b>, for a caller that may go on to change it.
-    /// <list type="bullet">
-    /// <item><b>Staging</b>: served from the shared context first, so a change staged earlier in
-    /// the same unit of work is visible.</item>
-    /// <item><b>Standalone</b> (the DI registration): the context is transient, but the handler
-    /// owning the repository often lives as long as its page (the Filings page keeps its
-    /// handlers in <c>FilingsHandlers</c>), so the context outlives a single operation.
-    /// <c>FindAsync</c> would return the copy cached by an earlier call even after another
-    /// context changed or deleted the row, and saving it back writes every stale column over
-    /// the newer values (issue #119). Each standalone call is a complete, already-committed
-    /// operation, so clearing the tracker loses nothing pending; the row is then read fresh.
-    /// The other repositories (mailbox, importer, profile, preference, rate cache) clear their
-    /// tracker at the start of each operation for the same reason.</item>
-    /// </list>
+    /// The context for one repository call: a fresh one that the lease disposes when standalone,
+    /// the unit of work's shared one (left open) while staging. Use with <c>await using</c>.
     /// </summary>
-    private protected async Task<TEntity?> FindCurrentAsync<TEntity>(
-        DbSet<TEntity> set, object[] key, CancellationToken ct)
-        where TEntity : class
+    private protected async ValueTask<ContextLease> OpenAsync(CancellationToken ct)
+        => _sharedDb is not null
+            ? new ContextLease(_sharedDb, owned: false)
+            : new ContextLease(await _dbFactory!.CreateDbContextAsync(ct), owned: true);
+
+    /// <summary>Commits immediately when standalone; a no-op while staging.</summary>
+    private protected Task CommitIfStandaloneAsync(AppDbContext db, CancellationToken ct)
+        => IsStaging ? Task.CompletedTask : db.SaveChangesAsync(ct);
+
+    /// <summary>A context borrowed for one repository call; disposes it only if it owns it.</summary>
+    private protected readonly struct ContextLease(AppDbContext db, bool owned) : IAsyncDisposable
     {
-        if (!IsStaging)
-            Db.ChangeTracker.Clear();
-        return await set.FindAsync(key, ct);
+        public AppDbContext Db { get; } = db;
+
+        public ValueTask DisposeAsync() => owned ? Db.DisposeAsync() : ValueTask.CompletedTask;
     }
 
     /// <summary>
@@ -64,18 +62,18 @@ public abstract class UnitOfWorkAwareRepository
     /// which would otherwise scan every tracked entity on each call. Safe for repository
     /// code because staged states are set explicitly by Add/Update/Remove/Attach.
     /// </summary>
-    private protected List<EntityEntry<TEntity>> TrackedEntriesWithoutDetectingChanges<TEntity>()
+    private protected static List<EntityEntry<TEntity>> TrackedEntriesWithoutDetectingChanges<TEntity>(AppDbContext db)
         where TEntity : class
     {
-        var autoDetect = Db.ChangeTracker.AutoDetectChangesEnabled;
-        Db.ChangeTracker.AutoDetectChangesEnabled = false;
+        var autoDetect = db.ChangeTracker.AutoDetectChangesEnabled;
+        db.ChangeTracker.AutoDetectChangesEnabled = false;
         try
         {
-            return Db.ChangeTracker.Entries<TEntity>().ToList();
+            return db.ChangeTracker.Entries<TEntity>().ToList();
         }
         finally
         {
-            Db.ChangeTracker.AutoDetectChangesEnabled = autoDetect;
+            db.ChangeTracker.AutoDetectChangesEnabled = autoDetect;
         }
     }
 
@@ -88,10 +86,12 @@ public abstract class UnitOfWorkAwareRepository
     /// <item>otherwise: any stale tracked copy is replaced and the entity is marked modified.</item>
     /// </list>
     /// </summary>
-    private protected void StageUpdate<TEntity>(DbSet<TEntity> set, TEntity entity, Func<TEntity, bool> hasSameKey)
+    private protected static void StageUpdate<TEntity>(
+        AppDbContext db, TEntity entity, Func<TEntity, bool> hasSameKey)
         where TEntity : class
     {
-        var tracked = TrackedEntriesWithoutDetectingChanges<TEntity>().FirstOrDefault(e => hasSameKey(e.Entity));
+        var set = db.Set<TEntity>();
+        var tracked = TrackedEntriesWithoutDetectingChanges<TEntity>(db).FirstOrDefault(e => hasSameKey(e.Entity));
 
         switch (tracked?.State)
         {
@@ -121,13 +121,14 @@ public abstract class UnitOfWorkAwareRepository
     /// writes just those columns (e.g. a status change must not rewrite a report's attachment
     /// BLOB). A staged insert already carries the new values and is left as is.
     /// </summary>
-    private protected void StagePropertyUpdate<TEntity>(
+    private protected static void StagePropertyUpdate<TEntity>(
+        AppDbContext db,
         TEntity entity,
         Func<TEntity, bool> hasSameKey,
         params string[] propertyNames)
         where TEntity : class
     {
-        var tracked = TrackedEntriesWithoutDetectingChanges<TEntity>().FirstOrDefault(e => hasSameKey(e.Entity));
+        var tracked = TrackedEntriesWithoutDetectingChanges<TEntity>(db).FirstOrDefault(e => hasSameKey(e.Entity));
 
         switch (tracked?.State)
         {
@@ -139,7 +140,7 @@ public abstract class UnitOfWorkAwareRepository
                     CopyValues(tracked, entity, propertyNames, markModified: false);
                 return;
             case null:
-                var attached = Db.Attach(entity);
+                var attached = db.Attach(entity);
                 foreach (var name in propertyNames)
                     attached.Property(name).IsModified = true;
                 return;

@@ -6,6 +6,7 @@ using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
+using Rentier.Infrastructure.Tests.Persistence;
 using Xunit;
 using Rentier.Tests.Common.Fakes;
 
@@ -30,7 +31,7 @@ public class ReportRepositoryTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        _repository = new ReportRepository(_context);
+        _repository = new ReportRepository(new TestDbContextFactory(_connection));
     }
 
     [Fact]
@@ -165,7 +166,7 @@ public class ReportRepositoryTests : IAsyncLifetime
         await _repository.GetByIdAsync(report.Id, ct); // cache the copy in this context
         await using var otherContext = new AppDbContext(
             new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
-        await new ReportRepository(otherContext).DeleteAsync(report.Id, ct);
+        await new ReportRepository(new TestDbContextFactory(_connection)).DeleteAsync(report.Id, ct);
 
         var result = await _repository.GetByIdAsync(report.Id, ct);
 

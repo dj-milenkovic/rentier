@@ -9,6 +9,7 @@ using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
+using Rentier.Infrastructure.Tests.Persistence;
 using Rentier.Tests.Common.Fakes;
 
 namespace Rentier.Infrastructure.Tests;
@@ -32,7 +33,7 @@ public class FilingRepositoryTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        _repository = new FilingRepository(_context);
+        _repository = new FilingRepository(new TestDbContextFactory(_connection));
     }
 
     [Fact]
@@ -120,7 +121,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(filing, ct);
 
         var otherContext = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
-        return (filing, new FilingRepository(otherContext), otherContext);
+        return (filing, new FilingRepository(new TestDbContextFactory(_connection)), otherContext);
     }
 
     [Fact]

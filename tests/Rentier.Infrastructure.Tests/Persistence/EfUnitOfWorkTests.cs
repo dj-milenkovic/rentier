@@ -396,7 +396,7 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
         var report = await LoadDetachedReportAsync();
         report.SetStatus(ReportStatus.Processed);
         await using var db = new AppDbContext(_options);
-        var repository = new Rentier.Infrastructure.Repositories.ReportRepository(db, isStaging: true);
+        var repository = Rentier.Infrastructure.Repositories.ReportRepository.ForUnitOfWork(db);
 
         await repository.UpdateProcessingStateAsync(report, ct);
 

@@ -10,25 +10,39 @@ namespace Rentier.Infrastructure.Repositories;
 
 public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportRepository
 {
-    /// <summary>Standalone repository (the DI registration): every write commits immediately.</summary>
-    public ReportRepository(AppDbContext db) : base(db, isStaging: false)
+    /// <summary>
+    /// Standalone repository (the DI registration): every call opens its own context and every
+    /// write commits immediately.
+    /// </summary>
+    public ReportRepository(IDbContextFactory<AppDbContext> dbFactory) : base(dbFactory)
+    {
+    }
+
+    private ReportRepository(AppDbContext sharedDb) : base(sharedDb)
     {
     }
 
     /// <summary>
-    /// With <paramref name="isStaging"/> true the repository only stages changes on the
-    /// shared context; the owning <see cref="IUnitOfWork"/> commits them atomically.
+    /// Staging repository: only stages changes on the unit of work's shared context; the owning
+    /// <see cref="IUnitOfWork"/> commits them atomically. A named factory rather than a
+    /// constructor overload, so passing a context where a factory was meant cannot compile.
     /// </summary>
-    internal ReportRepository(AppDbContext db, bool isStaging) : base(db, isStaging)
-    {
-    }
+    internal static ReportRepository ForUnitOfWork(AppDbContext sharedDb) => new(sharedDb);
 
     public async Task<Report?> GetByIdAsync(Guid id, CancellationToken ct = default)
-        => await FindCurrentAsync(Db.Reports, [id], ct);
+    {
+        // Staging: served from the shared context first, so a change staged earlier in the same
+        // unit of work is visible. Standalone: a fresh context, so always the current row.
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        return await db.Reports.FindAsync([id], ct);
+    }
 
     public async Task<IReadOnlyList<Report>> GetAllAsync(bool sortDescending = true, CancellationToken ct = default)
     {
-        var query = Db.Reports.AsNoTracking();
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var query = db.Reports.AsNoTracking();
         var list = sortDescending
             ? await query
                 .OrderByDescending(r => r.EmailDate ?? r.ImportDate)
@@ -46,7 +60,9 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
 
     public async Task<IReadOnlyList<Report>> GetByImporterAsync(Guid importerId, CancellationToken ct = default)
     {
-        var list = await Db.Reports
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var list = await db.Reports
             .AsNoTracking()
             .Where(r => r.ImporterId == importerId)
             .ToListAsync(ct);
@@ -55,7 +71,9 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
 
     public async Task<IReadOnlyList<Report>> GetByStatusAsync(ReportStatus status, CancellationToken ct = default)
     {
-        var list = await Db.Reports
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var list = await db.Reports
             .AsNoTracking()
             .Where(r => r.Status == status)
             .ToListAsync(ct);
@@ -63,48 +81,62 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
     }
 
     public async Task<bool> ExistsByImporterAndNameAsync(Guid importerId, string reportName, CancellationToken ct = default)
-        => await Db.Reports
+    {
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        return await db.Reports
             .AsNoTracking()
             .AnyAsync(r => r.ImporterId == importerId && r.ReportName == reportName, ct);
+    }
 
     public async Task AddAsync(Report report, CancellationToken ct = default)
     {
-        Db.Reports.Add(report);
-        await CommitIfStandaloneAsync(ct);
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        db.Reports.Add(report);
+        await CommitIfStandaloneAsync(db, ct);
     }
 
     public async Task UpdateAsync(Report report, CancellationToken ct = default)
     {
-        StageUpdate(Db.Reports, report, tracked => tracked.Id == report.Id);
-        await CommitIfStandaloneAsync(ct);
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        StageUpdate(db, report, tracked => tracked.Id == report.Id);
+        await CommitIfStandaloneAsync(db, ct);
     }
 
     public async Task UpdateProcessingStateAsync(Report report, CancellationToken ct = default)
     {
-        StagePropertyUpdate(report, tracked => tracked.Id == report.Id,
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        StagePropertyUpdate(db, report, tracked => tracked.Id == report.Id,
             nameof(Report.Status), nameof(Report.ProcessingAttempts), nameof(Report.LastProcessingError));
-        await CommitIfStandaloneAsync(ct);
+        await CommitIfStandaloneAsync(db, ct);
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
-        var entity = await FindCurrentAsync(Db.Reports, [id], ct);
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var entity = await db.Reports.FindAsync([id], ct);
         if (entity is not null)
         {
-            Db.Reports.Remove(entity);
-            await CommitIfStandaloneAsync(ct);
+            db.Reports.Remove(entity);
+            await CommitIfStandaloneAsync(db, ct);
         }
     }
 
     public async Task DeleteManyAsync(IReadOnlyList<Guid> ids, CancellationToken ct = default)
     {
         if (ids.Count == 0) return;
-        var reports = await Db.Reports
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var reports = await db.Reports
             .Where(r => ids.Contains(r.Id))
             .ToListAsync(ct);
         if (reports.Count == 0) return;
-        Db.Reports.RemoveRange(reports);
-        await CommitIfStandaloneAsync(ct);
+        db.Reports.RemoveRange(reports);
+        await CommitIfStandaloneAsync(db, ct);
     }
 
     public async Task<(IReadOnlyList<Report> Items, int TotalCount)> GetPagedAsync(
@@ -114,7 +146,9 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
         bool sortDescending,
         CancellationToken ct = default)
     {
-        var query = Db.Reports.AsNoTracking().AsQueryable();
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var query = db.Reports.AsNoTracking().AsQueryable();
 
         if (filter is not null)
         {
@@ -148,7 +182,7 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
 
             // Filtered in SQL (correlated count) so TotalCount and paging reflect the filter.
             if (filter.FilingCountValue is { } filingCount)
-                query = query.Where(r => Db.Filings.Count(f => f.ReportId == r.Id) == filingCount);
+                query = query.Where(r => db.Filings.Count(f => f.ReportId == r.Id) == filingCount);
         }
 
         query = sortDescending
