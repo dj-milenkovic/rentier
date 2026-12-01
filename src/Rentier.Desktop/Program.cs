@@ -34,11 +34,20 @@ public static class Program
         if (args.Contains("--smoke-test-update"))
             return RunUpdateLayoutSmokeTest();
 
+        // Before logging: the log folder lives under the data root, and creating it first would
+        // leave the root at the umask default (world-readable) instead of owner-only.
+        var rootDirectoryIsPrivate = TryEnsureRootDirectory(out var rootDirectoryFailure);
+
         // Logging starts here, not in App: headless tests run App too and must not write
         // into the developer's real logs folder.
         var loggingSession = LoggingSession.Start(AppPaths.LogDirectory);
         GlobalExceptionLogging.Attach();
         LogStartupBanner();
+        if (!rootDirectoryIsPrivate)
+        {
+            Log.Warning(rootDirectoryFailure,
+                "Could not restrict the data folder to the current user; other local accounts may be able to read it");
+        }
         SyncInstalledAppsEntry(loggingSession);
 
         // No catch here: a crash escaping Main is logged (Fatal) and flushed by the
@@ -61,6 +70,24 @@ public static class Program
         .UsePlatformDetect()
         .WithInterFont()
         .UseReactiveUI(rx => rx.WithExceptionHandler(new GlobalExceptionLogging.ReactiveExceptionObserver()));
+
+    /// <summary>
+    /// Creates the data root owner-only. Never throws: Main runs before logging exists, and if
+    /// the folder cannot be created App retries and shows the startup error dialog.
+    /// </summary>
+    private static bool TryEnsureRootDirectory(out Exception? failure)
+    {
+        failure = null;
+        try
+        {
+            return AppPaths.EnsureRootDirectory();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            failure = ex;
+            return false;
+        }
+    }
 
     /// <summary>Environment facts useful for support. Deliberately no machine or user name.</summary>
     private static void LogStartupBanner()
@@ -150,7 +177,7 @@ public static class Program
     {
         // Isolated DB path — avoids touching a real user database on dev machines.
         var dbPath = AppPaths.SmokeDatabasePath;
-        Directory.CreateDirectory(AppPaths.RootDirectory);
+        AppPaths.EnsureRootDirectory();
 
         var services = new ServiceCollection();
 
