@@ -44,10 +44,18 @@ internal static class AppPaths
         Directory.CreateDirectory(path, OwnerOnly);
 
         // CreateDirectory leaves an existing folder untouched, so tighten installs that predate this.
-        // Hardening fails open (exFAT/network mounts, folder owned by another user): never block startup.
+        return TryRestrictToOwner(path, File.SetUnixFileMode);
+    }
+
+    /// <summary>
+    /// Applies owner-only (0700) via <paramref name="setMode"/>. Fails open: returns <c>false</c> on
+    /// exFAT/network mounts or a folder owned by another user, so startup is never blocked.
+    /// </summary>
+    internal static bool TryRestrictToOwner(string path, Action<string, UnixFileMode> setMode)
+    {
         try
         {
-            File.SetUnixFileMode(path, OwnerOnly);
+            setMode(path, OwnerOnly);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

@@ -72,6 +72,41 @@ public sealed class AppPathsTests : IDisposable
         File.GetUnixFileMode(path).Should().Be(OwnerOnly);
     }
 
+    [Fact]
+    public void TryRestrictToOwner_SetterSucceeds_AppliesOwnerOnlyAndReturnsTrue()
+    {
+        string? appliedPath = null;
+        UnixFileMode? appliedMode = null;
+
+        var result = AppPaths.TryRestrictToOwner("/data/Rentier", (p, m) => { appliedPath = p; appliedMode = m; });
+
+        result.Should().BeTrue();
+        appliedPath.Should().Be("/data/Rentier");
+        appliedMode.Should().Be(OwnerOnly);
+    }
+
+    [Fact]
+    public void TryRestrictToOwner_SetterThrowsIOException_ReturnsFalse()
+    {
+        AppPaths.TryRestrictToOwner("/data/Rentier", (_, _) => throw new IOException("exFAT"))
+            .Should().BeFalse();
+    }
+
+    [Fact]
+    public void TryRestrictToOwner_SetterThrowsUnauthorizedAccess_ReturnsFalse()
+    {
+        AppPaths.TryRestrictToOwner("/data/Rentier", (_, _) => throw new UnauthorizedAccessException("not owner"))
+            .Should().BeFalse();
+    }
+
+    [Fact]
+    public void TryRestrictToOwner_SetterThrowsUnexpectedException_Propagates()
+    {
+        var act = () => AppPaths.TryRestrictToOwner("/data/Rentier", (_, _) => throw new InvalidOperationException());
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
     public void Dispose()
     {
         try { _parent.Delete(recursive: true); }
