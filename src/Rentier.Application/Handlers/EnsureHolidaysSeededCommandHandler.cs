@@ -33,12 +33,9 @@ public sealed class EnsureHolidaysSeededCommandHandler
         if (yearRange is not null)
             return Result<bool, Error>.Success(false);
 
-        // Local calendar year: the holiday calendar feeds deadline math, which is local-date based.
         var currentYear = _timeProvider.GetLocalToday().Year;
         var endYear = currentYear + 3;
 
-        // Seed the fixed-date Serbian public holidays for every year in the range.
-        // Variable-date holidays (Easter Orthodox, Labour Day) must be imported via the web importer.
         var seededHolidays = new List<PublicHoliday>();
         for (int year = currentYear; year <= endYear; year++)
         {

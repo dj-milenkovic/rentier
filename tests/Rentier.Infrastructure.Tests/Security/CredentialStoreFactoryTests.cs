@@ -42,8 +42,6 @@ public class CredentialStoreFactoryTests
 
         var result = await CredentialStoreFactory.CreateAsync();
 
-        // On Linux with daemon: success with LinuxCredentialStore
-        // On Linux without daemon: failure with PROVIDER_UNAVAILABLE
         if (result.IsSuccess)
         {
             result.Value.Store.Should().BeOfType<LinuxCredentialStore>();
@@ -60,12 +58,10 @@ public class CredentialStoreFactoryTests
     [Fact]
     public async Task CreateAsync_OnLinuxWithoutDaemon_ReturnsProviderUnavailable()
     {
-        // This test verifies error contract — can only run meaningfully on headless Linux
-        // On other platforms, the test is skipped via the platform guard
         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Linux)) return;
 
         var result = await CredentialStoreFactory.CreateAsync();
-        if (result.IsSuccess) return; // daemon is running, can't test unavailable path
+        if (result.IsSuccess) return;
 
         result.Error.Code.Should().Be("PROVIDER_UNAVAILABLE");
         result.Error.Message.Should().Contain("Secret Service");
@@ -84,18 +80,15 @@ public class CredentialStoreFactoryTests
     {
         var result = await CredentialStoreFactory.CreateAsync();
 
-        if (!result.IsSuccess) return; // platform unsupported / daemon unavailable
+        if (!result.IsSuccess) return;
 
         result.Value.Info.ToString().Should()
-            .MatchRegex(@"^.+ \(.+\)$"); // Format: "Provider Name (Platform)"
+            .MatchRegex(@"^.+ \(.+\)$");
     }
 
     [Fact]
     public void CreateAsync_UnsupportedPlatform_ErrorIncludesOsDescription()
     {
-        // This test can only fire on a truly unsupported platform.
-        // On Windows/macOS/Linux it will return success or PROVIDER_UNAVAILABLE.
-        // We test the UnsupportedPlatform error factory directly instead.
         var error = Error.UnsupportedPlatform("FreeBSD 14.0");
 
         error.Code.Should().Be("UNSUPPORTED_PLATFORM");

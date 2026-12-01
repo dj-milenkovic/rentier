@@ -40,8 +40,6 @@ public class ExchangeRateCacheRepositoryEdgeCaseTests : IAsyncLifetime
         await _connection.DisposeAsync();
     }
 
-    // ── SaveBatchAsync empty-list early return ──────────────────────────────
-
     [Fact]
     public async Task SaveBatchAsync_EmptyList_IsNoOpAndDoesNotThrow()
     {
@@ -52,12 +50,9 @@ public class ExchangeRateCacheRepositoryEdgeCaseTests : IAsyncLifetime
         _context.ExchangeRateCache.Count().Should().Be(0);
     }
 
-    // ── GetByDateRangeAsync ─────────────────────────────────────────────────
-
     [Fact]
     public async Task GetByDateRangeAsync_NoRecordsForRequestedCurrency_ReturnsEmpty()
     {
-        // Seed EUR only; querying USD must return nothing
         var date = new DateOnly(2024, 1, 15);
         await _repository.SaveAsync(new ExchangeRate(date, "EUR", 117m), TestContext.Current.CancellationToken);
 
@@ -69,7 +64,6 @@ public class ExchangeRateCacheRepositoryEdgeCaseTests : IAsyncLifetime
     [Fact]
     public async Task GetByDateRangeAsync_DateOutsideRequestedRange_ReturnsEmpty()
     {
-        // Rate on Jan 10 — query range is Jan 15-20
         await _repository.SaveAsync(
             new ExchangeRate(new DateOnly(2024, 1, 10), "EUR", 117m),
             TestContext.Current.CancellationToken);
@@ -86,7 +80,6 @@ public class ExchangeRateCacheRepositoryEdgeCaseTests : IAsyncLifetime
     [Fact]
     public async Task GetByDateRangeAsync_CurrencyNormalisedToUppercase_MatchesStoredRecord()
     {
-        // Saved with uppercase "EUR"; queried with lowercase "eur" — must still match
         var date = new DateOnly(2024, 3, 1);
         await _repository.SaveAsync(new ExchangeRate(date, "EUR", 118m), TestContext.Current.CancellationToken);
 
@@ -114,14 +107,11 @@ public class ExchangeRateCacheRepositoryEdgeCaseTests : IAsyncLifetime
         result[2].Date.Should().Be(to);
     }
 
-    // ── SaveBatchAsync with multiple currencies ─────────────────────────────
-
     [Fact]
     public async Task SaveBatchAsync_MultipleCurrencies_UpsertEachIndependently()
     {
         var date = new DateOnly(2024, 6, 1);
 
-        // Initial save
         await _repository.SaveBatchAsync(
             new[]
             {
@@ -130,7 +120,6 @@ public class ExchangeRateCacheRepositoryEdgeCaseTests : IAsyncLifetime
             },
             TestContext.Current.CancellationToken);
 
-        // Upsert only EUR
         await _repository.SaveBatchAsync(
             new[] { new ExchangeRate(date, "EUR", 120m) },
             TestContext.Current.CancellationToken);
@@ -138,17 +127,14 @@ public class ExchangeRateCacheRepositoryEdgeCaseTests : IAsyncLifetime
         var eur = await _repository.GetAsync(date, "EUR", TestContext.Current.CancellationToken);
         var usd = await _repository.GetAsync(date, "USD", TestContext.Current.CancellationToken);
 
-        eur!.RateToRsd.Should().Be(120m);  // updated
-        usd!.RateToRsd.Should().Be(108m);  // unchanged
+        eur!.RateToRsd.Should().Be(120m);
+        usd!.RateToRsd.Should().Be(108m);
         _context.ExchangeRateCache.Count().Should().Be(2);
     }
-
-    // ── decimal precision round-trip ────────────────────────────────────────
 
     [Fact]
     public async Task SaveAsync_HighPrecisionRate_PreservesExactDecimalValue()
     {
-        // Verifies the decimal value converter for SQLite TEXT storage
         var date = new DateOnly(2024, 7, 15);
         var preciseRate = 117.5952m;
         await _repository.SaveAsync(new ExchangeRate(date, "EUR", preciseRate), TestContext.Current.CancellationToken);

@@ -40,8 +40,6 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
     /// <summary>Fixed for the process lifetime — set once from <see cref="IAppVersionService"/>.</summary>
     public string AppVersionText { get; }
 
-    // ── Update state ──────────────────────────────────────────────────────────
-
     private UpdateState _currentUpdateState = UpdateState.Idle;
     private string? _availableVersion;
     private int _downloadProgress;
@@ -97,8 +95,6 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         _ => _localizationService["Update_Error_Unknown"],
     };
 
-    // ── Localized format-string properties for the update notification bar ───
-
     public string UpdateAvailableText =>
         string.Format(_localizationService["Update_Available_Message"], AvailableVersion);
 
@@ -118,8 +114,6 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
     public bool IsDownloadingState => _currentUpdateState == UpdateState.Downloading;
     public bool IsDownloadedState => _currentUpdateState == UpdateState.Downloaded;
     public bool IsErrorState => _currentUpdateState == UpdateState.Error;
-
-    // ── Release notes of the available update ─────────────────────────────────
 
     private IReadOnlyList<ReleaseNotesEntry> _updateReleaseNotes = [];
 
@@ -141,8 +135,6 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
     public bool CanShowUpdateReleaseNotes =>
         _updateReleaseNotes.Count > 0
         && _currentUpdateState is UpdateState.UpdateAvailable or UpdateState.Downloading or UpdateState.Downloaded;
-
-    // ── Update commands ───────────────────────────────────────────────────────
 
     public ReactiveCommand<RxVoid, RxVoid> CheckForUpdateCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> DismissUpdateCommand { get; }
@@ -173,7 +165,6 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         _outputScheduler = outputScheduler ?? RxSchedulers.MainThreadScheduler;
         AppVersionText = appVersionService.DisplayVersion;
 
-        // ── Update commands setup ─────────────────────────────────────────────
         var canCheck = this.WhenAnyValue(x => x.CurrentUpdateState)
             .Select(s => s == UpdateState.Idle);
 
@@ -224,7 +215,6 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         _lastContentEntry = NavigationEntries[0];
         NavigationEntries[0].IsActive = true;
 
-        // Both live for the whole app session (singletons), so the handler is never detached.
         navigationRequests.NavigationRequested += OnNavigationRequested;
 
         this.WhenActivated(RegisterActivation);
@@ -235,7 +225,6 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         switch (request.Target)
         {
             case NavigationTarget.Filings:
-                // Runs synchronously inside the requesting page's command: never throw from here.
                 var filingsEntry = NavigationEntries.FirstOrDefault(e => e.ViewModel is FilingsViewModel);
                 if (filingsEntry?.ViewModel is not FilingsViewModel filingsVm)
                     return;
@@ -244,7 +233,6 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
                 break;
 
             case NavigationTarget.ManualFiling:
-                // A fresh form each time; it is a hidden sub-page, not a sidebar entry.
                 var manualVm = ActivatorUtilities.CreateInstance<ManualFilingViewModel>(_provider);
                 SelectedEntry = new NavigationEntry(string.Empty, manualVm, IsVisible: false);
                 break;
@@ -259,16 +247,12 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
 
     private async Task OnDismissRestartAsync()
     {
-        // Nothing to schedule: Velopack applies a downloaded update on the next launch by default.
-        // (WaitExitThenApplyUpdates is not an option — it kills the app if it is still running
-        // 60 seconds later.)
         CurrentUpdateState = UpdateState.Idle;
         await Task.CompletedTask;
     }
 
     private void RestartNow()
     {
-        // Returns only on failure; on success the process exits and relaunches.
         var result = _updateService.ApplyUpdateAndRestart();
         if (!result.IsSuccess)
             ShowUpdateError(result.Error);
@@ -285,13 +269,11 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
     private List<NavigationEntry> BuildNavigationEntries(
         IServiceProvider provider, ILocalizationService localizationService)
     {
-        // Pages raise cross-page jumps through INavigationService; OnNavigationRequested performs them.
         var dashboardVm = ActivatorUtilities.CreateInstance<DashboardViewModel>(provider);
         var filingsVm = ActivatorUtilities.CreateInstance<FilingsViewModel>(provider);
         var reportsVm = ActivatorUtilities.CreateInstance<ReportsViewModel>(provider);
         var syncVm = ActivatorUtilities.CreateInstance<SyncViewModel>(provider);
 
-        // ── Settings sub-ViewModels ───────────────────────────────────────────
         var profileVm = provider.GetRequiredService<ProfileSettingsViewModel>();
         var holidayVm = provider.GetRequiredService<HolidaySettingsViewModel>();
         var mailboxVm = provider.GetRequiredService<MailboxSettingsViewModel>();
@@ -371,11 +353,6 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
             })
             .DisposeWith(disposables);
 
-        // Auto-check for updates on activation. Activation runs on the UI thread and the check
-        // awaits without ConfigureAwait(false), so every bound update-state change happens on the
-        // UI thread; the service does its own I/O off it.
-        // Execute() ignores CanExecute, so guard explicitly: a re-activation must not restart the
-        // check from UpdateAvailable/Downloading/Downloaded/Dismissed and wipe that state.
         if (CurrentUpdateState == UpdateState.Idle)
             CheckForUpdateCommand.Execute().Subscribe().DisposeWith(disposables);
     }
@@ -408,9 +385,6 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         var updateNow = await _releaseNotesDialog.ShowAsync(
             new ReleaseNotesDialogRequest(subheader, notes, OfferUpdate: IsUpdateAvailableState));
 
-        // The state may have moved on while the dialog was open; only start from UpdateAvailable.
-        // Started through BeginUpdateCommand rather than awaited here: this command then ends with
-        // the dialog, so "What's new" stays clickable during the download.
         if (updateNow && IsUpdateAvailableState)
             BeginUpdateCommand.Execute().Subscribe();
     }
@@ -468,8 +442,6 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         }
         catch (InvalidOperationException)
         {
-            // Returns null when called from a non-UI thread (e.g., tests running alongside
-            // Avalonia headless tests that have initialized Application.Current).
         }
         return null;
     }

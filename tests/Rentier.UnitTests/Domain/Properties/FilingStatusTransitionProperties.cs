@@ -15,7 +15,6 @@ namespace Rentier.UnitTests;
 /// </summary>
 public class FilingStatusTransitionProperties
 {
-    // The exactly 2 valid transitions
     private static readonly HashSet<(FilingStatus, FilingStatus)> ValidSet = new()
     {
         (FilingStatus.Init, FilingStatus.Filed),
@@ -25,7 +24,6 @@ public class FilingStatusTransitionProperties
     private static readonly (FilingStatus Source, FilingStatus Target)[] ValidPairs =
         ValidSet.Select(p => (p.Item1, p.Item2)).ToArray();
 
-    // All 9 - 2 = 7 invalid transitions
     private static readonly (FilingStatus Source, FilingStatus Target)[] InvalidPairs =
         (from src in Enum.GetValues<FilingStatus>()
          from tgt in Enum.GetValues<FilingStatus>()
@@ -64,11 +62,9 @@ public class FilingStatusTransitionProperties
                 try { filing.AdvanceStatus(pair.Target); }
                 catch (DomainException) { threw = true; }
 
-                // Must throw AND must not mutate status
                 return threw && filing.Status == originalStatus;
             });
 
-    /// <summary>Creates a Filing already advanced to the given status.</summary>
     private static Filing CreateFilingInState(FilingStatus status)
     {
         var filing = Filing.CreateFromIncome(

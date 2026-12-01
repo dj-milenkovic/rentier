@@ -18,16 +18,10 @@ using Xunit;
 
 namespace Rentier.UnitTests.Application.Handlers;
 
-/// <summary>
-/// T006 + T007 — Per-report progress emission tests for ProcessReportsCommandHandler.
-/// Covers: success/partial-error/total-failure severity, error-branch severity, null-safe guard.
-/// </summary>
 public class ProcessReportsProgressTests
 {
     private readonly Guid _profileId = Guid.NewGuid();
     private static readonly DateOnly TestDate = new(2024, 6, 17);
-
-    // ── Factory helpers ───────────────────────────────────────────────────────
 
     private static HolidayConfDto MakeHolidayDto()
         => new HolidayConfDto([], 2024, 2024);
@@ -89,12 +83,9 @@ public class ProcessReportsProgressTests
             TestClock.Provider());
     }
 
-    // ── T006: success / partial-error / total-failure severity ───────────────
-
     [Fact]
     public async Task HandleAsync_AllSuccessReport_EmitsOneInfoEntry()
     {
-        // Arrange
         var importer = MakeImporter();
         var report = MakeReportWithContent(importer.Id, "success.csv");
 
@@ -120,10 +111,8 @@ public class ProcessReportsProgressTests
 
         var handler = MakeHandler(reportRepo, importerRepo, filingRepo, MakeUsdFetcher(), parser: parser);
 
-        // Act
         await handler.HandleAsync(new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
 
-        // Assert — give Progress<T> callback time to fire
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();
@@ -135,7 +124,6 @@ public class ProcessReportsProgressTests
     [Fact]
     public async Task HandleAsync_PartialErrorReport_EmitsOneWarningEntry()
     {
-        // Arrange
         var importer = MakeImporter();
         var report = MakeReportWithContent(importer.Id, "partial.csv");
 
@@ -146,7 +134,6 @@ public class ProcessReportsProgressTests
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
 
-        // 1 USD succeeds, 1 CHF fails
         var dividends = new[]
         {
             new DividendRecord(TestDate, "USD", "Good Corp", 100m),
@@ -172,11 +159,9 @@ public class ProcessReportsProgressTests
 
         var handler = MakeHandler(reportRepo, importerRepo, filingRepo, fetcher, parser: parser);
 
-        // Act
         await handler.HandleAsync(new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
-        // Assert
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();
         perReport.Should().HaveCount(1);
         perReport[0].Severity.Should().Be(SyncProgressSeverity.Warning);
@@ -186,7 +171,6 @@ public class ProcessReportsProgressTests
     [Fact]
     public async Task HandleAsync_TotalFailureReport_EmitsOneErrorEntry()
     {
-        // Arrange
         var importer = MakeImporter();
         var report = MakeReportWithContent(importer.Id, "total-fail.csv");
 
@@ -197,7 +181,6 @@ public class ProcessReportsProgressTests
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
 
-        // Both dividends fail (CHF unsupported)
         var dividends = new[]
         {
             new DividendRecord(TestDate, "CHF", "Swiss A", 100m),
@@ -217,11 +200,9 @@ public class ProcessReportsProgressTests
 
         var handler = MakeHandler(reportRepo, importerRepo, Substitute.For<IFilingRepository>(), fetcher, parser: parser);
 
-        // Act
         await handler.HandleAsync(new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
-        // Assert
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();
         perReport.Should().HaveCount(1);
         perReport[0].Severity.Should().Be(SyncProgressSeverity.Error);
@@ -231,7 +212,6 @@ public class ProcessReportsProgressTests
     [Fact]
     public async Task HandleAsync_NullProgress_DoesNotThrow()
     {
-        // Arrange — null progress (no-op scenario, backward compat)
         var importer = MakeImporter();
         var report = MakeReportWithContent(importer.Id);
 
@@ -246,17 +226,13 @@ public class ProcessReportsProgressTests
 
         var handler = MakeHandler(reportRepo, importerRepo, filingRepo);
 
-        // Act + Assert — should not throw
         var act = async () => await handler.HandleAsync(new ProcessReportsCommand(Progress: null), TestContext.Current.CancellationToken);
         await act.Should().NotThrowAsync();
     }
 
-    // ── T007: error-branch severity ──────────────────────────────────────────
-
     [Fact]
     public async Task HandleAsync_NoAttachmentReport_EmitsErrorSeverityEntry()
     {
-        // Arrange — report has no attachment content
         var importer = MakeImporter();
         var report = Report.Create(importer.Id, "no-attach.csv", null, null, TestClock.TODAY);
 
@@ -269,11 +245,9 @@ public class ProcessReportsProgressTests
 
         var handler = MakeHandler(reportRepo);
 
-        // Act
         await handler.HandleAsync(new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
-        // Assert
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();
         perReport.Should().HaveCount(1);
         perReport[0].Severity.Should().Be(SyncProgressSeverity.Error);
@@ -283,7 +257,6 @@ public class ProcessReportsProgressTests
     [Fact]
     public async Task HandleAsync_ImporterNotFound_EmitsErrorSeverityEntry()
     {
-        // Arrange — importer repo returns null
         var importer = MakeImporter();
         var report = MakeReportWithContent(importer.Id, "no-importer.csv");
 
@@ -300,11 +273,9 @@ public class ProcessReportsProgressTests
 
         var handler = MakeHandler(reportRepo, importerRepo);
 
-        // Act
         await handler.HandleAsync(new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
-        // Assert
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();
         perReport.Should().HaveCount(1);
         perReport[0].Severity.Should().Be(SyncProgressSeverity.Error);
@@ -314,7 +285,6 @@ public class ProcessReportsProgressTests
     [Fact]
     public async Task HandleAsync_ParseFailure_EmitsErrorSeverityEntry()
     {
-        // Arrange — parser returns failure
         var importer = MakeImporter();
         var report = MakeReportWithContent(importer.Id, "parse-fail.csv");
 
@@ -335,11 +305,9 @@ public class ProcessReportsProgressTests
 
         var handler = MakeHandler(reportRepo, importerRepo, parser: parser);
 
-        // Act
         await handler.HandleAsync(new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
-        // Assert
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();
         perReport.Should().HaveCount(1);
         perReport[0].Severity.Should().Be(SyncProgressSeverity.Error);
@@ -349,17 +317,12 @@ public class ProcessReportsProgressTests
     [Fact]
     public async Task HandleAsync_UnexpectedException_EmitsRetryWarningEntry()
     {
-        // Arrange — statementParser.ParseAsync throws (not returns Failure, but throws).
-        // This exception is NOT caught inside ProcessReportAsync (which has no try-catch),
-        // so it propagates to the outer foreach catch block in HandleAsync.
-        // The outer catch emits a "processing error —" entry with Error severity.
         var importer = MakeImporter();
         var report = MakeReportWithContent(importer.Id, "exception.csv");
 
         var reportRepo = Substitute.For<IReportRepository>();
         reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>())
             .Returns(new[] { report });
-        // The failed-attempt path re-reads the persisted report (still Init) and records the attempt
         reportRepo.GetByIdAsync(report.Id, Arg.Any<CancellationToken>()).Returns(report);
         reportRepo.UpdateProcessingStateAsync(Arg.Any<Report>(), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
@@ -367,7 +330,6 @@ public class ProcessReportsProgressTests
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
 
-        // Parser *throws* (not returns Failure) — simulates unexpected infrastructure exception
         var parser = Substitute.For<IStatementParser>();
         parser.ParseAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
             .Returns<Task<Result<StatementParseResult, Error>>>(_ =>
@@ -380,11 +342,9 @@ public class ProcessReportsProgressTests
 
         var handler = MakeHandler(reportRepo, importerRepo, filingRepo, parser: parser);
 
-        // Act
         await handler.HandleAsync(new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
-        // Assert — a retry warning is emitted: nothing was saved and the report stays pending
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();
         perReport.Should().HaveCount(1);
         perReport[0].Severity.Should().Be(SyncProgressSeverity.Warning);

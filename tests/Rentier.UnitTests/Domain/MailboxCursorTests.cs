@@ -6,8 +6,6 @@ namespace Rentier.UnitTests;
 
 public class MailboxCursorTests
 {
-    // ── NeverSynced ───────────────────────────────────────────────────────────
-
     [Fact]
     public void NeverSynced_Instance_IsSingleton()
     {
@@ -42,8 +40,6 @@ public class MailboxCursorTests
 
         isSynced.Should().BeFalse();
     }
-
-    // ── SyncedTo ──────────────────────────────────────────────────────────────
 
     [Fact]
     public void SyncedTo_SetsDateAndUid()
@@ -104,13 +100,9 @@ public class MailboxCursorTests
         extractedUid.Should().Be(55L);
     }
 
-    // ── Record equality ───────────────────────────────────────────────────────
-
     [Fact]
     public void NeverSynced_TwoInstances_AreEqual()
     {
-        // Record equality: two NeverSynced instances with same data are equal
-        // (though Instance is singleton, record equality should still hold)
         MailboxCursor a = MailboxCursor.NeverSynced.Instance;
         MailboxCursor b = MailboxCursor.NeverSynced.Instance;
 

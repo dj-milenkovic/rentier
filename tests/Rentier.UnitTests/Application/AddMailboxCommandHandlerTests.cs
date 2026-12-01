@@ -40,7 +40,6 @@ public class AddMailboxCommandHandlerTests
     [Fact]
     public async Task HandleAsync_NewMailbox_CursorStartsNinetyDaysBeforeUtcToday()
     {
-        // 2026-01-01 00:30 local (UTC+1) is still 2025-12-31 in UTC; cursor dates are UTC dates.
         var clock = new FixedTimeProvider(
             new DateTimeOffset(2025, 12, 31, 23, 30, 0, TimeSpan.Zero),
             FixedTimeProvider.FixedOffsetZone(TimeSpan.FromHours(1)));
@@ -78,7 +77,6 @@ public class AddMailboxCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         var savedKey = _fakeCredentials.StoredKeys.Single();
-        // Key format: Rentier/Mailbox/{guid}/password
         savedKey.Should().MatchRegex(@"^Rentier/Mailbox/[0-9a-f\-]+/password$");
     }
 

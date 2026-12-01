@@ -12,7 +12,6 @@
   </reactive:ReactiveUserControl.Resources>
   <DockPanel>
 
-    <!-- Toolbar -->
     <StackPanel DockPanel.Dock="Top" Orientation="Vertical" Spacing="4" Margin="8,8,8,4">
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Content="{Binding [Reports_Button_Import], Source={StaticResource Localizer}}"
@@ -22,7 +21,6 @@
                 Command="{Binding ClearFiltersCommand}"
                 IsVisible="{Binding HasActiveFilters}" />
       </StackPanel>
-      <!-- Bulk selection toolbar -->
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Content="{Binding DeleteSelectedLabel}"
                 Command="{Binding BulkDeleteCommand}"
@@ -31,13 +29,11 @@
       </StackPanel>
     </StackPanel>
 
-    <!-- Loading indicator -->
     <ProgressBar DockPanel.Dock="Top"
                  IsIndeterminate="True"
                  IsVisible="{Binding IsLoading}"
                  Height="4" />
 
-    <!-- Error banner -->
     <StackPanel DockPanel.Dock="Top"
                 Orientation="Horizontal"
                 Spacing="8"
@@ -51,26 +47,21 @@
               Command="{Binding ClearErrorCommand}" />
     </StackPanel>
 
-    <!-- Empty state -->
     <TextBlock DockPanel.Dock="Top"
                Text="{Binding [Reports_Empty], Source={StaticResource Localizer}}"
                IsVisible="{Binding IsEmpty}"
                HorizontalAlignment="Center"
                Margin="0,32" />
 
-    <!-- Pagination bar -->
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8"
                 Margin="8" HorizontalAlignment="Center">
       <Button Content="{Binding [Reports_Page_Previous], Source={StaticResource Localizer}}"
               Command="{Binding PreviousPageCommand}" />
-      <!-- MinWidth: the indicator is first measured as "… 1 of 1" and was clipped once the
-           total grew, because the centered pager did not re-measure it. -->
       <TextBlock Text="{Binding PageIndicator}" VerticalAlignment="Center" MinWidth="96" TextAlignment="Center" />
       <Button Content="{Binding [Reports_Page_Next], Source={StaticResource Localizer}}"
               Command="{Binding NextPageCommand}" />
     </StackPanel>
 
-    <!-- Reports DataGrid -->
     <DataGrid x:Name="ReportsGrid"
               ItemsSource="{Binding Rows}"
               AutoGenerateColumns="False"
@@ -78,14 +69,12 @@
               CanUserSortColumns="False"
               Margin="8,4">
       <DataGrid.Styles>
-        <!-- Apply 4px horizontal margin to all text-cell content (DataGridTextColumn) -->
         <Style Selector="DataGridCell TextBlock">
           <Setter Property="Margin" Value="4,0" />
           <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
       </DataGrid.Styles>
       <DataGrid.Columns>
-        <!-- Selection checkbox column -->
         <DataGridTemplateColumn Width="40" CanUserSort="False">
           <DataGridTemplateColumn.Header>
             <Grid Width="24" Height="24"
@@ -109,7 +98,6 @@
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
 
-        <!-- Name column with text flyout -->
         <DataGridTemplateColumn Width="2*" MinWidth="150" CanUserSort="False">
           <DataGridTemplateColumn.Header>
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
@@ -158,7 +146,6 @@
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
 
-        <!-- Import Date column with text flyout -->
         <DataGridTemplateColumn Width="116" MinWidth="100" CanUserSort="False">
           <DataGridTemplateColumn.Header>
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
@@ -204,7 +191,6 @@
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
 
-        <!-- Email Date column with text flyout -->
         <DataGridTemplateColumn Width="122" MinWidth="100" CanUserSort="False">
           <DataGridTemplateColumn.Header>
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
@@ -250,7 +236,6 @@
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
 
-        <!-- Importer column with text flyout -->
         <DataGridTemplateColumn Width="*" MinWidth="110" CanUserSort="False">
           <DataGridTemplateColumn.Header>
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
@@ -297,7 +282,6 @@
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
 
-        <!-- Status column with enum flyout -->
         <DataGridTemplateColumn Width="132" MinWidth="96" CanUserSort="False">
           <DataGridTemplateColumn.Header>
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
@@ -352,7 +336,6 @@
           </DataGridTemplateColumn.Header>
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <!-- Tinted pill: color signals the outcome, text keeps full contrast. -->
               <Border Background="{Binding Status, Converter={x:Static local:ReportStatusBrushConverter.Background}}"
                       BorderBrush="{Binding Status, Converter={x:Static local:ReportStatusBrushConverter.Border}}"
                       BorderThickness="1" CornerRadius="10" Padding="8,1"
@@ -366,7 +349,6 @@
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
 
-        <!-- Filing Count column with text flyout -->
         <DataGridTemplateColumn Width="88" MinWidth="80" CanUserSort="False">
           <DataGridTemplateColumn.Header>
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
@@ -412,7 +394,6 @@
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
 
-        <!-- Actions column (unchanged) -->
         <DataGridTemplateColumn Header="{Binding [Reports_Col_Actions], Source={StaticResource Localizer}}" Width="80" MinWidth="80" CanUserResize="False">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>

@@ -1,6 +1,5 @@
 namespace Rentier.Application.Common;
 
-/// <summary>Keys of the key/value user preferences persisted through <c>SetUserPreferenceCommand</c>.</summary>
 public static class UserPreferenceKeys
 {
     public const string LANGUAGE = "Language";

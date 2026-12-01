@@ -49,11 +49,6 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
         if (!IsStaging)
             return persisted.AsReadOnly();
 
-        // Inside a unit of work, changes staged earlier in the same operation must count.
-        // A tracked filing's current (staged) values win over its database row: staged
-        // inserts and updates are matched on their new values, staged deletes drop out.
-        // Entry states are set explicitly by Add/Update/Remove, so change detection (a scan
-        // of every tracked entity) is unnecessary here and is skipped.
         var tracked = TrackedEntriesWithoutDetectingChanges<Filing>();
         var trackedIds = tracked.Select(e => e.Entity.Id).ToHashSet();
 
@@ -204,7 +199,6 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
         if (!string.IsNullOrEmpty(columnFilter.PaymentReference))
             query = query.Where(f => f.PaymentReference != null && EF.Functions.Like(f.PaymentReference, $"%{columnFilter.PaymentReference}%"));
 
-        // Feature 050: multi-select enum filters and text-based deadline search
         if (columnFilter.Statuses is { Count: > 0 } statuses)
             query = query.Where(f => statuses.Contains(f.Status));
         if (columnFilter.IncomeTypes is { Count: > 0 } incomeTypes)
@@ -289,8 +283,6 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
             .Select(g => new { Status = g.Key, Count = g.Count() })
             .ToListAsync(ct);
 
-        // SQLite cannot SUM decimal columns server-side; fetch only the relevant
-        // values and aggregate in memory.
         var unpaidAmounts = await Db.Filings.AsNoTracking()
             .Where(IS_OUTSTANDING)
             .Select(f => f.TaxPayableRsd)

@@ -17,12 +17,6 @@ public class TaxCalculationServiceTests
     [Fact]
     public void Calculate_Dividend_WithWht_ComputesAllAmountsCorrectly()
     {
-        // income = 100 USD @ 117.21 RSD/USD
-        // wht = 15 USD @ 117.21 RSD/USD
-        // grossIncome = 11721.00
-        // whtPaid = 1758.15
-        // grossTax = Round(11721.00 * 0.15) = 1758.15
-        // taxPayable = max(1758.15 - 1758.15, 0) = 0.00
         var result = TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, "AAPL", TestDate, 100m, "USD", 15m, "USD"), Rate(117.21m));
 
         result.GrossIncomeRsd.Should().Be(11721.00m);
@@ -37,8 +31,6 @@ public class TaxCalculationServiceTests
     [Fact]
     public void Calculate_TaxRulesWorkedExample_TaxDue542_50()
     {
-        // US dividend under the 10% treaty rate: $100 gross at NBS 108.50, $10 withheld.
-        // gross 10,850.00 → gross tax 1,627.50 → WHT 1,085.00 → due 542.50 RSD.
         var result = TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, "AAPL", TestDate, 100m, "USD", 10m, "USD"), Rate(108.50m));
 
         result.TaxPayableRsd.Should().Be(542.50m);
@@ -47,8 +39,6 @@ public class TaxCalculationServiceTests
     [Fact]
     public void Calculate_WhtExceedsGrossTax_ClampsToZero()
     {
-        // income = 100 @ 100 RSD → grossIncome = 10000, grossTax = 1500
-        // wht = 20 @ 100 RSD → whtPaid = 2000 > 1500 → taxPayable = 0
         var result = TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, "MSFT", TestDate, 100m, "USD", 20m, "USD"), Rate(100m));
 
         result.WhtPaidRsd.Should().Be(2000.00m);
@@ -87,8 +77,6 @@ public class TaxCalculationServiceTests
     [Fact]
     public void Calculate_NegativeIncomeThatRoundsToZeroRsd_ThrowsDomainException()
     {
-        // -0.001 × 1 rounds to 0.00 RSD, which would pass every downstream non-negative check
-        // and silently produce a filing. Only the input guard can reject it.
         var act = () => TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, "AAPL", TestDate, -0.001m, "USD", 0m, "USD"), Rate(1m));
 
         act.Should().Throw<DomainException>()
@@ -116,7 +104,6 @@ public class TaxCalculationServiceTests
     [Fact]
     public void Calculate_ZeroWhtInDifferentCurrency_DoesNotThrow()
     {
-        // The WHT/income currency match is only enforced when WHT was actually withheld.
         var act = () => TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Interest, "IBKR", TestDate, 100m, "USD", 0m, "EUR"), Rate(100m));
 
         act.Should().NotThrow();
@@ -187,7 +174,6 @@ public class TaxCalculationServiceTests
     [Fact]
     public void Calculate_RoundingHalfUp_RoundsAwayFromZero()
     {
-        // income=1, rate=0.335 → grossIncome=Round(0.335,2)=0.34 (rounds .005 up)
         var result = TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, "TEST", TestDate, 1m, "USD", 0m, "USD"), Rate(0.335m));
 
         result.GrossIncomeRsd.Should().Be(0.34m);
@@ -197,9 +183,9 @@ public class TaxCalculationServiceTests
     // Values derived by hand with half-up rounding after every step (rentier-tax-rules steps 1-3).
     public static TheoryData<decimal, decimal, decimal, decimal, decimal, decimal, decimal> PerStepRoundingCases => new()
     {
-        { 0.30m, 0.03m, 117.21m, 35.16m, 3.52m, 5.27m, 1.75m },        // one unrounded expression gives 1.76
-        { 7.77m, 0.03m, 117.1234m, 910.05m, 3.51m, 136.51m, 133.00m }, // one unrounded expression gives 132.99
-        { 33.33m, 0m, 0.335m, 11.17m, 0.00m, 1.68m, 1.68m },           // gross tax taken from the ROUNDED gross; unrounded gives 1.67
+        { 0.30m, 0.03m, 117.21m, 35.16m, 3.52m, 5.27m, 1.75m },
+        { 7.77m, 0.03m, 117.1234m, 910.05m, 3.51m, 136.51m, 133.00m },
+        { 33.33m, 0m, 0.335m, 11.17m, 0.00m, 1.68m, 1.68m },
     };
 
     [Theory]
@@ -221,7 +207,6 @@ public class TaxCalculationServiceTests
     [Fact]
     public void Calculate_WhtExactlyEqualsGrossTax_TaxDueIsZero()
     {
-        // 100 @ 100 → gross tax 1500.00; WHT 15 @ 100 → 1500.00
         var result = TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, "TEST", TestDate, 100m, "USD", 15m, "USD"), Rate(100m));
 
         result.GrossTaxPayableRsd.Should().Be(1500.00m);
@@ -232,7 +217,6 @@ public class TaxCalculationServiceTests
     [Fact]
     public void Calculate_WhtOneCentBelowGrossTax_TaxDueIsOneCent()
     {
-        // WHT 14.9999 @ 100 → 1499.99 RSD, one cent under the 1500.00 gross tax
         var result = TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, "TEST", TestDate, 100m, "USD", 14.9999m, "USD"), Rate(100m));
 
         result.WhtPaidRsd.Should().Be(1499.99m);
@@ -243,7 +227,6 @@ public class TaxCalculationServiceTests
     [Fact]
     public void Calculate_VeryLargeAmountWithFourDecimalRate_NoOverflowAndExact()
     {
-        // 1,000,000,000 × 117.1234 = 117,123,400,000.00; × 0.15 = 17,568,510,000.00
         var result = TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, "TEST", TestDate, 1_000_000_000m, "USD", 0m, "USD"), Rate(117.1234m));
 
         result.GrossIncomeRsd.Should().Be(117_123_400_000.00m);

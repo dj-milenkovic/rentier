@@ -80,7 +80,6 @@ public class MainWindowViewModelSmokeTests
             .Returns(Result<DashboardDto, Error>.Success(
                 new DashboardDto([], [], 0, 0, 0, 0m, null)));
 
-        // FilingsViewModel deps
         services.AddSingleton(getFilings);
         services.AddSingleton(Substitute.For<ICommandHandler<UpdateFilingStatusCommand, Result<VoidResult, Error>>>());
         services.AddSingleton(Substitute.For<ICommandHandler<UpdatePaymentReferenceCommand, Result<VoidResult, Error>>>());
@@ -90,12 +89,10 @@ public class MainWindowViewModelSmokeTests
         DesktopTestDoubles.AddUiServiceDoubles(services);
         services.AddTransient<FilingsHandlers>();
 
-        // ManualFilingViewModel deps
         services.AddSingleton(Substitute.For<ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>>());
         services.AddSingleton(Substitute.For<ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>>());
         services.AddSingleton(Substitute.For<ITaxpayerProfileRepository>());
 
-        // Other VM deps
         services.AddSingleton(Substitute.For<ICommandHandler<SyncMailboxCommand, Result<SyncResult, Error>>>());
         services.AddSingleton(getReports);
         services.AddSingleton(getDashboard);
@@ -105,7 +102,6 @@ public class MainWindowViewModelSmokeTests
         services.AddTransient<ReportsHandlers>();
         services.AddSingleton(Substitute.For<ISyncAllCommandHandler>());
 
-        // Settings sub-ViewModels (singletons matching production DI)
         services.AddSingleton(CreateProfileVm());
         services.AddSingleton(CreateHolidayVm());
         services.AddSingleton(CreateMailboxVm());
@@ -140,7 +136,6 @@ public class MainWindowViewModelSmokeTests
     {
         var vm = CreateVm();
 
-        // 4 top-level (Dashboard, Filings, Reports, Sync) + 1 Settings group + 7 children
         vm.NavigationEntries.Count.Should().Be(12);
     }
 
@@ -157,7 +152,6 @@ public class MainWindowViewModelSmokeTests
     {
         var vm = CreateVm();
 
-        // Entry at index 4 is the Settings group header
         var settingsGroup = vm.NavigationEntries[4];
 
         settingsGroup.IsGroup.Should().BeTrue();
@@ -171,7 +165,6 @@ public class MainWindowViewModelSmokeTests
         var vm = CreateVm();
         var settingsGroup = vm.NavigationEntries[4];
 
-        // Entries 5–10 are the Settings children
         for (int i = 5; i <= 10; i++)
         {
             var child = vm.NavigationEntries[i];
@@ -190,9 +183,8 @@ public class MainWindowViewModelSmokeTests
 
         var settingsGroup = vm.NavigationEntries[4];
         var initialViewModel = vm.CurrentViewModel;
-        var initialExpanded = settingsGroup.IsExpanded; // true by default
+        var initialExpanded = settingsGroup.IsExpanded;
 
-        // Select the group header — should toggle expand and NOT navigate
         vm.SelectedEntry = settingsGroup;
 
         vm.CurrentViewModel.Should().BeSameAs(initialViewModel, "CurrentViewModel must not change when clicking a group header");
@@ -205,7 +197,6 @@ public class MainWindowViewModelSmokeTests
         var vm = CreateVm();
         using var _ = vm.Activator.Activate();
 
-        // Entry[5] is the Profile child
         var profileEntry = vm.NavigationEntries[5];
 
         vm.SelectedEntry = profileEntry;

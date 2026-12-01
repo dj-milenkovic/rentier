@@ -139,7 +139,6 @@ internal static class TypeUsageScanner
                     position += 8;
                     break;
                 default:
-                    // InlineBrTarget, InlineI, InlineSig, InlineString, ShortInlineR
                     position += 4;
                     break;
             }

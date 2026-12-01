@@ -21,7 +21,6 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
 
     private bool _sortDescending = true;
 
-    // Filter flyout ViewModels
     public TextFilterFlyoutViewModel NameFilter { get; }
     public TextFilterFlyoutViewModel ImporterFilter { get; }
     public TextFilterFlyoutViewModel ImportDateFilter { get; }
@@ -52,7 +51,6 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
     public ReactiveCommand<Guid, RxVoid> ViewFilingsCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> BulkDeleteCommand { get; }
 
-    // Keep LoadReportsCommand as an alias for backward compat with existing AXAML / tests
     public ReactiveCommand<RxVoid, RxVoid> LoadReportsCommand => LoadPageCommand;
 
     public ReportsViewModel(
@@ -98,7 +96,6 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
 
     protected override void OnActivated(MultipleDisposable disposables)
     {
-        // Sort descending change triggers reload
         this.WhenAnyValue(x => x.SortDescending)
             .Skip(1)
             .Select(_ => RxVoid.Default)
@@ -162,8 +159,6 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         {
             var result = await _handlers.ImportReport.HandleAsync(
                 new ImportReportCommand(selection.ImporterId, selection.FileName, selection.Content), ct);
-            // Reload even after a failed import (it may have stored part of the report), then
-            // restore the import error, which the reload cleared.
             var errorToPreserve = result.IsSuccess ? null : result.Error.Message;
             await LoadPageAsync(ct);
             if (errorToPreserve is not null)

@@ -10,11 +10,11 @@ namespace Rentier.UnitTests;
 public class FilingStatusTransitionTests
 {
     [Theory]
-    [InlineData(FilingStatus.Init, FilingStatus.Filed, false)]  // Init → Filed: valid
-    [InlineData(FilingStatus.Filed, FilingStatus.Paid, false)]  // Filed → Paid: valid
-    [InlineData(FilingStatus.Paid, FilingStatus.Init, true)]   // Paid → Init: invalid
-    [InlineData(FilingStatus.Init, FilingStatus.Paid, true)]   // Init → Paid: invalid (skip Filed)
-    [InlineData(FilingStatus.Filed, FilingStatus.Init, true)]   // Filed → Init: invalid
+    [InlineData(FilingStatus.Init, FilingStatus.Filed, false)]
+    [InlineData(FilingStatus.Filed, FilingStatus.Paid, false)]
+    [InlineData(FilingStatus.Paid, FilingStatus.Init, true)]
+    [InlineData(FilingStatus.Init, FilingStatus.Paid, true)]
+    [InlineData(FilingStatus.Filed, FilingStatus.Init, true)]
     public void AdvanceStatus_Transition_BehavesCorrectly(
         FilingStatus fromStatus, FilingStatus toStatus, bool shouldThrow)
     {
@@ -79,7 +79,6 @@ public class FilingStatusTransitionTests
         act.Should().Throw<DomainException>();
     }
 
-    /// <summary>Creates a Filing already advanced to the given status via the public factory.</summary>
     private static Filing CreateFilingInState(FilingStatus status)
     {
         var filing = Filing.CreateFromIncome(

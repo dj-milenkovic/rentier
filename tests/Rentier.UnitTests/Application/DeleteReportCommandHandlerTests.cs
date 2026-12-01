@@ -41,7 +41,6 @@ public class DeleteReportCommandHandlerTests
     [Fact]
     public async Task HandleAsync_WhenReportHasNoFilings_DeletesReportWithoutError()
     {
-        // DeleteByReportIdAsync is idempotent — returns immediately when no filings
         var cmd = new DeleteReportCommand(Guid.NewGuid());
 
         var result = await _sut.HandleAsync(cmd, TestContext.Current.CancellationToken);
@@ -52,7 +51,6 @@ public class DeleteReportCommandHandlerTests
     [Fact]
     public async Task HandleAsync_DeletesFilingsBeforeReport()
     {
-        // Verify call order: filings first, report second
         var callOrder = new List<string>();
         _filingRepo.DeleteByReportIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => { callOrder.Add("filings"); return Task.CompletedTask; });

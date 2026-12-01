@@ -34,7 +34,6 @@ public class GetHolidayConfQueryHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Holidays.Count.Should().Be(1);
-        // Seeding is handled by EnsureHolidaysSeededCommandHandler, not the query handler.
         await _repo.DidNotReceive().SaveHolidaysAsync(
             Arg.Any<IReadOnlyList<PublicHoliday>>(),
             Arg.Any<HolidayYearRange>(),

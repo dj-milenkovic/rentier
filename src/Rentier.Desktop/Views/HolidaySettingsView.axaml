@@ -12,7 +12,6 @@
     <conv:DateOnlyToStringConverter x:Key="DateOnlyConverter"/>
   </reactive:ReactiveUserControl.Resources>
   <DockPanel LastChildFill="True">
-    <!-- Title with unsaved-changes asterisk (L5) -->
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="8,8,8,2">
       <TextBlock Text="{Binding [Settings_Holidays_TabHeader], Source={StaticResource Localizer}}"
                  FontWeight="SemiBold" FontSize="14" />
@@ -32,7 +31,6 @@
       <TextBlock Text="{Binding [Holidays_EndYear_Label], Source={StaticResource Localizer}}" VerticalAlignment="Center" />
       <NumericUpDown Value="{Binding EndYear}" Minimum="2020" Maximum="2099" MinWidth="120" FormatString="0" />
     </StackPanel>
-    <!-- Year-range validation message (L12) -->
     <TextBlock DockPanel.Dock="Top"
                Text="{Binding YearRangeValidationMessage}"
                IsVisible="{Binding YearRangeValidationMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"

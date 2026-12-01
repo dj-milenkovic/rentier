@@ -47,8 +47,6 @@ public class LayerDependencyTests
     [Fact]
     public void Desktop_CompositionRoot_Uses_InfrastructureDirectly()
     {
-        // Guards the other half of the rule: Infrastructure is wired by an explicit, compiled
-        // call from the composition root, not discovered at runtime.
         var compositionRootUsesInfrastructure = DesktopTopLevelTypes()
             .Where(IsCompositionRoot)
             .SelectMany(type => TypeUsageScanner.Scan(type).Types)
@@ -61,8 +59,6 @@ public class LayerDependencyTests
     [Fact]
     public void Desktop_MustNot_LoadAssembliesByReflection()
     {
-        // Assembly.Load("Rentier.Infrastructure") hides a real dependency from the compiler,
-        // from this test, and from trimming/packaging tools.
         var violations = DesktopTopLevelTypes()
             .SelectMany(type => TypeUsageScanner.Scan(type).Members
                 .OfType<MethodBase>()
@@ -97,8 +93,6 @@ public class LayerDependencyTests
 
         ReferencedAssemblyNames(infrastructure).Should().NotContain(DESKTOP_ASSEMBLY);
     }
-
-    // ── Scanner self-checks: a blind scanner would make the rules above pass vacuously ──
 
     [Fact]
     public void Scan_TypeUsedOnlyInsideMethodBody_IsDetected()

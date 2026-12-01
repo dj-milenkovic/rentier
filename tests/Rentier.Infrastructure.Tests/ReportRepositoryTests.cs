@@ -133,8 +133,6 @@ public class ReportRepositoryTests : IAsyncLifetime
         await act.Should().ThrowAsync<DbUpdateException>();
     }
 
-    // ── GetByIdAsync tests ───────────────────────────────────────────────────
-
     [Fact]
     public async Task GetByIdAsync_WithExistingId_ReturnsReport()
     {
@@ -155,14 +153,13 @@ public class ReportRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task GetByIdAsync_RowDeletedThroughAnotherContext_ReturnsNull()
     {
-        // A long-lived repository must not serve a copy cached by an earlier call (issue #119).
         var ct = TestContext.Current.CancellationToken;
         var importer = MakeImporter();
         await _context.Importers.AddAsync(importer, ct);
         await _context.SaveChangesAsync(ct);
         var report = MakeReport(importer.Id);
         await _repository.AddAsync(report, ct);
-        await _repository.GetByIdAsync(report.Id, ct); // cache the copy in this context
+        await _repository.GetByIdAsync(report.Id, ct);
         await using var otherContext = new AppDbContext(
             new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
         await new ReportRepository(otherContext).DeleteAsync(report.Id, ct);
@@ -179,8 +176,6 @@ public class ReportRepositoryTests : IAsyncLifetime
 
         result.Should().BeNull();
     }
-
-    // ── GetByImporterAsync tests ─────────────────────────────────────────────
 
     [Fact]
     public async Task GetByImporterAsync_WithMatchingReports_ReturnsAll()
@@ -206,8 +201,6 @@ public class ReportRepositoryTests : IAsyncLifetime
         result.Should().BeEmpty();
     }
 
-    // ── UpdateAsync tests ────────────────────────────────────────────────────
-
     [Fact]
     public async Task UpdateAsync_WithExistingReport_PersistsChanges()
     {
@@ -224,8 +217,6 @@ public class ReportRepositoryTests : IAsyncLifetime
         var result = await _repository.GetByIdAsync(report.Id, TestContext.Current.CancellationToken);
         result!.Status.Should().Be(ReportStatus.Processed);
     }
-
-    // ── DeleteAsync tests ────────────────────────────────────────────────────
 
     [Fact]
     public async Task DeleteAsync_WithExistingReport_RemovesIt()
@@ -250,8 +241,6 @@ public class ReportRepositoryTests : IAsyncLifetime
 
         await act.Should().NotThrowAsync();
     }
-
-    // ── DeleteManyAsync tests ────────────────────────────────────────────────
 
     [Fact]
     public async Task DeleteManyAsync_WithMultipleIds_RemovesAll()
@@ -281,8 +270,6 @@ public class ReportRepositoryTests : IAsyncLifetime
 
         await act.Should().NotThrowAsync();
     }
-
-    // ── GetPagedAsync tests (feature 047) ─────────────────────────────────────
 
     [Fact]
     public async Task GetPagedAsync_NoFilter_ReturnsAllRowsPaged()
@@ -326,7 +313,6 @@ public class ReportRepositoryTests : IAsyncLifetime
         await _context.Reports.AddRangeAsync(r1, r2);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        // Update r2 status
         r2.SetStatus(Rentier.Domain.Enums.ReportStatus.Processed);
         _context.Reports.Update(r2);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -368,9 +354,9 @@ public class ReportRepositoryTests : IAsyncLifetime
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var filter = new ReportColumnFilter(NameContains: "ibkr");
-        var (items, total) = await _repository.GetPagedAsync(filter, 0, 1, true, TestContext.Current.CancellationToken); // take only 1
+        var (items, total) = await _repository.GetPagedAsync(filter, 0, 1, true, TestContext.Current.CancellationToken);
 
-        total.Should().Be(2); // total is 2, not 1
+        total.Should().Be(2);
         items.Should().HaveCount(1);
     }
 
@@ -394,8 +380,6 @@ public class ReportRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task GetByIdAsync_OriginalReportIdInDatabase_IsMaterialized()
     {
-        // OriginalReportId is getter-only; EF Core must still read it from the column
-        // (through the auto-property backing field) for existing revision rows.
         var importer = MakeImporter();
         await _context.Importers.AddAsync(importer, TestContext.Current.CancellationToken);
         var original = MakeReport(importer.Id, "original.csv");
@@ -413,8 +397,6 @@ public class ReportRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task GetPagedAsync_EmptyImporterIds_ReturnsNoReports()
     {
-        // An importer search term that matches no importer resolves to an empty ID list;
-        // it must narrow to nothing, not fall through to "all reports".
         var importer = MakeImporter();
         await _context.Importers.AddAsync(importer, TestContext.Current.CancellationToken);
         await _context.Reports.AddAsync(MakeReport(importer.Id, "a.csv"), TestContext.Current.CancellationToken);

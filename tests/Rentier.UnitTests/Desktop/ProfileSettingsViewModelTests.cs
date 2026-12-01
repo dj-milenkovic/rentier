@@ -76,7 +76,6 @@ public class ProfileSettingsViewModelTests
 
         using var _ = vm.Activator.Activate();
 
-        // Wait for async load to complete
         await Task.Delay(100, TestContext.Current.CancellationToken);
 
         vm.Jmbg.Should().Be("1234567890123");
@@ -95,7 +94,6 @@ public class ProfileSettingsViewModelTests
 
         using var _ = vm.Activator.Activate();
 
-        // Wait for async load to complete
         await Task.Delay(100, TestContext.Current.CancellationToken);
 
         vm.Jmbg.Should().BeEmpty();
@@ -110,7 +108,6 @@ public class ProfileSettingsViewModelTests
         var saveHandler = MockSaveHandler(success: true);
         var vm = CreateVm(saveHandler: saveHandler);
 
-        // Set valid data
         vm.Jmbg = "1234567890123";
         vm.FullName = "John Doe";
         vm.Address = "123 Main St";
@@ -136,7 +133,6 @@ public class ProfileSettingsViewModelTests
         var saveHandler = MockSaveHandler(success: false, errorMessage: "Profile validation failed");
         var vm = CreateVm(saveHandler: saveHandler);
 
-        // Set valid data
         vm.Jmbg = "1234567890123";
         vm.FullName = "John Doe";
         vm.Address = "123 Main St";

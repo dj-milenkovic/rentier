@@ -1,27 +1,7 @@
-# PreToolUse (Bash) hook: block a `git commit` while the solution is not formatted,
-# so a commit can never trip CI's fast-fail `dotnet format --verify-no-changes` gate.
-#
-# format-on-edit.ps1 only fixes whitespace in the one file an Edit/Write just touched;
-# it never sees style/analyzer rules or files changed from the shell. This gate runs
-# the same full check as CI (`dotnet format Rentier.slnx --verify-no-changes`) right
-# before the commit, and on failure blocks it (exit 2) with the files to fix.
-#
-#   not a git commit                         -> allow, nothing runs
-#   no changed .cs/.csproj/.props/.targets/
-#   .editorconfig/.slnx files in the tree    -> allow (e.g. docs-only commit), nothing runs
-#   formatted                                -> allow
-#   not formatted                            -> block; stderr tells Claude how to fix it
-#
-# Fails open (exit 0) when it cannot run the check (pwsh 7+ is required; dotnet or the
-# solution missing, an unrestored solution, an unexpected dotnet error) — but never
-# silently: it prints a warning on stderr. CI remains the authority either way.
-
 $payload = [Console]::In.ReadToEnd()
 try { $json = $payload | ConvertFrom-Json } catch { exit 0 }
 
 $command = [string]$json.tool_input.command
-# `git commit`, also after global options (`git -C dir commit`, `git -c k=v commit`) and
-# inside compound commands (`git add -A && git commit -m ...`). Not `git commit-tree`.
 $gitCommit = '(?<![\w./-])git(\s+(-[Cc]\s+\S+|--?[\w-]+(=\S+)?))*\s+commit(?![\w-])'
 if ($command -notmatch $gitCommit) { exit 0 }
 
@@ -33,8 +13,6 @@ if (-not (Test-Path -LiteralPath $solution)) {
     exit 0
 }
 
-# Only C#/build inputs can change the format check's result. The commit's final content is
-# not known yet (`git add` may run in the same command), so look at the whole working tree.
 $formatInputs = '\.(cs|csproj|props|targets|slnx|editorconfig)$|(^|/)\.editorconfig$'
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     [Console]::Error.WriteLine('format-gate skipped: `git` was not found on PATH; CI will check formatting.')
@@ -72,8 +50,6 @@ $($findings -join [Environment]::NewLine)
     exit 2
 }
 
-# Any other exit code means the check itself could not run (e.g. the solution was never
-# restored). Don't block the commit on a tooling problem, but say so.
 $tail = ($output | Select-Object -Last 5) -join [Environment]::NewLine
 [Console]::Error.WriteLine("format-gate skipped: ``dotnet format`` exited with $code (run ``dotnet restore Rentier.slnx``?). CI will check formatting.$([Environment]::NewLine)$tail")
 exit 0

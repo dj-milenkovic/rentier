@@ -21,8 +21,6 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          # Conventional Commits: type(scope)!: description
-          # Types: feat|fix|docs|style|refactor|test|chore|perf|ci|build|revert
           PATTERN='^(feat|fix|docs|style|refactor|test|chore|perf|ci|build|revert)(\([a-z0-9/_-]+\))?!?: .{1,100}$'
 
           if ! echo "${PR_TITLE}" | grep -qP "${PATTERN}"; then
@@ -35,7 +33,6 @@ jobs:
             exit 1
           fi
 
-          # Determine the version bump this PR will trigger
           if echo "${PR_TITLE}" | grep -qP '^[a-z]+(\([^)]+\))?!:'; then
             BUMP="**major** 💥 (breaking change)"
           elif echo "${PR_TITLE}" | grep -qP '^feat(\([^)]+\))?:'; then

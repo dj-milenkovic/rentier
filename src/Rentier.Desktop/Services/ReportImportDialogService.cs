@@ -21,9 +21,6 @@ internal sealed class ReportImportDialogService : IReportImportDialogService
 
     public async Task<ReportImportSelection?> PickReportAsync()
     {
-        // ReportsViewModel holds this service for the whole session. Resolving the handler per call
-        // (in its own scope) gives every import a fresh, short-lived DbContext that is disposed
-        // here instead of one context captured for the app's lifetime.
         IReadOnlyList<ImporterDto> importers;
         using (var scope = _scopeFactory.CreateScope())
         {

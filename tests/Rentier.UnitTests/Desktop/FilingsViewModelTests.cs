@@ -166,7 +166,6 @@ public class FilingsViewModelTests
 
         vm.AdvanceStatusCommand.Execute((Guid.NewGuid(), FilingStatus.Filed)).Subscribe();
 
-        // LoadPage called once on activation + once after status update
         getFilings.Received(2).HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>());
     }
 
@@ -216,7 +215,6 @@ public class FilingsViewModelTests
         vm.DeleteCommand.Execute(Guid.NewGuid()).Subscribe();
 
         deleteMock.Received(1).HandleAsync(Arg.Any<DeleteFilingCommand>(), Arg.Any<CancellationToken>());
-        // LoadPage: activation + after delete
         getFilings.Received(2).HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>());
     }
 
@@ -227,7 +225,6 @@ public class FilingsViewModelTests
         deleteMock.HandleAsync(Arg.Any<DeleteFilingCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result<VoidResult, Error>.Success(VoidResult.Value));
 
-        // Seed one row so Rows.Count == 1 after load on page 2
         var page = new FilingsPageResult([MakeDto()], 31, 2);
         var getFilings = MockGetFilings(page);
         var vm = CreateVm(
@@ -237,16 +234,12 @@ public class FilingsViewModelTests
 
         using var _ = vm.Activator.Activate();
 
-        // Manually advance to page 2 to simulate user being on page 2
-        // (normally done via NextPageCommand; here we test the decrement logic)
-        // Reset mock to empty page to simulate page-2 view
         var emptyAfterDelete = new FilingsPageResult([], 0, 1);
         getFilings.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<FilingsPageResult, Error>.Success(emptyAfterDelete));
 
         vm.DeleteCommand.Execute(Guid.NewGuid()).Subscribe();
 
-        // After deleting the last item on page 2, page should clamp to 1
         vm.TotalPages.Should().Be(1);
     }
 
@@ -257,27 +250,21 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         using var _ = vm.Activator.Activate();
 
-        // ShowAll defaults to true now (FR-008); toggle to false to trigger a load.
         vm.ShowAll = false;
 
-        // LoadPage: 1 activation + 1 filter change
         getFilings.Received(2).HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>());
 
-        // Second call should use Unpaid filter
         getFilings.Received(1).HandleAsync(
             Arg.Is<GetFilingsQuery>(q =>
                 q!.Filter == FilingFilterMode.Unpaid && q.Page == 1),
             Arg.Any<CancellationToken>());
     }
 
-    // -- Sort state tests (feature 027, updated for 3-state cycle in feature 046) -----------
-
     [Fact]
     public void InitialSortState_IsFilingDeadlineDescending()
     {
         var vm = CreateVm();
 
-        // SortColumn is now FilingSortColumn? (nullable) — value is still FilingDeadline by default.
         vm.SortColumn.Should().Be(FilingSortColumn.FilingDeadline);
         vm.SortDescending.Should().BeTrue();
     }
@@ -289,7 +276,6 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         using var _ = vm.Activator.Activate();
 
-        // Default state: FilingDeadline DESC
         getFilings.Received(1).HandleAsync(
             Arg.Is<GetFilingsQuery>(q =>
                 q!.SortColumn == FilingSortColumn.FilingDeadline &&
@@ -300,17 +286,14 @@ public class FilingsViewModelTests
     [Fact]
     public void ApplySortCommand_SameColumn_AscendingToDescending()
     {
-        // Setup: get VM into ascending state by clicking a different column first.
         var getFilings = MockGetFilings(new FilingsPageResult([MakeDto()], 40, 2));
         var vm = CreateVm(getFilings: getFilings);
         using var _ = vm.Activator.Activate();
 
-        // Click TaxPayable (different column → ascending, page resets to 1)
         vm.ApplySortCommand.Execute(("TaxPayable", null)).Subscribe();
         vm.SortColumn.Should().Be(FilingSortColumn.TaxPayable);
         vm.SortDescending.Should().BeFalse();
 
-        // Click TaxPayable again (same column, ascending → descending, page kept)
         vm.ApplySortCommand.Execute(("TaxPayable", null)).Subscribe();
 
         vm.SortDescending.Should().BeTrue();
@@ -320,15 +303,12 @@ public class FilingsViewModelTests
     [Fact]
     public void ApplySortCommand_SameColumn_TogglesDirectionKeepsPage()
     {
-        // Alias for ApplySortCommand_SameColumn_AscendingToDescending — kept for backwards-compat naming.
         var getFilings = MockGetFilings(new FilingsPageResult([MakeDto()], 40, 2));
         var vm = CreateVm(getFilings: getFilings);
         using var _ = vm.Activator.Activate();
 
-        // Navigate to page 2 via TaxPayable (ascending)
         vm.ApplySortCommand.Execute(("TaxPayable", null)).Subscribe();
 
-        // Same column second click: ascending → descending; page stays
         var pageBefore = vm.CurrentPage;
         vm.ApplySortCommand.Execute(("TaxPayable", null)).Subscribe();
 
@@ -344,16 +324,13 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         using var _ = vm.Activator.Activate();
 
-        // 1st click: different column → ascending
         vm.ApplySortCommand.Execute(("IncomeType", null)).Subscribe();
         vm.SortColumn.Should().Be(FilingSortColumn.IncomeType);
         vm.SortDescending.Should().BeFalse();
 
-        // 2nd click: same column, ascending → descending
         vm.ApplySortCommand.Execute(("IncomeType", null)).Subscribe();
         vm.SortDescending.Should().BeTrue();
 
-        // 3rd click: same column, descending → null (unsorted)
         vm.ApplySortCommand.Execute(("IncomeType", null)).Subscribe();
 
         vm.SortColumn.Should().BeNull("third click on the same column clears the sort");
@@ -367,13 +344,9 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         using var _ = vm.Activator.Activate();
 
-        // Get to null (unsorted) by clicking FilingDeadline three times
-        // (FilingDeadline DESC → null → ascending → descending → null)
-        // Simpler: descending then null in two clicks from initial DESC state.
-        vm.ApplySortCommand.Execute(("FilingDeadline", null)).Subscribe(); // DESC → null
+        vm.ApplySortCommand.Execute(("FilingDeadline", null)).Subscribe();
         vm.SortColumn.Should().BeNull();
 
-        // Now in null state: click TaxPayable → ascending on TaxPayable
         vm.ApplySortCommand.Execute(("TaxPayable", null)).Subscribe();
 
         vm.SortColumn.Should().Be(FilingSortColumn.TaxPayable);
@@ -387,11 +360,9 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         using var _ = vm.Activator.Activate();
 
-        // Navigate to page 2 via NextPage
         vm.NextPageCommand.Execute().Subscribe();
         vm.CurrentPage.Should().Be(2);
 
-        // Click IncomeType (different from current FilingDeadline)
         vm.ApplySortCommand.Execute(("IncomeType", null)).Subscribe();
 
         vm.SortColumn.Should().Be(FilingSortColumn.IncomeType, "arrow should move to new column");
@@ -402,16 +373,13 @@ public class FilingsViewModelTests
     [Fact]
     public void ApplySortCommand_SameColumn_DoesNotResetCurrentPage()
     {
-        // Set up mock to return page with multiple pages so CurrentPage can be > 1
         var getFilings = MockGetFilings(new FilingsPageResult([MakeDto()], 40, 2));
         var vm = CreateVm(getFilings: getFilings);
         using var _ = vm.Activator.Activate();
 
-        // Navigate to page 2
         vm.NextPageCommand.Execute().Subscribe();
         vm.CurrentPage.Should().Be(2);
 
-        // Toggle same column — page should stay at 2 (regardless of direction change)
         vm.ApplySortCommand.Execute(("FilingDeadline", true)).Subscribe();
 
         vm.CurrentPage.Should().Be(2);
@@ -424,16 +392,14 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         using var _ = vm.Activator.Activate();
 
-        // Navigate to page 2
         vm.NextPageCommand.Execute().Subscribe();
         vm.CurrentPage.Should().Be(2);
 
-        // Click a different column (TaxPayable)
         vm.ApplySortCommand.Execute(("TaxPayable", null)).Subscribe();
 
         vm.SortColumn.Should().Be(FilingSortColumn.TaxPayable);
-        vm.SortDescending.Should().BeFalse(); // ascending when changing column
-        vm.CurrentPage.Should().Be(1);        // page reset to 1
+        vm.SortDescending.Should().BeFalse();
+        vm.CurrentPage.Should().Be(1);
     }
 
     [Fact]
@@ -443,15 +409,11 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         using var _ = vm.Activator.Activate();
 
-        // "UnknownColumn" doesn't map to FilingSortColumn
         vm.ApplySortCommand.Execute(("UnknownColumn", null)).Subscribe();
 
-        // Sort state unchanged
         vm.SortColumn.Should().Be(FilingSortColumn.FilingDeadline);
         vm.SortDescending.Should().BeTrue();
     }
-
-    // ── SavePaymentRefCommand tests ──────────────────────────────────────────
 
     [Fact]
     public void SavePaymentRefCommand_WhenSuccessful_ReloadsPage()
@@ -466,7 +428,6 @@ public class FilingsViewModelTests
 
         vm.SavePaymentRefCommand.Execute((Guid.NewGuid(), "REF123")).Subscribe();
 
-        // LoadPage: 1 on activation + 1 after save
         getFilings.Received(2).HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>());
     }
 
@@ -484,8 +445,6 @@ public class FilingsViewModelTests
 
         vm.ErrorMessage.Should().Be("Update failed");
     }
-
-    // ── ExportCommand tests ──────────────────────────────────────────────────
 
     [Fact]
     public void ExportCommand_WhenSuccessful_SavesExportedBytesUnderSuggestedName()
@@ -575,8 +534,6 @@ public class FilingsViewModelTests
         vm.ErrorMessage.Should().Be("Export failed");
     }
 
-    // ── HasReportFilter tests (T005) ─────────────────────────────────────────
-
     [Fact]
     public void HasReportFilter_WhenReportIdFilterIsNull_ReturnsFalse()
     {
@@ -595,15 +552,12 @@ public class FilingsViewModelTests
         vm.HasReportFilter.Should().BeTrue();
     }
 
-    // ── ClearReportFilterCommand tests (T007) ────────────────────────────────
-
     [Fact]
     public void ClearReportFilterCommand_WhenNoReportFilter_CannotExecute()
     {
         var vm = CreateVm();
         var canExecute = true;
 
-        // ReportIdFilter is null by default
         vm.ClearReportFilterCommand.CanExecute.Subscribe(v => canExecute = v);
         canExecute.Should().BeFalse();
     }
@@ -627,20 +581,14 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         vm.ReportIdFilter = Guid.NewGuid();
 
-        // Activate so the WhenAnyValue(ReportIdFilter).InvokeCommand(LoadPageCommand) subscription is live
         using var _ = vm.Activator.Activate();
 
-        // Clear call count from activation load
         getFilings.ClearReceivedCalls();
 
-        // Setting ReportIdFilter = null via the command triggers the reactive pipeline
         vm.ClearReportFilterCommand.Execute(RxVoid.Default).Subscribe();
 
-        // LoadPageCommand should have fired due to ReportIdFilter change
         getFilings.Received().HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>());
     }
-
-    // ── Feature 050: Flyout filter tests ─────────────────────────────────────
 
     // Helper: apply a Status filter using the flyout VM and wait for InvokeCommand to propagate
     private static void ApplyStatusFilter(FilingsViewModel vm, params FilingStatus[] excluded)
@@ -668,7 +616,7 @@ public class FilingsViewModelTests
         using var _ = vm.Activator.Activate();
         getFilings.ClearReceivedCalls();
 
-        ApplyStatusFilter(vm, FilingStatus.Paid); // exclude Paid
+        ApplyStatusFilter(vm, FilingStatus.Paid);
 
         vm.StatusFilter.IsActive.Should().BeTrue();
         vm.HasActiveFilters.Should().BeTrue();
@@ -681,7 +629,6 @@ public class FilingsViewModelTests
         var vm = CreateVm();
         using var _ = vm.Activator.Activate();
 
-        // Apply with all checked → should be inactive
         vm.StatusFilter.ApplyCommand.Execute().Subscribe();
 
         vm.StatusFilter.IsActive.Should().BeFalse();
@@ -911,15 +858,12 @@ public class FilingsViewModelTests
         vm.PayingEntityFilter.WorkingText = "ACME";
         vm.PayingEntityFilter.ApplyCommand.Execute().Subscribe();
 
-        // Apply Status again differently — PayingEntity should remain
         vm.StatusFilter.IsOpen = true;
-        vm.StatusFilter.ApplyCommand.Execute().Subscribe(); // all checked → clear
+        vm.StatusFilter.ApplyCommand.Execute().Subscribe();
 
         vm.PayingEntityFilter.GetCommittedValue().Should().Be("ACME");
         vm.PayingEntityFilter.IsActive.Should().BeTrue();
     }
-
-    // ── Scope re-assignment (ShowAll / ReportIdFilter) ───────────────────────
 
     [Fact]
     public void ReportIdFilter_ReassignedSameValueWhileActive_ReloadsFirstPage()
@@ -961,9 +905,6 @@ public class FilingsViewModelTests
 
         getFilings.DidNotReceive().HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>());
     }
-
-    // ── State re-published when loading ends ─────────────────────────────────
-    // Bindings only re-read on PropertyChanged, so these must be raised after IsLoading turns false.
 
     [Fact]
     public void IsEmpty_LoadReturnsNoRows_NotifiesTrueWhenLoadingEnds()

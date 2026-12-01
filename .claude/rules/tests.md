@@ -26,3 +26,6 @@ paths:
 - Consult `.claude/skills/rentier-unit-tests`, `rentier-ui-tests`, or
   `rentier-integration-tests` depending on which layer you're testing, and
   `.claude/skills/csharp-xunit` for xUnit-specific patterns (data-driven tests, etc).
+- **No comments inside test bodies.** Separate Arrange / Act / Assert with blank lines; say
+  what a test proves in its name (`MethodName_StateUnderTest_ExpectedBehavior`) and its
+  assertions' `because:` text. See `docs/adr/0001-code-comments.md`.

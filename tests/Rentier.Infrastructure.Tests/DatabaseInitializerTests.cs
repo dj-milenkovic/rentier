@@ -25,8 +25,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
     private AppDbContext CreateContext() =>
         new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
 
-    // ── Fresh-install ─────────────────────────────────────────────────────────
-
     [Fact]
     public async Task InitializeAsync_FreshDatabase_AppliesAllMigrationsWithoutError()
     {
@@ -65,8 +63,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
             because: "MigrateAsync on an already-migrated database must be idempotent");
     }
 
-    // ── Upgrade from baseline ─────────────────────────────────────────────────
-
     [Fact]
     public async Task InitializeAsync_FromMigration0010Baseline_CompletesAllPendingMigrations()
     {
@@ -102,8 +98,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
                 because: "upgrade from 0014 baseline must apply the out-of-sequence 0011 migration");
         }
     }
-
-    // ── Interrupted migration (stale __EFMigrationsLock row) ──────────────────
 
     private static readonly TimeSpan SHORT_TIMEOUT = TimeSpan.FromSeconds(1);
 
@@ -145,7 +139,7 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
         var sut = new DatabaseInitializer(ctx, logger, SHORT_TIMEOUT);
 
         try { await sut.InitializeAsync(TestContext.Current.CancellationToken); }
-        catch (TimeoutException) { /* asserted in the test above */ }
+        catch (TimeoutException) { }
 
         logger.Entries.Should().Contain(e => e.Level == LogLevel.Error && e.Message.Contains("timed out"));
     }
@@ -177,8 +171,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
 
-    // ── Diagnostics ───────────────────────────────────────────────────────────
-
     [Fact]
     public async Task InitializeAsync_FreshDatabase_LogsMigrationStartAndCompletion()
     {
@@ -204,8 +196,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
 
         logger.AllMessages.Should().Contain("up to date");
     }
-
-    // ── IAsyncDisposable ──────────────────────────────────────────────────────
 
     public async ValueTask DisposeAsync()
     {

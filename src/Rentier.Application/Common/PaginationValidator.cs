@@ -30,7 +30,6 @@ public static class PaginationValidator
             return Result<TValue, Error>.Failure(
                 new Error(ErrorCodes.PAGINATION_VALIDATION_FAILED, "PageSize must be between 1 and 100."));
 
-        // The row offset (Page - 1) * PageSize must fit in an int, or the skip would overflow.
         if (!PageMath.IsOffsetInRange(query.Page, query.PageSize))
             return Result<TValue, Error>.Failure(
                 new Error(ErrorCodes.PAGINATION_VALIDATION_FAILED, "Page is out of range."));

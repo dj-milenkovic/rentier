@@ -74,12 +74,9 @@ public class ImapMailboxSyncService(
             long? lowestFailedUid = null;
             var anyImporterIncomplete = false;
 
-            // Build base time/uid search query using SyncParameters
             var utcNow = timeProvider.GetUtcNow();
             var baseQuery = BuildBaseQuery(cursor, parameters, utcNow);
 
-            // Process each importer within this mailbox. A single importer's failure is
-            // recorded in `errors` and does not abort the remaining importers.
             foreach (var importer in importers)
             {
                 ct.ThrowIfCancellationRequested();
@@ -89,11 +86,9 @@ public class ImapMailboxSyncService(
                 reportsCreated += importerResult.ReportsCreated;
                 errors.AddRange(importerResult.Errors);
 
-                // Track the highest UID seen across all importers
                 if (importerResult.MaxUid is { } importerMaxUid && (maxUid == null || importerMaxUid > maxUid.Value))
                     maxUid = importerMaxUid;
 
-                // Track the lowest UID that failed in any importer (UIDs are per folder, shared)
                 if (importerResult.LowestFailedUid is { } failedUid && (lowestFailedUid == null || failedUid < lowestFailedUid.Value))
                     lowestFailedUid = failedUid;
 
@@ -103,9 +98,6 @@ public class ImapMailboxSyncService(
             await inbox.CloseAsync(expunge: false, ct);
             await client.DisconnectAsync(quit: true, ct);
 
-            // Cursor dates are UTC calendar dates, consistent with email dates (normalised to UTC below).
-            // The cursor must never move past a message that failed: an incremental sync only
-            // searches UIDs above it, so a skipped message (and its income) would be lost for good.
             var newCursor = NextCursor(
                 cursor, DateOnly.FromDateTime(utcNow.UtcDateTime), maxUid, lowestFailedUid, anyImporterIncomplete);
             if (newCursor is not null)
@@ -117,9 +109,6 @@ public class ImapMailboxSyncService(
             _logger.MailboxSyncFinished(mailbox.Id, reportsCreated, errors.Count);
             return Result<SyncResult, Error>.Success(new SyncResult(reportsCreated, errors));
         }
-        // Boundary translation: MailKit surfaces connection, protocol, authentication and
-        // socket failures through unrelated exception hierarchies, so everything except caller
-        // cancellation (an internal timeout is not one) becomes an infrastructure Result failure.
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             _logger.MailboxSyncFailed(ex, mailbox.Id);
@@ -183,8 +172,6 @@ public class ImapMailboxSyncService(
 
         try
         {
-            // Built once per importer rather than on every filename check. The match timeout
-            // turns a pathological user pattern into a per-message error instead of a hang.
             Regex? attachmentRegex = string.IsNullOrEmpty(importer.AttachmentRegex)
                 ? null
                 : AttachmentPattern.Create(importer.AttachmentRegex);
@@ -212,11 +199,9 @@ public class ImapMailboxSyncService(
                     await ProcessAttachmentsAsync(
                         message, importer, uid, subject, attachmentRegex, () => reportsCreated++, ct);
 
-                    // Track the highest UID seen for this importer
                     if (maxUid == null || uid.Id > maxUid.Value)
                         maxUid = uid.Id;
                 }
-                // Per-message isolation: one bad message is recorded and the rest continue.
                 catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
                     _logger.ImporterMessageFailed(ex, importer.Id, uid.Id);
@@ -226,7 +211,6 @@ public class ImapMailboxSyncService(
                 }
             }
         }
-        // Per-importer isolation (invalid regex, failed search): recorded, other importers continue.
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             _logger.ImporterFailed(ex, importer.Id);
@@ -262,14 +246,10 @@ public class ImapMailboxSyncService(
             if (string.IsNullOrEmpty(filename))
                 continue;
 
-            // attachmentRegex is null when AttachmentRegex is empty → skip all attachments
             if (attachmentRegex is null || !attachmentRegex.IsMatch(filename))
                 continue;
 
             var rawDate = message.Date;
-            // Guard against missing/default Date header (MimeKit returns DateTimeOffset.MinValue).
-            // Use Unix epoch as a stable sentinel so the report name is deterministic
-            // across replays — the current time would produce a different name each run.
             var emailDate = rawDate == default
                 ? DateOnly.FromDateTime(DateTime.UnixEpoch)
                 : DateOnly.FromDateTime(rawDate.UtcDateTime);
@@ -305,11 +285,9 @@ public class ImapMailboxSyncService(
     {
         var effectiveDate = parameters.GetEffectiveStartDate(cursor);
 
-        // For FullReplay mode with no date, fetch all
         if (effectiveDate == null && parameters.Mode == Domain.Enums.SyncMode.FullReplay)
             return SearchQuery.All;
 
-        // For Incremental mode: prefer UID filter if available
         if (parameters.Mode == Domain.Enums.SyncMode.Incremental && cursor is MailboxCursor.SyncedTo { Uid: not null } synced)
         {
             return SearchQuery.Uids(
@@ -318,7 +296,6 @@ public class ImapMailboxSyncService(
                     UniqueId.MaxValue));
         }
 
-        // Otherwise: use date filter
         var sinceDate = effectiveDate?.ToDateTime(TimeOnly.MinValue)
             ?? utcNow.UtcDateTime.AddDays(-Mailbox.DEFAULT_LOOKBACK_DAYS);
         return SearchQuery.DeliveredAfter(sinceDate);

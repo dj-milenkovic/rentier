@@ -37,7 +37,6 @@ public class SensitiveLoggingTests
     [Fact]
     public void Detector_TypeCallingForbiddenMethod_IsReported()
     {
-        // Guards the guard: if the IL scan stops recognising calls, this fails.
         var offenders = FindCallers(typeof(SensitiveLoggingTests).Assembly);
 
         offenders.Should().Contain(o => o.Contains(nameof(SensitiveCallerSample)));

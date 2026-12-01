@@ -6,7 +6,6 @@ using Rentier.Application.Repositories;
 
 namespace Rentier.Application.Handlers;
 
-/// <summary>Returns a paged, filtered list of filings projected to FilingRowDto.</summary>
 public sealed class GetFilingsQueryHandler
     : IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>
 {
@@ -17,7 +16,6 @@ public sealed class GetFilingsQueryHandler
     public async Task<Result<FilingsPageResult, Error>> HandleAsync(
         GetFilingsQuery query, CancellationToken ct = default)
     {
-        // When ReportIdFilter is set, bypass pagination and return all linked filings
         if (query.ReportIdFilter.HasValue)
         {
             var linked = await _filings.GetByReportIdAsync(query.ReportIdFilter.Value, ct);

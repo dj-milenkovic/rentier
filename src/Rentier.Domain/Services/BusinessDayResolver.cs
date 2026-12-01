@@ -9,7 +9,6 @@ namespace Rentier.Domain.Services;
 /// </summary>
 public static class BusinessDayResolver
 {
-    /// <summary>Returns true if date is a weekday not in the holiday list.</summary>
     public static bool IsBusinessDay(DateOnly date, HolidayConf holidays)
     {
         if (holidays is null) throw new DomainException("HolidayConf must not be null");

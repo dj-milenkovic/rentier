@@ -16,13 +16,9 @@ public class VelopackUpdateServiceTests
     private static VelopackUpdateService CreateService(FakeVelopackManager manager)
         => new(manager, NullLogger<VelopackUpdateService>.Instance);
 
-    // ── CheckForUpdatesAsync ──────────────────────────────────────────────────
-
     [Fact]
     public async Task CheckForUpdatesAsync_WhenNotInstalled_ReturnsFalseWithoutCallingManager()
     {
-        // Not a Velopack install (dev run, or a package without the Velopack layout):
-        // return immediately, no network call.
         var manager = new FakeVelopackManager(isInstalled: false);
         var service = CreateService(manager);
 
@@ -35,8 +31,6 @@ public class VelopackUpdateServiceTests
     [Fact]
     public async Task CheckForUpdatesAsync_WhenNotInstalled_LogsThatTheCheckWasSkipped()
     {
-        // Without this line a skipped check is indistinguishable from "up to date" in a user's log,
-        // which is how the updater stayed silently broken for every release up to v1.3.0.
         var logger = new CapturingLogger<VelopackUpdateService>();
         var service = new VelopackUpdateService(new FakeVelopackManager(isInstalled: false), logger);
 
@@ -157,8 +151,6 @@ public class VelopackUpdateServiceTests
             e.Level == LogLevel.Warning && e.Exception is InvalidOperationException);
     }
 
-    // ── DownloadUpdateAsync ───────────────────────────────────────────────────
-
     [Fact]
     public async Task DownloadUpdateAsync_WhenNotInstalled_ReturnsNotInstalledWithoutCallingManager()
     {
@@ -174,8 +166,6 @@ public class VelopackUpdateServiceTests
     [Fact]
     public async Task DownloadUpdateAsync_WhenNoUpdateWasFound_ReturnsNoPendingWithoutCallingManager()
     {
-        // Previously this path silently did nothing, and the UI then offered a restart that
-        // could not apply anything.
         var manager = new FakeVelopackManager(isInstalled: true, availableVersion: null);
         var service = CreateService(manager);
         await service.CheckForUpdatesAsync(TestContext.Current.CancellationToken);
@@ -228,8 +218,6 @@ public class VelopackUpdateServiceTests
     [Fact]
     public async Task DownloadUpdateAsync_WhenManagerThrows_DoesNotPutExceptionMessageInError()
     {
-        // The error reaches the update bar; an exception message can carry internal URLs or paths
-        // and is English-only. It belongs in the log (attached exception), not in the Error.
         var manager = new FakeVelopackManager(isInstalled: true, availableVersion: "2.0.0",
             throwOnDownload: true);
         var service = CreateService(manager);
@@ -259,8 +247,6 @@ public class VelopackUpdateServiceTests
     [Fact]
     public async Task DownloadUpdateAsync_WhenCancelledWhileAnotherDownloadRuns_ReturnsCancelledWithoutThrowing()
     {
-        // The second call waits on the semaphore the first one holds; cancelling that wait must
-        // still produce a Result, not an OperationCanceledException.
         var manager = new FakeVelopackManager(isInstalled: true, availableVersion: "2.0.0",
             blockDownloadUntilCancelled: true);
         var service = CreateService(manager);
@@ -281,8 +267,6 @@ public class VelopackUpdateServiceTests
     [Fact]
     public async Task DownloadUpdateAsync_AfterCancelledWait_ReleasesNothingItDidNotAcquire()
     {
-        // A cancelled semaphore wait must not release the semaphore: otherwise two downloads
-        // could run at once afterwards.
         var manager = new FakeVelopackManager(isInstalled: true, availableVersion: "2.0.0",
             blockDownloadUntilCancelled: true);
         var service = CreateService(manager);
@@ -317,8 +301,6 @@ public class VelopackUpdateServiceTests
         logger.Entries.Should().ContainSingle(e =>
             e.Level == LogLevel.Warning && e.Exception is InvalidOperationException);
     }
-
-    // ── ApplyUpdateAndRestart ─────────────────────────────────────────────────
 
     [Fact]
     public void ApplyUpdateAndRestart_WhenNotInstalled_ReturnsNotInstalledWithoutCallingManager()
@@ -360,8 +342,6 @@ public class VelopackUpdateServiceTests
     [Fact]
     public void ApplyUpdateAndRestart_WhenDownloadedInEarlierSession_CallsManager()
     {
-        // A package downloaded before the last restart is still pending; it must be appliable
-        // without checking and downloading again.
         var manager = new FakeVelopackManager(isInstalled: true, pendingRestart: true);
         var service = CreateService(manager);
 
@@ -393,8 +373,6 @@ public class VelopackUpdateServiceTests
         logger.Entries.Should().ContainSingle(e =>
             e.Level == LogLevel.Warning && e.Exception is InvalidOperationException);
     }
-
-    // ── IDisposable ───────────────────────────────────────────────────────────
 
     [Fact]
     public void Dispose_CanBeCalledMultipleTimes()

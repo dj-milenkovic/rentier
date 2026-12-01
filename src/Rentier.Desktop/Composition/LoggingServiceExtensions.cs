@@ -18,8 +18,6 @@ internal static class LoggingServiceExtensions
         services.AddLogging(builder =>
         {
             builder.ClearProviders();
-            // Serilog's level switch is the single gate. Leaving the Microsoft default (Information)
-            // here would silently drop Debug events even when the switch allows them.
             builder.SetMinimumLevel(LogLevel.Trace);
             builder.AddSerilog(session.Logger, dispose: false);
         });

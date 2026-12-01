@@ -4,15 +4,8 @@ using Xunit;
 
 namespace Rentier.UnitTests.Desktop;
 
-/// <summary>
-/// Unit tests for <see cref="NavigationEntry"/> group/child behaviour introduced in feature 036.
-/// These tests exercise <see cref="NavigationEntry.ToggleExpanded"/>, parent references,
-/// and backwards-compatibility defaults — all without any Avalonia UI infrastructure.
-/// </summary>
 public class NavigationEntryGroupTests
 {
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
     private static NavigationEntry MakeChild(string label, NavigationEntry? parent = null) =>
         new(label)
         {
@@ -27,8 +20,6 @@ public class NavigationEntryGroupTests
             IsExpanded = true,
             Children = children ?? [],
         };
-
-    // ── ToggleExpanded tests ──────────────────────────────────────────────────
 
     [Fact]
     public void ToggleExpanded_WhenExpandedTrue_SetsChildrenIsVisibleFalse()
@@ -96,8 +87,6 @@ public class NavigationEntryGroupTests
         act.Should().NotThrow("toggling a group with no children is a valid no-op");
     }
 
-    // ── Parent reference tests ────────────────────────────────────────────────
-
     [Fact]
     public void ChildEntry_HasCorrectParentGroupReference()
     {
@@ -115,12 +104,9 @@ public class NavigationEntryGroupTests
         topLevel.ParentGroup.Should().BeNull();
     }
 
-    // ── Order and structure tests ─────────────────────────────────────────────
-
     [Fact]
     public void GroupEntry_Children_AreInCorrectOrder_ByLabel()
     {
-        // Simulate the Settings group children in production order (Profile → Language)
         var profile = new NavigationEntry("Profile") { IndentLevel = 1 };
         var holidays = new NavigationEntry("Holidays") { IndentLevel = 1 };
         var mailboxes = new NavigationEntry("Mailboxes") { IndentLevel = 1 };
@@ -142,13 +128,9 @@ public class NavigationEntryGroupTests
         group.Children[4].Label.Should().Be("Language");
     }
 
-    // ── Backwards-compatibility guard ─────────────────────────────────────────
-
     [Fact]
     public void NavigationEntry_DefaultIsGroup_IsFalse()
     {
-        // Any existing navigation entry created without specifying IsGroup
-        // must default to false — this is a backwards-compatibility guard.
         var entry = new NavigationEntry("Dashboard");
 
         entry.IsGroup.Should().BeFalse("IsGroup must default to false for backwards compatibility");

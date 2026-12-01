@@ -20,7 +20,6 @@ public class AppearanceSettingsViewModelTests
 
         var locService = Substitute.For<ILocalizationService>();
         locService.CurrentCultureCode.Returns(initialCulture);
-        // Make CultureChanged observable never emit (test-only stub)
         locService.CultureChanged.Returns(Signal.Never<string>());
 
         var setHandler = Substitute.For<ICommandHandler<SetUserPreferenceCommand, Result<VoidResult, Error>>>();
@@ -30,8 +29,6 @@ public class AppearanceSettingsViewModelTests
         var vm = new AppearanceSettingsViewModel(themeService, locService, setHandler);
         return (vm, locService, setHandler);
     }
-
-    // ── T029: Initial SelectedLanguage matches localizationService.CurrentCultureCode ──
 
     [Fact]
     public void Constructor_SelectedLanguage_MatchesCurrentCultureCode()
@@ -49,8 +46,6 @@ public class AppearanceSettingsViewModelTests
         vm.SelectedLanguage.Should().Be("en");
     }
 
-    // ── T029: Selecting language calls SetUserPreferenceCommand ──────────────
-
     [Fact]
     public async Task SelectLanguage_English_CallsSetUserPreferenceCommand()
     {
@@ -58,7 +53,7 @@ public class AppearanceSettingsViewModelTests
 
         vm.SelectedLanguage = "en";
 
-        await Task.Delay(50, TestContext.Current.CancellationToken); // allow async fire-and-forget
+        await Task.Delay(50, TestContext.Current.CancellationToken);
         await handler.Received(1).HandleAsync(
             Arg.Is<SetUserPreferenceCommand>(c => c!.Key == "Language" && c.Value == "en"),
             Arg.Any<CancellationToken>());
@@ -69,11 +64,9 @@ public class AppearanceSettingsViewModelTests
     {
         var (vm, _, handler) = Build("sr-Latn");
 
-        // Change to English
         vm.SelectedLanguage = "en";
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
-        // Change to English again (same value) - should be deduplicated by DistinctUntilChanged
         vm.SelectedLanguage = "en";
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
@@ -81,8 +74,6 @@ public class AppearanceSettingsViewModelTests
             Arg.Is<SetUserPreferenceCommand>(c => c!.Value == "en"),
             Arg.Any<CancellationToken>());
     }
-
-    // ── T033: LanguageOptions contains exactly 2 entries ─────────────────────
 
     [Fact]
     public void LanguageOptions_ContainsExactlyTwoEntries()
@@ -107,12 +98,10 @@ public class AppearanceSettingsViewModelTests
     [Fact]
     public void LanguageOptions_LabelsAreInOwnLanguage_NotLocalizerBound()
     {
-        // English label must always be "English" regardless of culture
         var englishOption = AppearanceSettingsViewModel.LanguageOptions
             .First(o => o.Code == "en");
         englishOption.DisplayName.Should().Be("English");
 
-        // Srpski label must always be "Srpski" regardless of culture
         var serbianOption = AppearanceSettingsViewModel.LanguageOptions
             .First(o => o.Code == "sr-Latn");
         serbianOption.DisplayName.Should().Be("Srpski");

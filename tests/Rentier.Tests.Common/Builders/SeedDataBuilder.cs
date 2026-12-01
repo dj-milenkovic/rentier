@@ -12,13 +12,9 @@ namespace Rentier.Tests.Common.Builders;
 /// </summary>
 public static class SeedDataBuilder
 {
-    // ── Deterministic IDs (for entities whose constructors accept an ID) ────
-
     public static readonly Guid PrimaryProfileId = new("a1b2c3d4-e5f6-7890-abcd-ef1234567890");
     public static readonly Guid SecondaryProfileId = new("b2c3d4e5-f6a7-8901-bcde-f12345678901");
     public static readonly Guid MailboxId = new("c3d4e5f6-a7b8-9012-cdef-123456789012");
-
-    // ── TaxpayerProfiles ────────────────────────────────────────────────────
 
     public static TaxpayerProfile PrimaryProfile() =>
         new(PrimaryProfileId, "1234567890123", "Petar Petrović",
@@ -28,8 +24,6 @@ public static class SeedDataBuilder
     public static TaxpayerProfile SecondaryProfile() =>
         new(SecondaryProfileId, "9876543210987", "Marija Marković",
             "Knez Mihailova 45", "013");
-
-    // ── Holidays ────────────────────────────────────────────────────────────
 
     public static IReadOnlyList<PublicHoliday> SerbianHolidays2024() =>
     [
@@ -45,15 +39,10 @@ public static class SeedDataBuilder
 
     public static HolidayYearRange HolidayYearRange2024To2026() => new(2024, 2026);
 
-    // ── Mailbox ─────────────────────────────────────────────────────────────
-
     public static Mailbox Mailbox() =>
         new(MailboxId, "imap.example.com", 993, "user@example.com",
             new MailboxCursor.SyncedTo(new DateOnly(2024, 1, 1), 42L));
 
-    // ── Importers ───────────────────────────────────────────────────────────
-
-    /// <summary>Creates a fully configured importer linked to a profile and mailbox.</summary>
     public static Importer LinkedImporter(Guid taxpayerProfileId, Guid mailboxId)
     {
         var imp = Importer.Create("IBKR Primary Account");
@@ -64,7 +53,6 @@ public static class SeedDataBuilder
         return imp;
     }
 
-    /// <summary>Creates an importer with no FK links (standalone manual import).</summary>
     public static Importer StandaloneImporter()
     {
         var imp = Importer.Create("Manual Import");
@@ -73,8 +61,6 @@ public static class SeedDataBuilder
             FromFilter: "", SubjectFilter: "", AttachmentRegex: "", PaymentNotes: ""));
         return imp;
     }
-
-    // ── ExchangeRates ────────────────────────────────────────────────────────
 
     /// <summary>
     /// Returns EUR/USD/CHF rates for 10 consecutive days with 6-decimal-place values
@@ -93,8 +79,6 @@ public static class SeedDataBuilder
         return rates;
     }
 
-    // ── Reports ──────────────────────────────────────────────────────────────
-
     public static IReadOnlyList<Report> Reports(Guid importerId)
     {
         var content = "Id,ActivityCode,Symbol,Date,Description,Amount,Currency\n"u8.ToArray();
@@ -108,8 +92,6 @@ public static class SeedDataBuilder
                 emailDate: null),
         ];
     }
-
-    // ── Filings ──────────────────────────────────────────────────────────────
 
     /// <summary>
     /// Returns filings across both taxpayer profiles covering all status values and
@@ -158,16 +140,12 @@ public static class SeedDataBuilder
         9876.54m, 33000.00m, 44321.67m, 56789.01m, 87654.32m, 123456.78m,
     ];
 
-    // ── UserPreferences ──────────────────────────────────────────────────────
-
     public static IReadOnlyList<UserPreference> UserPreferences() =>
     [
         new("Language", "sr-Latn"),
         new("Theme", "Dark"),
         new("LastOpenedTab", "Filings"),
     ];
-
-    // ── Private helpers ──────────────────────────────────────────────────────
 
     private static Filing FiledFiling(Guid profileId, string entity, DateOnly date, decimal gross)
     {

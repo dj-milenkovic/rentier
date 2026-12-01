@@ -62,7 +62,6 @@ public class UpdateFilingStatusCommandHandlerTests
         filing.AdvanceStatus(FilingStatus.Paid);
         _repo.GetByIdAsync(filing.Id, Arg.Any<CancellationToken>()).Returns(filing);
 
-        // Paid -> Init is invalid
         var result = await _sut.HandleAsync(new UpdateFilingStatusCommand(filing.Id, FilingStatus.Init), TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeFalse();
@@ -73,7 +72,6 @@ public class UpdateFilingStatusCommandHandlerTests
     [Fact]
     public async Task HandleAsync_InitToPaidTransition_ReturnsFailureWithoutPersisting()
     {
-        // SC-005: Init -> Paid is an explicit skip of the state machine
         var filing = MakeInitFiling();
         _repo.GetByIdAsync(filing.Id, Arg.Any<CancellationToken>()).Returns(filing);
 
@@ -87,7 +85,6 @@ public class UpdateFilingStatusCommandHandlerTests
     [Fact]
     public async Task HandleAsync_FiledToInitTransition_ReturnsFailureWithoutPersisting()
     {
-        // SC-005: backward transitions must be rejected
         var filing = MakeInitFiling();
         filing.AdvanceStatus(FilingStatus.Filed);
         _repo.GetByIdAsync(filing.Id, Arg.Any<CancellationToken>()).Returns(filing);

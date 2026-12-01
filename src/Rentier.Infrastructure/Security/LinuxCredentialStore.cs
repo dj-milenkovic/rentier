@@ -96,7 +96,7 @@ public sealed class LinuxCredentialStore : ICredentialStore
         {
             var collection = await _service.GetDefaultCollectionAsync();
             if (collection is null)
-                return Result<VoidResult, Error>.Success(VoidResult.Value); // idempotent — nothing to delete
+                return Result<VoidResult, Error>.Success(VoidResult.Value);
 
             var attributes = new Dictionary<string, string>
             {
@@ -106,7 +106,7 @@ public sealed class LinuxCredentialStore : ICredentialStore
 
             var items = await collection.SearchItemsAsync(attributes);
             if (items.Length == 0)
-                return Result<VoidResult, Error>.Success(VoidResult.Value); // idempotent
+                return Result<VoidResult, Error>.Success(VoidResult.Value);
 
             await items[0].DeleteAsync();
             return Result<VoidResult, Error>.Success(VoidResult.Value);

@@ -76,7 +76,6 @@ public class PrReleaseNoteTests
     [Fact]
     public void Parse_SerbianLineRightAfterEnglishList_IsStillSerbian()
     {
-        // GitHub renders this "SR:" as part of the last English bullet; the parser must not.
         var note = PrReleaseNote.Parse("## Release note\nEN:\n- One\n- Two\nSR:\n- Jedan\n- Dva\n");
 
         note.English.Should().Be("- One\n- Two");

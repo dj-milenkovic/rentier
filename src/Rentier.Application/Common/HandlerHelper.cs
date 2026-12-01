@@ -42,11 +42,8 @@ public static class HandlerHelper
         {
             return Result<TValue, Error>.Failure(Error.Domain(ex.Message));
         }
-        // Application boundary: an unexpected infrastructure exception becomes an Error value the
-        // ViewModel can show, instead of faulting a ReactiveCommand; cancellation is rethrown above.
         catch (Exception ex)
         {
-            // The exception is attached; its message is never put in the template.
             logger.UnexpectedHandlerFailure(ex, caller);
             return Result<TValue, Error>.Failure(new Error(errorCode, ex.Message));
         }

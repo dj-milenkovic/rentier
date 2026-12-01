@@ -61,7 +61,7 @@ public class SettingsViewModelTests
     public void SaveCommand_JmbgNot13Digits_CannotExecute()
     {
         var vm = CreateVm();
-        vm.Jmbg = "123456";  // too short
+        vm.Jmbg = "123456";
         vm.FullName = "Test User";
         vm.Address = "Test Address";
         vm.OpstinaCode = "049";

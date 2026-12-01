@@ -131,7 +131,6 @@ public class NbsExchangeRateFetcherTests
     [Fact]
     public async Task FetchRateAsync_CurrencyNotInXml_ReturnsRateNotFoundError()
     {
-        // ValidXml has EUR, USD, JPY — CHF is supported but not in this response
         var handler = new FakeHttpMessageHandler(ValidXml);
         var repo = Substitute.For<IExchangeRateCacheRepository>();
         repo.GetAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -177,7 +176,6 @@ public class NbsExchangeRateFetcherTests
     [Fact]
     public async Task FetchRateAsync_UnitIsHundred_ComputesCorrectRate()
     {
-        // JPY: Unit=100, Middle_Rate=77.35 → RateToRsd = 77.35 / 100 = 0.7735
         var handler = new FakeHttpMessageHandler(JpyOnlyXml);
         var repo = Substitute.For<IExchangeRateCacheRepository>();
         repo.GetAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -193,7 +191,6 @@ public class NbsExchangeRateFetcherTests
     [Fact]
     public async Task FetchRateAsync_CurrencyCodeCaseInsensitive()
     {
-        // Lowercase "eur" should match "EUR" in the XML
         var handler = new FakeHttpMessageHandler(ValidXml);
         var repo = Substitute.For<IExchangeRateCacheRepository>();
         repo.GetAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -224,8 +221,6 @@ public class NbsExchangeRateFetcherTests
     [Fact]
     public async Task FetchRateAsync_SaveBatchThrows_StillReturnsRateFromParsedBatch()
     {
-        // Arrange — cache miss; SaveBatchAsync throws a DbUpdateException (e.g. concurrency).
-        // The fetch result must still succeed — cache write failure is non-fatal.
         var handler = new FakeHttpMessageHandler(ValidXml);
         var repo = Substitute.For<IExchangeRateCacheRepository>();
         repo.GetAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -235,17 +230,14 @@ public class NbsExchangeRateFetcherTests
 
         var fetcher = new NbsExchangeRateFetcher(new HttpClient(handler), repo, NullLogger<NbsExchangeRateFetcher>.Instance);
 
-        // Act
         var result = await fetcher.FetchRateAsync(TestDate, "EUR", TestContext.Current.CancellationToken);
 
-        // Assert — rate from in-memory batch is returned even though cache write failed
         result.IsSuccess.Should().BeTrue();
         result.Value.Currency.Should().Be("EUR");
         result.Value.RateToRsd.Should().Be(117.5952m);
     }
 }
 
-// Requires live NBS HTTP endpoint — run manually: dotnet test --filter "Category=Live"
 [Trait("Category", "Live")]
 public class NbsIntegrationTests
 {

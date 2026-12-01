@@ -20,7 +20,7 @@ public sealed class DailyLogFileTests : IDisposable
     public void Dispose()
     {
         try { Directory.Delete(_logDirectory, recursive: true); }
-        catch (IOException) { /* best effort: a leftover temp folder must not fail the run */ }
+        catch (IOException) { }
     }
 
     /// <summary>

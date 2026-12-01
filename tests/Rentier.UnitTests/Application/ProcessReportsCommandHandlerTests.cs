@@ -256,7 +256,6 @@ public partial class ProcessReportsCommandHandlerTests
         rateFetcher.FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 117m)));
 
-        // Same income event with the same gross (100 USD × 117 = 11700 RSD) already filed
         var existingFiling = MakeExistingFiling("ACME Corp", 11700.00m);
         var filingRepo = Substitute.For<IFilingRepository>();
         filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
@@ -298,8 +297,6 @@ public partial class ProcessReportsCommandHandlerTests
         rateFetcher.FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 117m)));
 
-        // Same income event already filed, but with a DIFFERENT gross (broker correction scenario:
-        // this statement yields 11700 RSD, the earlier statement produced 11466 RSD)
         var existingFiling = MakeExistingFiling("ACME Corp", 11466.00m);
         var filingRepo = Substitute.For<IFilingRepository>();
         filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
@@ -342,7 +339,6 @@ public partial class ProcessReportsCommandHandlerTests
         rateFetcher.FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 117m)));
 
-        // 50 USD × 117 = 5850 RSD, but the earlier statement produced 5000 RSD
         var existingFiling = MakeExistingFiling("IB LLC", 5000.00m, IncomeType.Interest);
         var filingRepo = Substitute.For<IFilingRepository>();
         filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(),
@@ -487,7 +483,6 @@ public partial class ProcessReportsCommandHandlerTests
             .Returns(Result<StatementParseResult, Error>.Success(parseResult));
 
         var rateFetcher = Substitute.For<IExchangeRateFetcher>();
-        // CHF direct fails (non-retryable for fast execution), USD succeeds
         rateFetcher.FetchRateAsync(Arg.Any<DateOnly>(), "CHF", Arg.Any<CancellationToken>())
             .Returns(Result<ExchangeRate, Error>.Failure(new Error("UNSUPPORTED_CURRENCY", "CHF not supported")));
         rateFetcher.FetchRateAsync(Arg.Any<DateOnly>(), "USD", Arg.Any<CancellationToken>())
@@ -504,7 +499,6 @@ public partial class ProcessReportsCommandHandlerTests
 
         var result = await handler.HandleAsync(new ProcessReportsCommand(), TestContext.Current.CancellationToken);
 
-        // CHF cross-rate: 100 * (1.1 * 100) = 11000 RSD gross
         result.Value.FilingsCreated.Should().Be(1);
         result.Value.EventErrors.Should().BeEmpty();
     }
@@ -564,7 +558,6 @@ public partial class ProcessReportsCommandHandlerTests
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
 
-        // The parser pairs withholding onto the dividend; the handler must apply it.
         var dividends = new[] { new DividendRecord(TestDate, "USD", "ACME Corp", 100m, Withholding: 15m) };
         var parseResult = new StatementParseResult(dividends, [], [], []);
         var parser = Substitute.For<IStatementParser>();
@@ -586,7 +579,6 @@ public partial class ProcessReportsCommandHandlerTests
 
         await handler.HandleAsync(new ProcessReportsCommand(), TestContext.Current.CancellationToken);
 
-        // WHT of 15 USD * 117 RSD/USD = 1755 RSD
         await filingRepo.Received(1).AddAsync(
             Arg.Is<Filing>(f => f!.WhtPaidRsd == 1755m),
             Arg.Any<CancellationToken>());
@@ -605,7 +597,6 @@ public partial class ProcessReportsCommandHandlerTests
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
 
-        // One good dividend, one dividend row the parser could not read.
         var dividends = new[] { new DividendRecord(TestDate, "USD", "ACME Corp", 100m) };
         var parseResult = new StatementParseResult(dividends, [], [],
             [new ParseError("ROW_AMOUNT_INVALID", "Cannot parse amount 'abc'.", 7)]);
@@ -688,7 +679,6 @@ public partial class ProcessReportsCommandHandlerTests
     public async Task HandleAsync_ImporterHasNoTaxpayerProfile_ReportsErrored()
     {
         var importer = Importer.Create("No Profile");
-        // TaxpayerProfileId stays null — not set
 
         var report = MakeReportWithContent(importer.Id);
 

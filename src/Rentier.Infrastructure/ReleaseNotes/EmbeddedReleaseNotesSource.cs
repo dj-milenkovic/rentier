@@ -23,7 +23,6 @@ public sealed class EmbeddedReleaseNotesSource : IInstalledReleaseNotesSource
         _resourceName = resourceName;
     }
 
-    /// <inheritdoc />
     public async Task<string?> ReadAsync(CancellationToken cancellationToken = default)
     {
         await using var stream = _assembly.GetManifestResourceStream(_resourceName);

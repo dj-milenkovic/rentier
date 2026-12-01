@@ -19,8 +19,6 @@ public class FilingInfoTests
         decimal taxPayableRsd = 850m)
         => new(incomeType, payingEntity, TestDate, grossIncomeRsd, whtPaidRsd, grossTaxPayableRsd, taxPayableRsd);
 
-    // ── Happy path ────────────────────────────────────────────────────────────
-
     [Fact]
     public void Constructor_ValidArguments_SetsAllProperties()
     {
@@ -51,8 +49,6 @@ public class FilingInfoTests
         act.Should().NotThrow();
     }
 
-    // ── PayingEntity validation ───────────────────────────────────────────────
-
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -63,8 +59,6 @@ public class FilingInfoTests
 
         act.Should().Throw<DomainException>().WithMessage("*PayingEntity*");
     }
-
-    // ── Amount validations ────────────────────────────────────────────────────
 
     [Fact]
     public void Constructor_NegativeGrossIncomeRsd_ThrowsDomainException()
@@ -98,8 +92,6 @@ public class FilingInfoTests
         act.Should().Throw<DomainException>().WithMessage("*TaxPayableRsd*");
     }
 
-    // ── Boundary: exactly zero is allowed ────────────────────────────────────
-
     [Fact]
     public void Constructor_ZeroGrossIncomeRsd_DoesNotThrow()
     {
@@ -115,8 +107,6 @@ public class FilingInfoTests
 
         act.Should().NotThrow();
     }
-
-    // ── Record equality ───────────────────────────────────────────────────────
 
     [Fact]
     public void TwoInstancesWithSameValues_AreEqual()

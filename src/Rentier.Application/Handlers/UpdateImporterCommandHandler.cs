@@ -23,17 +23,14 @@ public sealed class UpdateImporterCommandHandler
     public async Task<Result<VoidResult, Error>> HandleAsync(
         UpdateImporterCommand command, CancellationToken ct = default)
     {
-        // (1) Find existing importer
         var importer = await _repository.GetByIdAsync(command.Id, ct);
         if (importer is null)
             return Result<VoidResult, Error>.Failure(
                 new Error(ErrorCodes.IMPORTER_NOT_FOUND, $"Importer {command.Id} not found."));
 
-        // (2) Validate AttachmentRegex (empty = no attachment filter)
         if (AttachmentPattern.Validate(command.AttachmentRegex) is { } invalidPattern)
             return Result<VoidResult, Error>.Failure(invalidPattern);
 
-        // (3) Update details via HandlerHelper
         return await HandlerHelper.ExecuteAsync<VoidResult>(
             async () =>
             {
@@ -47,7 +44,6 @@ public sealed class UpdateImporterCommandHandler
                     command.AttachmentRegex,
                     command.PaymentNotes));
 
-                // (4) Persist
                 await _repository.UpdateAsync(importer, ct);
                 return Result<VoidResult, Error>.Success(VoidResult.Value);
             },

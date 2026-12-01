@@ -4,7 +4,6 @@ using Rentier.Desktop.Resources;
 
 namespace Rentier.Desktop.Services;
 
-/// <summary>Shows <see cref="ReleaseNotesDialogHelper"/> with localized labels.</summary>
 [ExcludeFromCodeCoverage(Justification = "Needs a real window.")]
 internal sealed class ReleaseNotesDialogService(ILocalizationService localization) : IReleaseNotesDialogService
 {

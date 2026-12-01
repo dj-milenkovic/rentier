@@ -9,7 +9,6 @@
     x:CompileBindings="False">
   <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="16">
 
-    <!-- Sync configuration panel -->
     <Border Grid.Row="0" Padding="12" Margin="0,0,0,12"
             Background="{DynamicResource RentierCardBrush}"
             BorderBrush="{DynamicResource RentierBorderBrush}" BorderThickness="1"
@@ -17,8 +16,6 @@
             BoxShadow="{StaticResource RentierCardShadow}">
       <StackPanel Spacing="8" Grid.IsSharedSizeScope="True">
 
-        <!-- Sync mode row -->
-        <!-- Auto-sized shared label column: "Režim sinhronizacije" was clipped at 120px. -->
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" SharedSizeGroup="SyncLabel" />
@@ -37,7 +34,6 @@
         </Grid>
 
 
-        <!-- Replay-from-date picker (only shown in ReplayFromDate mode) -->
         <Grid IsVisible="{Binding IsReplayFromDateMode}">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" SharedSizeGroup="SyncLabel" />
@@ -48,19 +44,16 @@
                       SelectedDate="{Binding ReplayFromDateOffset}" />
         </Grid>
 
-        <!-- Full replay warning -->
         <TextBlock Text="{Binding [Sync_FullReplay_Warning], Source={StaticResource Localizer}}"
                    Foreground="{DynamicResource RentierWarningForegroundBrush}"
                    TextWrapping="Wrap"
                    IsVisible="{Binding IsFullReplayMode}" />
 
-        <!-- Impact summary -->
         <TextBlock Text="{Binding ImpactSummary}"
                    Foreground="{DynamicResource RentierTextSecondaryBrush}"
                    FontStyle="Italic"
                    TextWrapping="Wrap" />
 
-        <!-- Validation error -->
         <TextBlock Text="{Binding ValidationError}"
                    Foreground="{DynamicResource RentierDangerForegroundBrush}"
                    IsVisible="{Binding ValidationError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -68,7 +61,6 @@
       </StackPanel>
     </Border>
 
-    <!-- Header buttons -->
     <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
       <Button Content="{Binding [Sync_StartButton], Source={StaticResource Localizer}}"
               Command="{Binding SyncCommand}"
@@ -78,7 +70,6 @@
               IsEnabled="{Binding IsRunning}" />
     </StackPanel>
 
-    <!-- Progress log -->
     <Border Grid.Row="2"
             Background="{DynamicResource RentierCardBrush}"
             BorderBrush="{DynamicResource RentierBorderBrush}" BorderThickness="1"
@@ -93,7 +84,6 @@
         <ItemsControl ItemsSource="{Binding LogEntries}">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
-              <!-- Grid (not a horizontal StackPanel) so long messages wrap instead of overflowing. -->
               <Grid ColumnDefinitions="60,16,*" ColumnSpacing="8" Margin="8,2">
                 <TextBlock Grid.Column="0" Text="{Binding Timestamp}"
                            Foreground="{DynamicResource RentierTextSecondaryBrush}"
@@ -109,7 +99,6 @@
       </Panel>
     </Border>
 
-    <!-- Summary + error panel -->
     <StackPanel Grid.Row="3" Margin="0,12,0,0" Spacing="8">
       <ProgressBar IsVisible="{Binding IsRunning}" IsIndeterminate="True" />
       <TextBlock Text="{Binding SummaryMessage}"

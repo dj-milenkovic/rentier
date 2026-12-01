@@ -23,14 +23,11 @@ public class MainWindowViewModelTests
         var services = new ServiceCollection();
         services.AddSingleton<TimeProvider>(TestClock.Provider());
 
-        // UpdateService
         services.AddSingleton(_ => DesktopTestDoubles.UpdateService());
 
-        // Dashboard
         services.AddTransient(_ =>
             Substitute.For<IQueryHandler<GetDashboardQuery, Result<DashboardDto, Error>>>());
 
-        // Filings
         var getFilings = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
         getFilings.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1)));
@@ -49,7 +46,6 @@ public class MainWindowViewModelTests
         DesktopTestDoubles.AddUiServiceDoubles(services);
         services.AddTransient<FilingsHandlers>();
 
-        // ManualFiling
         services.AddTransient(_ =>
             Substitute.For<ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>>());
         services.AddTransient(_ =>
@@ -60,7 +56,6 @@ public class MainWindowViewModelTests
         services.AddTransient(_ => getProfileForManualFiling);
         services.AddTransient<ManualFilingHandlers>();
 
-        // Reports
         var syncMailbox = Substitute.For<ICommandHandler<SyncMailboxCommand, Result<SyncResult, Error>>>();
         services.AddTransient(_ => syncMailbox);
 
@@ -77,11 +72,9 @@ public class MainWindowViewModelTests
             Substitute.For<ICommandHandler<BulkDeleteReportsCommand, Result<VoidResult, Error>>>());
         services.AddTransient<ReportsHandlers>();
 
-        // Sync
         services.AddTransient(_ =>
             Substitute.For<ISyncAllCommandHandler>());
 
-        // Settings sub-ViewModels as singletons
         services.AddSingleton(BuildProfileVm(getProfileForManualFiling));
         services.AddSingleton(BuildHolidayVm());
         services.AddSingleton(BuildMailboxVm());
@@ -178,8 +171,6 @@ public class MainWindowViewModelTests
             provider.GetRequiredService<INavigationRequestSource>(), Substitute.For<IReleaseNotesDialogService>());
     }
 
-    // ── Constructor tests ─────────────────────────────────────────────────────
-
     [Fact]
     public void Constructor_DefaultCurrentViewModel_IsDashboard()
     {
@@ -201,7 +192,6 @@ public class MainWindowViewModelTests
     {
         var vm = CreateVm();
 
-        // 4 top-level + 1 Settings group header + 7 children
         vm.NavigationEntries.Should().HaveCount(12);
     }
 
@@ -218,8 +208,6 @@ public class MainWindowViewModelTests
 
         vm.AppVersionText.Should().Be("v9.9.9");
     }
-
-    // ── Navigation tests ──────────────────────────────────────────────────────
 
     [Fact]
     public void SelectedEntry_WhenChangedToFilings_CurrentViewModelIsFilingsViewModel()
@@ -244,8 +232,6 @@ public class MainWindowViewModelTests
 
         vm.CurrentViewModel.Should().BeOfType<SyncViewModel>();
     }
-
-    // ── Cross-VM navigation (Reports → Filings) ───────────────────────────────
 
     [Fact]
     public void Navigate_ToFilingsWithReportId_SetsReportIdFilterOnFilingsViewModel()
@@ -276,8 +262,6 @@ public class MainWindowViewModelTests
         vm.CurrentViewModel.Should().BeOfType<FilingsViewModel>();
     }
 
-    // ── ReportIdFilter cleared on back-navigation (Bug #2 regression tests) ──
-
     [Fact]
     public void Navigate_FromDashboardToFilings_ClearsReportIdFilter()
     {
@@ -291,7 +275,7 @@ public class MainWindowViewModelTests
 
         var filingsVm = (FilingsViewModel)vm.NavigationEntries
             .First(e => e.ViewModel is FilingsViewModel).ViewModel!;
-        filingsVm.ReportIdFilter.Should().Be(reportId); // precondition
+        filingsVm.ReportIdFilter.Should().Be(reportId);
 
         var dashboardVm = (DashboardViewModel)vm.NavigationEntries
             .First(e => e.ViewModel is DashboardViewModel).ViewModel!;
@@ -313,7 +297,7 @@ public class MainWindowViewModelTests
 
         var filingsVm = (FilingsViewModel)vm.NavigationEntries
             .First(e => e.ViewModel is FilingsViewModel).ViewModel!;
-        filingsVm.ReportIdFilter.Should().Be(reportId); // precondition
+        filingsVm.ReportIdFilter.Should().Be(reportId);
 
         filingsVm.NewFilingCommand.Execute().Subscribe();
         var manualVm = vm.CurrentViewModel as ManualFilingViewModel;
@@ -323,8 +307,6 @@ public class MainWindowViewModelTests
 
         filingsVm.ReportIdFilter.Should().BeNull();
     }
-
-    // ── Navigation requests raised through INavigationService ─────────────────
 
     private static (MainWindowViewModel Vm, INavigationService Navigation) CreateVmWithNavigation()
     {

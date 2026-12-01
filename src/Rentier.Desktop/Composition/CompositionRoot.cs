@@ -21,21 +21,14 @@ public static class CompositionRoot
 {
     public static IServiceCollection AddDesktopServices(this IServiceCollection services)
     {
-        // The one clock for the whole app. Application handlers and Infrastructure services take
-        // TimeProvider by constructor injection and never read DateTime.Now/UtcNow/Today directly.
-        // TryAdd so a host (or a test) that registered its own clock first keeps it.
         services.TryAddSingleton(TimeProvider.System);
 
-        // Theme service (Desktop-only UI concern — not an Application layer service)
         services.AddSingleton<IThemeService, ThemeService>();
 
-        // T030: Localization service (singleton — same instance used by AXAML Localizer resource)
         services.AddSingleton<ILocalizationService, LocalizationService>();
 
-        // App version service (Desktop-only UI concern — reads the entry assembly's version)
         services.AddSingleton<IAppVersionService, AppVersionService>();
 
-        // T030: UserPreference CQRS handlers
         services.AddTransient<
             IQueryHandler<GetUserPreferenceQuery, Result<string?, Error>>,
             GetUserPreferenceQueryHandler>();
@@ -43,14 +36,10 @@ public static class CompositionRoot
             ICommandHandler<SetUserPreferenceCommand, Result<VoidResult, Error>>,
             SetUserPreferenceCommandHandler>();
 
-        // Release notes built into this copy (Settings > What's new)
         services.AddTransient<
             IQueryHandler<GetInstalledReleaseNotesQuery, Result<IReadOnlyList<ReleaseNoteDto>, Error>>,
             GetInstalledReleaseNotesQueryHandler>();
 
-        // Application shared services
-
-        // Application handlers
         services.AddTransient<
             ICommandHandler<SaveTaxpayerProfileCommand, Result<VoidResult, Error>>,
             SaveTaxpayerProfileCommandHandler>();
@@ -59,20 +48,17 @@ public static class CompositionRoot
             GetTaxpayerProfileQueryHandler>();
         services.AddTransient<ISyncAllCommandHandler, SyncAllCommandHandler>();
 
-        // Handlers that depend on Infrastructure services (sync and report processing)
         services.AddTransient<ISyncMailboxCommandHandler, SyncMailboxCommandHandler>();
         services.AddTransient<
             ICommandHandler<ProcessReportsCommand, Result<ProcessReportsResult, Error>>,
             ProcessReportsCommandHandler>();
 
-        // ViewModels — settings sub-ViewModels are singletons for in-session state persistence
         services.AddSingleton<ProfileSettingsViewModel>();
         services.AddSingleton<AppearanceSettingsViewModel>();
         services.AddSingleton<DiagnosticsSettingsViewModel>();
         services.AddSingleton<WhatsNewSettingsViewModel>();
         services.AddSingleton<MainWindowViewModel>();
 
-        // Holiday handlers
         services.AddTransient<
             ICommandHandler<EnsureHolidaysSeededCommand, Result<bool, Error>>,
             EnsureHolidaysSeededCommandHandler>();
@@ -87,7 +73,6 @@ public static class CompositionRoot
             FetchHolidaysFromWebCommandHandler>();
         services.AddSingleton<HolidaySettingsViewModel>();
 
-        // Mailbox handlers
         services.AddTransient<
             IQueryHandler<GetMailboxesQuery, Result<IReadOnlyList<MailboxDto>, Error>>,
             GetMailboxesQueryHandler>();
@@ -102,7 +87,6 @@ public static class CompositionRoot
             DeleteMailboxCommandHandler>();
         services.AddSingleton<MailboxSettingsViewModel>();
 
-        // Importer handlers
         services.AddTransient<
             IQueryHandler<GetImportersQuery, Result<IReadOnlyList<ImporterDto>, Error>>,
             GetImportersQueryHandler>();
@@ -118,7 +102,6 @@ public static class CompositionRoot
         services.AddTransient<ImporterSettingsHandlers>();
         services.AddSingleton<ImporterSettingsViewModel>();
 
-        // Filing handlers — registered in CompositionRoot (not InfrastructureServiceExtensions)
         services.AddTransient<
             IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>,
             GetFilingsQueryHandler>();
@@ -139,9 +122,6 @@ public static class CompositionRoot
             BulkDeleteFilingsCommandHandler>();
         services.AddTransient<FilingsHandlers>();
 
-        // UI services ViewModels use instead of ad-hoc delegates: modal confirmation, native save
-        // dialog, report import dialog, and cross-page navigation. NavigationService is one
-        // instance behind both faces — pages raise requests, MainWindowViewModel performs them.
         services.AddSingleton<IConfirmationService, ConfirmationService>();
         services.AddSingleton<IFileSaveService, FileSaveService>();
         services.AddSingleton<IFolderLauncher, FolderLauncher>();
@@ -151,7 +131,6 @@ public static class CompositionRoot
         services.AddSingleton<INavigationService>(sp => sp.GetRequiredService<NavigationService>());
         services.AddSingleton<INavigationRequestSource>(sp => sp.GetRequiredService<NavigationService>());
 
-        // Manual Filing handlers
         services.AddTransient<
             ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>,
             CalculateManualFilingCommandHandler>();
@@ -160,12 +139,10 @@ public static class CompositionRoot
             CreateManualFilingCommandHandler>();
         services.AddTransient<ManualFilingHandlers>();
 
-        // Dashboard handler
         services.AddTransient<
             IQueryHandler<GetDashboardQuery, Result<DashboardDto, Error>>,
             GetDashboardQueryHandler>();
 
-        // Reports handlers
         services.AddTransient<
             IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>,
             GetReportsQueryHandler>();

@@ -228,21 +228,22 @@ public class FilingsViewHeadlessTests : AvaloniaTest
     [AvaloniaFact]
     public void FilingsDataGrid_WhenViewModelHasRows_ShowsRows()
     {
-        // Arrange
         var vm = FilingsViewModelFactory.WithTwoFilings();
         var view = new FilingsView { DataContext = vm };
 
-        // Act — open in headless window
         using var window = new HeadlessWindow();
         window.Show(view);
-        window.Pulse();   // lets Avalonia process bindings
+        window.Pulse();
 
-        // Assert
         var grid = view.FindControl<DataGrid>("FilingsGrid")!;
         grid.ItemsSource.Should().HaveCount(2);
     }
 }
 ```
+
+Separate Arrange / Act / Assert with blank lines, not `// Arrange` comments: comments
+inside method bodies are banned (`docs/adr/0001-code-comments.md`). `window.Pulse()` lets
+Avalonia process bindings before the assertions.
 
 Run headless tests with: `dotnet test --filter "Category=UI"`
 

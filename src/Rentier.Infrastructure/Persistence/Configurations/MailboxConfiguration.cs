@@ -15,10 +15,6 @@ public sealed class MailboxConfiguration : IEntityTypeConfiguration<Mailbox>
         builder.Property(m => m.Port).IsRequired();
         builder.Property(m => m.Username).IsRequired().HasMaxLength(320);
 
-        // MailboxCursor is now an abstract discriminated union (MailboxCursor.NeverSynced |
-        // MailboxCursor.SyncedTo). EF Core cannot own abstract types, so the two cursor
-        // values are stored as direct columns on Mailboxes using private backing fields.
-        // The Cursor property is ignored by EF; it is computed by Mailbox.Cursor from the fields.
         builder.Ignore(m => m.Cursor);
 
         builder.Property<DateOnly?>("_cursorDate")

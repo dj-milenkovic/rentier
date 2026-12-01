@@ -48,8 +48,6 @@ public class PpOpoXmlSerializerTests
         return XDocument.Parse(xml).Root!;
     }
 
-    // ── T005: Root element, namespace, section structure ─────────────────────
-
     [Fact]
     public void Serialize_RootElement_IsNs1PodaciPoreskeDeklaracije()
     {
@@ -112,14 +110,11 @@ public class PpOpoXmlSerializerTests
         var section = root.Element(Ns1 + "PodaciOPoreskomObvezniku")!;
 
         section.Should().NotBeNull();
-        // PoreskiIdentifikacioniBroj is now a flat text element (no child element)
         var pid = section.Element(Ns1 + "PoreskiIdentifikacioniBroj")!;
         pid.Should().NotBeNull();
         pid.HasElements.Should().BeFalse("PoreskiIdentifikacioniBroj must be a flat text element");
         pid.Value.Should().Be("1234567890123");
-        // JMBGPodnosiocaPrijave is a direct sibling of ImePrezimeObveznika etc.
         section.Element(Ns1 + "JMBGPodnosiocaPrijave")!.Value.Should().Be("1234567890123");
-        // CDATA-wrapped fields — XDocument.Parse strips CDATA markers; trim whitespace padding
         section.Element(Ns1 + "ImePrezimeObveznika")!.Value.Trim().Should().Be("John Doe");
         section.Element(Ns1 + "UlicaBrojPoreskogObveznika")!.Value.Trim().Should().Be("Main St 1");
         section.Element(Ns1 + "PrebivalisteOpstina")!.Value.Should().Be("110");
@@ -145,7 +140,6 @@ public class PpOpoXmlSerializerTests
         var bytes = _sut.Serialize(MakeFiling(), profile, string.Empty).Value;
         var xml = Encoding.UTF8.GetString(bytes);
 
-        // Address must be inside CDATA — check the raw XML contains CDATA and the address value
         xml.Should().Contain("<![CDATA[");
         xml.Should().Contain("Main St 1");
     }
@@ -165,7 +159,6 @@ public class PpOpoXmlSerializerTests
     {
         var bytes = _sut.Serialize(MakeFiling(IncomeType.Dividend), MakeProfile(), string.Empty).Value;
         var root = ParseRoot(bytes);
-        // Income row is now nested inside DeklarisaniPodaciOVrstamaPrihoda
         var wrapper = root.Element(Ns1 + "DeklarisaniPodaciOVrstamaPrihoda")!;
         var section = wrapper.Element(Ns1 + "PodaciOVrstamaPrihoda")!;
 
@@ -182,7 +175,6 @@ public class PpOpoXmlSerializerTests
         var incomeRow = root.Element(Ns1 + "DeklarisaniPodaciOVrstamaPrihoda")!
                            .Element(Ns1 + "PodaciOVrstamaPrihoda")!;
 
-        // Dates moved to PodaciOPrijavi; contribution fields removed entirely; PorezZaUplatu IS present
         incomeRow.Element(Ns1 + "DatumOstvarivanjaPrihoda").Should().BeNull();
         incomeRow.Element(Ns1 + "DatumDospelostiObaveze").Should().BeNull();
         incomeRow.Element(Ns1 + "NormaraniTroskovi").Should().BeNull();
@@ -228,7 +220,6 @@ public class PpOpoXmlSerializerTests
         ukupno.Element(Ns1 + "PIO")!.Value.Should().Be("0.00");
         ukupno.Element(Ns1 + "ZDRAVSTVO")!.Value.Should().Be("0.00");
         ukupno.Element(Ns1 + "NEZAPOSLENOST")!.Value.Should().Be("0.00");
-        // Old fields that no longer exist
         ukupno.Element(Ns1 + "NormaraniTroskovi").Should().BeNull();
         ukupno.Element(Ns1 + "ObracunatiDoprinosi").Should().BeNull();
     }
@@ -246,7 +237,6 @@ public class PpOpoXmlSerializerTests
         kamata.Element(Ns1 + "PIO")!.Value.Should().Be("0.00");
         kamata.Element(Ns1 + "ZDRAVSTVO")!.Value.Should().Be("0.00");
         kamata.Element(Ns1 + "NEZAPOSLENOST")!.Value.Should().Be("0.00");
-        // Old field that no longer exists
         kamata.Element(Ns1 + "DoprinosiZaUplatu").Should().BeNull();
     }
 
@@ -261,8 +251,6 @@ public class PpOpoXmlSerializerTests
         dodKamata!.HasElements.Should().BeFalse();
         dodKamata.Value.Should().BeEmpty();
     }
-
-    // ── T006: Encoding declaration ────────────────────────────────────────────
 
     [Fact]
     public void Serialize_EncodingDeclaration_IsUppercaseUtf8()
@@ -283,13 +271,9 @@ public class PpOpoXmlSerializerTests
         xml.Should().StartWith("<?xml");
     }
 
-    // ── T008: OsnovicaZaPorez maps to GrossIncomeRsd (bug fix) ───────────────
-
     [Fact]
     public void OsnovicaZaPorezMapsToGrossIncomeNotGrossTax()
     {
-        // whtPaid=0 so taxPayable == grossTaxPayable satisfies the domain invariant.
-        // The test distinguishes OsnovicaZaPorez (grossIncome) from ObracunatiPorez (grossTaxPayable).
         var filing = MakeFiling(grossIncome: 100_000.00m, whtPaid: 0m, grossTaxPayable: 15_000.00m, taxPayable: 15_000.00m);
         var bytes = _sut.Serialize(filing, MakeProfile(), string.Empty).Value;
         var root = ParseRoot(bytes);
@@ -307,8 +291,6 @@ public class PpOpoXmlSerializerTests
         ukupno.Element(Ns1 + "ObracunatiPorez")!.Value
             .Should().Be(15_000.00m.ToString("F2", CultureInfo.InvariantCulture));
     }
-
-    // ── Legacy / retained tests ───────────────────────────────────────────────
 
     [Fact]
     public void Serialize_Dividend_SifraIs111402000()
@@ -359,10 +341,8 @@ public class PpOpoXmlSerializerTests
         var bytes = _sut.Serialize(filing, MakeProfile(), string.Empty).Value;
         var root = ParseRoot(bytes);
 
-        // DatumOstvarivanjaPrihoda must be in PodaciOPrijavi, not in the income row
         var prijavi = root.Element(Ns1 + "PodaciOPrijavi")!;
         prijavi.Element(Ns1 + "DatumOstvarivanjaPrihoda")!.Value.Should().Be("2025-03-15");
-        // Must NOT appear in the income row
         var incomeRow = root.Element(Ns1 + "DeklarisaniPodaciOVrstamaPrihoda")!
                            .Element(Ns1 + "PodaciOVrstamaPrihoda")!;
         incomeRow.Element(Ns1 + "DatumOstvarivanjaPrihoda").Should().BeNull();
@@ -375,10 +355,8 @@ public class PpOpoXmlSerializerTests
         var bytes = _sut.Serialize(filing, MakeProfile(), string.Empty).Value;
         var root = ParseRoot(bytes);
 
-        // DatumDospelostiObaveze must be in PodaciOPrijavi, not in the income row
         var prijavi = root.Element(Ns1 + "PodaciOPrijavi")!;
         prijavi.Element(Ns1 + "DatumDospelostiObaveze")!.Value.Should().Be("2025-04-30");
-        // Must NOT appear in the income row
         var incomeRow = root.Element(Ns1 + "DeklarisaniPodaciOVrstamaPrihoda")!
                            .Element(Ns1 + "PodaciOVrstamaPrihoda")!;
         incomeRow.Element(Ns1 + "DatumDospelostiObaveze").Should().BeNull();
@@ -442,8 +420,6 @@ public class PpOpoXmlSerializerTests
         var root = ParseRoot(bytes);
         root.Descendants(Ns1 + "VrstaPrijave").Single().Value.Should().Be("1");
     }
-
-    // ── Year boundary (#189) ─────────────────────────────────────────────────
 
     [Fact]
     public void Serialize_IncomeDec31_ObracunskiPeriodIsDecemberOfIncomeYear()

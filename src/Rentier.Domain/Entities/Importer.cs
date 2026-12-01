@@ -4,9 +4,6 @@ using Rentier.Domain.ValueObjects;
 
 namespace Rentier.Domain.Entities;
 
-/// <summary>
-/// Represents a named import configuration for filtering and processing activity statements.
-/// </summary>
 public sealed class Importer
 {
     public Guid Id { get; private set; }

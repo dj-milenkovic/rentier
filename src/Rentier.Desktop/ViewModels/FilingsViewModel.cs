@@ -78,21 +78,14 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
     /// <summary>False when a ReportIdFilter is active (flyout filters are disabled while browsing by report).</summary>
     public bool IsFilterRowEnabled => _reportIdFilter == null;
 
-    // ── Feature 050: Column filter flyout ViewModels ──────────────────────────
-
-    /// <summary>Filter flyout for the Status column (multi-select enum).</summary>
     public EnumFilterFlyoutViewModel<FilingStatus> StatusFilter { get; }
 
-    /// <summary>Filter flyout for the Income Type column (multi-select enum).</summary>
     public EnumFilterFlyoutViewModel<IncomeType> IncomeTypeFilter { get; }
 
-    /// <summary>Filter flyout for the Paying Entity column (text search).</summary>
     public TextFilterFlyoutViewModel PayingEntityFilter { get; }
 
-    /// <summary>Filter flyout for the Payment Reference column (text search).</summary>
     public TextFilterFlyoutViewModel PaymentReferenceFilter { get; }
 
-    /// <summary>Filter flyout for the Deadline column (text search on formatted date string).</summary>
     public TextFilterFlyoutViewModel DeadlineFilter { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> ClearReportFilterCommand { get; }
@@ -120,7 +113,6 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
                 ? nameof(SortColumn)
                 : nameof(SortDescending));
 
-        // Feature 050: initialise flyout filter ViewModels
         StatusFilter = new EnumFilterFlyoutViewModel<FilingStatus>(new[]
         {
             new CheckableItem<FilingStatus>(T(nameof(Strings.Filter_StatusInit)),  FilingStatus.Init),
@@ -174,8 +166,6 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
             this.WhenAnyValue(x => x.HasSelection),
             outputScheduler: _scheduler);
 
-        // Feature 046: Server-side column sort command with 3-state cycle (see SortState).
-        // Same column toggles direction / clears and keeps the page; a different column resets to page 1.
         ApplySortCommand = ReactiveCommand.CreateFromTask<(string ColumnTag, bool? CurrentDirection)>(
             OnApplySortAsync,
             outputScheduler: _scheduler);
@@ -183,8 +173,6 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
 
     protected override void OnActivated(MultipleDisposable disposables)
     {
-        // M2: InvokeCommand pattern prevents undisposed Subscribe() calls in property setters.
-        // While inactive nothing listens: activation itself loads the (already reset) page.
         _scopeAssigned
             .InvokeCommand(LoadPageCommand)
             .DisposeWith(disposables);

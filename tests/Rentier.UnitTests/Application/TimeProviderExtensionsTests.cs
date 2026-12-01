@@ -60,7 +60,6 @@ public class TimeProviderExtensionsTests
     [Fact]
     public void GetLocalToday_SummerTimeOffset_UsesTwoHourOffset()
     {
-        // 22:30 UTC on 30 June is 00:30 on 1 July in Serbian summer time (UTC+2).
         var clock = Clock(Utc(2025, 6, 30, 22, 30), localOffsetHours: 2);
 
         clock.GetLocalToday().Should().Be(new DateOnly(2025, 7, 1));

@@ -47,9 +47,6 @@ public class PpOpoXmlSerializerUnsupportedTypeTests
         result.Error.Message.Should().Contain("42");
     }
 
-    /// <summary>
-    /// Verify both known income types are supported (regression guard).
-    /// </summary>
     [Theory]
     [InlineData(IncomeType.Dividend)]
     [InlineData(IncomeType.Interest)]
@@ -71,7 +68,6 @@ public class PpOpoXmlSerializerUnsupportedTypeTests
     [Fact]
     public void Serialize_DecimalWithSingleFractionalDigit_FormattedWithTwoDecimalPlaces()
     {
-        // whtPaid=121.9 so taxPayable = Math.Max(123.4 - 121.9, 0) = 1.5  (satisfies domain invariant)
         var filing = Filing.CreateFromIncome(
             new FilingInfo(IncomeType.Dividend, "ACME Corp", new DateOnly(2025, 3, 15), 1234.5m, 121.9m, 123.4m, 1.5m),
             Guid.NewGuid(), new DateOnly(2025, 4, 30), new FilingProvenance());

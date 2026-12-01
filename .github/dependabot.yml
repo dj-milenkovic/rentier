@@ -1,7 +1,6 @@
 version: 2
 
 updates:
-  # ── NuGet (Central Package Management via Directory.Packages.props) ──────────
   - package-ecosystem: "nuget"
     directory: "/"
     schedule:
@@ -12,17 +11,10 @@ updates:
     open-pull-requests-limit: 10
     labels:
       - "dependencies"
-    # "chore(deps):" satisfies the PR-title linter's Conventional Commits pattern.
     commit-message:
       prefix: "chore"
       include: "scope"
     groups:
-      # ── Version-locked families ─────────────────────────────────────────────
-      # These ship as matched sets: bumping one member without the others produces
-      # a PR that cannot build. ReactiveUI.Avalonia[.Reactive] is compiled against
-      # an exact ReactiveUI version and pins an exact Avalonia version, so the whole
-      # UI stack has to move as one unit. No `update-types` filter, so majors group
-      # here too instead of splitting into single-package PRs.
       avalonia-reactiveui:
         patterns:
           - "Avalonia*"
@@ -32,8 +24,6 @@ updates:
         patterns:
           - "Microsoft.EntityFrameworkCore*"
 
-      # Test stack: FsCheck.Xunit.v3 >= 3.4 requires xunit.v3 4.x core, and the
-      # Microsoft Testing Platform / coverlet packages must match the xunit runner.
       xunit:
         patterns:
           - "xunit*"
@@ -46,11 +36,6 @@ updates:
         patterns:
           - "Microsoft.Extensions*"
 
-      # Minor and patch updates ship together in a single PR — less noise.
-      # Major updates outside the families above still get their own PRs.
-      # The families are excluded explicitly so a package never lands in two
-      # PRs at once (previously Avalonia/ReactiveUI bumps showed up both in
-      # their family PR and here, e.g. #144 vs #149/#152).
       nuget-minor-patch:
         update-types:
           - "minor"
@@ -66,7 +51,6 @@ updates:
           - "Microsoft.Testing.*"
           - "Microsoft.NET.Test.Sdk"
 
-  # ── GitHub Actions ───────────────────────────────────────────────────────────
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -77,7 +61,6 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
-    # "ci(deps):" satisfies the PR-title linter.
     commit-message:
       prefix: "ci"
       include: "scope"

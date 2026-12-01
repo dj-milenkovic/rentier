@@ -6,10 +6,6 @@ using Xunit;
 
 namespace Rentier.UnitTests;
 
-/// <summary>
-/// Unit tests for ImporterItemViewModel — covers Id, DisplayName, ReportTypeDisplay,
-/// and Dto pass-through for command binding.
-/// </summary>
 public class ImporterItemViewModelTests
 {
     private static ImporterDto MakeDto(
@@ -55,7 +51,6 @@ public class ImporterItemViewModelTests
 
         var vm = ImporterItemViewModel.From(dto);
 
-        // ReportType.IbkrCsv.ToDisplayString() returns "IBKR CSV"
         vm.ReportTypeDisplay.Should().Be("IBKR CSV");
     }
 }

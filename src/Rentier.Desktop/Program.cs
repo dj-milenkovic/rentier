@@ -21,29 +21,19 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        // --smoke-test: initialize DB and exit 0/1 — used by release CI to validate artifacts.
-        // Must be checked before VelopackApp.Build().Run() to avoid installer lifecycle side-effects.
         if (args.Contains("--smoke-test"))
             return RunSmokeTest();
 
         VelopackApp.Build().Run();
 
-        // --smoke-test-update: exit 0 only if Velopack recognises this copy as installed, i.e.
-        // the in-app updater will actually run. Checked after VelopackApp.Run() on purpose — that
-        // is the state the real app sees. Used by release CI on the extracted portable layout.
         if (args.Contains("--smoke-test-update"))
             return RunUpdateLayoutSmokeTest();
 
-        // Logging starts here, not in App: headless tests run App too and must not write
-        // into the developer's real logs folder.
         var loggingSession = LoggingSession.Start(AppPaths.LogDirectory);
         GlobalExceptionLogging.Attach();
         LogStartupBanner();
         SyncInstalledAppsEntry(loggingSession);
 
-        // No catch here: a crash escaping Main is logged (Fatal) and flushed by the
-        // AppDomain.UnhandledException hook in GlobalExceptionLogging, so the runtime still
-        // reports it exactly as before and it is written to the log once.
         try
         {
             return BuildAvaloniaApp()
@@ -89,22 +79,12 @@ public static class Program
     }
 
 
-    // ── Headless smoke test ───────────────────────────────────────────────────
-
     private static int RunSmokeTest()
     {
         try
         {
-            // Deliberate sync-over-async at the process entry point. Main cannot be async:
-            // [STAThread] is not applied to the compiler-generated entry point of an async Main,
-            // and continuations after the first await resume on MTA thread-pool threads, which
-            // breaks Avalonia's Win32 backend (COM/OLE: clipboard, drag-drop, file dialogs).
-            // Blocking is safe here: this headless path runs before any SynchronizationContext
-            // or UI exists, and Task.Run keeps the work off the STA thread. It is the same
-            // bridge the compiler emits for an async Main.
             return Task.Run(SmokeTestAsync).GetAwaiter().GetResult();
         }
-        // Process boundary: any failure becomes a non-zero exit code for the CI smoke step.
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[SMOKE] FAILED: {ex}");
@@ -121,7 +101,6 @@ public static class Program
     {
         try
         {
-            // No logging session on this path; the result goes to the console for CI.
             using var updates = new VelopackUpdateService(NullLogger<VelopackUpdateService>.Instance);
             if (!updates.IsInstalled)
             {
@@ -134,7 +113,6 @@ public static class Program
             Console.WriteLine("[SMOKE] Velopack layout recognised; in-app updates are enabled. Exiting 0.");
             return 0;
         }
-        // Process boundary: any failure becomes a non-zero exit code for the CI smoke step.
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[SMOKE] FAILED: {ex}");
@@ -148,14 +126,11 @@ public static class Program
     /// </summary>
     private static async Task<int> SmokeTestAsync()
     {
-        // Isolated DB path — avoids touching a real user database on dev machines.
         var dbPath = AppPaths.SmokeDatabasePath;
         Directory.CreateDirectory(AppPaths.RootDirectory);
 
         var services = new ServiceCollection();
 
-        // Same logging + registration calls as App.axaml.cs, so the smoke test exercises the
-        // real wiring. No session was started on this path, so logging is disabled (no file).
         var loggingSession = LoggingSession.CreateDisabled(AppPaths.LogDirectory);
         services.AddRentierLogging(loggingSession);
         using var startupLoggerFactory = new Serilog.Extensions.Logging.SerilogLoggerFactory(loggingSession.Logger);

@@ -18,8 +18,6 @@ namespace Rentier.UnitTests.Desktop;
 
 public class SyncViewModelTests
 {
-    // ── Helpers ──────────────────────────────────────────────────────────────
-
     private static ISyncAllCommandHandler MakeHandler(
         Result<SyncAllResult, Error>? result = null)
     {
@@ -59,8 +57,6 @@ public class SyncViewModelTests
         new(new DateTimeOffset(2025, 12, 31, 23, 30, 0, TimeSpan.Zero),
             FixedTimeProvider.FixedOffsetZone(TimeSpan.FromHours(1)));
 
-    // ── Tests ────────────────────────────────────────────────────────────────
-
     [Fact]
     public void Constructor_InitializesWithEmptyLog()
     {
@@ -93,7 +89,6 @@ public class SyncViewModelTests
 
         var executeTask = vm.SyncCommand.Execute().FirstAsync(TestContext.Current.CancellationToken).GetAwaiter();
 
-        // Allow command to start
         await Task.Delay(50, TestContext.Current.CancellationToken);
         tcs.SetResult(Result<SyncAllResult, Error>.Success(new SyncAllResult(1, 0, 0, 0, [])));
 
@@ -292,10 +287,8 @@ public class SyncViewModelTests
 
         var executeTask = vm.SyncCommand.Execute().FirstAsync(TestContext.Current.CancellationToken).GetAwaiter();
 
-        // Wait until the handler is invoked and running
         await Task.Delay(100, TestContext.Current.CancellationToken);
 
-        // Cancel
         await vm.CancelCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
         tcs.SetCanceled(capturedToken);
 
@@ -312,11 +305,9 @@ public class SyncViewModelTests
 
         var vm = CreateVm(handler);
 
-        // First run — add an entry manually to simulate prior state
         vm.LogEntries.Add(new SyncProgressEntryViewModel(
             new SyncProgressEntry(DateTimeOffset.Now, "Old entry", SyncProgressSeverity.Info)));
 
-        // Second run
         await vm.SyncCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
         vm.LogEntries.Should().NotContain(e => e.Message == "Old entry");
@@ -341,11 +332,6 @@ public class SyncViewModelTests
 
         var vm = new SyncViewModel(handler, TestClock.Provider(), ImmediateSequencer.Instance);
 
-        // Progress<T> captures the SynchronizationContext at creation time and may
-        // post callbacks to a thread-pool thread rather than the current thread.
-        // Wait for the collection to reach the expected count via CollectionChanged
-        // so the test is correct regardless of whether callbacks run synchronously
-        // or asynchronously.
         var tcs = new TaskCompletionSource();
         vm.LogEntries.CollectionChanged += (_, _) =>
         {
@@ -355,14 +341,11 @@ public class SyncViewModelTests
 
         await vm.SyncCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
-        // If callbacks already ran synchronously, TCS is already set; otherwise wait.
         await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         vm.LogEntries.Should().Contain(e => e.Message == "Step 1");
         vm.LogEntries.Should().Contain(e => e.Message == "Step 2");
     }
-
-    // ── Sync mode derived property tests ────────────────────────────────────
 
     [Fact]
     public void SelectedSyncMode_Default_IsIncremental()
@@ -433,13 +416,10 @@ public class SyncViewModelTests
         vm.IsReplayFromDateMode.Should().BeFalse();
     }
 
-    // ── ImpactSummary tests ──────────────────────────────────────────────────
-
     [Fact]
     public void ImpactSummary_IncrementalSkipExisting_ShowsCorrectText()
     {
         var vm = CreateVm();
-        // Default: Incremental
 
         vm.ImpactSummary.Should().Be("Fetches new emails since last sync. Duplicates are skipped.");
     }
@@ -523,13 +503,10 @@ public class SyncViewModelTests
         vm.ImpactSummary.Should().Contain("2024-03-15");
     }
 
-    // ── ValidationError tests ────────────────────────────────────────────────
-
     [Fact]
     public void ValidationError_WhenIncrementalMode_IsNull()
     {
         var vm = CreateVm();
-        // Default: Incremental — no date required
 
         vm.ValidationError.Should().BeNull();
     }
@@ -577,8 +554,6 @@ public class SyncViewModelTests
     [Fact]
     public void ValidationError_LocalTodayAheadOfUtc_LocalTodayIsNotFuture()
     {
-        // Regression: the bound used to be the UTC date, so just after local midnight
-        // the user's own "today" was rejected as a future date.
         var vm = CreateVm(timeProvider: SerbianNewYearClock());
         vm.SelectedSyncMode = SyncMode.ReplayFromDate;
         vm.ReplayFromDateOffset = Picked(new DateOnly(2026, 1, 1));
@@ -619,8 +594,6 @@ public class SyncViewModelTests
     [Fact]
     public async Task SyncCommand_ReplayFromLocalToday_PassesReplayDateToHandler()
     {
-        // The ViewModel and the Domain must agree on "today": a date the ViewModel accepts
-        // must not be rejected by SyncParameters.
         var handler = MakeHandler();
         var vm = CreateVm(handler, SerbianNewYearClock());
         vm.SelectedSyncMode = SyncMode.ReplayFromDate;
@@ -644,8 +617,6 @@ public class SyncViewModelTests
         vm.ValidationError.Should().BeNull();
     }
 
-    // ── SyncCommand.CanExecute tests ─────────────────────────────────────────
-
     [Fact]
     public void SyncCommand_CanExecute_FalseWhenValidationError()
     {
@@ -653,7 +624,6 @@ public class SyncViewModelTests
         bool? canExecute = null;
         vm.SyncCommand.CanExecute.Subscribe(v => canExecute = v);
 
-        // Switching to ReplayFromDate with no date set triggers a validation error
         vm.SelectedSyncMode = SyncMode.ReplayFromDate;
 
         canExecute.Should().BeFalse();
@@ -663,15 +633,12 @@ public class SyncViewModelTests
     public void SyncCommand_CanExecute_TrueWhenNoValidationError()
     {
         var vm = CreateVm();
-        // Default: Incremental — no ValidationError
 
         bool? canExecute = null;
         vm.SyncCommand.CanExecute.Subscribe(v => canExecute = v);
 
         canExecute.Should().BeTrue();
     }
-
-    // ── ReplayFromDate computed property tests ───────────────────────────────
 
     [Fact]
     public void ReplayFromDateOffset_WhenSet_UpdatesReplayFromDate()

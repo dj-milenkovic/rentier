@@ -18,8 +18,6 @@ namespace Rentier.UnitTests;
 
 public class ReportsViewModelTests
 {
-    // ── Helpers ─────────────────────────────────────────────────────────────
-
     private static IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>> MakeGetReports(
         IReadOnlyList<ReportRowDto>? rows = null)
     {
@@ -91,8 +89,6 @@ public class ReportsViewModelTests
         return loc;
     }
 
-    // ── US1: Browse reports list ─────────────────────────────────────────────
-
     [Fact]
     public void OnActivation_TriggersLoadReportsCommand()
     {
@@ -144,8 +140,6 @@ public class ReportsViewModelTests
         vm.IsEmpty.Should().BeTrue();
     }
 
-    // ── US2: Import ──────────────────────────────────────────────────────────
-
     [Fact]
     public async Task ImportCommand_WhenDialogCancelled_DoesNotCallImportHandler()
     {
@@ -173,7 +167,6 @@ public class ReportsViewModelTests
 
         await vm.ImportCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
-        // HandleAsync called twice: once on activation (zero) and once after import
         await getReports.Received().HandleAsync(
             Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>());
     }
@@ -210,8 +203,6 @@ public class ReportsViewModelTests
 
         errorWhenLoadingEnded.Should().Be("Import error");
     }
-
-    // ── US4: Delete ──────────────────────────────────────────────────────────
 
     [Fact]
     public async Task DeleteCommand_WhenUserCancels_DoesNotCallDeleteHandler()
@@ -256,8 +247,6 @@ public class ReportsViewModelTests
 
         vm.ErrorMessage.Should().Be("Delete error");
     }
-
-    // ── US3: View Filings navigation ─────────────────────────────────────────
 
     [Fact]
     public async Task ViewFilingsCommand_Executed_NavigatesToFilingsOfThatReport()
@@ -305,8 +294,6 @@ public class ReportsViewModelTests
             Strings.Reports_Delete_Cancel_Button));
     }
 
-    // ── Sync removed from Reports page ───────────────────────────────────────
-
     [Fact]
     public void ReportsViewModel_Constructor_DoesNotRequireSyncHandler()
     {
@@ -315,8 +302,6 @@ public class ReportsViewModelTests
         vm.IsLoading.Should().BeFalse();
         vm.ErrorMessage.Should().BeNull();
     }
-
-    // ── T014/T016: Pagination (feature 029) ─────────────────────────────────
 
     private static IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>> MakePagedGetReports(
         int totalCount, int totalPages, IReadOnlyList<ReportRowDto>? rows = null)
@@ -332,7 +317,6 @@ public class ReportsViewModelTests
     [Fact]
     public void Pagination_InitialState_CurrentPage1HasPreviousPageFalse()
     {
-        // 3 pages of data
         var vm = CreateVm(getReports: MakePagedGetReports(75, 3, [MakeDto()]));
         using var _activation = vm.Activator.Activate();
 
@@ -379,7 +363,6 @@ public class ReportsViewModelTests
         await vm.NextPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
         vm.CurrentPage.Should().Be(2);
-        // LoadPage: 1 activation + 1 next
         var __ = getReports.Received(2).HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>());
     }
 
@@ -398,16 +381,13 @@ public class ReportsViewModelTests
     [Fact]
     public async Task Pagination_PreviousPageCommand_DecrementsPageAndReloads()
     {
-        // Simulate being on page 2 by injecting a handler that always returns page 2 state
         var getReports = MakePagedGetReports(75, 3, [MakeDto()]);
         var vm = CreateVm(getReports: getReports);
         using var _activation = vm.Activator.Activate();
 
-        // Navigate to page 2 first
         await vm.NextPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
         vm.CurrentPage.Should().Be(2);
 
-        // Now go back
         await vm.PreviousPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
         vm.CurrentPage.Should().Be(1);
@@ -430,7 +410,6 @@ public class ReportsViewModelTests
     [Fact]
     public void Pagination_OnLastPage_HasNextPageIsFalse()
     {
-        // Single page of data
         var vm = CreateVm(getReports: MakePagedGetReports(5, 1, [MakeDto()]));
         using var _activation = vm.Activator.Activate();
 
@@ -444,7 +423,6 @@ public class ReportsViewModelTests
         var vm = CreateVm(getReports: MakePagedGetReports(75, 3, [MakeDto()]));
         using var _activation = vm.Activator.Activate();
 
-        // PreviousPage should be disabled when on page 1
         vm.HasPreviousPage.Should().BeFalse();
     }
 
@@ -453,10 +431,8 @@ public class ReportsViewModelTests
     {
         var deleteHandler = MakeDeleteHandler(success: true);
 
-        // Page 2 contains exactly 1 item
         var pageFor2 = new ReportsPageResult([MakeDto()], 31, 2);
         var getReports = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
-        // First call (activation): returns 1-item page 2 result so we're "on page 2"
         getReports.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<ReportsPageResult, Error>.Success(pageFor2));
 
@@ -466,11 +442,9 @@ public class ReportsViewModelTests
             confirmation: DesktopTestDoubles.Confirmation(true));
         using var _activation = vm.Activator.Activate();
 
-        // Manually put ViewModel on page 2
         await vm.NextPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
         vm.CurrentPage.Should().Be(2);
 
-        // Now the handler returns an empty page 1 result after delete
         var emptyPage = new ReportsPageResult([], 0, 1);
         getReports.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<ReportsPageResult, Error>.Success(emptyPage));
@@ -500,11 +474,9 @@ public class ReportsViewModelTests
 
         using var activation = vm2.Activator.Activate();
 
-        // Navigate to page 2
         await vm2.NextPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
         vm2.CurrentPage.Should().Be(2);
 
-        // Select the row and bulk-delete
         vm2.Rows.First().IsSelected = true;
 
         var emptyPage = new ReportsPageResult([], 0, 1);
@@ -516,8 +488,6 @@ public class ReportsViewModelTests
         vm2.TotalPages.Should().Be(1);
     }
 
-    // ── T016: Page reset on sort change ──────────────────────────────────────
-
     [Fact]
     public async Task SortDescending_WhenChanged_ResetsPageTo1AndReloads()
     {
@@ -525,19 +495,14 @@ public class ReportsViewModelTests
         var vm = CreateVm(getReports: getReports);
         using var _activation = vm.Activator.Activate();
 
-        // Navigate to page 2
         await vm.NextPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
         vm.CurrentPage.Should().Be(2);
 
-        // Change sort — should reset to page 1
         vm.SortDescending = false;
 
         vm.CurrentPage.Should().Be(1);
-        // activation + next + sort change
         var __ = getReports.Received(3).HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>());
     }
-
-    // ── State re-published when loading ends ─────────────────────────────────
 
     [Fact]
     public void IsEmpty_LoadReturnsNoRows_NotifiesTrueWhenLoadingEnds()

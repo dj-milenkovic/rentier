@@ -22,7 +22,6 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
     private readonly ISequencer _scheduler;
     private readonly IConfirmationService _confirmation;
 
-    // Form fields
     private string _displayName = string.Empty;
     private ReportType _reportType = ReportType.IbkrCsv;
     private TaxpayerProfileDto? _selectedProfile;
@@ -32,7 +31,6 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
     private string _attachmentRegex = string.Empty;
     private string _paymentNotes = string.Empty;
 
-    // State fields
     private ImporterItemViewModel? _selectedImporter;
     private string? _successMessage;
     private bool _isEditMode;
@@ -246,8 +244,6 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
             PopulateFormFromDto(_selectedImporter.Dto);
         else
             ClearForm();
-        // The save itself succeeded; a failed refresh is reported alongside it (after ClearForm,
-        // which resets both messages) so a stale list is never shown silently.
         SuccessMessage = T(nameof(Strings.Importers_Saved_Confirmation));
         if (reloadError is not null)
             ErrorMessage = reloadError.Message;
@@ -271,7 +267,6 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
             {
                 var reloadError = await ReloadImportersAsync(ct);
                 OnAddNew();
-                // Set after OnAddNew, which clears the messages; the list may still show the deleted row.
                 if (reloadError is not null)
                     ErrorMessage = reloadError.Message;
             });
@@ -280,12 +275,10 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
     private Task LoadAsync(CancellationToken ct = default) =>
         RunBusyAsync(async () =>
         {
-            // (1) Load importers
             var importersError = await ReloadImportersAsync(ct);
             if (importersError is not null)
                 ErrorMessage = importersError.Message;
 
-            // (2) Load profile
             var profileResult = await _handlers.GetProfile.HandleAsync(new GetTaxpayerProfileQuery(), ct);
             if (profileResult.IsSuccess && profileResult.Value is not null)
             {
@@ -293,7 +286,6 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
                 AvailableProfiles.Add(profileResult.Value);
             }
 
-            // (3) Load mailboxes
             var mailboxesResult = await _handlers.GetMailboxes.HandleAsync(new GetMailboxesQuery(), ct);
             if (mailboxesResult.IsSuccess)
             {

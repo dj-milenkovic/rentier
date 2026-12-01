@@ -27,7 +27,6 @@ public sealed class AddMailboxCommandHandler
         Domain.Entities.Mailbox mailbox;
         try
         {
-            // Mailbox cursor dates are UTC calendar dates (see Mailbox.Create).
             mailbox = Domain.Entities.Mailbox.Create(
                 command.Host, command.Port, command.Username, _timeProvider.GetUtcToday());
         }

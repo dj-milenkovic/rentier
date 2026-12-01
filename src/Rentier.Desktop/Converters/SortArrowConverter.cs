@@ -33,11 +33,9 @@ public sealed class SortArrowConverter : IMultiValueConverter
         if (values is null || values.Count < 2) return null;
         if (parameter is not string columnTag) return null;
 
-        // Guard against Avalonia sending UnsetValue during binding initialisation.
         if (ReferenceEquals(values[0], AvaloniaProperty.UnsetValue) || ReferenceEquals(values[1], AvaloniaProperty.UnsetValue))
             return null;
 
-        // values[0]: FilingSortColumn? (boxed as FilingSortColumn when non-null, or null when unsorted)
         FilingSortColumn? sortColumn = values[0] is FilingSortColumn col ? col : (FilingSortColumn?)null;
         if (sortColumn is null) return null;
 
@@ -46,7 +44,6 @@ public sealed class SortArrowConverter : IMultiValueConverter
         if (!Enum.TryParse<FilingSortColumn>(columnTag, out var target)) return null;
         if (sortColumn.Value != target) return null;
 
-        // Column is the active sort column — return the appropriate chevron geometry.
         var key = sortDescending ? "SortDescIcon" : "SortAscIcon";
         if (Avalonia.Application.Current?.TryGetResource(key, ThemeVariant.Default, out var res) == true
             && res is StreamGeometry sg)

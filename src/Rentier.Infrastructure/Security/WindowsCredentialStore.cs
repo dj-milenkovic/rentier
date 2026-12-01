@@ -7,9 +7,6 @@ using Rentier.Application.Interfaces;
 
 namespace Rentier.Infrastructure.Security;
 
-/// <summary>
-/// Windows Credential Manager implementation for secure credential storage.
-/// </summary>
 [SupportedOSPlatform("windows")]
 [ExcludeFromCodeCoverage]
 public sealed class WindowsCredentialStore : ICredentialStore
@@ -33,9 +30,6 @@ public sealed class WindowsCredentialStore : ICredentialStore
         {
             try
             {
-                // CredentialManager targets windows5.1.2600 (XP+); .NET 10 only runs on far newer
-                // Windows, so the version floor this class declares (unversioned "windows", matching
-                // MacOsCredentialStore's "osx" convention) is always satisfied at runtime.
 #pragma warning disable CA1416
                 CredentialManager.WriteCredential(key, key, secret, CredentialPersistence.LocalMachine);
 #pragma warning restore CA1416
@@ -83,7 +77,7 @@ public sealed class WindowsCredentialStore : ICredentialStore
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode == ERROR_NOT_FOUND)
             {
-                return Result<VoidResult, Error>.Success(VoidResult.Value); // idempotent
+                return Result<VoidResult, Error>.Success(VoidResult.Value);
             }
             catch (Win32Exception ex)
             {

@@ -135,8 +135,6 @@ public static partial class ReleaseNotesDocument
                 _ => null,
             };
 
-            // Append '\n' explicitly: AppendLine writes Environment.NewLine ("\r\n" on Windows),
-            // which would make the parsed notes differ by platform.
             notes?.Append(line.TrimEnd()).Append('\n');
         }
 

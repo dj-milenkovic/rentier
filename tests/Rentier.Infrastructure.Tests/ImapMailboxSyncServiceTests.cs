@@ -344,8 +344,6 @@ public class ImapMailboxSyncServiceTests
         result.IsSuccess.Should().BeTrue();
         result.Value.ReportsCreated.Should().Be(1);
         result.Value.Errors.Should().ContainSingle(e => e.StartsWith($"Importer {importer.Id} UID {failingUid.Id}:"));
-        // The cursor stops just below the failed UID so the next incremental sync retries it
-        // (the succeeding UID is re-scanned and skipped as already imported).
         mailbox.Cursor.Should().BeOfType<MailboxCursor.SyncedTo>()
             .Which.Uid.Should().Be(failingUid.Id - 1);
     }
@@ -465,8 +463,6 @@ public class ImapMailboxSyncServiceTests
             Subject = "No filename attachment",
             Date = new DateTimeOffset(2024, 3, 15, 10, 0, 0, TimeSpan.Zero)
         };
-        // Nameless MimePart: no Content-Disposition filename and no Content-Type name parameter,
-        // so FileName resolves to null and exercises the empty-filename skip branch.
         var namelessPart = new MimePart("application", "octet-stream")
         {
             ContentDisposition = new ContentDisposition(ContentDisposition.Attachment),
@@ -540,8 +536,6 @@ public class ImapMailboxSyncServiceTests
         var lowMessage = MakeMessageWithAttachment("Low uid", "low.csv");
         var highMessage = MakeMessageWithAttachment("High uid", "high.csv");
 
-        // Both importers search against the same mailbox; distinguish by which importer's
-        // query object is passed rather than by importer, since both use the same base query.
         inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IList<UniqueId>>(new[] { lowUid }), Task.FromResult<IList<UniqueId>>(new[] { highUid }));
         inbox.GetMessageAsync(lowUid, Arg.Any<CancellationToken>())
@@ -578,9 +572,6 @@ public class ImapMailboxSyncServiceTests
         var (client, inbox) = MakeConnectedClient(mailbox);
 
         var uid = new UniqueId(1);
-        // A real IMAP message missing its Date header — MimeKit's parser leaves
-        // MimeMessage.Date at DateTimeOffset.MinValue in that case, which is the
-        // scenario the Unix-epoch sentinel fallback guards against.
         var message = LoadRawMessage(
             "From: sender@example.com\r\n" +
             "To: user@example.com\r\n" +
@@ -632,8 +623,6 @@ public class ImapMailboxSyncServiceTests
         var (client, inbox) = MakeConnectedClient(mailbox);
 
         var uid = new UniqueId(1);
-        // A real IMAP message missing its Subject header — MimeMessage.Subject is null
-        // in that case, exercising "message.Subject ?? string.Empty".
         var message = LoadRawMessage(
             "From: sender@example.com\r\n" +
             "To: user@example.com\r\n" +
@@ -686,8 +675,6 @@ public class ImapMailboxSyncServiceTests
         var highMessage = MakeMessageWithAttachment("High uid first", "high.csv");
         var lowMessage = MakeMessageWithAttachment("Low uid second", "low.csv");
 
-        // Highest UID is searched/processed first so the low UID processed afterwards
-        // exercises the branch where the running max is retained rather than overwritten.
         inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IList<UniqueId>>(new[] { highUid, lowUid }));
         inbox.GetMessageAsync(highUid, Arg.Any<CancellationToken>())

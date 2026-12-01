@@ -26,7 +26,7 @@ public class DeleteMailboxCommandHandlerTests
     public async Task HandleAsync_ExistingMailbox_DeletesCredentialAndRepo()
     {
         var id = Guid.NewGuid();
-        _fakeCredentials.StoredKeys.Should().BeEmpty(); // ensure clean state
+        _fakeCredentials.StoredKeys.Should().BeEmpty();
 
         var cmd = new DeleteMailboxCommand(id);
 
@@ -40,7 +40,6 @@ public class DeleteMailboxCommandHandlerTests
     public async Task HandleAsync_DeletesCredentialWithCorrectKey()
     {
         var id = Guid.NewGuid();
-        // Pre-seed a credential so we can verify it was deleted
         await _fakeCredentials.SaveCredentialAsync(CredentialKeys.MailboxPassword(id), "secret", TestContext.Current.CancellationToken);
 
         var cmd = new DeleteMailboxCommand(id);
@@ -52,7 +51,6 @@ public class DeleteMailboxCommandHandlerTests
     [Fact]
     public async Task HandleAsync_CredentialAlreadyAbsent_SucceedsIdempotently()
     {
-        // No credential seeded — delete should still succeed
         var id = Guid.NewGuid();
         var cmd = new DeleteMailboxCommand(id);
 
@@ -68,11 +66,9 @@ public class DeleteMailboxCommandHandlerTests
         var id = Guid.NewGuid();
         var key = CredentialKeys.MailboxPassword(id);
 
-        // Simulate Add
         await _fakeCredentials.SaveCredentialAsync(key, "my-password", TestContext.Current.CancellationToken);
         _fakeCredentials.StoredKeys.Should().Contain(key);
 
-        // Simulate Delete
         var handler = new DeleteMailboxCommandHandler(_repo, _fakeCredentials, NullLogger<DeleteMailboxCommandHandler>.Instance);
         await handler.HandleAsync(new DeleteMailboxCommand(id), TestContext.Current.CancellationToken);
 

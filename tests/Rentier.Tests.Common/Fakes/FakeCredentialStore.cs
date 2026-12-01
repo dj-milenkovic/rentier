@@ -12,10 +12,8 @@ public sealed class FakeCredentialStore : ICredentialStore
 {
     private readonly ConcurrentDictionary<string, string> _store = new();
 
-    /// <summary>Returns the set of keys currently in the fake store.</summary>
     public IEnumerable<string> StoredKeys => _store.Keys;
 
-    /// <summary>Removes all stored credentials.</summary>
     public void Clear() => _store.Clear();
 
     public Task<Result<VoidResult, Error>> SaveCredentialAsync(

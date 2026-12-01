@@ -138,8 +138,6 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
         (await ReadReportStatusAsync()).Should().Be(ReportStatus.Init);
     }
 
-    // ── Regression: a failure part-way through the commit must not leave partial state ──
-
     [Fact]
     public async Task SaveChangesAsync_SecondFilingViolatesForeignKey_Throws()
     {
@@ -174,8 +172,6 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
 
         (await ReadReportStatusAsync()).Should().Be(ReportStatus.Init);
     }
-
-    // ── Report deletion: filings and report are removed together ──
 
     private async Task SeedCommittedFilingsAsync()
     {
@@ -227,8 +223,6 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
         (await CountFilingsAsync()).Should().Be(2);
     }
 
-    // ── Duplicate detection sees changes staged in the same unit of work ──
-
     private static readonly DateOnly INCOME_DATE = new(2024, 6, 15);
 
     private IncomeEventKey AcmeKey(string currency = "USD")
@@ -249,7 +243,6 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
     [Fact]
     public async Task GetByIncomeEventAsync_StagedFilingWithoutCurrency_MatchesAnyCurrency()
     {
-        // The in-memory (staged) match must apply the same legacy rule as the SQL query.
         var ct = TestContext.Current.CancellationToken;
         await using var unitOfWork = _factory.Create();
         await unitOfWork.Filings.AddAsync(MakeFiling("ACME", currency: null), ct);
@@ -311,7 +304,6 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
     [Fact]
     public async Task GetByIncomeEventAsync_CommittedFilingStagedForUpdate_ReturnsTrackedInstanceOnce()
     {
-        // The tracked (staged) copy wins over its database row — never both.
         var ct = TestContext.Current.CancellationToken;
         await SeedCommittedFilingsAsync();
         await using var unitOfWork = _factory.Create();
@@ -323,8 +315,6 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
 
         found.Should().ContainSingle().Which.Should().BeSameAs(staged);
     }
-
-    // ── Updates must not clobber a change already staged for the same entity ──
 
     [Fact]
     public async Task UpdateAsync_FilingStagedAsInsert_CommitsAsSingleInsert()
@@ -366,8 +356,6 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
 
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
-
-    // ── Status-only update: the attachment BLOB is not rewritten ──
 
     private async Task<Report> LoadDetachedReportAsync()
     {

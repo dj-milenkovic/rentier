@@ -62,7 +62,6 @@ public class ImapCursorAdvanceTests
     [Fact]
     public void NextCursor_NeverSyncedAndMessageFailed_SetsUidCursorBelowFailure()
     {
-        // A date-only cursor would skip the failed message's delivery date; a UID cursor retries it.
         var next = ImapMailboxSyncService.NextCursor(
             MailboxCursor.NeverSynced.Instance, TODAY, maxUid: 12, lowestFailedUid: 7, anyImporterIncomplete: false);
 

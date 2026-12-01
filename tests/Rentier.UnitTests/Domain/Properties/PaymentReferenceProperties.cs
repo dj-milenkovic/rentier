@@ -46,12 +46,10 @@ public class PaymentReferenceProperties
     public Property SetPaymentReference_ValidString_RoundTripsWithoutAlteration(
         NonEmptyString rawInput)
     {
-        // Trim first — SetPaymentReference normalises whitespace
         var value = rawInput.Get.Trim();
 
-        // Skip strings that become empty after trim or exceed the max length
         if (string.IsNullOrEmpty(value) || value.Length > 200)
-            return true.ToProperty(); // Not applicable — covered by other tests
+            return true.ToProperty();
 
         var filing = MakeFiling();
         filing.SetPaymentReference(value);
@@ -67,7 +65,6 @@ public class PaymentReferenceProperties
     public Property SetPaymentReference_StringExceedingMaxLength_IsRejected(
         PositiveInt extraInt)
     {
-        // Generate strings of length 201–500
         var length = 201 + (extraInt.Get % 300);
         var tooLong = new string('x', length);
 

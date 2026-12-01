@@ -4,7 +4,6 @@ using Rentier.Domain.Enums;
 
 namespace Rentier.Desktop.Converters;
 
-/// <summary>Maps <see cref="IncomeType"/> to its display text in the current UI language.</summary>
 public static class IncomeTypeDisplayConverter
 {
     public static readonly IValueConverter Instance =

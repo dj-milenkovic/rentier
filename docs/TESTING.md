@@ -229,6 +229,6 @@ stryker.yml (Domain PRs + weekly)   mutation testing on Domain, break<90, PR com
 ## Naming and structure
 
 - `MethodName_StateUnderTest_ExpectedBehavior`
-- Arrange-Act-Assert; one behavior per test.
+- Arrange-Act-Assert, separated by blank lines (no `// Arrange` marker comments: comments inside method bodies are banned, see `docs/adr/0001-code-comments.md`); one behavior per test.
 - Tests must be runnable in any order, in parallel (except `[AvaloniaFact]` which requires serialized context).
 - Bug fix → failing regression test first, then fix.

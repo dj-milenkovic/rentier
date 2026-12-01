@@ -91,7 +91,6 @@ public sealed class ProfileSettingsViewModel : BusyViewModelBase, IActivatableVi
         _saveHandler = saveHandler;
         _getHandler = getHandler;
 
-        // canExecute: Jmbg must be exactly 13 digits and required fields non-empty
         var canSave = this.WhenAnyValue(
                 x => x.Jmbg,
                 x => x.FullName,
@@ -108,11 +107,9 @@ public sealed class ProfileSettingsViewModel : BusyViewModelBase, IActivatableVi
 
         SaveCommand = ReactiveCommand.CreateFromTask(ExecuteSaveAsync, canSave);
 
-        // Notify view of inline JMBG validation as the user types
         this.WhenAnyValue(x => x.Jmbg)
             .Subscribe(_ => this.RaisePropertyChanged(nameof(JmbgValidationMessage)));
 
-        // Clear the save-confirmation banner whenever the user edits any field
         this.WhenAnyValue(x => x.Jmbg, x => x.FullName, x => x.Address, x => x.OpstinaCode, x => x.PhoneNumber)
             .Skip(1)
             .Subscribe(_ => SuccessMessage = null);

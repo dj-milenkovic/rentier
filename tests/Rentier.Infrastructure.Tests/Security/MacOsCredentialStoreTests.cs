@@ -94,11 +94,6 @@ public class MacOsCredentialStoreTests
     [Fact(Skip = "Requires macOS")]
     public async Task Get_NonZeroExitCode_ReturnsCredentialWriteFailed()
     {
-        // On macOS, searching for a key that doesn't exist returns exit code 44 → CREDENTIAL_NOT_FOUND
-        // Any other non-zero exit code maps to CREDENTIAL_WRITE_FAILED
-        // This is covered by the Get_AbsentKey test above (uses exit 44 path)
-        // Full non-44 path testing would require a mock of Process.Start
-        // This test verifies error.Message is non-empty for all failure cases
         var store = new MacOsCredentialStore();
         var key = MakeTestKey();
 

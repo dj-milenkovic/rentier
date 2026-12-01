@@ -14,15 +14,12 @@
         WindowStartupLocation="CenterScreen">
 
   <Window.Resources>
-    <!-- Converts IsExpanded (bool) → chevron rotation angle: false=0°, true=90° -->
     <conv:BoolToDoubleConverter x:Key="BoolToAngleConverter" TrueValue="90" FalseValue="0" />
-    <!-- Child items (IsChild=true) get a shorter row height and smaller font -->
     <conv:BoolToDoubleConverter x:Key="ChildHeightConverter"   TrueValue="32" FalseValue="40" />
     <conv:BoolToDoubleConverter x:Key="ChildFontSizeConverter" TrueValue="12" FalseValue="13" />
   </Window.Resources>
 
   <Window.Styles>
-    <!-- Update bar: info tint normally, danger tint after a failure. -->
     <Style Selector="Border.update-bar">
       <Setter Property="Background"  Value="{DynamicResource RentierInfoBackgroundBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource RentierBorderBrush}" />
@@ -40,7 +37,6 @@
 
   <DockPanel>
 
-    <!-- ── Update notification bar: one thin strip across the whole window ── -->
     <Border DockPanel.Dock="Top"
             Classes="update-bar"
             Classes.error="{Binding IsErrorState}"
@@ -50,7 +46,6 @@
             BorderThickness="0,0,0,1">
       <Grid ColumnDefinitions="*,Auto" MinHeight="26">
 
-        <!-- Message (one per state) -->
         <Panel VerticalAlignment="Center">
           <TextBlock Classes="update-bar-text"
                      Text="{Binding UpdateAvailableText}"
@@ -72,7 +67,6 @@
                      IsVisible="{Binding IsErrorState}" />
         </Panel>
 
-        <!-- Actions (one set per state) -->
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <Button Classes="compact"
                   Content="{Binding [Update_WhatsNew_Button], Source={StaticResource Localizer}}"
@@ -112,7 +106,6 @@
 
     <DockPanel>
 
-      <!-- ── Sidebar ───────────────────────────────────────────────────────── -->
       <Border DockPanel.Dock="Left"
               Width="220"
               Background="{DynamicResource RentierSidebarBrush}"
@@ -120,7 +113,6 @@
               BorderThickness="0,0,1,0">
         <DockPanel>
 
-          <!-- Logo header -->
           <Border DockPanel.Dock="Top"
                   Padding="16,14,16,14"
                   BorderBrush="{DynamicResource RentierBorderBrush}"
@@ -139,9 +131,6 @@
             </StackPanel>
           </Border>
 
-          <!-- App version footer — pinned to the bottom of the sidebar. The nav
-               ListBox below remains the DockPanel's last child, so it still fills
-               all remaining vertical space regardless of this element's Dock. -->
           <SelectableTextBlock DockPanel.Dock="Bottom"
                                 Text="{Binding AppVersionText}"
                                 FontSize="11"
@@ -150,25 +139,20 @@
                                 Margin="0,4,0,10"
                                 AutomationProperties.Name="App Version" />
 
-          <!-- Navigation list -->
           <ListBox DockPanel.Dock="Top"
                    Classes="sidebar-nav"
                    ItemsSource="{Binding NavigationEntries}"
                    SelectedItem="{Binding SelectedEntry}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:NavigationEntry">
-                <!-- Outer container: hidden when IsVisible=false (e.g. ManualFiling transient entry) -->
                 <Grid IsVisible="{Binding IsVisible}"
                       Height="{Binding IsChild, Converter={StaticResource ChildHeightConverter}}">
 
-                  <!-- ── Group header row (Settings collapsible group) ─────── -->
                   <Grid ColumnDefinitions="4,44,*"
                         IsVisible="{Binding IsGroup}">
 
-                    <!-- Spacer (no active pipe for group headers) -->
                     <Border Grid.Column="0" Width="4" />
 
-                    <!-- Group icon -->
                     <PathIcon Grid.Column="1"
                               Data="{Binding Icon}"
                               Width="18" Height="18"
@@ -176,7 +160,6 @@
                               HorizontalAlignment="Center"
                               VerticalAlignment="Center" />
 
-                    <!-- Label + chevron -->
                     <Grid Grid.Column="2"
                           ColumnDefinitions="*,24">
                       <TextBlock Grid.Column="0"
@@ -185,7 +168,6 @@
                                  Foreground="{DynamicResource RentierTextPrimaryBrush}"
                                  VerticalAlignment="Center" />
 
-                      <!-- Chevron — rotates 0° (collapsed/right) → 90° (expanded/down) -->
                       <PathIcon Grid.Column="1"
                                 Data="{StaticResource NavChevronIcon}"
                                 Width="12" Height="12"
@@ -200,11 +182,9 @@
                     </Grid>
                   </Grid>
 
-                  <!-- ── Regular / child item row ──────────────────────────── -->
                   <Grid ColumnDefinitions="4,44,*"
                         IsVisible="{Binding !IsGroup}">
 
-                    <!-- Active selection pipe — driven by IsActive (decoupled from ListBox selection) -->
                     <Border Grid.Column="0"
                             Width="3" Height="20"
                             CornerRadius="1.5"
@@ -213,7 +193,6 @@
                             VerticalAlignment="Center"
                             HorizontalAlignment="Left" />
 
-                    <!-- Nav icon — offset left for child items (IndentLevel=1 → 16px left margin) -->
                     <PathIcon Grid.Column="1"
                               Data="{Binding Icon}"
                               Width="18" Height="18"
@@ -222,7 +201,6 @@
                               HorizontalAlignment="Center"
                               VerticalAlignment="Center" />
 
-                    <!-- Label — smaller font for child items -->
                     <TextBlock Grid.Column="2"
                                Text="{Binding Label}"
                                FontSize="{Binding IsChild, Converter={StaticResource ChildFontSizeConverter}}"
@@ -239,7 +217,6 @@
         </DockPanel>
       </Border>
 
-      <!-- ── Content area ──────────────────────────────────────────────────── -->
       <ContentControl Content="{Binding CurrentViewModel}"
                       Margin="0"
                       Background="{DynamicResource RentierRegionBrush}" />

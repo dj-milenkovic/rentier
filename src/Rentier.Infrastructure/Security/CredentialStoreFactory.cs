@@ -44,14 +44,8 @@ public static class CredentialStoreFactory
                 var info = new ProviderInfo("Linux Secret Service", "Linux");
                 return Result<(ICredentialStore, ProviderInfo), Error>.Success((store, info));
             }
-            // Deliberately broad, cancellation included: D-Bus failures span unrelated exception
-            // types (listed below), and every one means the same thing — no Secret Service. There is
-            // no caller token here, so an OperationCanceledException can only be an internal timeout.
             catch (Exception ex)
             {
-                // ArgumentNullException when DBUS_SESSION_BUS_ADDRESS is unset (headless CI/container),
-                // DBusErrorReplyException when daemon rejects the connection.
-                // Either way: credential store is unavailable; fall back to NullCredentialStore.
                 return Result<(ICredentialStore, ProviderInfo), Error>.Failure(
                     Error.ProviderUnavailable(
                         $"Could not connect to the D-Bus Secret Service: {ex.Message}"));

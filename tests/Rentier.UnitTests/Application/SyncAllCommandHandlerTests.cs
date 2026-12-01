@@ -14,8 +14,6 @@ namespace Rentier.UnitTests.Application;
 
 public class SyncAllCommandHandlerTests
 {
-    // ── Helpers ──────────────────────────────────────────────────────────────
-
     private static ISyncMailboxCommandHandler MakeSyncMailboxHandler(
         Result<SyncResult, Error>? result = null)
     {
@@ -46,8 +44,6 @@ public class SyncAllCommandHandlerTests
         Substitute.For<IProgress<SyncProgressEntry>>();
 
     private static SyncAllCommand DefaultCommand() => new(SyncParameters.Default);
-
-    // ── Tests ────────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task HandleAsync_ProgressEntries_AreStampedWithClockLocalTime()
@@ -192,8 +188,6 @@ public class SyncAllCommandHandlerTests
         progress.Entries.Should().Contain(e => e.Message == "No new reports to process.");
     }
 
-    // ── Failed attempts must reach the result, not just the live log ────────
-
     private static ProcessReportsResult ResultWithPendingRetry() => new(
         0, 0, 0, [], ReportsPendingRetry: 1,
         FailedAttempts: [new ReportFailedAttempt(Guid.NewGuid(), "stmt.csv", "NBS unreachable", 1, FailedAttemptKind.PendingRetry)]);
@@ -300,13 +294,9 @@ public class SyncAllCommandHandlerTests
         capturedProgress.Should().BeSameAs(progress);
     }
 
-    // ── T009: IProgress passthrough to ProcessReportsCommand (US3) ───────────
-
     [Fact]
     public async Task HandleAsync_PassesProgressToProcessReportsCommand()
     {
-        // T009(a): ProcessReportsCommand constructed inside HandleAsync has Progress set
-        // to the same IProgress<SyncProgressEntry> instance passed to HandleAsync.
         ProcessReportsCommand? capturedCommand = null;
 
         var processHandler = Substitute.For<ICommandHandler<ProcessReportsCommand, Result<ProcessReportsResult, Error>>>();

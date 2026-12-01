@@ -71,7 +71,6 @@ public sealed class HolidayRepository(AppDbContext db, ILogger<HolidayRepository
             }
             catch (Exception rollbackEx)
             {
-                // Rollback failure is logged but not rethrown — the original exception is the root cause.
                 logger.HolidayRollbackFailed(rollbackEx);
             }
             throw;

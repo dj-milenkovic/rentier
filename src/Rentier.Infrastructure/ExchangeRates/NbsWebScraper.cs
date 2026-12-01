@@ -32,7 +32,6 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
     {
         var upperCurrency = currency.ToUpperInvariant();
 
-        // Cache check
         var cached = await _cache.GetAsync(date, upperCurrency, ct);
         if (cached is not null)
         {
@@ -42,12 +41,10 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
 
         _logger.NbsCacheMiss(upperCurrency, date);
 
-        // Build URL: dd.MM.yyyy. format used by NBS web app
         var dateStr = date.ToString("dd.MM.yyyy.", CultureInfo.InvariantCulture);
         var url = $"https://webappcenter.nbs.rs/ExchangeRateWebApp/ExchangeRate/IndexByDate" +
                   $"?isSearchExecuted=true&Date={dateStr}&ExchangeRateListTypeID=1";
 
-        // HTTP GET
         string html;
         try
         {
@@ -62,8 +59,6 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
 
             html = await response.Content.ReadAsStringAsync(ct);
         }
-        // TaskCanceledException is an HttpClient timeout unless the caller cancelled —
-        // caller cancellation must propagate, not become NBS_HTTP_ERROR.
         catch (Exception ex) when (
             ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
         {
@@ -72,16 +67,12 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
                 new Error(ErrorCodes.NBS_HTTP_ERROR, ex.Message));
         }
 
-        // Parse with AngleSharp
         try
         {
             var config = Configuration.Default;
             var context = BrowsingContext.New(config);
             var document = await context.OpenAsync(req => req.Content(html), ct);
 
-            // Find data rows (at least 6 td cells) and parse supported rates from them.
-            // "No rows" and "no rows that parsed into a rate" both surface as the same
-            // RATE_NOT_FOUND error below.
             var allRates = ParseRatesFromHtml(document, date);
 
             _logger.NbsRatesParsed(allRates.Count, date);
@@ -91,14 +82,12 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
                     new Error(ErrorCodes.RATE_NOT_FOUND,
                         $"No exchange rates published for {date:yyyy-MM-dd} (NBS web app)."));
 
-            // Cache all rates - swallow cache write failures (non-fatal), but re-throw cancellation
             try
             {
                 await _cache.SaveBatchAsync(allRates, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // Non-fatal: the rate was fetched, it just will not be cached for next time.
                 _logger.NbsCacheWriteFailed(ex, allRates.Count, date);
             }
 
@@ -111,9 +100,6 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
                     new Error(ErrorCodes.RATE_NOT_FOUND,
                         $"Currency '{upperCurrency}' not found in NBS web app for {date:yyyy-MM-dd}."));
         }
-        // Boundary translation: scraping third-party HTML can fail in ways that cannot be
-        // enumerated (markup changes, number formats), so everything except cancellation
-        // becomes NBS_SCRAPE_ERROR, which ExchangeRateResolver treats as "source unavailable".
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.NbsParseFailed(ex, date);
@@ -122,11 +108,8 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
         }
     }
 
-    // Extracted from FetchRateAsync (S3776 cognitive complexity) — parses the NBS web
-    // app's exchange-rate table rows into ExchangeRate values.
     private static List<ExchangeRate> ParseRatesFromHtml(IDocument document, DateOnly date)
     {
-        // Find data rows: rows with at least 6 td cells
         var dataRows = document
             .QuerySelectorAll("table tbody tr, table tr")
             .Where(r => r.QuerySelectorAll("td").Length >= 6)

@@ -3,9 +3,6 @@ using Rentier.Domain.ValueObjects;
 
 namespace Rentier.Domain.Entities;
 
-/// <summary>
-/// Represents an IMAP mailbox connection configuration.
-/// </summary>
 public sealed class Mailbox
 {
     public Guid Id { get; private set; }
@@ -30,7 +27,7 @@ public sealed class Mailbox
             ? new MailboxCursor.SyncedTo(_cursorDate.Value, _cursorUid)
             : MailboxCursor.NeverSynced.Instance;
 
-    private Mailbox() { }  // EF Core parameterless constructor
+    private Mailbox() { }
 
     public Mailbox(Guid id, string host, int port, string username, MailboxCursor cursor)
     {

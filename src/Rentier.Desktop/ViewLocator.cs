@@ -31,7 +31,6 @@ public sealed class ViewLocator : IDataTemplate
             [typeof(SyncViewModel)] = static () => new SyncView(),
         }.ToFrozenDictionary();
 
-    /// <summary>ViewModel types that have a registered View.</summary>
     public static IEnumerable<Type> RegisteredViewModelTypes => FACTORIES.Keys;
 
     public Control Build(object? param)

@@ -31,7 +31,6 @@ public class DeleteFilingCommandHandlerTests
     [Fact]
     public async Task HandleAsync_WhenFilingNotFound_IsIdempotentAndReturnsSuccess()
     {
-        // DeleteAsync is a no-op when the id doesn't exist (by IFilingRepository contract)
         var id = Guid.NewGuid();
         _repo.DeleteAsync(id, Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
 

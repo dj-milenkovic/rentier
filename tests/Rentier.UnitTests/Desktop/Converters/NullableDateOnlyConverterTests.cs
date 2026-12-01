@@ -50,7 +50,6 @@ public class NullableDateOnlyConverterTests
         var original = CultureInfo.CurrentCulture;
         try
         {
-            // A culture whose default date pattern is not yyyy-MM-dd must not affect parsing
             CultureInfo.CurrentCulture = new CultureInfo("de-DE");
             _converter.ConvertBack("2025-03-15", typeof(DateOnly?), null, CultureInfo.CurrentCulture)
                 .Should().Be(new DateOnly(2025, 3, 15));
