@@ -6,6 +6,7 @@ using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
+using Rentier.Infrastructure.Tests.Persistence;
 
 namespace Rentier.Infrastructure.Tests;
 
@@ -27,7 +28,7 @@ public sealed class ImporterRepositoryTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync();
-        _repository = new ImporterRepository(_context);
+        _repository = new ImporterRepository(new TestDbContextFactory(_connection));
     }
 
     public async ValueTask DisposeAsync()
@@ -135,7 +136,7 @@ public sealed class ImporterRepositoryTests : IAsyncLifetime
         var importer = MakeImporter();
         await _repository.AddAsync(importer, ct);
         await using var otherContext = CreateOtherContext();
-        var other = new ImporterRepository(otherContext);
+        var other = new ImporterRepository(new TestDbContextFactory(_connection));
         var edited = (await other.GetByIdAsync(importer.Id, ct))!;
         edited.UpdateDetails(new ImporterDetails(
             "Renamed", ReportType.IbkrCsv, null, null, string.Empty, string.Empty, string.Empty, "New notes"));
@@ -153,7 +154,7 @@ public sealed class ImporterRepositoryTests : IAsyncLifetime
         var importer = MakeImporter();
         await _repository.AddAsync(importer, ct);
         await using var otherContext = CreateOtherContext();
-        await new ImporterRepository(otherContext).DeleteAsync(importer.Id, ct);
+        await new ImporterRepository(new TestDbContextFactory(_connection)).DeleteAsync(importer.Id, ct);
 
         var result = await _repository.GetByIdAsync(importer.Id, ct);
 
