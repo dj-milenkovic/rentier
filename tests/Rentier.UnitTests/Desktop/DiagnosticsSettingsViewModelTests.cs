@@ -1,3 +1,4 @@
+using Rentier.Tests.Common.Async;
 using ReactiveUI.Primitives;
 using FluentAssertions;
 using NSubstitute;
@@ -65,8 +66,8 @@ public class DiagnosticsSettingsViewModelTests
         h.Vm.IsDebugLoggingEnabled = false;  // must be queued, not dropped
         firstSave.SetResult(Result<VoidResult, Error>.Success(VoidResult.Value));
 
-        for (var i = 0; i < 100 && saved.Count < 2; i++)
-            await Task.Delay(10);
+        await Eventually.UntilAsync(() => saved.Count >= 2, "both preference saves to be sent",
+            cancellationToken: TestContext.Current.CancellationToken);
 
         return (h, saved);
     }
