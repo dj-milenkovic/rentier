@@ -1,3 +1,4 @@
+using Rentier.Tests.Common.Async;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -115,15 +116,14 @@ public class ProcessReportsProgressTests
             Arg.Any<CancellationToken>()).Returns(Array.Empty<Filing>());
 
         var reported = new List<SyncProgressEntry>();
-        var progress = new Progress<SyncProgressEntry>(e => reported.Add(e));
+        var progress = new SynchronousProgress<SyncProgressEntry>(e => reported.Add(e));
 
         var handler = MakeHandler(reportRepo, importerRepo, filingRepo, MakeUsdFetcher(), parser: parser);
 
         // Act
         await handler.HandleAsync(new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
 
-        // Assert — give Progress<T> callback time to fire
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        // Assert
 
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();
         perReport.Should().HaveCount(1);
@@ -166,13 +166,12 @@ public class ProcessReportsProgressTests
             Arg.Any<CancellationToken>()).Returns(Array.Empty<Filing>());
 
         var reported = new List<SyncProgressEntry>();
-        var progress = new Progress<SyncProgressEntry>(e => reported.Add(e));
+        var progress = new SynchronousProgress<SyncProgressEntry>(e => reported.Add(e));
 
         var handler = MakeHandler(reportRepo, importerRepo, filingRepo, fetcher, parser: parser);
 
         // Act
         await handler.HandleAsync(new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
 
         // Assert
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();
@@ -210,13 +209,12 @@ public class ProcessReportsProgressTests
             .Returns(Result<ExchangeRate, Error>.Failure(new Error("UNSUPPORTED_CURRENCY", "CHF not supported")));
 
         var reported = new List<SyncProgressEntry>();
-        var progress = new Progress<SyncProgressEntry>(e => reported.Add(e));
+        var progress = new SynchronousProgress<SyncProgressEntry>(e => reported.Add(e));
 
         var handler = MakeHandler(reportRepo, importerRepo, Substitute.For<IFilingRepository>(), fetcher, parser: parser);
 
         // Act
         await handler.HandleAsync(new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
 
         // Assert
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();
@@ -260,13 +258,12 @@ public class ProcessReportsProgressTests
         reportRepo.StubPendingReports(report);
 
         var reported = new List<SyncProgressEntry>();
-        var progress = new Progress<SyncProgressEntry>(e => reported.Add(e));
+        var progress = new SynchronousProgress<SyncProgressEntry>(e => reported.Add(e));
 
         var handler = MakeHandler(reportRepo);
 
         // Act
         await handler.HandleAsync(new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
 
         // Assert
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();
@@ -290,13 +287,12 @@ public class ProcessReportsProgressTests
             .Returns((Importer?)null);
 
         var reported = new List<SyncProgressEntry>();
-        var progress = new Progress<SyncProgressEntry>(e => reported.Add(e));
+        var progress = new SynchronousProgress<SyncProgressEntry>(e => reported.Add(e));
 
         var handler = MakeHandler(reportRepo, importerRepo);
 
         // Act
         await handler.HandleAsync(new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
 
         // Assert
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();
@@ -324,13 +320,12 @@ public class ProcessReportsProgressTests
                 new Error("PARSE_ERROR", "Invalid CSV format")));
 
         var reported = new List<SyncProgressEntry>();
-        var progress = new Progress<SyncProgressEntry>(e => reported.Add(e));
+        var progress = new SynchronousProgress<SyncProgressEntry>(e => reported.Add(e));
 
         var handler = MakeHandler(reportRepo, importerRepo, parser: parser);
 
         // Act
         await handler.HandleAsync(new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
 
         // Assert
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();
@@ -368,13 +363,12 @@ public class ProcessReportsProgressTests
         var filingRepo = Substitute.For<IFilingRepository>();
 
         var reported = new List<SyncProgressEntry>();
-        var progress = new Progress<SyncProgressEntry>(e => reported.Add(e));
+        var progress = new SynchronousProgress<SyncProgressEntry>(e => reported.Add(e));
 
         var handler = MakeHandler(reportRepo, importerRepo, filingRepo, parser: parser);
 
         // Act
         await handler.HandleAsync(new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
 
         // Assert — a retry warning is emitted: nothing was saved and the report stays pending
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();

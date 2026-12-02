@@ -1,3 +1,4 @@
+using Rentier.Tests.Common.Async;
 using ReactiveUI.Primitives.Signals;
 using FluentAssertions;
 using NSubstitute;
@@ -58,7 +59,7 @@ public class AppearanceSettingsViewModelTests
 
         vm.SelectedLanguage = "en";
 
-        await Task.Delay(50, TestContext.Current.CancellationToken); // allow async fire-and-forget
+        await WaitForSavedLanguageAsync(handler, "en");
         await handler.Received(1).HandleAsync(
             Arg.Is<SetUserPreferenceCommand>(c => c!.Key == "Language" && c.Value == "en"),
             Arg.Any<CancellationToken>());
@@ -69,18 +70,24 @@ public class AppearanceSettingsViewModelTests
     {
         var (vm, _, handler) = Build("sr-Latn");
 
-        // Change to English
         vm.SelectedLanguage = "en";
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        vm.SelectedLanguage = "en"; // same value: must be deduplicated
+        vm.SelectedLanguage = "sr-Latn";
 
-        // Change to English again (same value) - should be deduplicated by DistinctUntilChanged
-        vm.SelectedLanguage = "en";
-        await Task.Delay(50, TestContext.Current.CancellationToken);
-
+        // Saves are made in selection order, so once the later, distinct selection is saved
+        // a duplicate "en" save would already have arrived: the count below is final.
+        await WaitForSavedLanguageAsync(handler, "sr-Latn");
         await handler.Received(1).HandleAsync(
             Arg.Is<SetUserPreferenceCommand>(c => c!.Value == "en"),
             Arg.Any<CancellationToken>());
     }
+
+    private static Task WaitForSavedLanguageAsync(
+        ICommandHandler<SetUserPreferenceCommand, Result<VoidResult, Error>> handler, string code) =>
+        Eventually.UntilAsync(
+            () => handler.ReceivedCalls().Any(c => c.GetArguments()[0] is SetUserPreferenceCommand { Value: var v } && v == code),
+            $"the language preference '{code}' to be saved",
+            cancellationToken: TestContext.Current.CancellationToken);
 
     // ── T033: LanguageOptions contains exactly 2 entries ─────────────────────
 
