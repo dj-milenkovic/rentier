@@ -87,7 +87,7 @@ public partial class App : Avalonia.Application
 
             // T024: Set the DI singleton as the AXAML Localizer resource (NOT a new instance)
             // <!-- Localizer resource is set programmatically in App.axaml.cs -->
-            Avalonia.Application.Current!.Resources["Localizer"] = localizationService;
+            Avalonia.Application.Current.Resources["Localizer"] = localizationService;
 
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
