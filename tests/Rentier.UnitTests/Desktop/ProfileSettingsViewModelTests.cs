@@ -1,3 +1,4 @@
+using Rentier.Tests.Common.Async;
 using ReactiveUI.Primitives;
 using FluentAssertions;
 using NSubstitute;
@@ -43,6 +44,18 @@ public class ProfileSettingsViewModelTests
             getHandler ?? MockGetHandler());
     }
 
+    /// <summary>
+    /// Activation loads the profile in the background. The load has finished once the query was
+    /// sent and IsLoading is false again (it is set before the query and cleared after the fields).
+    /// </summary>
+    private static Task WaitForLoadAsync(
+        ProfileSettingsViewModel vm,
+        IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>> getHandler) =>
+        Eventually.UntilAsync(
+            () => getHandler.ReceivedCalls().Any() && !vm.IsLoading,
+            "the profile load to finish",
+            cancellationToken: TestContext.Current.CancellationToken);
+
     [Fact]
     public void Constructor_InitializesWithEmptyFieldsAndNoError()
     {
@@ -75,9 +88,7 @@ public class ProfileSettingsViewModelTests
         var vm = CreateVm(getHandler: getHandler);
 
         using var _ = vm.Activator.Activate();
-
-        // Wait for async load to complete
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await WaitForLoadAsync(vm, getHandler);
 
         vm.Jmbg.Should().Be("1234567890123");
         vm.FullName.Should().Be("John Doe");
@@ -94,9 +105,7 @@ public class ProfileSettingsViewModelTests
         var vm = CreateVm(getHandler: getHandler);
 
         using var _ = vm.Activator.Activate();
-
-        // Wait for async load to complete
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await WaitForLoadAsync(vm, getHandler);
 
         vm.Jmbg.Should().BeEmpty();
         vm.FullName.Should().BeEmpty();

@@ -1,3 +1,4 @@
+using Rentier.Tests.Common.Files;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -212,16 +213,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
     {
         await _connection.CloseAsync();
         await _connection.DisposeAsync();
-        SqliteConnection.ClearPool(_connection);
-        foreach (var path in new[] { _dbPath, $"{_dbPath}-wal", $"{_dbPath}-shm" })
-        {
-            for (var attempt = 1; attempt <= 3; attempt++)
-            {
-                if (!File.Exists(path)) break;
-                try { File.Delete(path); break; }
-                catch (IOException) when (attempt < 3) { await Task.Delay(50); }
-                catch (UnauthorizedAccessException) when (attempt < 3) { await Task.Delay(50); }
-            }
-        }
+        SqliteDatabaseFiles.Delete(_dbPath);
     }
 }
