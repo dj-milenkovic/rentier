@@ -8,6 +8,7 @@ using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
+using Rentier.Infrastructure.Tests.Persistence;
 using Rentier.Tests.Common.Fakes;
 
 namespace Rentier.Infrastructure.Tests.Repositories;
@@ -42,7 +43,7 @@ public sealed class ReportRepositoryAttachmentTests : IAsyncLifetime
 
         _context = new AppDbContext(_options);
         await _context.Database.EnsureCreatedAsync(ct);
-        _repository = new ReportRepository(_context);
+        _repository = new ReportRepository(new TestDbContextFactory(_options));
 
         _importer = Importer.Create("Test Importer");
         _context.Importers.Add(_importer);
@@ -191,7 +192,7 @@ public sealed class ReportRepositoryAttachmentTests : IAsyncLifetime
     public async Task DeleteManyAsync_StagedInUnitOfWork_DeletesNothingUntilSaved()
     {
         var report = await SeedAsync("a.csv");
-        var factory = new EfUnitOfWorkFactory(_options);
+        var factory = new EfUnitOfWorkFactory(new TestDbContextFactory(_options));
 
         await using var uow = factory.Create();
         await uow.Reports.DeleteManyAsync([report.Id], TestContext.Current.CancellationToken);
@@ -203,7 +204,7 @@ public sealed class ReportRepositoryAttachmentTests : IAsyncLifetime
     public async Task DeleteManyAsync_StagedInUnitOfWork_DeletesOnSave()
     {
         var report = await SeedAsync("a.csv");
-        var factory = new EfUnitOfWorkFactory(_options);
+        var factory = new EfUnitOfWorkFactory(new TestDbContextFactory(_options));
 
         await using (var uow = factory.Create())
         {
@@ -217,7 +218,7 @@ public sealed class ReportRepositoryAttachmentTests : IAsyncLifetime
     [Fact]
     public async Task DeleteAsync_ReportAddedInSameUnitOfWork_IsNeverInserted()
     {
-        var factory = new EfUnitOfWorkFactory(_options);
+        var factory = new EfUnitOfWorkFactory(new TestDbContextFactory(_options));
         var added = Report.Create(_importer.Id, "new.csv", [9], 1L, TestClock.TODAY);
         _sql.Clear();
 

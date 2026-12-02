@@ -7,6 +7,7 @@ using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
+using Rentier.Infrastructure.Tests.Persistence;
 using Rentier.Tests.Common.Fakes;
 
 namespace Rentier.Infrastructure.Tests.Repositories;
@@ -35,7 +36,7 @@ public class ReportRepositoryFilterTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        _repository = new ReportRepository(_context);
+        _repository = new ReportRepository(new TestDbContextFactory(_connection));
 
         _importer = Importer.Create("Test Importer");
         await _context.Importers.AddAsync(_importer, TestContext.Current.CancellationToken);

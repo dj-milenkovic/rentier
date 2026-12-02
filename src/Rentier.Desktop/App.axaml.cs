@@ -57,7 +57,7 @@ public partial class App : Avalonia.Application
             }
 
             services.AddDesktopServices();
-            var provider = services.BuildServiceProvider();
+            var provider = services.BuildServiceProvider(CompositionRoot.ServiceProviderOptions);
 
             // Apply EF migrations via the abstraction — Desktop no longer references AppDbContext
             await provider.GetRequiredService<IDatabaseInitializer>().InitializeAsync();

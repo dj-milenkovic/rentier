@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Tests.Migrations;
+using Rentier.Infrastructure.Tests.Persistence;
 using Rentier.Tests.Common.Fakes;
 
 namespace Rentier.Infrastructure.Tests;
@@ -31,7 +32,7 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
     public async Task InitializeAsync_FreshDatabase_AppliesAllMigrationsWithoutError()
     {
         await using var ctx = CreateContext();
-        var sut = new DatabaseInitializer(ctx, NullLogger<DatabaseInitializer>.Instance);
+        var sut = new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance);
 
         await sut.InitializeAsync(TestContext.Current.CancellationToken);
 
@@ -43,7 +44,7 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
     public async Task InitializeAsync_FreshDatabase_ProducesNonEmptyMigrationHistory()
     {
         await using var ctx = CreateContext();
-        var sut = new DatabaseInitializer(ctx, NullLogger<DatabaseInitializer>.Instance);
+        var sut = new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance);
 
         await sut.InitializeAsync(TestContext.Current.CancellationToken);
 
@@ -55,11 +56,11 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
     public async Task InitializeAsync_CalledTwice_IsIdempotent()
     {
         await using var ctx1 = CreateContext();
-        await new DatabaseInitializer(ctx1, NullLogger<DatabaseInitializer>.Instance).InitializeAsync(TestContext.Current.CancellationToken);
+        await new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance).InitializeAsync(TestContext.Current.CancellationToken);
 
         await using var ctx2 = CreateContext();
         var act = async () =>
-            await new DatabaseInitializer(ctx2, NullLogger<DatabaseInitializer>.Instance).InitializeAsync(TestContext.Current.CancellationToken);
+            await new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance).InitializeAsync(TestContext.Current.CancellationToken);
 
         await act.Should().NotThrowAsync(
             because: "MigrateAsync on an already-migrated database must be idempotent");
@@ -74,7 +75,7 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
         var ctx = factory.OpenContext();
         await using (ctx)
         {
-            var sut = new DatabaseInitializer(ctx, NullLogger<DatabaseInitializer>.Instance);
+            var sut = new DatabaseInitializer(factory, NullLogger<DatabaseInitializer>.Instance);
 
             await sut.InitializeAsync(TestContext.Current.CancellationToken);
 
@@ -92,7 +93,7 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
         var ctx = factory.OpenContext();
         await using (ctx)
         {
-            var sut = new DatabaseInitializer(ctx, NullLogger<DatabaseInitializer>.Instance);
+            var sut = new DatabaseInitializer(factory, NullLogger<DatabaseInitializer>.Instance);
 
             await sut.InitializeAsync(TestContext.Current.CancellationToken);
 
@@ -127,7 +128,7 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
         await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
         await using var ctx = factory.OpenContext();
         await LeaveStaleMigrationLockAsync(ctx);
-        var sut = new DatabaseInitializer(ctx, NullLogger<DatabaseInitializer>.Instance, SHORT_TIMEOUT);
+        var sut = new DatabaseInitializer(factory, NullLogger<DatabaseInitializer>.Instance, SHORT_TIMEOUT);
 
         var act = () => sut.InitializeAsync(TestContext.Current.CancellationToken);
 
@@ -142,7 +143,7 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
         await using var ctx = factory.OpenContext();
         await LeaveStaleMigrationLockAsync(ctx);
         var logger = new CapturingLogger<DatabaseInitializer>();
-        var sut = new DatabaseInitializer(ctx, logger, SHORT_TIMEOUT);
+        var sut = new DatabaseInitializer(factory, logger, SHORT_TIMEOUT);
 
         try { await sut.InitializeAsync(TestContext.Current.CancellationToken); }
         catch (TimeoutException) { /* asserted in the test above */ }
@@ -154,10 +155,10 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
     public async Task InitializeAsync_StaleLockButDatabaseUpToDate_StartsWithoutWaitingForTheLock()
     {
         await using var ctx = CreateContext();
-        await new DatabaseInitializer(ctx, NullLogger<DatabaseInitializer>.Instance)
+        await new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance)
             .InitializeAsync(TestContext.Current.CancellationToken);
         await LeaveStaleMigrationLockAsync(ctx);
-        var sut = new DatabaseInitializer(ctx, NullLogger<DatabaseInitializer>.Instance, SHORT_TIMEOUT);
+        var sut = new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance, SHORT_TIMEOUT);
 
         var act = () => sut.InitializeAsync(TestContext.Current.CancellationToken);
 
@@ -168,7 +169,7 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
     public async Task InitializeAsync_CallerCancels_PropagatesCancellationNotTimeout()
     {
         await using var ctx = CreateContext();
-        var sut = new DatabaseInitializer(ctx, NullLogger<DatabaseInitializer>.Instance);
+        var sut = new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance);
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
@@ -185,7 +186,7 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
         await using var ctx = CreateContext();
         var logger = new CapturingLogger<DatabaseInitializer>();
 
-        await new DatabaseInitializer(ctx, logger).InitializeAsync(TestContext.Current.CancellationToken);
+        await new DatabaseInitializer(new TestDbContextFactory(_connection), logger).InitializeAsync(TestContext.Current.CancellationToken);
 
         logger.Entries.Select(e => e.Message).Should().Satisfy(
             m => m.StartsWith("Migrating database:"),
@@ -196,11 +197,11 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
     public async Task InitializeAsync_DatabaseUpToDate_LogsThatNothingWasApplied()
     {
         await using var ctx = CreateContext();
-        await new DatabaseInitializer(ctx, NullLogger<DatabaseInitializer>.Instance)
+        await new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance)
             .InitializeAsync(TestContext.Current.CancellationToken);
         var logger = new CapturingLogger<DatabaseInitializer>();
 
-        await new DatabaseInitializer(ctx, logger).InitializeAsync(TestContext.Current.CancellationToken);
+        await new DatabaseInitializer(new TestDbContextFactory(_connection), logger).InitializeAsync(TestContext.Current.CancellationToken);
 
         logger.AllMessages.Should().Contain("up to date");
     }

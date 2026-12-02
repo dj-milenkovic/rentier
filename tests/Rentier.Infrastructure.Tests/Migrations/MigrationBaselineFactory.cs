@@ -25,7 +25,7 @@ namespace Rentier.Infrastructure.Tests.Migrations;
 /// Because EF's current model includes all columns, we use raw SQL to seed Reports and Filings
 /// so the INSERT matches the actual baseline schema rather than the latest model.
 /// </remarks>
-public sealed class MigrationBaselineFactory : IAsyncDisposable
+public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, IAsyncDisposable
 {
     /// <summary>Last migration applied in the "0010" baseline (before 0012/0013/0014/0011).</summary>
     private const string Migration0010Id = "20260408180904_0010_SyncReplayControls";
@@ -64,6 +64,9 @@ public sealed class MigrationBaselineFactory : IAsyncDisposable
         => new(new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_connection)
             .Options);
+
+    /// <inheritdoc cref="OpenContext"/>
+    public AppDbContext CreateDbContext() => OpenContext();
 
     /// <summary>Applies all remaining pending migrations to the baseline database.</summary>
     public async Task MigrateToLatestAsync()

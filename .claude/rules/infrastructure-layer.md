@@ -19,6 +19,10 @@ paths:
   activity sections — ignore all other sections.
 - Convert any external `DateTime` to `DateOnly` at this boundary before it flows
   into Application/Domain. Convert monetary values to `decimal` immediately on parse.
+- **Never inject `AppDbContext`.** Take `IDbContextFactory<AppDbContext>` and open one context
+  per repository call (`await using var db = await _dbFactory.CreateDbContextAsync(ct);`). The
+  desktop root container is never disposed and would keep an injected context for the session
+  (#222). `DbContextInjectionTests` enforces this; see `.claude/skills/ef-core` for the unit-of-work exception.
 - EF Core migrations are **forward-only and never destructive** — do not edit past
   migrations; add a new one.
 - **Logging is metadata only.** Log ids, error codes, counts, HTTP status codes and dates —
