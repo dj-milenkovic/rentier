@@ -147,4 +147,10 @@ internal static partial class InfrastructureLog
 
     [LoggerMessage(6005, LogLevel.Error, "Database migration timed out after {TimeoutSeconds} s with {Pending} pending migrations; an interrupted earlier migration probably left a lock in __EFMigrationsLock")]
     public static partial void MigrationTimedOut(this ILogger logger, int timeoutSeconds, int pending);
+
+    [LoggerMessage(6006, LogLevel.Warning, "SQLite write-ahead logging could not be enabled; the database stays in {JournalMode} journal mode, so concurrent writes wait longer")]
+    public static partial void WriteAheadLoggingNotEnabled(this ILogger logger, string journalMode);
+
+    [LoggerMessage(6007, LogLevel.Warning, "Enabling SQLite write-ahead logging failed; the database keeps its current journal mode")]
+    public static partial void WriteAheadLoggingFailed(this ILogger logger, Exception exception);
 }

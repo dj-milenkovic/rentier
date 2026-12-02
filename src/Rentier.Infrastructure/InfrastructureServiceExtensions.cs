@@ -43,6 +43,10 @@ public static class InfrastructureServiceExtensions
         // writes atomically go through IUnitOfWorkFactory, whose unit of work owns one shared context.
         // Not pooled (AddPooledDbContextFactory): a desktop app opens a handful of contexts per user
         // action, so pooling's saving is negligible next to SQLite I/O, and plain contexts need no reset.
+        // Each context opens its own connection, so concurrent writes contend for SQLite's file lock.
+        // DatabaseInitializer switches the file to WAL, so readers are not blocked by a write; a write
+        // that meets another write is retried by Microsoft.Data.Sqlite until the command timeout
+        // (30 s default, the "Default Timeout" keyword), which is ample for this app's millisecond writes.
         services.AddDbContextFactory<AppDbContext>(opt => opt.UseSqlite($"Data Source={dbPath}"));
         // AddDbContextFactory also registers the context itself as a scoped service. Remove it, so asking
         // for AppDbContext fails at container build (ValidateOnBuild) instead of quietly handing out a
