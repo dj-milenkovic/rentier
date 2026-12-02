@@ -28,7 +28,7 @@ public class FilingTickerPersistenceTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        _repository = new FilingRepository(_context);
+        _repository = new FilingRepository(new TestDbContextFactory(_connection));
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class FilingTickerPersistenceTests : IAsyncLifetime
             .UseSqlite(_connection)
             .Options;
         await using var freshContext = new AppDbContext(options);
-        var freshRepo = new FilingRepository(freshContext);
+        var freshRepo = new FilingRepository(new TestDbContextFactory(_connection));
 
         var loaded = await freshRepo.GetByIdAsync(filing.Id, CancellationToken.None);
         loaded.Should().NotBeNull();
@@ -83,7 +83,7 @@ public class FilingTickerPersistenceTests : IAsyncLifetime
             .UseSqlite(_connection)
             .Options;
         await using var freshContext = new AppDbContext(options);
-        var freshRepo = new FilingRepository(freshContext);
+        var freshRepo = new FilingRepository(new TestDbContextFactory(_connection));
 
         var loaded = await freshRepo.GetByIdAsync(filing.Id, CancellationToken.None);
         loaded.Should().NotBeNull();

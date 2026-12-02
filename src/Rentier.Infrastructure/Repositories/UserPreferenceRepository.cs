@@ -5,29 +5,27 @@ using Rentier.Infrastructure.Persistence;
 
 namespace Rentier.Infrastructure.Repositories;
 
+/// <summary>Every method opens its own short-lived context (issue #222).</summary>
 public sealed class UserPreferenceRepository : IUserPreferenceRepository
 {
-    private readonly AppDbContext _db;
+    private readonly IDbContextFactory<AppDbContext> _dbFactory;
 
-    public UserPreferenceRepository(AppDbContext db) => _db = db;
+    public UserPreferenceRepository(IDbContextFactory<AppDbContext> dbFactory) => _dbFactory = dbFactory;
 
     public async Task<UserPreference?> GetAsync(string key, CancellationToken ct = default)
     {
-        // The context outlives one operation: never serve a copy cached by an earlier call (#119).
-        _db.ChangeTracker.Clear();
-        return await _db.UserPreferences.FindAsync([key], ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.UserPreferences.FindAsync([key], ct);
     }
 
     public async Task SaveAsync(UserPreference preference, CancellationToken ct = default)
     {
-        // Decide insert vs update from the database, not from a copy cached by an earlier call,
-        // which may be stale or a different instance than the one being saved.
-        _db.ChangeTracker.Clear();
-        var exists = await _db.UserPreferences.AnyAsync(p => p.Key == preference.Key, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var exists = await db.UserPreferences.AnyAsync(p => p.Key == preference.Key, ct);
         if (!exists)
-            _db.UserPreferences.Add(preference);
+            db.UserPreferences.Add(preference);
         else
-            _db.UserPreferences.Update(preference);
-        await _db.SaveChangesAsync(ct);
+            db.UserPreferences.Update(preference);
+        await db.SaveChangesAsync(ct);
     }
 }

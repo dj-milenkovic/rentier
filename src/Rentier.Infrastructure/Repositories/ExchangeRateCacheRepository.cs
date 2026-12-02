@@ -5,25 +5,29 @@ using Rentier.Infrastructure.Persistence;
 
 namespace Rentier.Infrastructure.Repositories;
 
+/// <summary>
+/// Every method opens its own short-lived context (issue #222), so the copy <c>SetValues</c>
+/// compares against is always the database's current row, never one cached by an earlier call.
+/// </summary>
 public sealed class ExchangeRateCacheRepository : IExchangeRateCacheRepository
 {
-    private readonly AppDbContext _db;
+    private readonly IDbContextFactory<AppDbContext> _dbFactory;
 
-    public ExchangeRateCacheRepository(AppDbContext db) => _db = db;
+    public ExchangeRateCacheRepository(IDbContextFactory<AppDbContext> dbFactory) => _dbFactory = dbFactory;
 
     public async Task<ExchangeRate?> GetAsync(DateOnly date, string currency, CancellationToken ct = default)
     {
-        // The context outlives one operation: never serve a rate cached by an earlier call (#119).
-        _db.ChangeTracker.Clear();
-        return await _db.ExchangeRateCache
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.ExchangeRateCache
             .FindAsync(new object[] { date, currency.ToUpperInvariant() }, ct);
     }
 
     public async Task<IReadOnlyList<ExchangeRate>> GetByDateRangeAsync(
         DateOnly from, DateOnly to, string currency, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var upper = currency.ToUpperInvariant();
-        return await _db.ExchangeRateCache.AsNoTracking()
+        return await db.ExchangeRateCache.AsNoTracking()
             .Where(e => e.Currency == upper && e.Date >= from && e.Date <= to)
             .OrderBy(e => e.Date)
             .ToListAsync(ct);
@@ -31,30 +35,28 @@ public sealed class ExchangeRateCacheRepository : IExchangeRateCacheRepository
 
     public async Task SaveAsync(ExchangeRate rate, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var upper = rate.Currency.ToUpperInvariant();
-        _db.ChangeTracker.Clear();
-        var existing = await _db.ExchangeRateCache
+        var existing = await db.ExchangeRateCache
             .FindAsync(new object[] { rate.Date, upper }, ct);
         if (existing is not null)
-            _db.Entry(existing).CurrentValues.SetValues(
+            db.Entry(existing).CurrentValues.SetValues(
                 new ExchangeRate(rate.Date, upper, rate.RateToRsd));
         else
-            _db.ExchangeRateCache.Add(new ExchangeRate(rate.Date, upper, rate.RateToRsd));
-        await _db.SaveChangesAsync(ct);
+            db.ExchangeRateCache.Add(new ExchangeRate(rate.Date, upper, rate.RateToRsd));
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task SaveBatchAsync(IReadOnlyList<ExchangeRate> rates, CancellationToken ct = default)
     {
         if (rates.Count == 0) return;
 
-        // SetValues only writes columns that differ from the tracked copy, so that copy must be
-        // the database's current row, not one cached by an earlier call (#119).
-        _db.ChangeTracker.Clear();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
 
         // Single query to fetch all existing rows for this date, avoiding N round-trips
         var date = rates[0].Date;
         var currencies = rates.Select(r => r.Currency.ToUpperInvariant()).ToList();
-        var existing = await _db.ExchangeRateCache
+        var existing = await db.ExchangeRateCache
             .Where(e => e.Date == date && currencies.Contains(e.Currency))
             .ToDictionaryAsync(e => e.Currency, ct);
 
@@ -62,10 +64,10 @@ public sealed class ExchangeRateCacheRepository : IExchangeRateCacheRepository
         {
             var upper = rate.Currency.ToUpperInvariant();
             if (existing.TryGetValue(upper, out var tracked))
-                _db.Entry(tracked).CurrentValues.SetValues(new ExchangeRate(rate.Date, upper, rate.RateToRsd));
+                db.Entry(tracked).CurrentValues.SetValues(new ExchangeRate(rate.Date, upper, rate.RateToRsd));
             else
-                _db.ExchangeRateCache.Add(new ExchangeRate(rate.Date, upper, rate.RateToRsd));
+                db.ExchangeRateCache.Add(new ExchangeRate(rate.Date, upper, rate.RateToRsd));
         }
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
     }
 }
