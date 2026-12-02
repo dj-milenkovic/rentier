@@ -99,8 +99,7 @@ public class ProcessReportsProgressTests
         var report = MakeReportWithContent(importer.Id, "success.csv");
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>())
-            .Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
@@ -140,8 +139,7 @@ public class ProcessReportsProgressTests
         var report = MakeReportWithContent(importer.Id, "partial.csv");
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>())
-            .Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
@@ -191,8 +189,7 @@ public class ProcessReportsProgressTests
         var report = MakeReportWithContent(importer.Id, "total-fail.csv");
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>())
-            .Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
@@ -236,8 +233,7 @@ public class ProcessReportsProgressTests
         var report = MakeReportWithContent(importer.Id);
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>())
-            .Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
@@ -261,8 +257,7 @@ public class ProcessReportsProgressTests
         var report = Report.Create(importer.Id, "no-attach.csv", null, null, TestClock.TODAY);
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>())
-            .Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var reported = new List<SyncProgressEntry>();
         var progress = new Progress<SyncProgressEntry>(e => reported.Add(e));
@@ -288,8 +283,7 @@ public class ProcessReportsProgressTests
         var report = MakeReportWithContent(importer.Id, "no-importer.csv");
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>())
-            .Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>())
@@ -319,8 +313,7 @@ public class ProcessReportsProgressTests
         var report = MakeReportWithContent(importer.Id, "parse-fail.csv");
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>())
-            .Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
@@ -357,8 +350,7 @@ public class ProcessReportsProgressTests
         var report = MakeReportWithContent(importer.Id, "exception.csv");
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>())
-            .Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
         // The failed-attempt path re-reads the persisted report (still Init) and records the attempt
         reportRepo.GetByIdAsync(report.Id, Arg.Any<CancellationToken>()).Returns(report);
         reportRepo.UpdateProcessingStateAsync(Arg.Any<Report>(), Arg.Any<CancellationToken>())

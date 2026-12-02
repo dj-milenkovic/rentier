@@ -94,7 +94,7 @@ public class DashboardViewHeadlessTests
         window.Show();
 
         // Act — activate triggers WhenActivated → LoadCommand
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -125,7 +125,7 @@ public class DashboardViewHeadlessTests
         window.Show();
 
         // Act — activate triggers load which will fail
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
@@ -162,7 +162,7 @@ public class DashboardViewHeadlessTests
         window.Show();
 
         // Act — activate triggers load
-        using var activation = vm.Activator.Activate();
+        using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 

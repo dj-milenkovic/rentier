@@ -62,7 +62,7 @@ public class ProcessReportsCommandHandlerPartialSuccessTests
         var report = MakeReportWithContent(importer.Id);
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>()).Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
@@ -104,7 +104,7 @@ public class ProcessReportsCommandHandlerPartialSuccessTests
         var report = MakeReportWithContent(importer.Id);
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>()).Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
@@ -151,7 +151,7 @@ public class ProcessReportsCommandHandlerPartialSuccessTests
         var report = MakeReportWithContent(importer.Id);
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>()).Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
@@ -189,7 +189,7 @@ public class ProcessReportsCommandHandlerPartialSuccessTests
         var report = MakeReportWithContent(importer.Id);
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>()).Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
@@ -217,7 +217,7 @@ public class ProcessReportsCommandHandlerPartialSuccessTests
         var report = MakeReportWithContent(importer.Id);
 
         var reportRepo = Substitute.For<IReportRepository>();
-        reportRepo.GetByStatusAsync(ReportStatus.Init, Arg.Any<CancellationToken>()).Returns(new[] { report });
+        reportRepo.StubPendingReports(report);
 
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);

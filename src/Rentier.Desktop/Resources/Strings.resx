@@ -613,6 +613,21 @@
   <data name="Reports_Tooltip_ViewFilings" xml:space="preserve">
     <value>View linked filings</value>
   </data>
+  <data name="Reports_Tooltip_Download" xml:space="preserve">
+    <value>Download CSV</value>
+  </data>
+  <data name="Reports_Download_SaveDialog_Title" xml:space="preserve">
+    <value>Save report CSV</value>
+  </data>
+  <data name="Reports_Download_Filter_Csv" xml:space="preserve">
+    <value>CSV files (*.csv)</value>
+  </data>
+  <data name="Reports_Download_Error_NotFound" xml:space="preserve">
+    <value>Report not found.</value>
+  </data>
+  <data name="Reports_Download_Error_NoAttachment" xml:space="preserve">
+    <value>This report has no CSV attachment.</value>
+  </data>
   <data name="Reports_Tooltip_Delete" xml:space="preserve">
     <value>Delete report</value>
   </data>

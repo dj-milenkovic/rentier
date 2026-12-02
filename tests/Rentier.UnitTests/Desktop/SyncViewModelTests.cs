@@ -693,4 +693,26 @@ public class SyncViewModelTests
 
         vm.ReplayFromDate.Should().BeNull();
     }
+
+    [Fact]
+    public async Task SyncCommand_Executed_InvokesHandlerOffTheCallerSynchronizationContext()
+    {
+        var probe = new UiThreadProbe();
+        var handler = Substitute.For<ISyncAllCommandHandler>();
+        handler.HandleAsync(
+                Arg.Any<SyncAllCommand>(),
+                Arg.Any<IProgress<SyncProgressEntry>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                probe.Capture();
+                return Task.FromResult(Result<SyncAllResult, Error>.Success(new SyncAllResult(0, 0, 0, 0, [])));
+            });
+        var vm = CreateVm(handler);
+
+        probe.StartUnderMarker(() => vm.SyncCommand.Execute().Subscribe());
+
+        await probe.AssertHandlerRanOffMarkerAsync();
+        await vm.SyncCommand.SettleAsync();
+    }
 }

@@ -94,6 +94,7 @@ public class MainWindowViewModel_UpdateTests
         getReports.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<ReportsPageResult, Error>.Success(new ReportsPageResult([], 0, 1)));
         services.AddTransient(_ => getReports);
+        services.AddTransient(_ => Substitute.For<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>());
 
         services.AddTransient(_ => Substitute.For<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>());
         services.AddTransient(_ => Substitute.For<ICommandHandler<DeleteReportCommand, Result<VoidResult, Error>>>());

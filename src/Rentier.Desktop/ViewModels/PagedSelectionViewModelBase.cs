@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Disposables;
@@ -230,7 +231,11 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
         });
     }
 
-    /// <summary>Fetches one page for the current filters and sort order.</summary>
+    /// <summary>
+    /// Fetches one page for the current filters and sort order. Called on the UI thread, one call at a
+    /// time (see <see cref="LoadPageAsync"/>). Implementations capture UI state first, run the handler
+    /// through <see cref="BackgroundWork.RunAsync{T}"/>, and map rows after the await (#190).
+    /// </summary>
     protected abstract Task<Result<PageOf<TRow>, Error>> QueryPageAsync(
         int page, int pageSize, CancellationToken ct);
 
@@ -293,8 +298,41 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
         return LoadPageAsync(ct);
     }
 
-    protected Task LoadPageAsync(CancellationToken ct = default) =>
-        RunBusyAsync(() => QueryPageAsync(Paging.CurrentPage, Paging.PageSize, ct), ApplyPage);
+    // Page queries run on the thread pool (#190) but share one handler and so one DbContext, which
+    // must not run two operations at once. Loads are therefore serialized, and a load that a newer
+    // one superseded is dropped so a slow older page can never overwrite a newer one.
+    [SuppressMessage("Major Code Smell", "S2930:IDisposables should be disposed",
+        Justification = "AvailableWaitHandle is never read, so the SemaphoreSlim holds no unmanaged resource.")]
+    private readonly SemaphoreSlim _queryGate = new(1, 1);
+    private int _loadGeneration;
+
+    protected Task LoadPageAsync(CancellationToken ct = default)
+    {
+        var generation = Interlocked.Increment(ref _loadGeneration);
+        return RunBusyAsync(async () =>
+        {
+            Result<PageOf<TRow>, Error>? result = null;
+            await _queryGate.WaitAsync(ct);
+            try
+            {
+                // A newer load is queued behind this one and will reflect the latest state.
+                if (generation == Volatile.Read(ref _loadGeneration))
+                    result = await QueryPageAsync(Paging.CurrentPage, Paging.PageSize, ct);
+            }
+            finally
+            {
+                _queryGate.Release();
+            }
+
+            if (result is null || generation != Volatile.Read(ref _loadGeneration))
+                return;
+
+            if (!result.IsSuccess)
+                ErrorMessage = result.Error.Message;
+            else
+                ApplyPage(result.Value);
+        });
+    }
 
     private void ApplyPage(PageOf<TRow> page)
     {

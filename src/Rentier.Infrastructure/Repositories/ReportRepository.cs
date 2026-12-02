@@ -80,6 +80,41 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
         return list.AsReadOnly();
     }
 
+    public async Task<IReadOnlyList<Guid>> GetPendingIdsAsync(CancellationToken ct = default)
+    {
+        // Deliberately no ORDER BY: the same storage order as GetByStatusAsync, because processing
+        // order decides which statement a repeated income event is attributed to.
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var ids = await db.Reports
+            .AsNoTracking()
+            .Where(r => r.Status == ReportStatus.Init)
+            .Select(r => r.Id)
+            .ToListAsync(ct);
+        return ids.AsReadOnly();
+    }
+
+    public async Task<Report?> GetPendingAsync(Guid id, CancellationToken ct = default)
+    {
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        return await db.Reports
+            .AsNoTracking()
+            .Where(r => r.Id == id && r.Status == ReportStatus.Init)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<ReportAttachment?> GetAttachmentAsync(Guid id, CancellationToken ct = default)
+    {
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        return await db.Reports
+            .AsNoTracking()
+            .Where(r => r.Id == id)
+            .Select(r => new ReportAttachment(r.ImporterId, r.ImportDate, r.EmailDate, r.AttachmentContent))
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task<bool> ExistsByImporterAndNameAsync(Guid importerId, string reportName, CancellationToken ct = default)
     {
         await using var lease = await OpenAsync(ct);
@@ -118,12 +153,8 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
     {
         await using var lease = await OpenAsync(ct);
         var db = lease.Db;
-        var entity = await db.Reports.FindAsync([id], ct);
-        if (entity is not null)
-        {
-            db.Reports.Remove(entity);
+        if (await StageDeletesAsync(db, [id], ct))
             await CommitIfStandaloneAsync(db, ct);
-        }
     }
 
     public async Task DeleteManyAsync(IReadOnlyList<Guid> ids, CancellationToken ct = default)
@@ -131,15 +162,58 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
         if (ids.Count == 0) return;
         await using var lease = await OpenAsync(ct);
         var db = lease.Db;
-        var reports = await db.Reports
-            .Where(r => ids.Contains(r.Id))
-            .ToListAsync(ct);
-        if (reports.Count == 0) return;
-        db.Reports.RemoveRange(reports);
-        await CommitIfStandaloneAsync(db, ct);
+        if (await StageDeletesAsync(db, ids, ct))
+            await CommitIfStandaloneAsync(db, ct);
     }
 
-    public async Task<(IReadOnlyList<Report> Items, int TotalCount)> GetPagedAsync(
+    /// <summary>
+    /// Stages the deletion of the given reports without loading them: loading the entities would read
+    /// every attachment BLOB (#191), and a DELETE needs only the key (<see cref="Report"/> has no
+    /// concurrency token). Dependents (<c>Filings.ReportId</c>, <c>Reports.OriginalReportId</c>) are
+    /// <c>ON DELETE SET NULL</c> in the database, as before. Not <c>ExecuteDeleteAsync</c>: that runs
+    /// immediately and would escape the unit of work. Unknown ids are a silent no-op.
+    /// </summary>
+    /// <returns>True when at least one deletion was staged.</returns>
+    private static async Task<bool> StageDeletesAsync(AppDbContext db, IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        var wanted = ids.ToHashSet();
+        var staged = false;
+
+        // Staging: a report already tracked by this unit of work is removed through its entry, so an
+        // insert staged earlier is cancelled rather than sent and deleted.
+        foreach (var entry in TrackedEntriesWithoutDetectingChanges<Report>(db))
+        {
+            if (!wanted.Remove(entry.Entity.Id))
+                continue;
+            if (entry.State != EntityState.Deleted)
+                db.Reports.Remove(entry.Entity);
+            staged = true;
+        }
+
+        if (wanted.Count == 0)
+            return staged;
+
+        // Read only the keys that exist; the attachment column is never selected.
+        var wantedIds = wanted.ToList();
+        var existing = await db.Reports
+            .AsNoTracking()
+            .Where(r => wantedIds.Contains(r.Id))
+            .Select(r => r.Id)
+            .ToListAsync(ct);
+
+        foreach (var id in existing)
+        {
+            // A key-only stand-in: EF issues DELETE ... WHERE Id = @id and needs no other column.
+            var stub = (Report)Activator.CreateInstance(typeof(Report), nonPublic: true)!;
+            db.Entry(stub).Property(r => r.Id).CurrentValue = id;
+            db.Reports.Remove(stub);
+            staged = true;
+        }
+
+        return staged;
+    }
+
+    public async Task<(IReadOnlyList<ReportListItem> Items, int TotalCount)> GetPagedAsync(
         ReportColumnFilter? filter,
         int skip,
         int take,
@@ -194,7 +268,11 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
                    .ThenBy(r => r.Id);
 
         var totalCount = await query.CountAsync(ct);
-        var items = await query.Skip(skip).Take(take).ToListAsync(ct);
+        // Project before paging so the SELECT never names the attachment BLOB column (#191).
+        var items = await query
+            .Select(r => new ReportListItem(r.Id, r.ReportName, r.ImportDate, r.EmailDate, r.ImporterId, r.Status))
+            .Skip(skip).Take(take)
+            .ToListAsync(ct);
         return (items.AsReadOnly(), totalCount);
     }
 

@@ -69,16 +69,20 @@ public class ReportsViewModelTests
         IReportImportDialogService? importDialog = null,
         INavigationService? navigation = null,
         ICommandHandler<BulkDeleteReportsCommand, Result<VoidResult, Error>>? bulkDelete = null,
-        ILocalizationService? localization = null)
+        ILocalizationService? localization = null,
+        IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>? getAttachment = null,
+        IFileSaveService? fileSave = null)
     {
         return new ReportsViewModel(
             new ReportsHandlers(
                 getReports ?? MakeGetReports(),
                 importHandler ?? MakeImportHandler(),
                 deleteHandler ?? MakeDeleteHandler(),
-                bulkDelete ?? MockBulkDeleteReports()),
+                bulkDelete ?? MockBulkDeleteReports(),
+                getAttachment ?? Substitute.For<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>()),
             confirmation ?? DesktopTestDoubles.Confirmation(),
             importDialog ?? DesktopTestDoubles.ImportDialog(),
+            fileSave ?? DesktopTestDoubles.FileSave(),
             navigation ?? Substitute.For<INavigationService>(),
             ImmediateSequencer.Instance,
             localization);
@@ -94,24 +98,24 @@ public class ReportsViewModelTests
     // ── US1: Browse reports list ─────────────────────────────────────────────
 
     [Fact]
-    public void OnActivation_TriggersLoadReportsCommand()
+    public async Task OnActivation_TriggersLoadReportsCommand()
     {
         var getReports = MakeGetReports();
         var vm = CreateVm(getReports: getReports);
 
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
-        getReports.Received(1).HandleAsync(
+        await getReports.Received(1).HandleAsync(
             Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public void LoadReports_WhenQuerySucceeds_PopulatesRowsAndClearsError()
+    public async Task LoadReports_WhenQuerySucceeds_PopulatesRowsAndClearsError()
     {
         var dto = MakeDto();
         var vm = CreateVm(getReports: MakeGetReports([dto]));
 
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
         vm.Rows.Should().HaveCount(1);
         vm.Rows[0].ReportName.Should().Be(dto.ReportName);
@@ -119,7 +123,7 @@ public class ReportsViewModelTests
     }
 
     [Fact]
-    public void LoadReports_WhenQueryFails_SetsErrorMessageAndLeavesRowsEmpty()
+    public async Task LoadReports_WhenQueryFails_SetsErrorMessageAndLeavesRowsEmpty()
     {
         var failingHandler = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
         failingHandler.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())
@@ -128,18 +132,18 @@ public class ReportsViewModelTests
 
         var vm = CreateVm(getReports: failingHandler);
 
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
         vm.ErrorMessage.Should().Be("DB error");
         vm.Rows.Should().BeEmpty();
     }
 
     [Fact]
-    public void IsEmpty_WhenRowsEmpty_IsTrue()
+    public async Task IsEmpty_WhenRowsEmpty_IsTrue()
     {
         var vm = CreateVm(getReports: MakeGetReports([]));
 
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
         vm.IsEmpty.Should().BeTrue();
     }
@@ -330,11 +334,11 @@ public class ReportsViewModelTests
     }
 
     [Fact]
-    public void Pagination_InitialState_CurrentPage1HasPreviousPageFalse()
+    public async Task Pagination_InitialState_CurrentPage1HasPreviousPageFalse()
     {
         // 3 pages of data
         var vm = CreateVm(getReports: MakePagedGetReports(75, 3, [MakeDto()]));
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
         vm.CurrentPage.Should().Be(1);
         vm.TotalPages.Should().Be(3);
@@ -343,19 +347,19 @@ public class ReportsViewModelTests
     }
 
     [Fact]
-    public void Pagination_PageIndicator_FormatsCorrectly()
+    public async Task Pagination_PageIndicator_FormatsCorrectly()
     {
         var vm = CreateVm(getReports: MakePagedGetReports(75, 3, [MakeDto()]));
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
         vm.PageIndicator.Should().Be("Page 1 of 3");
     }
 
     [Fact]
-    public void Pagination_PageIndicatorInSerbian_UsesTranslatedFormat()
+    public async Task Pagination_PageIndicatorInSerbian_UsesTranslatedFormat()
     {
         var vm = CreateVm(getReports: MakePagedGetReports(75, 3, [MakeDto()]), localization: Serbian());
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
         vm.PageIndicator.Should().Be("Strana 1 od 3");
     }
@@ -374,7 +378,7 @@ public class ReportsViewModelTests
     {
         var getReports = MakePagedGetReports(75, 3, [MakeDto()]);
         var vm = CreateVm(getReports: getReports);
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
         await vm.NextPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
@@ -384,10 +388,10 @@ public class ReportsViewModelTests
     }
 
     [Fact]
-    public void Pagination_WhenAdditionalPagesExist_NextPageCommandCanExecute()
+    public async Task Pagination_WhenAdditionalPagesExist_NextPageCommandCanExecute()
     {
         var vm = CreateVm(getReports: MakePagedGetReports(75, 3, [MakeDto()]));
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
         bool? canExecute = null;
         using var subscription = vm.NextPageCommand.CanExecute.Subscribe(value => canExecute = value);
@@ -401,7 +405,7 @@ public class ReportsViewModelTests
         // Simulate being on page 2 by injecting a handler that always returns page 2 state
         var getReports = MakePagedGetReports(75, 3, [MakeDto()]);
         var vm = CreateVm(getReports: getReports);
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
         // Navigate to page 2 first
         await vm.NextPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
@@ -417,7 +421,7 @@ public class ReportsViewModelTests
     public async Task Pagination_WhenOnSecondPage_PreviousPageCommandCanExecute()
     {
         var vm = CreateVm(getReports: MakePagedGetReports(75, 3, [MakeDto()]));
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
         bool? canExecute = null;
         using var subscription = vm.PreviousPageCommand.CanExecute.Subscribe(value => canExecute = value);
@@ -428,21 +432,21 @@ public class ReportsViewModelTests
     }
 
     [Fact]
-    public void Pagination_OnLastPage_HasNextPageIsFalse()
+    public async Task Pagination_OnLastPage_HasNextPageIsFalse()
     {
         // Single page of data
         var vm = CreateVm(getReports: MakePagedGetReports(5, 1, [MakeDto()]));
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
         vm.HasNextPage.Should().BeFalse();
         vm.HasPreviousPage.Should().BeFalse();
     }
 
     [Fact]
-    public void Pagination_OnFirstPage_PreviousPageCommandDisabled()
+    public async Task Pagination_OnFirstPage_PreviousPageCommandDisabled()
     {
         var vm = CreateVm(getReports: MakePagedGetReports(75, 3, [MakeDto()]));
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
         // PreviousPage should be disabled when on page 1
         vm.HasPreviousPage.Should().BeFalse();
@@ -464,7 +468,7 @@ public class ReportsViewModelTests
             getReports: getReports,
             deleteHandler: deleteHandler,
             confirmation: DesktopTestDoubles.Confirmation(true));
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
         // Manually put ViewModel on page 2
         await vm.NextPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
@@ -498,7 +502,7 @@ public class ReportsViewModelTests
             confirmation: DesktopTestDoubles.Confirmation(true),
             bulkDelete: bulkDelete);
 
-        using var activation = vm2.Activator.Activate();
+        using var activation = await vm2.ActivateAsync();
 
         // Navigate to page 2
         await vm2.NextPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
@@ -523,7 +527,7 @@ public class ReportsViewModelTests
     {
         var getReports = MakePagedGetReports(75, 3, [MakeDto()]);
         var vm = CreateVm(getReports: getReports);
-        using var _activation = vm.Activator.Activate();
+        using var _activation = await vm.ActivateAsync();
 
         // Navigate to page 2
         await vm.NextPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
@@ -531,6 +535,8 @@ public class ReportsViewModelTests
 
         // Change sort — should reset to page 1
         vm.SortDescending = false;
+        await vm.LoadPageCommand.SettleAsync();
+        await vm.LoadPageCommand.SettleAsync();
 
         vm.CurrentPage.Should().Be(1);
         // activation + next + sort change
@@ -540,14 +546,195 @@ public class ReportsViewModelTests
     // ── State re-published when loading ends ─────────────────────────────────
 
     [Fact]
-    public void IsEmpty_LoadReturnsNoRows_NotifiesTrueWhenLoadingEnds()
+    public async Task IsEmpty_LoadReturnsNoRows_NotifiesTrueWhenLoadingEnds()
     {
         var vm = CreateVm(getReports: MakeGetReports());
         var notified = new List<bool>();
         using var subscription = vm.WhenAnyValue(x => x.IsEmpty).Subscribe(notified.Add);
 
-        using var _ = vm.Activator.Activate();
+        using var _ = await vm.ActivateAsync();
 
         notified.Should().EndWith(true);
+    }
+
+    [Fact]
+    public async Task LoadPageCommand_Executed_InvokesHandlerOffTheCallerSynchronizationContext()
+    {
+        var probe = new UiThreadProbe();
+        var getReports = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
+        getReports.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                probe.Capture();
+                return Task.FromResult(Result<ReportsPageResult, Error>.Success(new ReportsPageResult([], 0, 1)));
+            });
+        var vm = CreateVm(getReports: getReports);
+
+        probe.StartUnderMarker(() => vm.LoadPageCommand.Execute().Subscribe());
+
+        await probe.AssertHandlerRanOffMarkerAsync();
+        await vm.LoadPageCommand.SettleAsync();
+    }
+
+    [Fact]
+    public async Task ImportCommand_Executed_InvokesHandlerOffTheCallerSynchronizationContext()
+    {
+        var probe = new UiThreadProbe();
+        var importHandler = Substitute.For<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>();
+        importHandler.HandleAsync(Arg.Any<ImportReportCommand>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                probe.Capture();
+                return Task.FromResult(Result<Guid, Error>.Success(Guid.NewGuid()));
+            });
+        var vm = CreateVm(
+            importHandler: importHandler,
+            importDialog: DesktopTestDoubles.ImportDialog(
+                new ReportImportSelection(Guid.NewGuid(), "test.csv", [1, 2, 3])));
+
+        probe.StartUnderMarker(() => vm.ImportCommand.Execute().Subscribe());
+
+        await probe.AssertHandlerRanOffMarkerAsync();
+        await vm.ImportCommand.SettleAsync();
+    }
+
+    [Fact]
+    public async Task DeleteCommand_Executed_InvokesHandlerOffTheCallerSynchronizationContext()
+    {
+        var probe = new UiThreadProbe();
+        var deleteHandler = Substitute.For<ICommandHandler<DeleteReportCommand, Result<VoidResult, Error>>>();
+        deleteHandler.HandleAsync(Arg.Any<DeleteReportCommand>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                probe.Capture();
+                return Task.FromResult(Result<VoidResult, Error>.Success(VoidResult.Value));
+            });
+        var vm = CreateVm(deleteHandler: deleteHandler, confirmation: DesktopTestDoubles.Confirmation(true));
+
+        probe.StartUnderMarker(() => vm.DeleteCommand.Execute(Guid.NewGuid()).Subscribe());
+
+        await probe.AssertHandlerRanOffMarkerAsync();
+        await vm.DeleteCommand.SettleAsync();
+    }
+
+    // ── Download CSV (#191) ───────────────────────────────────────────────────
+
+    private static IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>> MakeAttachmentHandler(
+        Result<ReportAttachmentDto, Error> result)
+    {
+        var h = Substitute.For<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>();
+        h.HandleAsync(Arg.Any<GetReportAttachmentQuery>(), Arg.Any<CancellationToken>()).Returns(result);
+        return h;
+    }
+
+    private static Result<ReportAttachmentDto, Error> AttachmentOk(byte[]? content = null) =>
+        Result<ReportAttachmentDto, Error>.Success(new ReportAttachmentDto("statement.csv", content ?? [1, 2, 3]));
+
+    private static Result<ReportAttachmentDto, Error> AttachmentFailure(string code, string message = "handler message") =>
+        Result<ReportAttachmentDto, Error>.Failure(new Error(code, message));
+
+    [Fact]
+    public async Task DownloadCommand_AttachmentFound_SavesContentNameAndCsvPattern()
+    {
+        var fileSave = DesktopTestDoubles.FileSave();
+        var vm = CreateVm(getAttachment: MakeAttachmentHandler(AttachmentOk([9, 8, 7])), fileSave: fileSave);
+
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        await fileSave.Received(1).SaveAsync(Arg.Is<FileSaveRequest>(r =>
+            r.SuggestedFileName == "statement.csv" &&
+            r.Content.SequenceEqual(new byte[] { 9, 8, 7 }) &&
+            r.Patterns.SequenceEqual(new[] { "*.csv" })));
+    }
+
+    [Fact]
+    public async Task DownloadCommand_UserCancelsSaveDialog_ShowsNoError()
+    {
+        var fileSave = Substitute.For<IFileSaveService>();
+        fileSave.SaveAsync(Arg.Any<FileSaveRequest>()).Returns(false);
+        var vm = CreateVm(getAttachment: MakeAttachmentHandler(AttachmentOk()), fileSave: fileSave);
+
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        vm.ErrorMessage.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task DownloadCommand_ReportNotFound_ShowsLocalizedNotFoundError()
+    {
+        var fileSave = DesktopTestDoubles.FileSave();
+        var vm = CreateVm(
+            getAttachment: MakeAttachmentHandler(AttachmentFailure(ErrorCodes.REPORT_NOT_FOUND)), fileSave: fileSave);
+
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        vm.ErrorMessage.Should().Be("Report not found.");
+        await fileSave.DidNotReceive().SaveAsync(Arg.Any<FileSaveRequest>());
+    }
+
+    [Fact]
+    public async Task DownloadCommand_NoAttachment_ShowsLocalizedNoAttachmentError()
+    {
+        var vm = CreateVm(getAttachment: MakeAttachmentHandler(AttachmentFailure(ErrorCodes.REPORT_ATTACHMENT_MISSING)));
+
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        vm.ErrorMessage.Should().Be("This report has no CSV attachment.");
+    }
+
+    [Fact]
+    public async Task DownloadCommand_NoAttachmentInSerbian_ShowsSerbianError()
+    {
+        var vm = CreateVm(
+            getAttachment: MakeAttachmentHandler(AttachmentFailure(ErrorCodes.REPORT_ATTACHMENT_MISSING)),
+            localization: Serbian());
+
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        vm.ErrorMessage.Should().Be("Ovaj izveštaj nema CSV prilog.");
+    }
+
+    [Fact]
+    public async Task DownloadCommand_SucceedsAfterAFailedDownload_ClearsThePreviousError()
+    {
+        var getAttachment = Substitute.For<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>();
+        getAttachment.HandleAsync(Arg.Any<GetReportAttachmentQuery>(), Arg.Any<CancellationToken>())
+            .Returns(AttachmentFailure(ErrorCodes.REPORT_ATTACHMENT_MISSING), AttachmentOk());
+        var vm = CreateVm(getAttachment: getAttachment);
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        vm.ErrorMessage.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task DownloadCommand_OtherFailure_ShowsHandlerMessage()
+    {
+        var vm = CreateVm(getAttachment: MakeAttachmentHandler(
+            AttachmentFailure(ErrorCodes.REPORT_ATTACHMENT_QUERY_FAILED, "disk on fire")));
+
+        await vm.DownloadCommand.RunAsync(Guid.NewGuid());
+
+        vm.ErrorMessage.Should().Be("disk on fire");
+    }
+
+    [Fact]
+    public async Task DownloadCommand_Executed_InvokesHandlerOffTheCallerSynchronizationContext()
+    {
+        var probe = new UiThreadProbe();
+        var handler = Substitute.For<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>();
+        handler.HandleAsync(Arg.Any<GetReportAttachmentQuery>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                probe.Capture();
+                return Task.FromResult(AttachmentOk());
+            });
+        var vm = CreateVm(getAttachment: handler);
+
+        probe.StartUnderMarker(() => vm.DownloadCommand.Execute(Guid.NewGuid()).Subscribe());
+
+        await probe.AssertHandlerRanOffMarkerAsync();
+        await vm.DownloadCommand.SettleAsync();
     }
 }

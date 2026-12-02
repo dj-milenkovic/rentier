@@ -214,8 +214,9 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
             IncomeTypes: IncomeTypeFilter.GetCommittedValues(),
             FilingDeadlineText: DeadlineFilter.GetCommittedValue());
 
-        var result = await _handlers.GetFilings.HandleAsync(
-            new GetFilingsQuery(filter, page, pageSize, _reportIdFilter, sortColumn, _sort.Descending, columnFilter), ct);
+        // UI state is read above, on the UI thread; only the handler runs on the pool (#190).
+        var query = new GetFilingsQuery(filter, page, pageSize, _reportIdFilter, sortColumn, _sort.Descending, columnFilter);
+        var result = await BackgroundWork.RunAsync(() => _handlers.GetFilings.HandleAsync(query, ct), ct);
 
         if (!result.IsSuccess)
             return Result<PageOf<FilingRowViewModel>, Error>.Failure(result.Error);

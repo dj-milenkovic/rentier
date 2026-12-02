@@ -124,6 +124,9 @@ public class DiRegistrationSmokeTests
             IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>,
             GetReportsQueryHandler>();
         services.AddTransient<
+            IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>,
+            GetReportAttachmentQueryHandler>();
+        services.AddTransient<
             ICommandHandler<ImportReportCommand, Result<Guid, Error>>,
             ImportReportCommandHandler>();
         services.AddTransient<
@@ -136,6 +139,8 @@ public class DiRegistrationSmokeTests
         var provider = services.BuildServiceProvider();
 
         provider.GetRequiredService<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>()
+            .Should().NotBeNull();
+        provider.GetRequiredService<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>()
             .Should().NotBeNull();
         provider.GetRequiredService<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>()
             .Should().NotBeNull();

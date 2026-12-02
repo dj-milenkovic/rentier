@@ -8,6 +8,7 @@ using Rentier.Application.Common;
 using Rentier.Application.DTOs;
 using Rentier.Application.Handlers;
 using Rentier.Application.Interfaces;
+using Rentier.Application.Services;
 using Rentier.Infrastructure;
 using Rentier.Tests.Common.Fakes;
 
@@ -41,9 +42,14 @@ public sealed class ScenarioFixture : IAsyncLifetime
         services.AddSingleton(TimeProvider.System);
 
         // Application layer: command handlers
-        services.AddTransient<
-            ICommandHandler<ProcessReportsCommand, Result<ProcessReportsResult, Error>>,
-            ProcessReportsCommandHandler>();
+        services.AddSingleton<ReportProcessingGate>();
+        services.AddTransient<ProcessReportsCommandHandler>();
+        services.AddTransient<ICommandHandler<ProcessReportsCommand, Result<ProcessReportsResult, Error>>>(sp =>
+            new SerializedProcessReportsCommandHandler(
+                sp.GetRequiredService<ProcessReportsCommandHandler>(),
+                sp.GetRequiredService<ReportProcessingGate>(),
+                sp.GetRequiredService<TimeProvider>(),
+                sp.GetRequiredService<ILogger<SerializedProcessReportsCommandHandler>>()));
         services.AddTransient<
             ICommandHandler<ImportReportCommand, Result<Guid, Error>>,
             ImportReportCommandHandler>();

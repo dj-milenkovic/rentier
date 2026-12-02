@@ -34,6 +34,9 @@ public class GetReportsQueryHandlerTests
     private static Importer MakeImporter(string display = "Test Importer")
         => Importer.Create(display);
 
+    private static IReadOnlyList<ReportListItem> ToItems(IEnumerable<Report> reports) =>
+        reports.Select(r => new ReportListItem(r.Id, r.ReportName, r.ImportDate, r.EmailDate, r.ImporterId, r.Status)).ToList();
+
     private void SetupPagedReports(IReadOnlyList<Report> reports, int? totalCount = null)
     {
         var tc = totalCount ?? reports.Count;
@@ -43,7 +46,7 @@ public class GetReportsQueryHandlerTests
             Arg.Any<int>(),
             Arg.Any<bool>(),
             Arg.Any<CancellationToken>())
-            .Returns((reports, tc));
+            .Returns((ToItems(reports), tc));
     }
 
     private void SetupPagedReports(int count)
@@ -244,7 +247,7 @@ public class GetReportsQueryHandlerTests
         var pageReports = Enumerable.Range(0, 30).Select(_ => MakeReport(importer.Id)).ToArray();
         _reportRepo.GetPagedAsync(
             Arg.Any<ReportColumnFilter?>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(((IReadOnlyList<Report>)pageReports, 75));
+            .Returns((ToItems(pageReports), 75));
         _importerRepo.GetAllAsync(Arg.Any<CancellationToken>()).Returns([importer]);
         _filingRepo.GetAggregatesByReportIdsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, (int, DateOnly?)>());
@@ -268,7 +271,7 @@ public class GetReportsQueryHandlerTests
     {
         _reportRepo.GetPagedAsync(
             Arg.Any<ReportColumnFilter?>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(((IReadOnlyList<Report>)Array.Empty<Report>(), total));
+            .Returns((ToItems([]), total));
         _importerRepo.GetAllAsync(Arg.Any<CancellationToken>()).Returns([]);
         _filingRepo.GetAggregatesByReportIdsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, (int, DateOnly?)>());
@@ -366,7 +369,7 @@ public class GetReportsQueryHandlerTests
         var r1 = MakeReport(importer.Id, "r1.csv");
         _reportRepo.GetPagedAsync(
                 Arg.Any<ReportColumnFilter?>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(((IReadOnlyList<Report>)[r1], 31));
+            .Returns((ToItems([r1]), 31));
         _importerRepo.GetAllAsync(Arg.Any<CancellationToken>()).Returns([importer]);
         _filingRepo.GetAggregatesByReportIdsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, (int, DateOnly?)> { [r1.Id] = (7, null) });
