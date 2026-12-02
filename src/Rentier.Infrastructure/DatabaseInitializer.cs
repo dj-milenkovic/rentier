@@ -25,17 +25,18 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
     /// </summary>
     public static readonly TimeSpan DEFAULT_MIGRATION_TIMEOUT = TimeSpan.FromSeconds(60);
 
-    private readonly AppDbContext _db;
+    private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ILogger<DatabaseInitializer> _logger;
     private readonly TimeSpan _timeout;
 
-    public DatabaseInitializer(AppDbContext db, ILogger<DatabaseInitializer> logger)
-        : this(db, logger, DEFAULT_MIGRATION_TIMEOUT) { }
+    public DatabaseInitializer(IDbContextFactory<AppDbContext> dbFactory, ILogger<DatabaseInitializer> logger)
+        : this(dbFactory, logger, DEFAULT_MIGRATION_TIMEOUT) { }
 
     /// <summary>Test constructor: lets tests use a short timeout.</summary>
-    internal DatabaseInitializer(AppDbContext db, ILogger<DatabaseInitializer> logger, TimeSpan timeout)
+    internal DatabaseInitializer(
+        IDbContextFactory<AppDbContext> dbFactory, ILogger<DatabaseInitializer> logger, TimeSpan timeout)
     {
-        _db = db;
+        _dbFactory = dbFactory;
         _logger = logger;
         _timeout = timeout;
     }
@@ -46,7 +47,8 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
     /// </exception>
     public async Task InitializeAsync(CancellationToken ct = default)
     {
-        var pending = (await _db.Database.GetPendingMigrationsAsync(ct)).Count();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var pending = (await db.Database.GetPendingMigrationsAsync(ct)).Count();
         if (pending == 0)
         {
             _logger.DatabaseUpToDate();
@@ -60,7 +62,7 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
         timeoutCts.CancelAfter(_timeout);
         try
         {
-            await _db.Database.MigrateAsync(timeoutCts.Token);
+            await db.Database.MigrateAsync(timeoutCts.Token);
         }
         // Only our timeout is translated; a caller's cancellation propagates unchanged.
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)

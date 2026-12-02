@@ -5,12 +5,11 @@ namespace Rentier.Infrastructure.Persistence;
 
 internal sealed class EfUnitOfWorkFactory : IUnitOfWorkFactory
 {
-    private readonly DbContextOptions<AppDbContext> _options;
+    private readonly IDbContextFactory<AppDbContext> _dbFactory;
 
-    public EfUnitOfWorkFactory(DbContextOptions<AppDbContext> options) => _options = options;
+    public EfUnitOfWorkFactory(IDbContextFactory<AppDbContext> dbFactory) => _dbFactory = dbFactory;
 
-    // The context is created directly (not resolved from DI) so the unit of work owns its
-    // lifetime: the root container would otherwise keep every transient context alive
-    // until application shutdown.
-    public IUnitOfWork Create() => new EfUnitOfWork(new AppDbContext(_options));
+    // Each unit of work gets its own context and owns it: disposing the unit of work disposes
+    // the context. Never resolved from DI, which would let the root container keep it (#222).
+    public IUnitOfWork Create() => new EfUnitOfWork(_dbFactory.CreateDbContext());
 }

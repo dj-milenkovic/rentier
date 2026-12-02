@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
+using Rentier.Infrastructure.Tests.Persistence;
 
 namespace Rentier.Infrastructure.Tests;
 
@@ -27,7 +28,7 @@ public class ExchangeRateCacheRepositoryTests
         var (db, conn) = await CreateDbAsync();
         await using (db) await using (conn)
         {
-            var repo = new ExchangeRateCacheRepository(db);
+            var repo = new ExchangeRateCacheRepository(new TestDbContextFactory(conn));
             var result = await repo.GetAsync(new DateOnly(2024, 1, 15), "EUR", TestContext.Current.CancellationToken);
             result.Should().BeNull();
         }
@@ -39,7 +40,7 @@ public class ExchangeRateCacheRepositoryTests
         var (db, conn) = await CreateDbAsync();
         await using (db) await using (conn)
         {
-            var repo = new ExchangeRateCacheRepository(db);
+            var repo = new ExchangeRateCacheRepository(new TestDbContextFactory(conn));
             var rate = new ExchangeRate(new DateOnly(2024, 1, 15), "EUR", 117.5952m);
             await repo.SaveAsync(rate, TestContext.Current.CancellationToken);
 
@@ -55,7 +56,7 @@ public class ExchangeRateCacheRepositoryTests
         var (db, conn) = await CreateDbAsync();
         await using (db) await using (conn)
         {
-            var repo = new ExchangeRateCacheRepository(db);
+            var repo = new ExchangeRateCacheRepository(new TestDbContextFactory(conn));
             var date = new DateOnly(2024, 1, 15);
 
             await repo.SaveAsync(new ExchangeRate(date, "EUR", 100m), TestContext.Current.CancellationToken);
@@ -73,7 +74,7 @@ public class ExchangeRateCacheRepositoryTests
         var (db, conn) = await CreateDbAsync();
         await using (db) await using (conn)
         {
-            var repo = new ExchangeRateCacheRepository(db);
+            var repo = new ExchangeRateCacheRepository(new TestDbContextFactory(conn));
             var date = new DateOnly(2024, 1, 15);
             var batch = new List<ExchangeRate>
             {
@@ -94,7 +95,7 @@ public class ExchangeRateCacheRepositoryTests
         var (db, conn) = await CreateDbAsync();
         await using (db) await using (conn)
         {
-            var repo = new ExchangeRateCacheRepository(db);
+            var repo = new ExchangeRateCacheRepository(new TestDbContextFactory(conn));
             var date = new DateOnly(2024, 1, 15);
 
             await repo.SaveAsync(new ExchangeRate(date, "EUR", 100m), TestContext.Current.CancellationToken);
@@ -119,7 +120,7 @@ public class ExchangeRateCacheRepositoryTests
         var (db, conn) = await CreateDbAsync();
         await using (db) await using (conn)
         {
-            var repo = new ExchangeRateCacheRepository(db);
+            var repo = new ExchangeRateCacheRepository(new TestDbContextFactory(conn));
             var dates = new[]
             {
                 new DateOnly(2024, 1, 13),
@@ -146,7 +147,7 @@ public class ExchangeRateCacheRepositoryTests
         var (db, conn) = await CreateDbAsync();
         await using (db) await using (conn)
         {
-            var repo = new ExchangeRateCacheRepository(db);
+            var repo = new ExchangeRateCacheRepository(new TestDbContextFactory(conn));
             var date = new DateOnly(2024, 1, 15);
 
             await repo.SaveAsync(new ExchangeRate(date, "EUR", 117.5952m), TestContext.Current.CancellationToken);
@@ -158,9 +159,10 @@ public class ExchangeRateCacheRepositoryTests
         }
     }
 
-    // ── Long-lived repository (issue #119) ──────────────────────────────────
-    // Handlers keep their repositories — and the context behind each — for as long as their page
-    // is open, so a repository must never act on a copy cached by one of its earlier calls.
+    // ── Long-lived repository (issues #119, #222) ───────────────────────────
+    // Pages keep their handlers, and so their repositories, for as long as they are open. A
+    // repository must never act on a copy cached by one of its earlier calls; each call opens
+    // its own context, and these tests pin that a row changed elsewhere is seen as it is now.
 
     private static AppDbContext CreateOtherContext(SqliteConnection conn)
         => new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options);
@@ -172,11 +174,11 @@ public class ExchangeRateCacheRepositoryTests
         var (db, conn) = await CreateDbAsync();
         await using (db) await using (conn)
         {
-            var repo = new ExchangeRateCacheRepository(db);
+            var repo = new ExchangeRateCacheRepository(new TestDbContextFactory(conn));
             var date = new DateOnly(2024, 1, 15);
             await repo.SaveAsync(new ExchangeRate(date, "EUR", 117.0000m), ct);
             await using var otherContext = CreateOtherContext(conn);
-            await new ExchangeRateCacheRepository(otherContext).SaveAsync(new ExchangeRate(date, "EUR", 117.5952m), ct);
+            await new ExchangeRateCacheRepository(new TestDbContextFactory(conn)).SaveAsync(new ExchangeRate(date, "EUR", 117.5952m), ct);
 
             var result = await repo.GetAsync(date, "EUR", ct);
 
@@ -191,11 +193,11 @@ public class ExchangeRateCacheRepositoryTests
         var (db, conn) = await CreateDbAsync();
         await using (db) await using (conn)
         {
-            var repo = new ExchangeRateCacheRepository(db);
+            var repo = new ExchangeRateCacheRepository(new TestDbContextFactory(conn));
             var date = new DateOnly(2024, 1, 15);
             await repo.SaveBatchAsync([new ExchangeRate(date, "EUR", 117.5952m)], ct);
             await using var otherContext = CreateOtherContext(conn);
-            await new ExchangeRateCacheRepository(otherContext).SaveAsync(new ExchangeRate(date, "EUR", 1m), ct);
+            await new ExchangeRateCacheRepository(new TestDbContextFactory(conn)).SaveAsync(new ExchangeRate(date, "EUR", 1m), ct);
 
             // Same value this context cached earlier: it must still be written over the newer row.
             await repo.SaveBatchAsync([new ExchangeRate(date, "EUR", 117.5952m)], ct);
@@ -212,7 +214,7 @@ public class ExchangeRateCacheRepositoryTests
         var (db, conn) = await CreateDbAsync();
         await using (db) await using (conn)
         {
-            var repo = new ExchangeRateCacheRepository(db);
+            var repo = new ExchangeRateCacheRepository(new TestDbContextFactory(conn));
             var date = new DateOnly(2024, 1, 15);
             await repo.SaveAsync(new ExchangeRate(date, "EUR", 117.0000m), ct);
             await using var otherContext = CreateOtherContext(conn);

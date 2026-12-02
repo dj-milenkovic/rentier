@@ -33,7 +33,7 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
         await _connection.OpenAsync(ct);
 
         _options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options;
-        _factory = new EfUnitOfWorkFactory(_options);
+        _factory = new EfUnitOfWorkFactory(new TestDbContextFactory(_connection));
 
         _profile = new TaxpayerProfile(Guid.NewGuid(), "1234567890123", "John Doe", "Belgrade", "018");
         var importer = Importer.Create("Test Importer");
@@ -396,7 +396,7 @@ public sealed class EfUnitOfWorkTests : IAsyncLifetime
         var report = await LoadDetachedReportAsync();
         report.SetStatus(ReportStatus.Processed);
         await using var db = new AppDbContext(_options);
-        var repository = new Rentier.Infrastructure.Repositories.ReportRepository(db, isStaging: true);
+        var repository = Rentier.Infrastructure.Repositories.ReportRepository.ForUnitOfWork(db);
 
         await repository.UpdateProcessingStateAsync(report, ct);
 

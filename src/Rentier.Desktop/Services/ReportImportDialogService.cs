@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using Microsoft.Extensions.DependencyInjection;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
 using Rentier.Application.Interfaces;
@@ -12,26 +11,20 @@ namespace Rentier.Desktop.Services;
 [ExcludeFromCodeCoverage]
 internal sealed class ReportImportDialogService : IReportImportDialogService
 {
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IQueryHandler<GetImportersQuery, Result<IReadOnlyList<ImporterDto>, Error>> _getImporters;
 
-    public ReportImportDialogService(IServiceScopeFactory scopeFactory)
+    public ReportImportDialogService(
+        IQueryHandler<GetImportersQuery, Result<IReadOnlyList<ImporterDto>, Error>> getImporters)
     {
-        _scopeFactory = scopeFactory;
+        _getImporters = getImporters;
     }
 
     public async Task<ReportImportSelection?> PickReportAsync()
     {
-        // ReportsViewModel holds this service for the whole session. Resolving the handler per call
-        // (in its own scope) gives every import a fresh, short-lived DbContext that is disposed
-        // here instead of one context captured for the app's lifetime.
-        IReadOnlyList<ImporterDto> importers;
-        using (var scope = _scopeFactory.CreateScope())
-        {
-            var getImporters = scope.ServiceProvider.GetRequiredService<
-                IQueryHandler<GetImportersQuery, Result<IReadOnlyList<ImporterDto>, Error>>>();
-            var importersResult = await getImporters.HandleAsync(new GetImportersQuery());
-            importers = importersResult.IsSuccess ? importersResult.Value : [];
-        }
+        // Safe to hold for the session (ReportsViewModel keeps this service): the repository behind
+        // the handler opens a short-lived context per call, so every import reads current importers.
+        var importersResult = await _getImporters.HandleAsync(new GetImportersQuery());
+        IReadOnlyList<ImporterDto> importers = importersResult.IsSuccess ? importersResult.Value : [];
 
         var picked = await ImportDialogHelper.ShowAsync(importers);
         return picked is null

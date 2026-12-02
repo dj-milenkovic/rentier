@@ -8,10 +8,12 @@ using Rentier.Infrastructure.Logging;
 
 namespace Rentier.Infrastructure.Repositories;
 
-public sealed class HolidayRepository(AppDbContext db, ILogger<HolidayRepository> logger) : IHolidayRepository
+public sealed class HolidayRepository(IDbContextFactory<AppDbContext> dbFactory, ILogger<HolidayRepository> logger)
+    : IHolidayRepository
 {
     public async Task<HolidayConfDto> GetHolidayConfAsync(CancellationToken cancellationToken = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var holidays = await db.PublicHolidays
             .AsNoTracking()
             .OrderBy(h => h.Date)
@@ -27,6 +29,7 @@ public sealed class HolidayRepository(AppDbContext db, ILogger<HolidayRepository
 
     public async Task<HolidayYearRange?> GetYearRangeAsync(CancellationToken cancellationToken = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.HolidayYearRange
             .AsNoTracking()
             .FirstOrDefaultAsync(r => r.Id == HolidayYearRange.SingletonId, cancellationToken);
@@ -37,6 +40,7 @@ public sealed class HolidayRepository(AppDbContext db, ILogger<HolidayRepository
         HolidayYearRange yearRange,
         CancellationToken cancellationToken = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {

@@ -8,6 +8,7 @@ using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
+using Rentier.Infrastructure.Tests.Persistence;
 
 namespace Rentier.Infrastructure.Tests.Repositories;
 
@@ -35,7 +36,7 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        _repository = new FilingRepository(_context);
+        _repository = new FilingRepository(new TestDbContextFactory(_connection));
 
         // Single profile shared by all tests in this class
         _profile = new TaxpayerProfile(Guid.NewGuid(), "1234567890123", "Test User", "Belgrade", "018");
