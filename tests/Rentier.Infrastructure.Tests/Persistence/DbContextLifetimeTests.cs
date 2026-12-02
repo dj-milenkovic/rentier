@@ -34,7 +34,9 @@ public sealed class DbContextLifetimeTests : IAsyncLifetime
         await services.AddInfrastructureServicesAsync(_dbPath, NullLogger.Instance);
         services.AddSingleton<ICredentialStore>(new FakeCredentialStore());
         services.AddSingleton(TimeProvider.System);
-        _provider = services.BuildServiceProvider();
+        // The validation the desktop composition root switches on (CompositionRoot.ServiceProviderOptions):
+        // a scoped service resolved from the root, or a registration that cannot be built, throws.
+        _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
 
         await _provider.GetRequiredService<IDatabaseInitializer>()
             .InitializeAsync(TestContext.Current.CancellationToken);
@@ -69,6 +71,15 @@ public sealed class DbContextLifetimeTests : IAsyncLifetime
         RootDisposables(_provider).OfType<AppDbContext>().Should().BeEmpty(
             because: "every context must be owned and disposed by the operation that opened it, " +
                      "not captured by the never-disposed root container");
+    }
+
+    [Fact]
+    public void AddInfrastructureServicesAsync_ContextType_IsNotResolvable()
+    {
+        // AddDbContextFactory also registers the context itself (scoped); resolved from the root it
+        // would be kept for the whole session, the #222 leak. Only the factory may be injected.
+        _provider.GetService<AppDbContext>().Should().BeNull(
+            because: "consumers must take IDbContextFactory<AppDbContext> and own each context they open");
     }
 
     /// <summary>

@@ -9,8 +9,10 @@ namespace Rentier.UnitTests.Architecture;
 /// disposed and keeps every disposable it creates. A service that takes <c>AppDbContext</c> in a
 /// public (DI-usable) constructor therefore pins a context for the whole session and reads stale
 /// tracked rows (issue #119). Infrastructure takes <c>IDbContextFactory&lt;AppDbContext&gt;</c> and
-/// opens a short-lived context per operation instead. Matching is by type name so this test needs
-/// no EF Core or Infrastructure reference.
+/// opens a short-lived context per operation instead. Every production assembly is scanned: a
+/// ViewModel or service in Desktop that asked for the context would leak it just the same. (It would
+/// also fail at startup, because the context is not registered; see CompositionRootValidationTests.)
+/// Matching is by type name so this test needs no EF Core reference.
 /// </summary>
 public class DbContextInjectionTests
 {
@@ -27,15 +29,24 @@ public class DbContextInjectionTests
         "Rentier.Infrastructure.Persistence.EfUnitOfWork",
     };
 
-    [Fact]
-    public void Infrastructure_PublicConstructors_MustNotTakeAppDbContext()
+    public static TheoryData<string> ProductionAssemblies => new()
     {
-        var offenders = FindOffenders(Assembly.Load("Rentier.Infrastructure"));
+        typeof(Rentier.Domain.Entities.Report).Assembly.GetName().Name!,
+        typeof(Rentier.Application.Common.Error).Assembly.GetName().Name!,
+        "Rentier.Infrastructure",
+        typeof(Rentier.Desktop.App).Assembly.GetName().Name!,
+    };
+
+    [Theory]
+    [MemberData(nameof(ProductionAssemblies))]
+    public void PublicConstructors_MustNotTakeAppDbContext(string assemblyName)
+    {
+        var offenders = FindOffenders(Assembly.Load(assemblyName));
 
         offenders.Should().BeEmpty(
-            "a DI-resolvable constructor must take IDbContextFactory<AppDbContext>, not {0}: " +
+            "a DI-resolvable constructor in {0} must take IDbContextFactory<AppDbContext>, not {1}: " +
             "the never-disposed root container would keep the context for the whole session (#222)",
-            CONTEXT_TYPE_NAME);
+            assemblyName, CONTEXT_TYPE_NAME);
     }
 
     [Fact]

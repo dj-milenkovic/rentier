@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Repositories;
@@ -40,7 +41,13 @@ public static class InfrastructureServiceExtensions
         // Each repository call opens and disposes its own context, so a write commits on its own and a
         // read never sees a copy cached by an earlier call (#119). Operations that must commit several
         // writes atomically go through IUnitOfWorkFactory, whose unit of work owns one shared context.
+        // Not pooled (AddPooledDbContextFactory): a desktop app opens a handful of contexts per user
+        // action, so pooling's saving is negligible next to SQLite I/O, and plain contexts need no reset.
         services.AddDbContextFactory<AppDbContext>(opt => opt.UseSqlite($"Data Source={dbPath}"));
+        // AddDbContextFactory also registers the context itself as a scoped service. Remove it, so asking
+        // for AppDbContext fails at container build (ValidateOnBuild) instead of quietly handing out a
+        // context the root would keep for the whole session (#222). The factory does not resolve it.
+        services.RemoveAll<AppDbContext>();
         services.AddTransient<ITaxpayerProfileRepository, TaxpayerProfileRepository>();
         services.AddTransient<IHolidayRepository, HolidayRepository>();
         services.AddHttpClient<IHolidayImporter, TimeAndDateHolidayScraper>();

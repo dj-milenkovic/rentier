@@ -27,9 +27,13 @@ edit a shipped one.
 Rentier is a desktop app: there is no request scope, and most services are resolved from the
 root container, which is never disposed and keeps every disposable it creates. So:
 
-- **Never inject `AppDbContext`.** Only `IDbContextFactory<AppDbContext>` is registered for
-  consumers (`AddDbContextFactory`). `DbContextInjectionTests` fails the build on a public
-  constructor that takes `AppDbContext`.
+- **Never inject `AppDbContext`.** Only `IDbContextFactory<AppDbContext>` is registered:
+  `AddDbContextFactory` also registers the context itself (scoped), so
+  `InfrastructureServiceExtensions` removes it with `RemoveAll<AppDbContext>()`. Three guards:
+  `DbContextInjectionTests` fails on a public constructor in any production assembly that takes
+  `AppDbContext`; the app builds its container with `CompositionRoot.ServiceProviderOptions`
+  (`ValidateScopes` + `ValidateOnBuild`), so such a type fails at startup; and
+  `CompositionRootValidationTests` builds the real container that way in every test run.
 - **One context per repository call**: `await using var db = await _dbFactory.CreateDbContextAsync(ct);`
   at the top of each method. Each call starts with an empty change tracker, so a read always
   reflects the database now and a write never saves a stale cached copy (issue #119). Do not
