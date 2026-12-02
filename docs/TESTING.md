@@ -170,6 +170,11 @@ Gotchas (each of these has broken the weekly run before):
   rejects unknown keys.
 - **Stryker is pinned** in `.config/dotnet-tools.json`. Bump it deliberately and run the
   workflow on the PR (it triggers automatically when the config, manifest or workflow changes).
+- **CI's ReportGenerator and SonarScanner are pinned** in the same manifest
+  (`rollForward: false`), and `ci.yml` runs them with `dotnet tool run`. Dependabot bumps
+  them; because they share the manifest, each bump also triggers the Stryker run. Dependabot
+  PRs get no SonarCloud secrets, so a SonarScanner bump is only exercised by the Sonar job
+  after merge. Watch the first `main` run after merging one.
 - The `dashboard` reporter needs a `STRYKER_DASHBOARD_API_KEY` secret. It is not
   configured, so don't add that reporter back without one.
 - **Test runner is `mtp` (Microsoft Testing Platform), not `vstest`.** xUnit v3 runs tests
