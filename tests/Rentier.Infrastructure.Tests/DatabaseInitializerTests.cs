@@ -178,6 +178,83 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
 
+    // ── Write-ahead logging (#190) ────────────────────────────────────────────
+
+    private static async Task<string?> QueryJournalModeAsync(SqliteConnection connection)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA journal_mode;";
+        return await command.ExecuteScalarAsync(TestContext.Current.CancellationToken) as string;
+    }
+
+    [Fact]
+    public async Task InitializeAsync_FreshDatabase_SetsJournalModeToWal()
+    {
+        var sut = new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance);
+
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
+
+        (await QueryJournalModeAsync(_connection)).Should().Be("wal");
+    }
+
+    [Fact]
+    public async Task InitializeAsync_UpToDateDatabaseInRollbackJournalMode_SwitchesToWal()
+    {
+        await new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance)
+            .InitializeAsync(TestContext.Current.CancellationToken);
+        await using (var command = _connection.CreateCommand())
+        {
+            // An install from before WAL: migrated, but still in the default rollback-journal mode.
+            command.CommandText = "PRAGMA journal_mode=DELETE;";
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+        var sut = new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance);
+
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
+
+        (await QueryJournalModeAsync(_connection)).Should().Be("wal",
+            because: "existing databases with no pending migrations must be switched too");
+    }
+
+    [Fact]
+    public async Task InitializeAsync_FreshDatabase_WalPersistsForLaterConnections()
+    {
+        var sut = new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance);
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
+
+        await using var later = new SqliteConnection($"Data Source={_dbPath};Pooling=False");
+        await later.OpenAsync(TestContext.Current.CancellationToken);
+
+        (await QueryJournalModeAsync(later)).Should().Be("wal",
+            because: "the journal mode is stored in the database file, so each per-call context gets it");
+    }
+
+    [Fact]
+    public async Task InitializeAsync_FreshDatabase_LogsNoWalWarning()
+    {
+        var logger = new CapturingLogger<DatabaseInitializer>();
+
+        await new DatabaseInitializer(new TestDbContextFactory(_connection), logger)
+            .InitializeAsync(TestContext.Current.CancellationToken);
+
+        logger.Entries.Should().NotContain(e => e.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_JournalModeCannotBeWal_LogsWarningAndStarts()
+    {
+        // An in-memory database cannot use WAL; SQLite keeps "memory" mode, like a file system
+        // without shared-memory support would keep the rollback journal.
+        await using var memory = new SqliteConnection("Data Source=:memory:");
+        await memory.OpenAsync(TestContext.Current.CancellationToken);
+        var logger = new CapturingLogger<DatabaseInitializer>();
+
+        await new DatabaseInitializer(new TestDbContextFactory(memory), logger)
+            .InitializeAsync(TestContext.Current.CancellationToken);
+
+        logger.Entries.Should().Contain(e => e.Level == LogLevel.Warning && e.Message.Contains("memory"));
+    }
+
     // ── Diagnostics ───────────────────────────────────────────────────────────
 
     [Fact]
