@@ -17,11 +17,7 @@
       "Bash(gh pr view*)",
       "Bash(gh pr list*)",
       "Bash(gh run view*)",
-      "Bash(gh run list*)",
-      "Bash(npx @claude-flow*)",
-      "Bash(npx claude-flow*)",
-      "Bash(node .claude/*)",
-      "mcp__claude-flow__*"
+      "Bash(gh run list*)"
     ]
   },
   "hooks": {
@@ -115,8 +111,6 @@
     ]
   },
   "env": {
-    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
-    "CLAUDE_FLOW_V3_ENABLED": "true",
-    "CLAUDE_FLOW_HOOKS_ENABLED": "true"
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
   }
 }
