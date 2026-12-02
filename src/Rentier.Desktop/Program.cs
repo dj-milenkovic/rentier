@@ -188,7 +188,7 @@ public static class Program
         using var startupLoggerFactory = new Serilog.Extensions.Logging.SerilogLoggerFactory(loggingSession.Logger);
         await services.AddInfrastructureServicesAsync(dbPath, startupLoggerFactory.CreateLogger("Startup"));
 
-        await using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider(CompositionRoot.ServiceProviderOptions);
         await provider.GetRequiredService<IDatabaseInitializer>().InitializeAsync();
 
         Console.WriteLine("[SMOKE] All migrations applied. Artifact is functional. Exiting 0.");

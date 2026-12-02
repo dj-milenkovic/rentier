@@ -6,6 +6,7 @@ using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
+using Rentier.Infrastructure.Tests.Persistence;
 using Xunit;
 using Rentier.Tests.Common.Fakes;
 
@@ -30,7 +31,7 @@ public class ReportRepositoryTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        _repository = new ReportRepository(_context);
+        _repository = new ReportRepository(new TestDbContextFactory(_connection));
     }
 
     [Fact]
@@ -155,17 +156,17 @@ public class ReportRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task GetByIdAsync_RowDeletedThroughAnotherContext_ReturnsNull()
     {
-        // A long-lived repository must not serve a copy cached by an earlier call (issue #119).
+        // A repository must never serve a copy cached by an earlier call (issues #119, #222).
         var ct = TestContext.Current.CancellationToken;
         var importer = MakeImporter();
         await _context.Importers.AddAsync(importer, ct);
         await _context.SaveChangesAsync(ct);
         var report = MakeReport(importer.Id);
         await _repository.AddAsync(report, ct);
-        await _repository.GetByIdAsync(report.Id, ct); // cache the copy in this context
+        await _repository.GetByIdAsync(report.Id, ct); // an earlier call that read the row
         await using var otherContext = new AppDbContext(
             new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
-        await new ReportRepository(otherContext).DeleteAsync(report.Id, ct);
+        await new ReportRepository(new TestDbContextFactory(_connection)).DeleteAsync(report.Id, ct);
 
         var result = await _repository.GetByIdAsync(report.Id, ct);
 

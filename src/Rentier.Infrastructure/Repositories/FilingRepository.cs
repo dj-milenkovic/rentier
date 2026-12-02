@@ -14,25 +14,39 @@ namespace Rentier.Infrastructure.Repositories;
 
 public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingRepository
 {
-    /// <summary>Standalone repository (the DI registration): every write commits immediately.</summary>
-    public FilingRepository(AppDbContext db) : base(db, isStaging: false)
+    /// <summary>
+    /// Standalone repository (the DI registration): every call opens its own context and every
+    /// write commits immediately.
+    /// </summary>
+    public FilingRepository(IDbContextFactory<AppDbContext> dbFactory) : base(dbFactory)
+    {
+    }
+
+    private FilingRepository(AppDbContext sharedDb) : base(sharedDb)
     {
     }
 
     /// <summary>
-    /// With <paramref name="isStaging"/> true the repository only stages changes on the
-    /// shared context; the owning <see cref="IUnitOfWork"/> commits them atomically.
+    /// Staging repository: only stages changes on the unit of work's shared context; the owning
+    /// <see cref="IUnitOfWork"/> commits them atomically. A named factory rather than a
+    /// constructor overload, so passing a context where a factory was meant cannot compile.
     /// </summary>
-    internal FilingRepository(AppDbContext db, bool isStaging) : base(db, isStaging)
-    {
-    }
+    internal static FilingRepository ForUnitOfWork(AppDbContext sharedDb) => new(sharedDb);
 
     public async Task<Filing?> GetByIdAsync(Guid id, CancellationToken ct = default)
-        => await FindCurrentAsync(Db.Filings, [id], ct);
+    {
+        // Staging: served from the shared context first, so a change staged earlier in the same
+        // unit of work is visible. Standalone: a fresh context, so always the current row.
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        return await db.Filings.FindAsync([id], ct);
+    }
 
     public async Task<IReadOnlyList<Filing>> GetAllAsync(CancellationToken ct = default)
     {
-        var list = await Db.Filings.AsNoTracking().ToListAsync(ct);
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var list = await db.Filings.AsNoTracking().ToListAsync(ct);
         return list.AsReadOnly();
     }
 
@@ -41,7 +55,9 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
         var normalized = new NormalizedIncomeEventKey(
             key.TaxpayerProfileId, key.IncomeType, AsciiUpper(key.PayingEntity), key.IncomeDate, AsciiUpper(key.Currency.Trim()));
 
-        var persisted = await Db.Filings
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var persisted = await db.Filings
             .AsNoTracking()
             .Where(SameIncomeEventAs(normalized))
             .ToListAsync(ct);
@@ -54,7 +70,7 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
         // inserts and updates are matched on their new values, staged deletes drop out.
         // Entry states are set explicitly by Add/Update/Remove, so change detection (a scan
         // of every tracked entity) is unnecessary here and is skipped.
-        var tracked = TrackedEntriesWithoutDetectingChanges<Filing>();
+        var tracked = TrackedEntriesWithoutDetectingChanges<Filing>(db);
         var trackedIds = tracked.Select(e => e.Entity.Id).ToHashSet();
 
         var fromDatabase = persisted.Where(f => !trackedIds.Contains(f.Id));
@@ -126,7 +142,9 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
 
     public async Task<IReadOnlyList<Filing>> GetByReportIdAsync(Guid reportId, CancellationToken ct = default)
     {
-        var list = await Db.Filings
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var list = await db.Filings
             .AsNoTracking()
             .Where(f => f.ReportId == reportId)
             .ToListAsync(ct);
@@ -135,23 +153,29 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
 
     public async Task AddAsync(Filing filing, CancellationToken ct = default)
     {
-        Db.Filings.Add(filing);
-        await CommitIfStandaloneAsync(ct);
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        db.Filings.Add(filing);
+        await CommitIfStandaloneAsync(db, ct);
     }
 
     public async Task UpdateAsync(Filing filing, CancellationToken ct = default)
     {
-        StageUpdate(Db.Filings, filing, tracked => tracked.Id == filing.Id);
-        await CommitIfStandaloneAsync(ct);
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        StageUpdate(db, filing, tracked => tracked.Id == filing.Id);
+        await CommitIfStandaloneAsync(db, ct);
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
-        var entity = await FindCurrentAsync(Db.Filings, [id], ct);
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var entity = await db.Filings.FindAsync([id], ct);
         if (entity is not null)
         {
-            Db.Filings.Remove(entity);
-            await CommitIfStandaloneAsync(ct);
+            db.Filings.Remove(entity);
+            await CommitIfStandaloneAsync(db, ct);
         }
     }
 
@@ -168,7 +192,9 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
         FilingColumnFilter? columnFilter = null,
         CancellationToken ct = default)
     {
-        var query = Db.Filings.AsNoTracking();
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var query = db.Filings.AsNoTracking();
 
         if (filter == FilingFilterMode.Unpaid)
             query = query.Where(IS_OUTSTANDING);
@@ -241,30 +267,36 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
     {
         if (reportIds.Count == 0)
             return;
-        var filings = await Db.Filings
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var filings = await db.Filings
             .Where(f => f.ReportId != null && reportIds.Contains(f.ReportId.Value))
             .ToListAsync(ct);
         if (filings.Count == 0)
             return;
-        Db.Filings.RemoveRange(filings);
-        await CommitIfStandaloneAsync(ct);
+        db.Filings.RemoveRange(filings);
+        await CommitIfStandaloneAsync(db, ct);
     }
 
     public async Task DeleteByReportIdAsync(Guid reportId, CancellationToken ct = default)
     {
-        var filings = await Db.Filings
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var filings = await db.Filings
             .Where(f => f.ReportId == reportId)
             .ToListAsync(ct);
         if (filings.Count == 0)
             return;
-        Db.Filings.RemoveRange(filings);
-        await CommitIfStandaloneAsync(ct);
+        db.Filings.RemoveRange(filings);
+        await CommitIfStandaloneAsync(db, ct);
     }
 
     public async Task<IReadOnlyList<Filing>> GetUpcomingAsync(DateOnly today, int days, CancellationToken ct = default)
     {
         var limit = today.AddDays(days);
-        var list = await Db.Filings.AsNoTracking()
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var list = await db.Filings.AsNoTracking()
             .Where(IS_OUTSTANDING)
             .Where(f => f.FilingDeadline >= today && f.FilingDeadline <= limit)
             .OrderBy(f => f.FilingDeadline)
@@ -274,7 +306,9 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
 
     public async Task<IReadOnlyList<Filing>> GetOverdueAsync(DateOnly today, CancellationToken ct = default)
     {
-        var list = await Db.Filings.AsNoTracking()
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var list = await db.Filings.AsNoTracking()
             .Where(IS_OUTSTANDING)
             .Where(f => f.FilingDeadline < today)
             .OrderBy(f => f.FilingDeadline)
@@ -284,14 +318,16 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
 
     public async Task<(int InitCount, int FiledCount, int PaidCount, decimal TotalUnpaidRsd)> GetFilingStatsAsync(CancellationToken ct = default)
     {
-        var counts = await Db.Filings.AsNoTracking()
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var counts = await db.Filings.AsNoTracking()
             .GroupBy(f => f.Status)
             .Select(g => new { Status = g.Key, Count = g.Count() })
             .ToListAsync(ct);
 
         // SQLite cannot SUM decimal columns server-side; fetch only the relevant
         // values and aggregate in memory.
-        var unpaidAmounts = await Db.Filings.AsNoTracking()
+        var unpaidAmounts = await db.Filings.AsNoTracking()
             .Where(IS_OUTSTANDING)
             .Select(f => f.TaxPayableRsd)
             .ToListAsync(ct);
@@ -309,7 +345,9 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
         if (reportIds.Count == 0)
             return new Dictionary<Guid, (int, DateOnly?)>();
 
-        var rows = await Db.Filings.AsNoTracking()
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var rows = await db.Filings.AsNoTracking()
             .Where(f => f.ReportId.HasValue && reportIds.Contains(f.ReportId.Value))
             .GroupBy(f => f.ReportId!.Value)
             .Select(g => new
@@ -326,11 +364,13 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
     public async Task DeleteManyAsync(IReadOnlyList<Guid> ids, CancellationToken ct = default)
     {
         if (ids.Count == 0) return;
-        var filings = await Db.Filings
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        var filings = await db.Filings
             .Where(f => ids.Contains(f.Id))
             .ToListAsync(ct);
         if (filings.Count == 0) return;
-        Db.Filings.RemoveRange(filings);
-        await CommitIfStandaloneAsync(ct);
+        db.Filings.RemoveRange(filings);
+        await CommitIfStandaloneAsync(db, ct);
     }
 }

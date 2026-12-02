@@ -6,6 +6,7 @@ using Rentier.Application.DTOs;
 using Rentier.Domain.Entities;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
+using Rentier.Infrastructure.Tests.Persistence;
 using Xunit;
 
 namespace Rentier.Infrastructure.Tests;
@@ -29,7 +30,7 @@ public class HolidayRepositoryTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        _repository = new HolidayRepository(_context, Microsoft.Extensions.Logging.Abstractions.NullLogger<HolidayRepository>.Instance);
+        _repository = new HolidayRepository(new TestDbContextFactory(_connection), Microsoft.Extensions.Logging.Abstractions.NullLogger<HolidayRepository>.Instance);
     }
 
     [Fact]
