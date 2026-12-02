@@ -20,6 +20,18 @@ namespace Rentier.Desktop.Composition;
 /// </summary>
 public static class CompositionRoot
 {
+    /// <summary>
+    /// How every production container is built. The root container is never disposed, so a scoped
+    /// service resolved from it would live for the whole session (#222): <c>ValidateScopes</c> makes
+    /// that throw instead, and <c>ValidateOnBuild</c> fails at startup when any registration (say, a
+    /// ViewModel asking for <c>AppDbContext</c>, which is not registered) cannot be constructed.
+    /// </summary>
+    public static ServiceProviderOptions ServiceProviderOptions => new()
+    {
+        ValidateScopes = true,
+        ValidateOnBuild = true,
+    };
+
     public static IServiceCollection AddDesktopServices(this IServiceCollection services)
     {
         // The one clock for the whole app. Application handlers and Infrastructure services take

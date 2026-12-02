@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Rentier.Domain.Entities;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
+using Rentier.Infrastructure.Tests.Persistence;
 
 namespace Rentier.Infrastructure.Tests.Repositories;
 
@@ -25,7 +26,7 @@ public class UserPreferenceRepositoryTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        _repository = new UserPreferenceRepository(_context);
+        _repository = new UserPreferenceRepository(new TestDbContextFactory(_connection));
     }
 
     public async ValueTask DisposeAsync()
@@ -104,9 +105,10 @@ public class UserPreferenceRepositoryTests : IAsyncLifetime
         theme!.Value.Should().Be("Dark");
     }
 
-    // ── Long-lived repository (issue #119) ──────────────────────────────────
-    // Pages keep their handlers — and the context behind each repository — for as long as they
-    // are open, so a repository must never serve a copy cached by one of its earlier calls.
+    // ── Long-lived repository (issues #119, #222) ───────────────────────────
+    // Pages keep their handlers, and so their repositories, for as long as they are open. A
+    // repository must never act on a copy cached by one of its earlier calls; each call opens
+    // its own context, and these tests pin that a row changed elsewhere is seen as it is now.
 
     private AppDbContext CreateOtherContext()
         => new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
@@ -116,9 +118,9 @@ public class UserPreferenceRepositoryTests : IAsyncLifetime
     {
         var ct = TestContext.Current.CancellationToken;
         await _repository.SaveAsync(new UserPreference("Language", "en"), ct);
-        await _repository.GetAsync("Language", ct); // cache the old copy in this context
+        await _repository.GetAsync("Language", ct); // an earlier call that read the old row
         await using var otherContext = CreateOtherContext();
-        var other = new UserPreferenceRepository(otherContext);
+        var other = new UserPreferenceRepository(new TestDbContextFactory(_connection));
         var changed = (await other.GetAsync("Language", ct))!;
         changed.UpdateValue("sr");
         await other.SaveAsync(changed, ct);

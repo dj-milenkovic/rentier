@@ -54,7 +54,14 @@ private static AppDbContext CreateContext()
 ```
 
 Use `await using var ctx = CreateContext();` (or `using var` for sync tests) to ensure
-disposal. Each call creates a fully independent database.
+disposal. Each call creates a fully independent database, so this pattern is only for code
+that takes a context directly (raw schema/migration checks).
+
+**Repositories take `IDbContextFactory<AppDbContext>`** and open a new context per call
+(issue #222). Every one of those contexts must see the same database, so repository tests
+use the kept-open connection pattern below with `TestDbContextFactory`
+(`tests/Rentier.Infrastructure.Tests/Persistence/TestDbContextFactory.cs`). A factory over
+`Data Source=:memory:` without a kept-open connection would give every call an empty database.
 
 ### Why SQLite, Not EF InMemory?
 
@@ -76,7 +83,7 @@ open to prevent the database from being garbage-collected between test methods:
 public class FilingRepositoryTests : IAsyncLifetime
 {
     private SqliteConnection _conn = null!;
-    private AppDbContext _ctx     = null!;
+    private AppDbContext _ctx     = null!;   // seeding and asserting only
     private FilingRepository _repo = null!;
 
     public async Task InitializeAsync()
@@ -87,7 +94,7 @@ public class FilingRepositoryTests : IAsyncLifetime
             .UseSqlite(_conn).Options;
         _ctx  = new AppDbContext(options);
         await _ctx.Database.EnsureCreatedAsync();
-        _repo = new FilingRepository(_ctx);
+        _repo = new FilingRepository(new TestDbContextFactory(_conn));
     }
 
     public async Task DisposeAsync()
@@ -98,8 +105,9 @@ public class FilingRepositoryTests : IAsyncLifetime
 }
 ```
 
-Both patterns (per-test `CreateContext()` or class-level `IAsyncLifetime`) are acceptable.
-Prefer `CreateContext()` per test for simplicity. Use `IAsyncLifetime` when setup cost matters.
+Use this pattern for every repository test. A unit-of-work test builds
+`new EfUnitOfWorkFactory(new TestDbContextFactory(_conn))`; a test of staging behaviour on a
+single context uses `FilingRepository.ForUnitOfWork(ctx)`.
 
 ---
 
@@ -112,12 +120,11 @@ For every public repository method, write three categories:
 [Fact]
 public async Task GetByIdAsync_ExistingFiling_ReturnsFiling()
 {
-    await using var ctx = CreateContext();
-    var repo = new FilingRepository(ctx);
-    ctx.Filings.Add(FilingFactory.Create());
-    await ctx.SaveChangesAsync();
+    var filing = FilingFactory.Create();
+    _ctx.Filings.Add(filing);
+    await _ctx.SaveChangesAsync();
 
-    var result = await repo.GetByIdAsync(filing.Id, CancellationToken.None);
+    var result = await _repo.GetByIdAsync(filing.Id, CancellationToken.None);
 
     result.Should().NotBeNull();
     result!.Id.Should().Be(filing.Id);
@@ -127,10 +134,7 @@ public async Task GetByIdAsync_ExistingFiling_ReturnsFiling()
 [Fact]
 public async Task GetByIdAsync_NonExistentId_ReturnsNull()
 {
-    await using var ctx = CreateContext();
-    var repo = new FilingRepository(ctx);
-
-    var result = await repo.GetByIdAsync(Guid.NewGuid(), CancellationToken.None);
+    var result = await _repo.GetByIdAsync(Guid.NewGuid(), CancellationToken.None);
 
     result.Should().BeNull();
 }

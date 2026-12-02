@@ -16,8 +16,8 @@ internal sealed class EfUnitOfWork : IUnitOfWork
     public EfUnitOfWork(AppDbContext db)
     {
         _db = db;
-        Reports = new ReportRepository(db, isStaging: true);
-        Filings = new FilingRepository(db, isStaging: true);
+        Reports = ReportRepository.ForUnitOfWork(db);
+        Filings = FilingRepository.ForUnitOfWork(db);
     }
 
     public IReportRepository Reports { get; }

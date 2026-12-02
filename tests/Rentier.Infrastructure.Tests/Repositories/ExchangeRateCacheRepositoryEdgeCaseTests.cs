@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
+using Rentier.Infrastructure.Tests.Persistence;
 
 namespace Rentier.Infrastructure.Tests.Repositories;
 
@@ -31,7 +32,7 @@ public class ExchangeRateCacheRepositoryEdgeCaseTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        _repository = new ExchangeRateCacheRepository(_context);
+        _repository = new ExchangeRateCacheRepository(new TestDbContextFactory(_connection));
     }
 
     public async ValueTask DisposeAsync()
