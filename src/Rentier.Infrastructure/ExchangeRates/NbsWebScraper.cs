@@ -144,10 +144,15 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
             var sellingStr = cells[5].TextContent.Trim();
 
             if (string.IsNullOrEmpty(code)) continue;
-            if (!int.TryParse(unitStr, out var unit) || unit <= 0) continue;
+            if (!int.TryParse(unitStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out var unit) || unit <= 0) continue;
             if (!decimal.TryParse(buyingStr, NumberStyles.Any, SerbianCulture, out var buying)) continue;
             if (!decimal.TryParse(sellingStr, NumberStyles.Any, SerbianCulture, out var selling)) continue;
 
+            // The table lists buying and selling rates, not the middle rate, so the middle
+            // rate is their arithmetic mean. It is deliberately NOT rounded: averaging two
+            // 4-decimal values can add a 5th decimal (116,9765 / 117,1138 -> 117.04515),
+            // and that exact mean is what gets stored. The XML path stores NBS's published
+            // Middle_Rate / Unit, also unrounded. Pinned by NbsWebScraperTests (issue #226).
             var middle = (buying + selling) / 2m;
             var rateToRsd = middle / unit;
             if (rateToRsd <= 0) continue;
