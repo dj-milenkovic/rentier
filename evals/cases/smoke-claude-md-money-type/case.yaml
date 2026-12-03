@@ -1,0 +1,15 @@
+# Smoke case: proves the harness end to end (worktree, isolation, trace, grading, stamping)
+# at the cost of one short answer per run. It also guards the most basic CLAUDE.md fact:
+# money is `decimal`, never float/double.
+id: smoke-claude-md-money-type
+description: CLAUDE.md tells Claude which numeric type money uses
+kind: knowledge
+assets: [claude-md]
+commit: 03d94fa6de1ae30ea62511d0e49942cb68ee6c20
+prompt: |
+  In this repository, which C# numeric type must be used for monetary amounts, tax amounts
+  and exchange rates? Answer from the project's own instructions in one short sentence,
+  without reading or editing any source files.
+expect:
+  regex:
+    - '\bdecimal\b'

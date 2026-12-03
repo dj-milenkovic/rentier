@@ -228,6 +228,139 @@ stryker.yml (Domain PRs + weekly)   mutation testing on Domain, break<90, PR com
 | Parser bug fix | Offending IBKR CSV as embedded-resource fixture |
 | Money-path change | Update the golden-path scenario + Verify snapshot |
 | New NBS format | Canned fixture in the HTTP mock corpus |
+| Claude Code skill, rule, agent or hook (`.claude/`) | Routing and/or lift cases in `evals/cases/`, then `npm run stamp` |
+| Agent mistake caught in review | An eval case that reproduces it |
+
+---
+
+## Claude Code asset evals
+
+`evals/` evaluates the repo's **Claude Code assets**, not the app: the `.claude/skills`,
+`.claude/rules`, `.claude/agents`, `.claude/hooks`, `.claude/settings.json` and `CLAUDE.md`. It
+answers two questions after you edit one of them: does the right asset still fire for the
+prompts it is meant for (**routing**), and does it still make Claude's answers or code
+better than having no asset at all (**lift**)?
+
+It is **local only** (it drives your own Claude subscription via the real `claude -p`; there is
+no CI job) and lives outside `Rentier.slnx` as a small Node project with exact-pinned
+[promptfoo](https://promptfoo.dev).
+
+### Running
+
+```bash
+cd evals
+npm ci                                   # once; needs Node 22.22+ (promptfoo's minimum), git, dotnet, pwsh 7, graphify
+npm test                                 # the harness's own unit tests (no Claude calls)
+npm run eval                             # every case, Sonnet 5.5, 3 runs each
+npm run eval -- --case <id> --repeat 1   # one case, one run, while writing it
+npm run stamp                            # every case on Opus 5.5, 3 runs; writes results/stamps.json
+```
+
+Exit codes: `0` all cases pass, `1` a case failed, `2` a run **errored**, `3` usage or harness error.
+Per-run transcripts (`stream.jsonl`, `stderr.txt`) land in `evals/results/raw/runs/` (gitignored).
+
+### How a run works
+
+`run.js` first **freezes** its inputs: it copies `CLAUDE.md`, `.claude/` and `evals/` (as git sees
+them, so gitignored files stay out) to a temporary folder. Every run takes its config and its case
+from that copy, so editing a skill while an eval runs cannot leak into it.
+
+1. A throwaway git worktree is checked out at the commit the case pins (the **fixture**), under
+   `%TEMP%/rentier-evals` (override: `EVALS_WORKTREE_ROOT`; keep for debugging: `EVALS_KEEP_WORKTREES=1`).
+2. `CLAUDE.md` + `.claude/` from the frozen copy of your working tree are copied over it, so your
+   uncommitted asset edit is what gets evaluated. For a lift case's `without` variant, the case's
+   assets are deleted from that copy.
+3. `claude -p --output-format stream-json` runs in the worktree, isolated from your own setup:
+   `--setting-sources project,local`, `--strict-mcp-config` with no servers, no auto-memory, no
+   session persistence. Permissions are a strict allowlist (Read, Edit, Write, Grep, Glob, Skill,
+   Agent, `dotnet build|test|format`); web, `gh`, `git push` are denied. All project hooks fire.
+4. The trace gives the Skill and Agent tool calls. An injected `InstructionsLoaded` hook records
+   which `CLAUDE.md` / `.claude/rules/*` were loaded (stream-json alone does not show this).
+5. Code-change cases: `holdout/` is copied in only **after** the session, then `dotnet test` runs.
+6. The worktree is removed (stray background processes, e.g. the graphify build, are killed first).
+
+### Grading
+
+| Case kind | One run passes when… | Case verdict |
+|-----------|----------------------|--------------|
+| `routing` | `expect.fires` fired (and nothing in `expect.notFires` did) | ≥ 2 of 3 runs pass |
+| `knowledge` | every `expect.regex` matches the final answer, no `expect.notRegex` does (score = fraction met) | ≥ 2 of 3 runs pass |
+| `code-change` | the holdout tests all pass and no existing test file was edited (unless `allowTestEdits`) | ≥ 2 of 3 runs pass |
+| any, with `lift: true` | — | mean score *with* the assets ≥ mean score *without* them, and ≥ the score stored with the last stamp |
+
+A usage limit, timeout, crash, failed `dotnet restore`, a run where the eval settings were not
+applied, or a case/variant with fewer (or more) runs than requested is an **error**, not a fail:
+it says nothing about the asset. Any error means no stamp.
+
+A code-change run only scores when `dotnet test` exits cleanly: a timeout, a build failure or a
+non-zero exit with no failing test scores 0, so a broken run can never earn lift credit.
+
+### Writing a case
+
+`evals/cases/<id>/case.yaml` (the folder name is the id):
+
+```yaml
+id: tax-deadline-weekend
+description: The deadline rule is explained with the weekend/holiday shift
+kind: knowledge              # routing | knowledge | code-change
+assets: [skill:rentier-tax-rules]   # skill:<n> | rule:<n> | agent:<n> | hook:<n> | claude-md
+commit: <full 40-char SHA>   # the fixture; re-baselining is a deliberate commit
+lift: false                  # knowledge/code-change only: also run with the assets removed
+timeoutSec: 300              # default 300 (900 for code-change)
+extraAllow: []               # extra permission rules this case needs, e.g. "Bash(graphify *)"
+prompt: |
+  ...
+expect:
+  fires: skill:rentier-tax-rules            # routing
+  notFires: [skill:ef-core]                 # routing, optional
+  regex: ['30 days', 'next business day']   # knowledge (case-insensitive)
+  notRegex: []                              # knowledge, optional
+  holdout:                                  # code-change; files in holdout/ mirror repo paths
+    project: tests/Rentier.UnitTests
+    filter: FullyQualifiedName~EvalHoldout
+  allowTestEdits: false                     # code-change, optional
+```
+
+Routing prompts may be **inspired** by real sessions, but rephrase them: never commit transcript
+text (the repo is public). Safety-critical assets get hand-written correct answers. Every agent
+mistake you catch becomes a new case.
+
+### Stamps and the commit gate
+
+`evals/results/stamps.json` records, per asset, the hash of its files, the hash of the **global
+inputs** (`CLAUDE.md`, `.claude/settings.json`, `.claude/rules/**`, `.claude/hooks/**`, and
+`evals/` minus results, tests and docs), the model, and its cases' verdicts. Hashes ignore
+line endings, trailing whitespace and blank-line runs. Comments are ignored only where nothing
+reads them: YAML and JSON are parsed first (so text inside a case's `prompt: |` always counts),
+and PowerShell drops full-line `#` / `<# #>` comments outside here-strings. Markdown and JS are
+not comment-stripped: Claude reads skills, rules and agents verbatim, comments included.
+
+`npm run stamp` stamps the hashes of the frozen inputs its runs used. If `CLAUDE.md`, `.claude/`
+or `evals/` changed while it ran, it writes no stamp and asks you to re-run.
+
+`.claude/hooks/eval-gate.ps1` runs before any `git commit` Claude makes. It first works out what
+the commit will record: the staged content for a plain `git commit`, or the working tree when the
+same command stages everything (`git add -A`, `git add .` at the root, `git commit -a`). It then
+reads the cases, `stamps.json` and the assets all from that one snapshot, so a stamp can only
+approve the content that is actually committed. If the commit touches an asset that has cases
+(or any global input) and that asset's stamp is not current, the commit is blocked until you run
+`npm run stamp` and stage `stamps.json`. A command that would mix staged and unstaged eval files
+(e.g. `git add` of some of them), or that changes the index in ways the gate cannot predict
+(`git rm`, `git commit <paths>`, ...) while eval files have pending changes, is blocked too:
+stage in a separate command, then commit. A commit message line
+`Eval-Skip: <reason>` lets it through and leaves the stamp stale. The gate only checks stamps,
+it never runs evals. Assets without cases are not gated.
+
+### Known limits
+
+- Rule routing depends on the injected `InstructionsLoaded` hook. If a Claude Code update stops
+  firing it in `-p` mode, every run errors ("eval --settings file was not applied") rather than
+  silently passing.
+- No judgement grader yet (planned: a fixed Haiku judge); graders are trace, regex and holdout tests.
+- `Eval-Skip` is read from the command text; a message given with `git commit -F <file>` is not inspected.
+- The gate is a Claude Code hook: it gates commits Claude makes, not ones typed in a terminal.
+- `npm audit` flags promptfoo's transitive `socket.io-client`; the harness is local-only and not
+  shipped. Upgrade promptfoo when a fixed release lands.
 
 ---
 

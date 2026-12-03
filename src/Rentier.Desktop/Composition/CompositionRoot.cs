@@ -90,6 +90,22 @@ public static class CompositionRoot
         services.AddSingleton<AppearanceSettingsViewModel>();
         services.AddSingleton<DiagnosticsSettingsViewModel>();
         services.AddSingleton<WhatsNewSettingsViewModel>();
+
+        // The shell and the pages it navigates between. Every page is registered by type, so
+        // ValidateOnBuild fails at startup when one of its dependencies is missing (#193). The
+        // top-level pages live for the session like the shell; Manual Filing is transient — the
+        // shell asks for a fresh form on every request.
+        services.AddSingleton<DashboardViewModel>();
+        services.AddSingleton<FilingsViewModel>();
+        services.AddSingleton<ReportsViewModel>();
+        services.AddSingleton<SyncViewModel>();
+        services.AddTransient<ManualFilingViewModel>();
+        services.AddSingleton<MainPages>();
+        services.AddSingleton<SettingsPages>();
+        services.AddSingleton<NavigationEntriesFactory>();
+        services.AddSingleton(sp => new ShellNavigation(
+            sp.GetRequiredService<NavigationEntriesFactory>().Create(),
+            sp.GetRequiredService<ManualFilingViewModel>));
         services.AddSingleton<MainWindowViewModel>();
 
         // Holiday handlers
