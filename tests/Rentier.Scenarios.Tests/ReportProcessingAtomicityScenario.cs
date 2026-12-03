@@ -73,7 +73,7 @@ public sealed class ReportProcessingAtomicityScenario : IAsyncLifetime
         _fixture.Get<IImporterRepository>(),
         _fixture.Get<IUnitOfWorkFactory>(),
         new InterruptingRateResolver(_fixture.Get<IExchangeRateResolver>(), interruptOnCall: 2, caller),
-        _fixture.Get<IHolidayRepository>(),
+        _fixture.Get<IHolidayCalendarProvider>(),
         _fixture.Get<IStatementParser>(),
         NullLogger<ProcessReportsCommandHandler>.Instance,
         _fixture.Get<TimeProvider>());
@@ -138,7 +138,7 @@ public sealed class ReportProcessingAtomicityScenario : IAsyncLifetime
                 _fixture.Get<IImporterRepository>(),
                 _fixture.Get<IUnitOfWorkFactory>(),
                 _fixture.Get<IExchangeRateResolver>(),
-                _fixture.Get<IHolidayRepository>(),
+                _fixture.Get<IHolidayCalendarProvider>(),
                 new FailingStatementParser(),
                 NullLogger<ProcessReportsCommandHandler>.Instance,
                 _fixture.Get<TimeProvider>())

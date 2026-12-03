@@ -31,7 +31,7 @@ behavior changes.
 | Income event → filing (rate, tax, deadline, duplicate rule) | `src/Rentier.Application/Filings/IncomeEventFiler.cs` |
 | Tax computation | `src/Rentier.Domain/Services/TaxCalculationService.cs` |
 | Deadline calculation | `src/Rentier.Domain/Services/FilingDeadlineCalculator.cs` |
-| Holiday calendar | `src/Rentier.Domain/ValueObjects/HolidayConf.cs`, `Entities/PublicHoliday.cs` |
+| Holiday calendar | `src/Rentier.Domain/ValueObjects/HolidayConf.cs`, `Entities/PublicHoliday.cs`, `Services/HolidayCalendarCoverage.cs`; import: `src/Rentier.Application/Services/HolidayCalendarProvider.cs`, `src/Rentier.Infrastructure/Scraping/TimeAndDateHolidayScraper.cs` |
 | Filing lifecycle | `src/Rentier.Domain/Services/FilingLifecycle.cs`, `Entities/Filing.cs`, `Enums/FilingStatus.cs` |
 | Computation result | `src/Rentier.Domain/ValueObjects/FilingInfo.cs` |
 | Exchange-rate policy (walk-back, cross-rate) | `src/Rentier.Application/Services/ExchangeRateResolver.cs` |
@@ -85,8 +85,16 @@ created and must still be submitted (informational filing obligation).
   holiday. The rate walk-back (`BusinessDayResolver`) uses the same predicate.
 - Gives up after 14 iterations with `DomainException` (guard against a misconfigured
   calendar marking everything as holiday).
-- Serbian holidays are **configuration** (Holiday settings page), never hardcoded —
-  Orthodox Easter moves every year and is maintained per-year in the calendar.
+- Serbian holidays are **imported from the web** (timeanddate.com, `IHolidayImporter`), never
+  hardcoded or computed — Orthodox Easter and the Sunday→next-working-day observed days move
+  every year (issue #197). `IHolidayCalendarProvider` imports any year a calculation needs
+  (`HolidayCalendarCoverage.YearsFor`: income date − 10 days through + 30 + 28 days) that is not
+  in `HolidayImportedYears`; startup imports the current and next year in the background.
+- **A missing year blocks the calculation** (`HOLIDAYS_UNAVAILABLE`): a statement is deferred
+  and retried like `RATE_SOURCE_UNAVAILABLE`, a manual entry is refused. Never compute a filing
+  on a calendar with a missing year — its holidays would count as working days.
+- `PublicHoliday.Source` is `Web` or `Manual`. An import adds only dates not stored yet and never
+  changes a `Manual` row (user-entered or edited on the Holidays page, or stored before 0019).
 
 Examples: income 2024-03-01 → raw 2024-03-31 (Sunday) → **2024-04-01**; income
 2024-04-30 → raw 2024-05-30 (holiday) → **2024-05-31**.

@@ -94,8 +94,8 @@ public static class CompositionRoot
 
         // Holiday handlers
         services.AddTransient<
-            ICommandHandler<EnsureHolidaysSeededCommand, Result<bool, Error>>,
-            EnsureHolidaysSeededCommandHandler>();
+            ICommandHandler<EnsureHolidaysImportedCommand, Result<VoidResult, Error>>,
+            EnsureHolidaysImportedCommandHandler>();
         services.AddTransient<
             IQueryHandler<GetHolidayConfQuery, Result<HolidayConfDto, Error>>,
             GetHolidayConfQueryHandler>();

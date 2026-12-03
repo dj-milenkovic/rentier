@@ -14,6 +14,7 @@ namespace Rentier.Infrastructure.Persistence.Migrations
     {
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
+#pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
             modelBuilder.Entity("Rentier.Domain.Entities.Filing", b =>
@@ -92,6 +93,16 @@ namespace Rentier.Infrastructure.Persistence.Migrations
                     b.HasIndex("TaxpayerProfileId");
 
                     b.ToTable("Filings", (string)null);
+                });
+
+            modelBuilder.Entity("Rentier.Domain.Entities.HolidayImportedYear", b =>
+                {
+                    b.Property<int>("Year")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Year");
+
+                    b.ToTable("HolidayImportedYears", (string)null);
                 });
 
             modelBuilder.Entity("Rentier.Domain.Entities.HolidayYearRange", b =>
@@ -213,6 +224,9 @@ namespace Rentier.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("Year")
                         .HasColumnType("INTEGER");
@@ -394,6 +408,7 @@ namespace Rentier.Infrastructure.Persistence.Migrations
                         .HasForeignKey("OriginalReportId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
+#pragma warning restore 612, 618
         }
     }
 }

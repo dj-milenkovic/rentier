@@ -79,9 +79,9 @@ public sealed class MigrationChainTests : IAsyncDisposable
 
         var applied = await _context.Database.GetAppliedMigrationsAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        // 18 migrations: 0001 through 0018 (0011 has a July timestamp but is still one migration)
-        applied.Should().HaveCount(18,
-            because: "the migration history table must record exactly 18 applied migrations");
+        // 19 migrations: 0001 through 0019 (0011 has a July timestamp but is still one migration)
+        applied.Should().HaveCount(19,
+            because: "the migration history table must record exactly 19 applied migrations");
     }
 
     [Fact]

@@ -177,6 +177,7 @@ Za svaki filing:
 | Nijedna pijava nije kreiran nakon obrade | CSV ne sadrži sekcije `Dividends` ili `Interest` | Proverite [IBKR vodič za podešavanje](IBKR-INSTALACIJA.md) i uverite se da su te sekcije uključene |
 | Iznos poreza po odbitku prikazuje 0 iako je porez naplaćen | Sekcija `Withholding Tax` nedostaje u CSV-u | Ponovo izvezite izveštaj sa uključenom tom sekcijom |
 | Kurs nije pronađen | NBS nije objavio kurs za taj datum (praznik/vikend) | Rentier automatski koristi poslednji prethodni radni dan; ako problem ostane, proverite internet konekciju |
+| Izveštaj ostaje neobrađen: „Serbian public holidays for … could not be imported" | Spisak praznika za godinu koja je potrebna za prijavu nije mogao da se preuzme (nema interneta) | Proverite internet konekciju; izveštaj se obrađuje pri sledećoj sinhronizaciji |
 | Sinhronizacija sandučeta uvozi 0 izveštaja | Attachment regex je prazan ili su filteri previše strogi | Proverite sva tri polja filtera na importer-u; testirajte sa `.*\.csv` kao attachment regex |
 | Greška "IMAP sync failed" | Pogrešni kredencijali, pogrešan port ili je potrebna aplikacijska lozinka | Ponovo unesite kredencijale i koristite port 993 sa SSL-om |
 

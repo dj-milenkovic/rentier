@@ -103,12 +103,10 @@ public partial class App : Avalonia.Application
         await provider.GetRequiredService<IDatabaseInitializer>().InitializeAsync();
         logger.StartupPhaseCompleted("database", phase.ElapsedMilliseconds);
 
-        // Seed holiday defaults if the database has no holiday configuration yet
-        phase.Restart();
-        var seedHandler = provider.GetRequiredService<
-            ICommandHandler<EnsureHolidaysSeededCommand, Result<bool, Error>>>();
-        await seedHandler.HandleAsync(new EnsureHolidaysSeededCommand());
-        logger.StartupPhaseCompleted("holidays", phase.ElapsedMilliseconds);
+        // Import this and next year's holidays from the web. Not awaited: an offline start must not
+        // hold up the window. A failure is retried at the next start, and a calculation imports any
+        // year it needs (and is blocked while that fails).
+        _ = ImportHolidaysAsync(provider, logger);
 
         phase.Restart();
         var getPreference = provider.GetRequiredService<
@@ -120,6 +118,25 @@ public partial class App : Avalonia.Application
         return new StartupPreferences(
             language.IsSuccess ? language.Value : null,
             debugLogging.IsSuccess && debugLogging.Value == "true");
+    }
+
+    /// <summary>Runs the startup holiday import. Never faults: a failure is only logged.</summary>
+    private static async Task ImportHolidaysAsync(IServiceProvider provider, ILogger logger)
+    {
+        try
+        {
+            var handler = provider.GetRequiredService<
+                ICommandHandler<EnsureHolidaysImportedCommand, Result<VoidResult, Error>>>();
+            var result = await handler.HandleAsync(new EnsureHolidaysImportedCommand());
+            if (!result.IsSuccess)
+                logger.StartupHolidayImportFailed(result.Error.Code);
+        }
+        // Fire-and-forget boundary: nothing observes this task, so an unexpected failure (e.g. a
+        // storage error) is logged here instead of becoming an unobserved task exception.
+        catch (Exception ex)
+        {
+            logger.StartupHolidayImportCrashed(ex);
+        }
     }
 
     private sealed record StartupPreferences(string? Language, bool DebugLogging);

@@ -13,6 +13,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<TaxpayerProfile> TaxpayerProfiles => Set<TaxpayerProfile>();
     public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
     public DbSet<HolidayYearRange> HolidayYearRange => Set<HolidayYearRange>();
+    public DbSet<HolidayImportedYear> HolidayImportedYears => Set<HolidayImportedYear>();
     public DbSet<Mailbox> Mailboxes => Set<Mailbox>();
     public DbSet<Importer> Importers => Set<Importer>();
     public DbSet<ExchangeRate> ExchangeRateCache => Set<ExchangeRate>();

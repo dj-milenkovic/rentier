@@ -50,6 +50,7 @@ public static class InfrastructureServiceExtensions
         services.AddTransient<ITaxpayerProfileRepository, TaxpayerProfileRepository>();
         services.AddTransient<IHolidayRepository, HolidayRepository>();
         services.AddHttpClient<IHolidayImporter, TimeAndDateHolidayScraper>();
+        services.AddTransient<IHolidayCalendarProvider, HolidayCalendarProvider>();
         services.AddTransient<IMailboxRepository, MailboxRepository>();
         services.AddTransient<IImporterRepository, ImporterRepository>();
 

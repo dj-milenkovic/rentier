@@ -24,16 +24,6 @@ public class CreateManualFilingCommandHandlerTests
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private static HolidayConfDto MakeHolidayDto()
-        => new HolidayConfDto([], 2024, 2024);
-
-    private static IHolidayRepository MakeHolidayRepo()
-    {
-        var repo = Substitute.For<IHolidayRepository>();
-        repo.GetHolidayConfAsync(Arg.Any<CancellationToken>()).Returns(MakeHolidayDto());
-        return repo;
-    }
-
     private static ExchangeRateResolver MakeResolver(IExchangeRateFetcher? fetcher = null)
     {
         if (fetcher == null)
@@ -71,11 +61,10 @@ public class CreateManualFilingCommandHandlerTests
 
     private static CreateManualFilingCommandHandler MakeHandler(
         IExchangeRateFetcher? fetcher = null,
-        IHolidayRepository? holidayRepo = null,
+        IHolidayCalendarProvider? holidayCalendar = null,
         IFilingRepository? filingRepo = null)
     {
-
-        return new CreateManualFilingCommandHandler(MakeResolver(fetcher), holidayRepo ?? MakeHolidayRepo(), filingRepo ?? MakeFilingRepo(), TestClock.Provider());
+        return new CreateManualFilingCommandHandler(MakeResolver(fetcher), holidayCalendar ?? new FakeHolidayCalendarProvider(), filingRepo ?? MakeFilingRepo(), TestClock.Provider());
     }
 
     private static CreateManualFilingCommand ValidCommand(decimal? netReceived = 85.00m)
@@ -346,5 +335,34 @@ public class CreateManualFilingCommandHandlerTests
         var result = await handler.HandleAsync(cmd, TestContext.Current.CancellationToken);
 
         result.Error.Code.Should().Be(ErrorCodes.RATE_SOURCE_UNAVAILABLE);
+    }
+
+    // ── Holidays (issue #197) ────────────────────────────────────────────────
+
+    [Fact]
+    public async Task HandleAsync_ValidCommand_AsksCalendarForTheIncomeDate()
+    {
+        var calendar = new FakeHolidayCalendarProvider();
+        var filingRepo = MakeFilingRepo();
+        var handler = MakeHandler(holidayCalendar: calendar, filingRepo: filingRepo);
+
+        await handler.HandleAsync(ValidCommand(), TestContext.Current.CancellationToken);
+
+        calendar.RequestedDates.Should().Equal(TestDate);
+    }
+
+    [Fact]
+    public async Task HandleAsync_HolidaysUnavailable_FailsWithoutCalculating()
+    {
+        var fetcher = Substitute.For<IExchangeRateFetcher>();
+        var filingRepo = MakeFilingRepo();
+        var handler = MakeHandler(fetcher: fetcher, holidayCalendar: FakeHolidayCalendarProvider.Failing(), filingRepo: filingRepo);
+
+        var result = await handler.HandleAsync(ValidCommand(), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.HOLIDAYS_UNAVAILABLE);
+        await fetcher.DidNotReceive().FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await filingRepo.DidNotReceive().AddAsync(Arg.Any<Filing>(), Arg.Any<CancellationToken>());
     }
 }

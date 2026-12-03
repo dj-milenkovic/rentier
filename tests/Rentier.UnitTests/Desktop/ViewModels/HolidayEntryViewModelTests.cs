@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Rentier.Application.DTOs;
 using Rentier.Desktop.ViewModels;
+using Rentier.Domain.Enums;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -59,5 +60,55 @@ public class HolidayEntryViewModelTests
         vm.Name = "NewName";
 
         vm.Name.Should().Be("NewName");
+    }
+
+    // ── Source (hidden; issue #197) ──────────────────────────────────────────
+
+    private static readonly HolidayEntryDto WebDto =
+        new(new DateOnly(2027, 5, 4), "Labor Day Holiday", HolidaySource.Web);
+
+    [Fact]
+    public void ToDto_UneditedWebRow_KeepsWebSource()
+    {
+        var vm = HolidayEntryViewModel.FromDto(WebDto);
+
+        vm.ToDto().Should().Be(WebDto);
+    }
+
+    [Fact]
+    public void ToDto_WebRowWithEditedName_BecomesManual()
+    {
+        var vm = HolidayEntryViewModel.FromDto(WebDto);
+
+        vm.Name = "Labour Day (observed)";
+
+        vm.ToDto().Source.Should().Be(HolidaySource.Manual);
+    }
+
+    [Fact]
+    public void ToDto_WebRowWithEditedDate_BecomesManual()
+    {
+        var vm = HolidayEntryViewModel.FromDto(WebDto);
+
+        vm.Date = new DateOnly(2027, 5, 5);
+
+        vm.ToDto().Source.Should().Be(HolidaySource.Manual);
+    }
+
+    [Fact]
+    public void ToDto_WebRowSetToSameValues_KeepsWebSource()
+    {
+        var vm = HolidayEntryViewModel.FromDto(WebDto);
+
+        vm.Name = WebDto.Name;
+        vm.Date = WebDto.Date;
+
+        vm.Source.Should().Be(HolidaySource.Web);
+    }
+
+    [Fact]
+    public void NewRow_IsManual()
+    {
+        new HolidayEntryViewModel().Source.Should().Be(HolidaySource.Manual);
     }
 }

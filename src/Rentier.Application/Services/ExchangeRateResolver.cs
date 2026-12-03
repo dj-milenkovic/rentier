@@ -34,7 +34,7 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
         DateOnly date,
         string currency,
         HolidayConf holidays,
-        int maxLookbackDays = 10,
+        int maxLookbackDays = BusinessDayResolver.DefaultMaxLookbackDays,
         IReadOnlyList<IbkrExchangeRate>? brokerRates = null,
         CancellationToken ct = default)
     {

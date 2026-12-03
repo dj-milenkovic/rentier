@@ -97,17 +97,25 @@ PP‑OPO mora biti podnet u roku od **30 dana** od datuma prihoda. Ako rok pada 
 
 ## Srpski praznici
 
-Rentier koristi konfigurisan kalendar (`HolidayConf`). Standardni praznici:
+Rentier preuzima zvanični spisak državnih praznika u Srbiji za svaku godinu sa interneta ([timeanddate.com](https://www.timeanddate.com/holidays/serbia/)). Spisak sadrži i pokretne praznike pravoslavnog Uskrsa (od Velikog petka do Uskršnjeg ponedeljka) i neradne dane koji zamenjuju praznik koji pada u nedelju (na primer, utorak 4. maj 2027, kada se Praznik rada poklapa sa Uskrsom).
+
+- Pri pokretanju Rentier preuzima tekuću i sledeću godinu. Ako niste povezani na internet, pokušava ponovo pri sledećem pokretanju.
+- Kada je za prijavu potrebna godina koja još nije preuzeta (na primer, dividende iz prošle godine), Rentier prvo preuzima tu godinu. To važi za godinu datuma prihoda, godinu roka i godinu do koje seže traženje kursa unazad.
+- Ako potrebna godina ne može da se preuzme, Rentier **ne obračunava prijavu**, jer bi praznik koji nedostaje mogao da pomeri rok ili promeni kurs. Izvod se ponovo obrađuje pri sledećoj sinhronizaciji, a ručni unos prikazuje grešku. Proverite internet konekciju i pokušajte ponovo.
+- Spisak možete da pregledate, i da dodate ili izmenite dane, u **Podešavanja → Praznici**. Preuzimanje nikada ne menja dan koji ste sami dodali ili izmenili.
+
+Standardni praznici:
 
 | Datum        | Praznik             |
 |--------------|---------------------|
 | 1–2. januar  | Nova godina         |
 | 7. januar    | Pravoslavni Božić   |
 | 15–16. februar | Dan državnosti    |
+| Veliki petak – Uskršnji ponedeljak | Pravoslavni Uskrs (datum se menja svake godine) |
 | 1–2. maj     | Praznik rada        |
 | 11. novembar | Dan primirja        |
 
-> Pravoslavni Uskrs je pokretni praznik i mora se ažurirati svake godine prema zvaničnom kalendaru. Proverite zvanični kalendar na [www.gov.rs](https://www.gov.rs).
+> Ako Nova godina, Dan državnosti, Praznik rada ili Dan primirja padne u nedelju, i prvi sledeći radni dan je neradan.
 
 ---
 

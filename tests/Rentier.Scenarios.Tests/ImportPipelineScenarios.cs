@@ -2,6 +2,7 @@ using System.Text;
 using FluentAssertions;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
+using Rentier.Application.DTOs;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Repositories;
 using Rentier.Domain.Entities;
@@ -310,5 +311,62 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
         filings.Should().HaveCount(1);
         filings[0].FilingDeadline.Should().Be(new DateOnly(2024, 2, 19),
             because: "02-15 (holiday) → 02-16 (holiday) → 02-17 (Sat) → 02-19 (Mon)");
+    }
+
+    // ── Holidays imported from the web (issue #197) ───────────────────────────
+
+    private static byte[] DividendCsv(string date) => Encoding.UTF8.GetBytes(
+        "Dividends,Header,Currency,Date,Description,Amount\n" +
+        $"Dividends,Data,USD,{date},\"TESTCO(US0000000001) Cash Dividend\",100.00\n" +
+        "Dividends,Total,USD,,Total,100.00\n");
+
+    /// <summary>
+    /// Income 2025-03-21 → +30 = 2025-04-20, Orthodox Easter Sunday. The year was never imported,
+    /// so processing imports it; Easter Monday 04-21 then shifts the deadline to Tuesday 04-22.
+    /// </summary>
+    [Fact]
+    public async Task DeadlineOnImportedHoliday_ImportsTheYearAndShiftsPastIt()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await SeedRateAsync(new DateOnly(2025, 3, 21), 108.5m, ct);
+        _fixture.HolidayImporter.Returns(2025,
+            new HolidayEntryDto(new DateOnly(2025, 4, 18), "Good Friday", HolidaySource.Web),
+            new HolidayEntryDto(new DateOnly(2025, 4, 19), "Holy Saturday", HolidaySource.Web),
+            new HolidayEntryDto(new DateOnly(2025, 4, 20), "Easter Day", HolidaySource.Web),
+            new HolidayEntryDto(new DateOnly(2025, 4, 21), "Easter Monday", HolidaySource.Web));
+
+        var result = await _fixture.Get<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>()
+            .HandleAsync(new ImportReportCommand(_importerId, "easter_deadline.csv", DividendCsv("2025-03-21")), ct);
+
+        result.IsSuccess.Should().BeTrue(because: result.IsSuccess ? string.Empty : result.Error.Message);
+        var filings = await _fixture.Get<IFilingRepository>().GetAllAsync(ct);
+        filings.Should().ContainSingle().Which.FilingDeadline.Should().Be(new DateOnly(2025, 4, 22),
+            because: "04-20 (Sunday, Easter) → 04-21 (Easter Monday) → 04-22");
+        _fixture.HolidayImporter.RequestedYears.Should().Equal(2025);
+        (await _fixture.Get<IHolidayRepository>().GetImportedYearsAsync(ct)).Should().BeEquivalentTo([2025]);
+    }
+
+    /// <summary>
+    /// The year the deadline depends on cannot be imported (offline): nothing is filed with a
+    /// calendar that would treat its holidays as working days. The report stays pending for retry.
+    /// </summary>
+    [Fact]
+    public async Task HolidayImportFails_ReportIsDeferredWithoutFilings()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await SeedRateAsync(new DateOnly(2025, 3, 21), 108.5m, ct);
+        _fixture.HolidayImporter.Fails(2025);
+
+        var result = await _fixture.Get<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>()
+            .HandleAsync(new ImportReportCommand(_importerId, "offline.csv", DividendCsv("2025-03-21")), ct);
+
+        result.IsSuccess.Should().BeFalse(because: "processing was deferred");
+        result.Error.Message.Should().Contain("holidays for 2025").And.Contain("retried");
+        (await _fixture.Get<IFilingRepository>().GetAllAsync(ct)).Should().BeEmpty();
+        var pending = await _fixture.Get<IReportRepository>().GetPendingIdsAsync(ct);
+        var report = await _fixture.Get<IReportRepository>().GetByIdAsync(pending.Should().ContainSingle().Which, ct);
+        report!.Status.Should().Be(ReportStatus.Init);
+        report.ProcessingAttempts.Should().Be(1);
+        report.LastProcessingError.Should().Contain("2025");
     }
 }

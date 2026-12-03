@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using FluentAssertions;
+using Rentier.Domain.Enums;
 using Rentier.Infrastructure.Scraping;
 
 namespace Rentier.Infrastructure.Tests.Parsers;
@@ -87,5 +88,57 @@ public class TimeAndDateHolidayScraperTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(1);
         result.Value[0].Name.Should().Be("Western New Year's Day");
+    }
+
+    // The 2027 table as timeanddate.com lists it ("Public holidays" filter, hol=1): Labour Day's
+    // second day falls on Easter Sunday, so it is observed on Tuesday 4 May, and two holidays share
+    // 1 May and 3 May. The deadline is correct only if every listed day is imported once.
+    private const string SERBIA_2027_HTML = """
+        <html><body><table id="holidays-table"><tbody>
+          <tr class="showrow"><th>1 Jan</th><td>Friday</td><td><a>Western New Year&#39;s Day</a></td><td>National Holiday</td></tr>
+          <tr class="showrow"><th>2 Jan</th><td>Saturday</td><td><a>Second Day of Western New Year&#39;s Day</a></td><td>National Holiday</td></tr>
+          <tr class="showrow"><th>7 Jan</th><td>Thursday</td><td><a>Christmas Day</a></td><td>National Holiday, Orthodox</td></tr>
+          <tr class="hiderow"><th>14 Jan</th><td>Thursday</td><td><a>New Year</a></td><td>Observance, Orthodox</td></tr>
+          <tr class="showrow"><th>15 Feb</th><td>Monday</td><td><a>Statehood Day of the Republic of Serbia</a></td><td>National Holiday</td></tr>
+          <tr class="showrow"><th>16 Feb</th><td>Tuesday</td><td><a>Statehood Day of the Republic of Serbia (Day 2)</a></td><td>National Holiday</td></tr>
+          <tr class="showrow"><th>30 Apr</th><td>Friday</td><td><a>Good Friday</a></td><td>National Holiday, Orthodox</td></tr>
+          <tr class="showrow"><th>1 May</th><td>Saturday</td><td><a>Labor holiday</a></td><td>National Holiday</td></tr>
+          <tr class="showrow"><th>1 May</th><td>Saturday</td><td><a>Holy Saturday</a></td><td>National Holiday, Orthodox</td></tr>
+          <tr class="showrow"><th>2 May</th><td>Sunday</td><td><a>Easter Day</a></td><td>National Holiday, Orthodox</td></tr>
+          <tr class="showrow"><th>3 May</th><td>Monday</td><td><a>Easter Monday</a></td><td>National Holiday, Orthodox</td></tr>
+          <tr class="showrow"><th>3 May</th><td>Monday</td><td><a>Labor Day Holiday</a></td><td>National Holiday</td></tr>
+          <tr class="showrow"><th>4 May</th><td>Tuesday</td><td><a>Labor Day Holiday</a></td><td>National Holiday</td></tr>
+          <tr class="showrow"><th>11 Nov</th><td>Thursday</td><td><a>Armistice Day</a></td><td>National Holiday</td></tr>
+        </tbody></table></body></html>
+        """;
+
+    [Fact]
+    public async Task ImportAsync_Serbia2027_ImportsEveryNationalHolidayDateOnce()
+    {
+        var result = await CreateScraper(SERBIA_2027_HTML).ImportAsync(2027, TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Select(e => e.Date).Should().Equal(
+            new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 2), new DateOnly(2027, 1, 7),
+            new DateOnly(2027, 2, 15), new DateOnly(2027, 2, 16),
+            new DateOnly(2027, 4, 30), new DateOnly(2027, 5, 1), new DateOnly(2027, 5, 2),
+            new DateOnly(2027, 5, 3), new DateOnly(2027, 5, 4),
+            new DateOnly(2027, 11, 11));
+    }
+
+    [Fact]
+    public async Task ImportAsync_Serbia2027_IncludesObservedLabourDay()
+    {
+        var result = await CreateScraper(SERBIA_2027_HTML).ImportAsync(2027, TestContext.Current.CancellationToken);
+
+        result.Value.Should().Contain(e => e.Date == new DateOnly(2027, 5, 4) && e.Name == "Labor Day Holiday");
+    }
+
+    [Fact]
+    public async Task ImportAsync_AnyYear_MarksEveryEntryAsWebSourced()
+    {
+        var result = await CreateScraper(SERBIA_2027_HTML).ImportAsync(2027, TestContext.Current.CancellationToken);
+
+        result.Value.Should().OnlyContain(e => e.Source == HolidaySource.Web);
     }
 }
