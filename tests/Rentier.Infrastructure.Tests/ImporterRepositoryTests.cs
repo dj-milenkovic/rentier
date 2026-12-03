@@ -161,4 +161,71 @@ public sealed class ImporterRepositoryTests : IAsyncLifetime
 
         result.Should().BeNull();
     }
+
+    private static Importer MakeFilteredImporter(string fromFilter)
+    {
+        var importer = MakeImporter();
+        importer.UpdateDetails(new ImporterDetails(
+            "Test", ReportType.IbkrCsv, null, null, fromFilter, "Activity Statement", @".*\.csv", ""));
+        return importer;
+    }
+
+    [Fact]
+    public async Task UpdateSyncedUidAsync_FiltersUnchanged_SavesCursor()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var importer = MakeFilteredImporter("ibkr@example.com");
+        await _repository.AddAsync(importer, ct);
+        importer.RecordSyncedUid(120);
+
+        await _repository.UpdateSyncedUidAsync(importer, ct);
+
+        (await _repository.GetByIdAsync(importer.Id, ct))!.LastSyncedUid.Should().Be(120);
+    }
+
+    [Fact]
+    public async Task UpdateSyncedUidAsync_FiltersUnchanged_ReturnsTrue()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var importer = MakeFilteredImporter("ibkr@example.com");
+        await _repository.AddAsync(importer, ct);
+        importer.RecordSyncedUid(120);
+
+        var saved = await _repository.UpdateSyncedUidAsync(importer, ct);
+
+        saved.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task UpdateSyncedUidAsync_FilterEditedDuringSync_KeepsTheClearedCursor()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var syncing = MakeFilteredImporter("ibkr@example.com");
+        syncing.RecordSyncedUid(50);
+        await _repository.AddAsync(syncing, ct);
+        var edited = (await _repository.GetByIdAsync(syncing.Id, ct))!;
+        edited.UpdateDetails(new ImporterDetails(
+            "Test", ReportType.IbkrCsv, null, null, "other@example.com", "Activity Statement", @".*\.csv", ""));
+        await _repository.UpdateAsync(edited, ct);
+        syncing.RecordSyncedUid(120);
+
+        var saved = await _repository.UpdateSyncedUidAsync(syncing, ct);
+
+        saved.Should().BeFalse();
+        (await _repository.GetByIdAsync(syncing.Id, ct))!.LastSyncedUid.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task UpdateSyncedUidAsync_ImporterDeleted_ReturnsFalse()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var importer = MakeFilteredImporter("ibkr@example.com");
+        await _repository.AddAsync(importer, ct);
+        await _repository.DeleteAsync(importer.Id, ct);
+        importer.RecordSyncedUid(120);
+
+        var saved = await _repository.UpdateSyncedUidAsync(importer, ct);
+
+        saved.Should().BeFalse();
+    }
 }

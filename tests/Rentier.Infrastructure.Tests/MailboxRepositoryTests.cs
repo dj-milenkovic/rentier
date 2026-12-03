@@ -151,4 +151,19 @@ public class MailboxRepositoryTests : IAsyncLifetime
 
         result.Should().BeNull();
     }
+
+    [Fact]
+    public async Task UpdateAsync_CursorWithUidValidity_RoundTripsUidValidity()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var mailbox = MakeMailbox();
+        await _repository.AddAsync(mailbox, ct);
+        var cursor = new MailboxCursor.SyncedTo(new DateOnly(2024, 6, 1), 42L, UidValidity: 3_857_529_045L);
+        mailbox.UpdateCursor(cursor);
+        await _repository.UpdateAsync(mailbox, ct);
+
+        var result = await _repository.GetByIdAsync(mailbox.Id, ct);
+
+        result!.Cursor.Should().Be(cursor);
+    }
 }

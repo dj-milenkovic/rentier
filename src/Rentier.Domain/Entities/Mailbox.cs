@@ -18,6 +18,7 @@ public sealed class Mailbox
 #pragma warning disable CS0169, CS0649
     private DateOnly? _cursorDate;
     private long? _cursorUid;
+    private long? _cursorUidValidity;
 #pragma warning restore CS0169, CS0649
 
     /// <summary>
@@ -27,7 +28,7 @@ public sealed class Mailbox
     /// </summary>
     public MailboxCursor Cursor =>
         _cursorDate.HasValue
-            ? new MailboxCursor.SyncedTo(_cursorDate.Value, _cursorUid)
+            ? new MailboxCursor.SyncedTo(_cursorDate.Value, _cursorUid, _cursorUidValidity)
             : MailboxCursor.NeverSynced.Instance;
 
     private Mailbox() { }  // EF Core parameterless constructor
@@ -88,10 +89,10 @@ public sealed class Mailbox
     public void UpdateCursor(MailboxCursor cursor)
     {
         if (cursor is null) throw new DomainException("Cursor must not be null");
-        (_cursorDate, _cursorUid) = cursor switch
+        (_cursorDate, _cursorUid, _cursorUidValidity) = cursor switch
         {
-            MailboxCursor.NeverSynced => ((DateOnly?)null, (long?)null),
-            MailboxCursor.SyncedTo s => (s.Date, s.Uid),
+            MailboxCursor.NeverSynced => ((DateOnly?)null, (long?)null, (long?)null),
+            MailboxCursor.SyncedTo s => (s.Date, s.Uid, s.UidValidity),
             _ => throw new DomainException("Unknown MailboxCursor subtype")
         };
     }

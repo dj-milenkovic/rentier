@@ -19,6 +19,14 @@ public sealed class Importer
     public string AttachmentRegex { get; private set; } = string.Empty;
     public string PaymentNotes { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// The highest IMAP UID up to which this importer's mailbox search is complete, or null when
+    /// the importer has not synced yet. An incremental sync searches only UIDs above it; a null
+    /// cursor makes the next sync do a date-based catch-up instead. UIDs belong to the mailbox's
+    /// <c>UIDVALIDITY</c> (see <see cref="ValueObjects.MailboxCursor.SyncedTo.UidValidity"/>).
+    /// </summary>
+    public long? LastSyncedUid { get; private set; }
+
     private Importer() { }
 
     public static Importer Create(string displayName, ReportType reportType = ReportType.IbkrCsv)
@@ -36,6 +44,11 @@ public sealed class Importer
         };
     }
 
+    /// <summary>
+    /// Updates the importer's settings. Changing what the importer matches (mailbox, From,
+    /// Subject or attachment filter) clears <see cref="LastSyncedUid"/>: messages below the old
+    /// cursor were only checked against the old filters, so the next sync catches up by date.
+    /// </summary>
     public void UpdateDetails(ImporterDetails details)
     {
         var displayName = details.DisplayName;
@@ -47,13 +60,32 @@ public sealed class Importer
         if ((details.PaymentNotes ?? string.Empty).Length > 4000)
             throw new DomainException("PaymentNotes must not exceed 4000 characters");
 
+        var fromFilter = string.IsNullOrWhiteSpace(details.FromFilter) ? string.Empty : details.FromFilter.Trim();
+        var subjectFilter = details.SubjectFilter ?? string.Empty;
+        var attachmentRegex = details.AttachmentRegex ?? string.Empty;
+        var matchingChanged = MailboxId != details.MailboxId
+            || !string.Equals(FromFilter, fromFilter, StringComparison.Ordinal)
+            || !string.Equals(SubjectFilter, subjectFilter, StringComparison.Ordinal)
+            || !string.Equals(AttachmentRegex, attachmentRegex, StringComparison.Ordinal);
+
         DisplayName = displayName;
         ReportType = details.ReportType;
         TaxpayerProfileId = details.TaxpayerProfileId;
         MailboxId = details.MailboxId;
-        FromFilter = string.IsNullOrWhiteSpace(details.FromFilter) ? string.Empty : details.FromFilter.Trim();
-        SubjectFilter = details.SubjectFilter ?? string.Empty;
-        AttachmentRegex = details.AttachmentRegex ?? string.Empty;
+        FromFilter = fromFilter;
+        SubjectFilter = subjectFilter;
+        AttachmentRegex = attachmentRegex;
         PaymentNotes = details.PaymentNotes ?? string.Empty;
+
+        if (matchingChanged)
+            LastSyncedUid = null;
+    }
+
+    /// <summary>Records how far this importer's mailbox search is complete (null = not synced).</summary>
+    public void RecordSyncedUid(long? uid)
+    {
+        if (uid < 0)
+            throw new DomainException($"LastSyncedUid must not be negative, got {uid}");
+        LastSyncedUid = uid;
     }
 }

@@ -93,6 +93,12 @@ internal static partial class InfrastructureLog
     [LoggerMessage(4008, LogLevel.Warning, "Importer {ImporterId} failed")]
     public static partial void ImporterFailed(this ILogger logger, Exception exception, Guid importerId);
 
+    [LoggerMessage(4009, LogLevel.Warning, "Mailbox {MailboxId}: UIDVALIDITY changed from {StoredUidValidity} to {CurrentUidValidity}; importers catch up by date")]
+    public static partial void MailboxUidValidityChanged(this ILogger logger, Guid mailboxId, long storedUidValidity, long currentUidValidity);
+
+    [LoggerMessage(4010, LogLevel.Information, "Importer {ImporterId}: changed or deleted during sync; its cursor was not saved")]
+    public static partial void ImporterCursorNotSaved(this ILogger logger, Guid importerId);
+
     // ── Startup (5xxx) ───────────────────────────────────────────────────────
 
     [LoggerMessage(5001, LogLevel.Information, "Credential store provider: {Provider}")]
