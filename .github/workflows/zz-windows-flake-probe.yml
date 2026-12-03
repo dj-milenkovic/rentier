@@ -1,0 +1,80 @@
+# TEMPORARY: verifies the Windows-only headless flake fix on this branch. Remove before merging.
+name: Windows headless flake probe (temporary)
+
+on:
+  push:
+    branches: [claude/keen-babbage-l56135]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  probe:
+    name: Probe (${{ matrix.variant }} ${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [baseline, fixed]
+        shard: [1, 2]
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '10.x'
+
+      - name: Restore the pre-fix test file (baseline only)
+        if: matrix.variant == 'baseline'
+        shell: bash
+        run: git checkout 3fdd189 -- tests/Rentier.UnitTests/Desktop/Views/FilingsViewHeadlessTests.cs
+
+      - name: Build
+        run: |
+          dotnet restore Rentier.slnx
+          dotnet build Rentier.slnx --no-restore -c Release
+
+      - name: Run the unit tests six times, as CI does
+        shell: bash
+        env:
+          DISPATCHER_PROBE_LOG: ${{ runner.temp }}/dispatcher-probe.log
+        run: |
+          fails=0
+          for i in 1 2 3 4 5 6; do
+            if dotnet test tests/Rentier.UnitTests --no-build -c Release \
+                --filter "Category!=Integration" \
+                --collect:"XPlat Code Coverage" --settings coverlet.runsettings \
+                --results-directory "./coverage-$i" > "run-$i.txt" 2>&1; then
+              echo "run $i: passed"
+            else
+              fails=$((fails + 1))
+              echo "run $i: FAILED"
+              grep -E "^\s+Failed |different thread owns it" "run-$i.txt" | head -6
+            fi
+          done
+          claims=$(grep "CLAIMS_UI_THREAD=True" "$DISPATCHER_PROBE_LOG" | grep -v "MainWindowViewModel" || true)
+          echo "failed runs: $fails / 6"
+          echo "UI-dispatcher claims from a pool thread attributed to headless tests:"
+          echo "${claims:-none}"
+          {
+            echo "### ${{ matrix.variant }} ${{ matrix.shard }}"
+            echo "- failed runs: $fails / 6"
+            echo "- headless claims: $(printf '%s' "$claims" | grep -c . || true)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ matrix.variant }}" = "fixed" ] && { [ "$fails" -gt 0 ] || [ -n "$claims" ]; }; then exit 1; fi
+
+      - name: Upload probe log
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: dispatcher-probe-${{ matrix.variant }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/dispatcher-probe.log
+          if-no-files-found: warn

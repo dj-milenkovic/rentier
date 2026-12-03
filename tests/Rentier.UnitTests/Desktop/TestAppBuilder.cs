@@ -14,7 +14,10 @@ namespace Rentier.UnitTests.Desktop;
 public static class TestAppBuilder
 {
     private static AppBuilder BuildAvaloniaApp()
-        => AppBuilder.Configure<Rentier.Desktop.App>()
+    {
+        DispatcherClaimProbe.Install();
+        return AppBuilder.Configure<Rentier.Desktop.App>()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true })
             .UseReactiveUI(_ => { });
+    }
 }
