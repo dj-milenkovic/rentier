@@ -1,0 +1,20 @@
+{
+  "name": "rentier-evals",
+  "private": true,
+  "description": "Local regression gate for Rentier's Claude Code assets (skills, rules, agents, hooks, CLAUDE.md). See docs/TESTING.md -> Claude Code asset evals.",
+  "license": "MIT",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "eval": "node scripts/run.js",
+    "stamp": "node scripts/run.js --stamp",
+    "check-stamps": "node scripts/check-stamps.js"
+  },
+  "devDependencies": {
+    "promptfoo": "0.126.0",
+    "yaml": "2.9.1"
+  }
+}

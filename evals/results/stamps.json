@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "assets": {
+    "claude-md": {
+      "hash": "01c72a6e68fb05f4ced4eb660833feef5073f2996fcf18fd82e95479831b8cb8",
+      "global": "8552d4ea8627af2efa92d9d2f9cc4cf35d18b43bd272e2ae8902a7ce0c8d3993",
+      "model": "claude-opus-5-5",
+      "stampedAt": "2026-12-03T14:41:26.889Z",
+      "cases": {
+        "smoke-claude-md-money-type": {
+          "verdict": "pass",
+          "score": 1
+        }
+      }
+    }
+  }
+}

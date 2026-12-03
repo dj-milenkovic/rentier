@@ -127,30 +127,37 @@ and a has-content flag (`HasData`/`HasItems`). Every data-loading View binds all
 
 `CompositionRoot.AddDesktopServices` (`src/Rentier.Desktop/Composition/`) registers
 Application handlers and ViewModels; Infrastructure registers itself via
-`AddInfrastructureServicesAsync`, called explicitly from `App.axaml.cs` (and the
+`AddInfrastructureServices`, called explicitly from `App.axaml.cs` (and the
 `--smoke-test` path in `Program.cs`). Only this bootstrap code may use Infrastructure
 types; `LayerDependencyTests` fails if a ViewModel/View/Service/Converter does:
 
 - Handlers → `AddTransient<ICommandHandler<TCmd, Result<T, Error>>, THandler>()`
-- ViewModels with in-session state (settings pages, MainWindow) → `AddSingleton`
+- ViewModels with in-session state (sidebar pages, settings pages, MainWindow) → `AddSingleton`;
+  sub-pages opened fresh each time (Manual Filing) → `AddTransient`
+- Register every ViewModel by type — never build one with `ActivatorUtilities` or
+  `IServiceProvider` outside `Composition/`, so `ValidateOnBuild` catches a missing dependency at startup
 - Every new handler must be registered here —
   `tests/Rentier.UnitTests/Application/DiRegistrationSmokeTests.cs` guards this.
 
 ## Navigation model
 
-Single-window sidebar shell, owned by `MainWindowViewModel` — there is **no
-`INavigationService`**:
+Single-window sidebar shell, owned by `MainWindowViewModel`. The shell never constructs a
+page: it takes a `ShellNavigation` (the sidebar entries + a `Func<ManualFilingViewModel>`).
 
-- `MainWindowViewModel.NavigationEntries` is the sidebar: `NavigationEntry` items
-  carrying a label, icon, and content `ViewModel`.
+- `NavigationEntriesFactory` (`Composition/`) builds the sidebar from the `MainPages` and
+  `SettingsPages` bundles; each `NavigationEntry` carries a label, `LabelKey` (re-read on
+  culture change), icon, and content `ViewModel`. A new sidebar page goes in a bundle and the factory.
 - Selecting an entry sets `CurrentViewModel`; the shell's `ContentControl` +
   `ViewLocator` render the matching View.
 - `NavigationEntry` supports collapsible groups (`IsGroup`/`Children` — the Settings
   section) and hidden entries (`IsVisible: false`) for sub-pages like Manual Filing.
 - Pages: **Dashboard, Sync, Reports, Filings**, Manual Filing (hidden sub-page), and
-  the **Settings** group → Profile, Holidays, Mailboxes, Importers, Appearance, Diagnostics.
-- Content ViewModels never reference Views or other pages; cross-page jumps are
-  raised through delegates/observables that `MainWindowViewModel` subscribes to.
+  the **Settings** group → Profile, Holidays, Mailboxes, Importers, Appearance, Diagnostics, What's new.
+- Content ViewModels never reference Views or other pages; cross-page jumps go through
+  `INavigationService` (pages call it), and `MainWindowViewModel` performs them via
+  `INavigationRequestSource` — one `NavigationService` singleton behind both.
+- Shell tests build pages directly with `tests/Rentier.UnitTests/Desktop/ShellTestPages.cs`
+  (no container); tests of the update bar alone use `ShellTestPages.Stub()`.
 
 ## UI conventions
 

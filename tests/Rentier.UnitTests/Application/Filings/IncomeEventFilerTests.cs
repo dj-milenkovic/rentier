@@ -148,6 +148,27 @@ public class IncomeEventFilerTests
         ((FilingOutcome.Created)outcome).Filing.ReportId.Should().Be(reportId);
     }
 
+    // ── PP-OPO 3.3 notes snapshot (#202) ─────────────────────────────────────
+
+    [Fact]
+    public async Task FileAsync_ContextWithPaymentNotes_FilingStoresTheNotes()
+    {
+        var outcome = await MakeFiler().FileAsync(
+            Dividend, Context() with { ReportId = Guid.NewGuid(), PaymentNotes = "Importer notes" },
+            FilingsWith(), TestContext.Current.CancellationToken);
+
+        ((FilingOutcome.Created)outcome).Filing.PaymentNotes.Should().Be("Importer notes");
+    }
+
+    [Fact]
+    public async Task FileAsync_ContextWithoutPaymentNotes_FilingHasNoNotes()
+    {
+        var outcome = await MakeFiler().FileAsync(
+            Dividend, Context(), FilingsWith(), TestContext.Current.CancellationToken);
+
+        ((FilingOutcome.Created)outcome).Filing.PaymentNotes.Should().BeNull();
+    }
+
     // ── Same-day income in two currencies (#186) ─────────────────────────────
 
     private static readonly IncomeEvent UsdInterest =

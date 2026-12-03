@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Rentier Claude Code asset evals. Run through `npm run eval` (scripts/run.js), not promptfoo
+# directly: run.js sets the repeat count, model, isolation env and aggregates the verdicts.
+description: Rentier Claude Code asset evals
+
+# The provider reads the prompt from the case file; this template only labels the row.
+prompts:
+  - '{{prompt}}'
+
+providers:
+  - id: file://provider.js
+    label: claude-code
+
+tests: file://tests.js
+
+evaluateOptions:
+  cache: false

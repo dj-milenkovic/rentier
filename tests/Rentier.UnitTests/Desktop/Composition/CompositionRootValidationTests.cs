@@ -1,8 +1,8 @@
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using Rentier.Desktop.Composition;
 using Rentier.Desktop.Logging;
+using Rentier.Desktop.ViewModels;
 using Rentier.Infrastructure;
 using Xunit;
 
@@ -17,22 +17,22 @@ namespace Rentier.UnitTests.Desktop.Composition;
 /// </summary>
 public class CompositionRootValidationTests
 {
-    private static async Task<IServiceCollection> ProductionServicesAsync()
+    private static IServiceCollection ProductionServices()
     {
         // The same registration calls, in the same order, as App.OnFrameworkInitializationCompleted.
         var services = new ServiceCollection();
         var scratch = Path.Combine(Path.GetTempPath(), $"rentier_validation_{Guid.NewGuid():N}");
         services.AddRentierLogging(LoggingSession.CreateDisabled(scratch));
         var dbPath = Path.Combine(scratch, "rentier.db");
-        await services.AddInfrastructureServicesAsync(dbPath, NullLogger.Instance);
+        services.AddInfrastructureServices(dbPath);
         services.AddDesktopServices();
         return services;
     }
 
     [Fact]
-    public async Task BuildServiceProvider_ProductionRegistrationsWithValidation_Succeeds()
+    public void BuildServiceProvider_ProductionRegistrationsWithValidation_Succeeds()
     {
-        var services = await ProductionServicesAsync();
+        var services = ProductionServices();
 
         var build = () => services.BuildServiceProvider(CompositionRoot.ServiceProviderOptions).Dispose();
 
@@ -41,9 +41,9 @@ public class CompositionRootValidationTests
     }
 
     [Fact]
-    public async Task BuildServiceProvider_ServiceAskingForDbContext_FailsAtStartup()
+    public void BuildServiceProvider_ServiceAskingForDbContext_FailsAtStartup()
     {
-        var services = await ProductionServicesAsync();
+        var services = ProductionServices();
         // Transient: ValidateScopes alone would let it build and fail only when first resolved.
         services.AddTransient<ServiceAskingForDbContext>();
 
@@ -51,6 +51,17 @@ public class CompositionRootValidationTests
 
         build.Should().Throw<AggregateException>(
             because: "AppDbContext is not injectable; only IDbContextFactory<AppDbContext> is");
+    }
+
+    [Fact]
+    public void GetRequiredService_ShellNavigation_OpensAFreshManualFilingFormEachTime()
+    {
+        // ShellNavigation is registered by factory, which ValidateOnBuild cannot look into (#193).
+        // Constructing the pages opens no database: they load only when shown.
+        using var provider = ProductionServices().BuildServiceProvider(CompositionRoot.ServiceProviderOptions);
+        var shell = provider.GetRequiredService<ShellNavigation>();
+
+        shell.CreateManualFiling().Should().NotBeSameAs(shell.CreateManualFiling());
     }
 
     [Fact]

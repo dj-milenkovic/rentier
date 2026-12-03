@@ -58,124 +58,9 @@ public class MainWindowViewModel_UpdateTests
         return vm;
     }
 
-    private static IServiceProvider BuildProvider(IUpdateService? updateService = null)
-    {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(TestClock.Provider());
-
-        updateService ??= BuildUpdateService();
-        services.AddSingleton(updateService);
-
-        var getFilings = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
-        getFilings.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1)));
-
-        services.AddTransient(_ => getFilings);
-        services.AddTransient(_ => Substitute.For<IQueryHandler<GetDashboardQuery, Result<DashboardDto, Error>>>());
-        services.AddTransient(_ => Substitute.For<ICommandHandler<UpdateFilingStatusCommand, Result<VoidResult, Error>>>());
-        services.AddTransient(_ => Substitute.For<ICommandHandler<UpdatePaymentReferenceCommand, Result<VoidResult, Error>>>());
-        services.AddTransient(_ => Substitute.For<ICommandHandler<DeleteFilingCommand, Result<VoidResult, Error>>>());
-        services.AddTransient(_ => Substitute.For<ICommandHandler<ExportFilingCommand, Result<ExportFilingResult, Error>>>());
-        services.AddTransient(_ => Substitute.For<ICommandHandler<BulkDeleteFilingsCommand, Result<VoidResult, Error>>>());
-        DesktopTestDoubles.AddUiServiceDoubles(services);
-        services.AddTransient<FilingsHandlers>();
-        services.AddTransient(_ => Substitute.For<ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>>());
-        services.AddTransient(_ => Substitute.For<ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>>());
-
-        var getProfileForManualFiling = Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>();
-        getProfileForManualFiling.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result<TaxpayerProfileDto?, Error>.Success(null));
-        services.AddTransient(_ => getProfileForManualFiling);
-
-        services.AddTransient(_ => Substitute.For<ICommandHandler<SyncMailboxCommand, Result<SyncResult, Error>>>());
-        services.AddTransient(_ => Substitute.For<ISyncAllCommandHandler>());
-
-        var getReports = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
-        getReports.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result<ReportsPageResult, Error>.Success(new ReportsPageResult([], 0, 1)));
-        services.AddTransient(_ => getReports);
-        services.AddTransient(_ => Substitute.For<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>());
-
-        services.AddTransient(_ => Substitute.For<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>());
-        services.AddTransient(_ => Substitute.For<ICommandHandler<DeleteReportCommand, Result<VoidResult, Error>>>());
-        services.AddTransient(_ => Substitute.For<ICommandHandler<BulkDeleteReportsCommand, Result<VoidResult, Error>>>());
-        services.AddTransient<ReportsHandlers>();
-
-        services.AddSingleton(BuildProfileVm());
-        services.AddSingleton(BuildHolidayVm());
-        services.AddSingleton(BuildMailboxVm());
-        services.AddSingleton(BuildImporterVm());
-        services.AddSingleton(BuildAppearanceVm());
-        services.AddSingleton(DesktopTestDoubles.DiagnosticsViewModel());
-        services.AddSingleton(DesktopTestDoubles.WhatsNewViewModel());
-
-        return services.BuildServiceProvider();
-    }
-
-    private static ProfileSettingsViewModel BuildProfileVm()
-    {
-        return new ProfileSettingsViewModel(
-            Substitute.For<ICommandHandler<SaveTaxpayerProfileCommand, Result<VoidResult, Error>>>(),
-            Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>());
-    }
-
-    private static HolidaySettingsViewModel BuildHolidayVm()
-    {
-        return new HolidaySettingsViewModel(
-            Substitute.For<IQueryHandler<GetHolidayConfQuery, Result<HolidayConfDto, Error>>>(),
-            Substitute.For<ICommandHandler<SaveHolidayConfCommand, Result<VoidResult, Error>>>(),
-            Substitute.For<ICommandHandler<FetchHolidaysFromWebCommand, Result<IReadOnlyList<HolidayEntryDto>, Error>>>());
-    }
-
-    private static MailboxSettingsViewModel BuildMailboxVm()
-    {
-        return new MailboxSettingsViewModel(
-            Substitute.For<IQueryHandler<GetMailboxesQuery, Result<IReadOnlyList<MailboxDto>, Error>>>(),
-            Substitute.For<ICommandHandler<AddMailboxCommand, Result<Guid, Error>>>(),
-            Substitute.For<ICommandHandler<UpdateMailboxCommand, Result<VoidResult, Error>>>(),
-            Substitute.For<ICommandHandler<DeleteMailboxCommand, Result<VoidResult, Error>>>());
-    }
-
-    private static ImporterSettingsViewModel BuildImporterVm()
-    {
-        return new ImporterSettingsViewModel(
-            new ImporterSettingsHandlers(
-                Substitute.For<IQueryHandler<GetImportersQuery, Result<IReadOnlyList<ImporterDto>, Error>>>(),
-                Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>(),
-                Substitute.For<IQueryHandler<GetMailboxesQuery, Result<IReadOnlyList<MailboxDto>, Error>>>(),
-                Substitute.For<ICommandHandler<AddImporterCommand, Result<Guid, Error>>>(),
-                Substitute.For<ICommandHandler<UpdateImporterCommand, Result<VoidResult, Error>>>(),
-                Substitute.For<ICommandHandler<DeleteImporterCommand, Result<VoidResult, Error>>>()),
-            DesktopTestDoubles.Confirmation());
-    }
-
-    private static AppearanceSettingsViewModel BuildAppearanceVm()
-    {
-        var themeService = Substitute.For<IThemeService>();
-        themeService.GetPreference().Returns(ThemePreference.System);
-        var locService = Substitute.For<ILocalizationService>();
-        locService.CurrentCultureCode.Returns("sr-Latn");
-        locService.CultureChanged.Returns(Signal.Never<string>());
-        var setCmd = Substitute.For<ICommandHandler<SetUserPreferenceCommand, Result<VoidResult, Error>>>();
-        setCmd.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result<VoidResult, Error>.Success(VoidResult.Value));
-        return new AppearanceSettingsViewModel(themeService, locService, setCmd);
-    }
-
     private static ILocalizationService BuildLocalizationService()
     {
-        var locService = Substitute.For<ILocalizationService>();
-        locService.CultureChanged.Returns(Signal.Never<string>());
-        locService["Nav_Dashboard"].Returns("Dashboard");
-        locService["Nav_Filings"].Returns("Filings");
-        locService["Nav_Reports"].Returns("Reports");
-        locService["Nav_Sync"].Returns("Sync");
-        locService["Nav_Settings"].Returns("Settings");
-        locService["Nav_Settings_Profile"].Returns("Profile");
-        locService["Nav_Settings_Holidays"].Returns("Holidays");
-        locService["Nav_Settings_Mailboxes"].Returns("Mailboxes");
-        locService["Nav_Settings_Importers"].Returns("Importers");
-        locService["Nav_Settings_Appearance"].Returns("Appearance");
+        var locService = ShellTestPages.Localization();
         locService["Update_Available_Message"].Returns("Update v{0} available");
         locService["Update_Downloading_Message"].Returns("Downloading update... {0}%");
         locService["Update_Error_Message"].Returns("Update failed: {0}");
@@ -198,13 +83,12 @@ public class MainWindowViewModel_UpdateTests
         string cultureCode = "en")
     {
         var svc = updateService ?? BuildUpdateService();
-        var provider = BuildProvider(svc);
         var localization = BuildLocalizationService();
         localization.CurrentCultureCode.Returns(cultureCode);
         localization["ReleaseNotesDialog_Subheader"].Returns("From {0} to {1}");
         return new MainWindowViewModel(
-            provider, localization, svc, BuildAppVersionService(),
-            provider.GetRequiredService<INavigationRequestSource>(),
+            ShellTestPages.Stub(), localization, svc, BuildAppVersionService(),
+            new NavigationService(),
             releaseNotesDialog ?? Substitute.For<IReleaseNotesDialogService>(),
             ImmediateSequencer.Instance);
     }

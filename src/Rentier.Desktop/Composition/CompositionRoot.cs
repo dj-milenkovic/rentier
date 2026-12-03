@@ -16,7 +16,7 @@ namespace Rentier.Desktop.Composition;
 
 /// <summary>
 /// DI composition root for Desktop services.
-/// Infrastructure services registered via AddInfrastructureServicesAsync in App.axaml.cs.
+/// Infrastructure services registered via AddInfrastructureServices in App.axaml.cs.
 /// </summary>
 public static class CompositionRoot
 {
@@ -42,8 +42,9 @@ public static class CompositionRoot
         // Theme service (Desktop-only UI concern — not an Application layer service)
         services.AddSingleton<IThemeService, ThemeService>();
 
-        // T030: Localization service (singleton — same instance used by AXAML Localizer resource)
-        services.AddSingleton<ILocalizationService, LocalizationService>();
+        // T030: Localization service (singleton — same instance used by AXAML Localizer resource).
+        // TryAdd: App registers the instance it already set as that resource (#192).
+        services.TryAddSingleton<ILocalizationService, LocalizationService>();
 
         // App version service (Desktop-only UI concern — reads the entry assembly's version)
         services.AddSingleton<IAppVersionService, AppVersionService>();
@@ -89,6 +90,22 @@ public static class CompositionRoot
         services.AddSingleton<AppearanceSettingsViewModel>();
         services.AddSingleton<DiagnosticsSettingsViewModel>();
         services.AddSingleton<WhatsNewSettingsViewModel>();
+
+        // The shell and the pages it navigates between. Every page is registered by type, so
+        // ValidateOnBuild fails at startup when one of its dependencies is missing (#193). The
+        // top-level pages live for the session like the shell; Manual Filing is transient — the
+        // shell asks for a fresh form on every request.
+        services.AddSingleton<DashboardViewModel>();
+        services.AddSingleton<FilingsViewModel>();
+        services.AddSingleton<ReportsViewModel>();
+        services.AddSingleton<SyncViewModel>();
+        services.AddTransient<ManualFilingViewModel>();
+        services.AddSingleton<MainPages>();
+        services.AddSingleton<SettingsPages>();
+        services.AddSingleton<NavigationEntriesFactory>();
+        services.AddSingleton(sp => new ShellNavigation(
+            sp.GetRequiredService<NavigationEntriesFactory>().Create(),
+            sp.GetRequiredService<ManualFilingViewModel>));
         services.AddSingleton<MainWindowViewModel>();
 
         // Holiday handlers

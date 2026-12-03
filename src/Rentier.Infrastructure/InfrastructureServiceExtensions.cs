@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Repositories;
 using Rentier.Application.Services;
@@ -24,17 +23,13 @@ public static class InfrastructureServiceExtensions
     /// <summary>
     /// Registers all infrastructure services (DbContext, repositories, HTTP clients, credential
     /// store, parsers, serializers, sync, updates, database initializer). This is the single
-    /// entry point the composition root (Rentier.Desktop bootstrap) calls. Async because the
-    /// platform credential store is probed during registration.
+    /// entry point the composition root (Rentier.Desktop bootstrap) calls. It does no I/O: the
+    /// platform credential store is chosen on first use (<see cref="LazyCredentialStore"/>).
     /// </summary>
     /// <param name="services">The DI service collection to register into.</param>
     /// <param name="dbPath">Absolute path to the SQLite database file.</param>
-    /// <param name="startupLogger">
-    /// Optional logger for registration-time facts (which credential store was selected). The
-    /// container does not exist yet at this point, so the caller supplies one.
-    /// </param>
-    public static async Task AddInfrastructureServicesAsync(
-        this IServiceCollection services, string dbPath, ILogger startupLogger)
+    public static IServiceCollection AddInfrastructureServices(
+        this IServiceCollection services, string dbPath)
     {
         // A context factory, never an injected context: this desktop app resolves most services from
         // the root container, which is never disposed and keeps every disposable it creates (#222).
@@ -58,20 +53,9 @@ public static class InfrastructureServiceExtensions
         services.AddTransient<IMailboxRepository, MailboxRepository>();
         services.AddTransient<IImporterRepository, ImporterRepository>();
 
-        // Credential store: resolved at startup via platform factory
-        var factoryResult = await CredentialStoreFactory.CreateAsync();
-        if (factoryResult.IsSuccess)
-        {
-            var (store, info) = factoryResult.Value;
-            services.AddSingleton<ICredentialStore>(store);
-            startupLogger.CredentialStoreSelected(info.ProviderName);
-        }
-        else
-        {
-            // Code only: the message can embed environment details from the platform exception.
-            startupLogger.CredentialStoreUnavailable(factoryResult.Error.Code);
-            services.AddSingleton<ICredentialStore>(new NullCredentialStore(factoryResult.Error));
-        }
+        // Credential store: the platform store is chosen on first use, not here, so a slow or
+        // missing keyring daemon never holds up startup (#192).
+        services.AddSingleton<ICredentialStore, LazyCredentialStore>();
 
         services.AddTransient<IExchangeRateCacheRepository, ExchangeRateCacheRepository>();
         services.AddHttpClient<NbsExchangeRateFetcher>();
@@ -91,5 +75,6 @@ public static class InfrastructureServiceExtensions
         services.AddSingleton<IUpdateService, VelopackUpdateService>();
         services.AddSingleton<IInstalledReleaseNotesSource, EmbeddedReleaseNotesSource>();
         services.AddTransient<IDatabaseInitializer, DatabaseInitializer>();
+        return services;
     }
 }
