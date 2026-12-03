@@ -376,10 +376,7 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
 
     private void UpdateNavigationLabels(ILocalizationService loc)
     {
-        foreach (var entry in NavigationEntries)
-        {
-            if (entry.LabelKey is not null)
-                entry.Label = loc[entry.LabelKey];
-        }
+        foreach (var entry in NavigationEntries.Where(e => e.LabelKey is not null))
+            entry.Label = loc[entry.LabelKey!];
     }
 }
