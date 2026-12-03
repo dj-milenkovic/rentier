@@ -406,7 +406,8 @@ public sealed class ProcessReportsCommandHandler
                 new Error(ErrorCodes.REPORT_PROCESS_PARSE_FAILED, parseResult.Error.Message));
 
         var parsed = parseResult.Value;
-        var context = new FilingContext(taxpayerProfileId, holidays, report.Id, parsed.EmbeddedRates);
+        var context = new FilingContext(
+            taxpayerProfileId, holidays, report.Id, parsed.EmbeddedRates, importer.PaymentNotes);
         var created = 0;
         var succeeded = 0;
         var failed = 0;
@@ -437,7 +438,7 @@ public sealed class ProcessReportsCommandHandler
         {
             ct.ThrowIfCancellationRequested();
 
-            switch (await _filer.FileAsync(incomeEvent, context, filings, ct: ct))
+            switch (await _filer.FileAsync(incomeEvent, context, filings, ct))
             {
                 case FilingOutcome.Created:
                     created++;

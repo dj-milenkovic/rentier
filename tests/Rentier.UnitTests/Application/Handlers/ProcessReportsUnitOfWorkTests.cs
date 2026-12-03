@@ -62,9 +62,12 @@ public class ProcessReportsUnitOfWorkTests
 
     /// <summary>Arranges <paramref name="reportCount"/> Init reports that all parse to <paramref name="dividends"/>.</summary>
     private IReadOnlyList<Report> ArrangeReports(int reportCount, params DividendRecord[] dividends)
+        => ArrangeReports(reportCount, "", dividends);
+
+    private IReadOnlyList<Report> ArrangeReports(int reportCount, string importerNotes, params DividendRecord[] dividends)
     {
         var importer = Importer.Create("Test Importer");
-        importer.UpdateDetails(new ImporterDetails("Test Importer", ReportType.IbkrCsv, _profileId, null, "", "", "", ""));
+        importer.UpdateDetails(new ImporterDetails("Test Importer", ReportType.IbkrCsv, _profileId, null, "", "", "", importerNotes));
         _importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
 
         var reports = Enumerable.Range(1, reportCount)
@@ -109,6 +112,17 @@ public class ProcessReportsUnitOfWorkTests
         await ActAsync();
 
         _unitOfWorkFactory.CommittedCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ImporterWithPaymentNotes_FilingSnapshotsTheNotes()
+    {
+        ArrangeReports(1, "Notes at import time", Dividend("ACME Corp"));
+
+        await ActAsync();
+
+        await _filingRepo.Received(1).AddAsync(
+            Arg.Is<Filing>(f => f.PaymentNotes == "Notes at import time"), Arg.Any<CancellationToken>());
     }
 
     [Fact]
