@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Rentier.Desktop.ViewModels;
 using Rentier.Desktop.Views;
@@ -22,7 +23,8 @@ internal static class MainWindowStartup
     /// </summary>
     /// <returns>
     /// The rest of startup: the window gets the ViewModel <paramref name="initializeAsync"/> returns,
-    /// or shows the error. It never faults.
+    /// or shows the error. A request to close the window until then is held and carried out once
+    /// startup has finished. It never faults.
     /// </returns>
     internal static Task Open(
         IClassicDesktopStyleApplicationLifetime desktop,
@@ -36,21 +38,41 @@ internal static class MainWindowStartup
     private static async Task CompleteAsync(
         MainWindow window, Func<Task<MainWindowViewModel>> initializeAsync)
     {
+        // Closing the window while startup runs would end the process mid-migration. On SQLite,
+        // EF Core's migration lock is a row in __EFMigrationsLock that only the migrating process
+        // removes, and the next launch waits for it forever. So hold the close (the window's X,
+        // Cmd+Q and an OS log-off all ask the window first) and close once startup has finished.
+        var closeRequested = false;
+        void HoldCloseUntilStarted(object? sender, WindowClosingEventArgs e)
+        {
+            e.Cancel = true;
+            closeRequested = true;
+        }
+
+        window.Closing += HoldCloseUntilStarted;
         try
         {
-            window.DataContext = await initializeAsync();
+            var viewModel = await initializeAsync();
+            if (!closeRequested)
+                window.DataContext = viewModel;
         }
         // Startup boundary: whatever failed, the user gets an explanation in the open window
         // instead of a window stuck on its loading state.
         catch (Exception ex)
         {
             Serilog.Log.Fatal(ex, "Startup failed");
-            window.Content = new Avalonia.Controls.TextBlock
+            window.Content = new TextBlock
             {
                 Text = $"Rentier failed to start:\n\n{ex.Message}\n\nDetails were written to the log folder:\n{AppPaths.LogDirectory}",
                 Margin = new Avalonia.Thickness(16),
                 TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             };
+        }
+        finally
+        {
+            window.Closing -= HoldCloseUntilStarted;
+            if (closeRequested)
+                window.Close();
         }
     }
 }

@@ -37,7 +37,8 @@ public partial class App : Avalonia.Application
         Resources["Localizer"] = localizer;
 
         // Headless tests run this App without a desktop lifetime: no window and no database there.
-        // MainWindowStartup.Open never faults: a failure is shown in the window and logged.
+        // MainWindowStartup.Open never faults: a failure is shown in the window and logged. Nor
+        // can the app be closed mid-startup: the window holds a close until migrations are done.
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             _ = MainWindowStartup.Open(desktop, () => InitializeAsync(localizer));
 

@@ -69,4 +69,62 @@ public class MainWindowStartupTests
 
         await wait.Should().NotThrowAsync("the caller discards the task, so a fault would go unobserved");
     }
+
+    private static bool CloseWindowAndReport(Window window)
+    {
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+        return closed;
+    }
+
+    [AvaloniaFact]
+    public void Open_CloseRequestedWhileInitializing_KeepsWindowOpen()
+    {
+        // Closing now would end the process mid-migration and can leave EF Core's SQLite migration
+        // lock behind, which blocks every later launch.
+        var desktop = Lifetime();
+        var pending = new TaskCompletionSource<MainWindowViewModel>();
+        _ = MainWindowStartup.Open(desktop, () => pending.Task);
+        var window = desktop.MainWindow!;
+        window.Show();
+
+        var closed = CloseWindowAndReport(window);
+
+        closed.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public async Task Open_CloseRequestedWhileInitializing_ClosesWindowOnceStartupFinishes()
+    {
+        var desktop = Lifetime();
+        var pending = new TaskCompletionSource<MainWindowViewModel>();
+        var completion = MainWindowStartup.Open(desktop, () => pending.Task);
+        var window = desktop.MainWindow!;
+        window.Show();
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        window.Close();
+
+        pending.SetResult(null!);
+        await completion;
+        Dispatcher.UIThread.RunJobs();
+
+        closed.Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public async Task Open_InitializationFinished_DoesNotHoldClose()
+    {
+        var desktop = Lifetime();
+        var completion = MainWindowStartup.Open(desktop, () => Task.FromResult<MainWindowViewModel>(null!));
+        await completion;
+        var window = desktop.MainWindow!;
+        window.Show();
+
+        var closed = CloseWindowAndReport(window);
+
+        closed.Should().BeTrue();
+    }
 }
