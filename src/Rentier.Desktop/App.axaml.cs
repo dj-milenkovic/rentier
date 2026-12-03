@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.Interfaces;
@@ -9,14 +11,13 @@ using Rentier.Desktop.Composition;
 using Rentier.Desktop.Logging;
 using Rentier.Desktop.Services;
 using Rentier.Desktop.ViewModels;
-using Rentier.Desktop.Views;
 using Rentier.Infrastructure;
 
 namespace Rentier.Desktop;
 
 /// <summary>
 /// Application bootstrap and DI composition root: wires Infrastructure
-/// (AddInfrastructureServicesAsync) and Desktop/Application services
+/// (AddInfrastructureServices) and Desktop/Application services
 /// (CompositionRoot.AddDesktopServices) into one container.
 /// </summary>
 public partial class App : Avalonia.Application
@@ -26,99 +27,99 @@ public partial class App : Avalonia.Application
         AvaloniaXamlLoader.Load(this);
     }
 
-    public override async void OnFrameworkInitializationCompleted()
+    public override void OnFrameworkInitializationCompleted()
     {
-        // Set up a fallback LocalizationService immediately so AXAML bindings work
-        // even if DI initialization fails (e.g., in headless test environments).
-        // English is used as the initial fallback — the saved language preference
-        // (defaulting to sr-Latn) is applied below after DI and DB are initialized.
-        var fallbackLocalizer = new LocalizationService();
-        fallbackLocalizer.SetCulture("en");
-        Avalonia.Application.Current!.Resources["Localizer"] = fallbackLocalizer;
+        // One localizer for the whole session. Views bind to the "Localizer" resource when they are
+        // built, and the main window is now built before startup has read the saved language, so DI
+        // hands out this same instance. English until the saved language (default sr-Latn) is read.
+        var localizer = new LocalizationService();
+        localizer.SetCulture("en");
+        Resources["Localizer"] = localizer;
 
-        try
-        {
-            var dbPath = AppPaths.DatabasePath;
-            AppPaths.EnsureRootDirectory();
+        // Headless tests run this App without a desktop lifetime: no window and no database there.
+        // MainWindowStartup.Open never faults: a failure is shown in the window and logged.
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            _ = MainWindowStartup.Open(desktop, () => InitializeAsync(localizer));
 
-            var services = new ServiceCollection();
-
-            // Logging first, so every ILogger<T> below resolves to the file logger. When no
-            // session was started (headless tests) it is a disabled session that writes nowhere.
-            var loggingSession = LoggingSession.Current ?? LoggingSession.CreateDisabled(AppPaths.LogDirectory);
-            services.AddRentierLogging(loggingSession);
-
-            // Composition root: Infrastructure is wired explicitly, so a missing or renamed
-            // registration entry point is a compile error rather than a startup failure.
-            using (var startupLoggerFactory = new Serilog.Extensions.Logging.SerilogLoggerFactory(loggingSession.Logger))
-            {
-                await services.AddInfrastructureServicesAsync(
-                    dbPath, startupLoggerFactory.CreateLogger("Startup"));
-            }
-
-            services.AddDesktopServices();
-            var provider = services.BuildServiceProvider(CompositionRoot.ServiceProviderOptions);
-
-            // Apply EF migrations via the abstraction — Desktop no longer references AppDbContext
-            await provider.GetRequiredService<IDatabaseInitializer>().InitializeAsync();
-
-            // Seed holiday defaults if the database has no holiday configuration yet
-            var seedHandler = provider.GetRequiredService<
-                ICommandHandler<EnsureHolidaysSeededCommand, Result<bool, Error>>>();
-            await seedHandler.HandleAsync(new EnsureHolidaysSeededCommand());
-
-            // Apply the user's saved theme before the window is shown
-            var themeService = provider.GetRequiredService<IThemeService>();
-            Services.ThemeService.ApplyOnStartup(themeService.GetPreference());
-
-            // T032: Read saved language preference, apply culture, then register Localizer resource
-            var localizationService = provider.GetRequiredService<ILocalizationService>();
-            var getLangHandler = provider.GetRequiredService<
-                IQueryHandler<GetUserPreferenceQuery, Result<string?, Error>>>();
-            var langResult = await getLangHandler.HandleAsync(new GetUserPreferenceQuery(UserPreferenceKeys.LANGUAGE));
-            var savedLang = langResult.IsSuccess ? langResult.Value : null;
-            localizationService.SetCulture(savedLang ?? "sr-Latn");
-
-            // Restore the Debug-logging toggle. It lives in the database, so startup up to this
-            // point logs at Information; the switch takes effect immediately from here on.
-            var debugResult = await getLangHandler.HandleAsync(new GetUserPreferenceQuery(UserPreferenceKeys.DEBUG_LOGGING));
-            provider.GetRequiredService<IDiagnosticsService>()
-                .SetDebugLogging(debugResult.IsSuccess && debugResult.Value == "true");
-
-            // T024: Set the DI singleton as the AXAML Localizer resource (NOT a new instance)
-            // <!-- Localizer resource is set programmatically in App.axaml.cs -->
-            Avalonia.Application.Current.Resources["Localizer"] = localizationService;
-
-            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            {
-                var mainVm = provider.GetRequiredService<MainWindowViewModel>();
-                desktop.MainWindow = new MainWindow(mainVm);
-            }
-
-            base.OnFrameworkInitializationCompleted();
-        }
-        catch (Exception ex)
-        {
-            Serilog.Log.Fatal(ex, "Startup failed");
-
-            // Startup failure — show a minimal error window so the user has actionable information
-            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            {
-                var errorWindow = new Avalonia.Controls.Window
-                {
-                    Title = "Startup Error",
-                    Content = new Avalonia.Controls.TextBlock
-                    {
-                        Text = $"Rentier failed to start:\n\n{ex.Message}\n\nDetails were written to the log folder:\n{AppPaths.LogDirectory}",
-                        Margin = new Avalonia.Thickness(16),
-                        TextWrapping = Avalonia.Media.TextWrapping.Wrap
-                    },
-                    Width = 480,
-                    Height = 260
-                };
-                desktop.MainWindow = errorWindow;
-            }
-        }
+        base.OnFrameworkInitializationCompleted();
     }
-}
 
+    /// <summary>
+    /// Builds the container, applies the theme, prepares the database and reads the saved
+    /// preferences, then returns the main window's ViewModel. Everything before the first await
+    /// runs synchronously inside <see cref="OnFrameworkInitializationCompleted"/>, so the theme is
+    /// applied before the window is first shown.
+    /// </summary>
+    private static async Task<MainWindowViewModel> InitializeAsync(LocalizationService localizer)
+    {
+        var total = Stopwatch.StartNew();
+        var phase = Stopwatch.StartNew();
+
+        AppPaths.EnsureRootDirectory();
+        var services = new ServiceCollection();
+
+        // Logging first, so every ILogger<T> below resolves to the file logger. When no
+        // session was started (headless tests) it is a disabled session that writes nowhere.
+        var loggingSession = LoggingSession.Current ?? LoggingSession.CreateDisabled(AppPaths.LogDirectory);
+        services.AddRentierLogging(loggingSession);
+
+        // Composition root: Infrastructure is wired explicitly, so a missing or renamed
+        // registration entry point is a compile error rather than a startup failure.
+        services.AddInfrastructureServices(AppPaths.DatabasePath);
+        services.AddSingleton<ILocalizationService>(localizer);
+        services.AddDesktopServices();
+        var provider = services.BuildServiceProvider(CompositionRoot.ServiceProviderOptions);
+        var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
+
+        // The theme is kept in a settings file, not the database, so it can be applied right away.
+        var themeService = provider.GetRequiredService<IThemeService>();
+        Services.ThemeService.ApplyOnStartup(themeService.GetPreference());
+        logger.StartupPhaseCompleted("services", phase.ElapsedMilliseconds);
+
+        // Database work runs off the UI thread: SQLite's async calls complete synchronously,
+        // so awaiting them here would freeze the window and its progress bar.
+        var preferences = await BackgroundWork.RunAsync(
+            () => PrepareDatabaseAsync(provider, logger), CancellationToken.None);
+
+        phase.Restart();
+        localizer.SetCulture(preferences.Language ?? "sr-Latn");
+
+        // Restore the Debug-logging toggle. It lives in the database, so startup up to this
+        // point logs at Information; the switch takes effect immediately from here on.
+        provider.GetRequiredService<IDiagnosticsService>().SetDebugLogging(preferences.DebugLogging);
+
+        var mainViewModel = provider.GetRequiredService<MainWindowViewModel>();
+        logger.StartupPhaseCompleted("window", phase.ElapsedMilliseconds);
+        logger.StartupCompleted(total.ElapsedMilliseconds);
+        return mainViewModel;
+    }
+
+    private static async Task<StartupPreferences> PrepareDatabaseAsync(IServiceProvider provider, ILogger logger)
+    {
+        var phase = Stopwatch.StartNew();
+
+        // Apply EF migrations via the abstraction — Desktop no longer references AppDbContext
+        await provider.GetRequiredService<IDatabaseInitializer>().InitializeAsync();
+        logger.StartupPhaseCompleted("database", phase.ElapsedMilliseconds);
+
+        // Seed holiday defaults if the database has no holiday configuration yet
+        phase.Restart();
+        var seedHandler = provider.GetRequiredService<
+            ICommandHandler<EnsureHolidaysSeededCommand, Result<bool, Error>>>();
+        await seedHandler.HandleAsync(new EnsureHolidaysSeededCommand());
+        logger.StartupPhaseCompleted("holidays", phase.ElapsedMilliseconds);
+
+        phase.Restart();
+        var getPreference = provider.GetRequiredService<
+            IQueryHandler<GetUserPreferenceQuery, Result<string?, Error>>>();
+        var language = await getPreference.HandleAsync(new GetUserPreferenceQuery(UserPreferenceKeys.LANGUAGE));
+        var debugLogging = await getPreference.HandleAsync(new GetUserPreferenceQuery(UserPreferenceKeys.DEBUG_LOGGING));
+        logger.StartupPhaseCompleted("preferences", phase.ElapsedMilliseconds);
+
+        return new StartupPreferences(
+            language.IsSuccess ? language.Value : null,
+            debugLogging.IsSuccess && debugLogging.Value == "true");
+    }
+
+    private sealed record StartupPreferences(string? Language, bool DebugLogging);
+}

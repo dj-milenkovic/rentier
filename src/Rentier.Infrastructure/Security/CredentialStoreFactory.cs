@@ -7,8 +7,8 @@ using Tmds.DBus.Protocol;
 namespace Rentier.Infrastructure.Security;
 
 /// <summary>
-/// Selects the appropriate credential store provider at application startup
-/// based on the detected operating system.
+/// Selects the appropriate credential store provider based on the detected operating system.
+/// Called once, on first credential use, by <see cref="LazyCredentialStore"/>.
 /// </summary>
 public static class CredentialStoreFactory
 {
