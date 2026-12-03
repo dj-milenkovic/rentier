@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Rentier.Desktop.Composition;
 using Rentier.Desktop.Logging;
+using Rentier.Desktop.ViewModels;
 using Rentier.Infrastructure;
 using Xunit;
 
@@ -50,6 +51,17 @@ public class CompositionRootValidationTests
 
         build.Should().Throw<AggregateException>(
             because: "AppDbContext is not injectable; only IDbContextFactory<AppDbContext> is");
+    }
+
+    [Fact]
+    public void GetRequiredService_ShellNavigation_OpensAFreshManualFilingFormEachTime()
+    {
+        // ShellNavigation is registered by factory, which ValidateOnBuild cannot look into (#193).
+        // Constructing the pages opens no database: they load only when shown.
+        using var provider = ProductionServices().BuildServiceProvider(CompositionRoot.ServiceProviderOptions);
+        var shell = provider.GetRequiredService<ShellNavigation>();
+
+        shell.CreateManualFiling().Should().NotBeSameAs(shell.CreateManualFiling());
     }
 
     [Fact]

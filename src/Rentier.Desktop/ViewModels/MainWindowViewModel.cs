@@ -1,6 +1,4 @@
-using Avalonia.Media;
 using Avalonia.Threading;
-using Microsoft.Extensions.DependencyInjection;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Signals;
@@ -156,10 +154,10 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
     private readonly IReleaseNotesDialogService _releaseNotesDialog;
     private readonly ILocalizationService _localizationService;
     private readonly ISequencer _outputScheduler;
-    private readonly IServiceProvider _provider;
+    private readonly Func<ManualFilingViewModel> _createManualFiling;
 
     public MainWindowViewModel(
-        IServiceProvider provider,
+        ShellNavigation navigation,
         ILocalizationService localizationService,
         IUpdateService updateService,
         IAppVersionService appVersionService,
@@ -216,8 +214,9 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         ShowUpdateReleaseNotesCommand = ReactiveCommand.CreateFromTask(
             ShowUpdateReleaseNotesAsync, canShowNotes, outputScheduler: _outputScheduler);
 
-        _provider = provider;
-        NavigationEntries = BuildNavigationEntries(provider, localizationService);
+        // Pages raise cross-page jumps through INavigationService; OnNavigationRequested performs them.
+        NavigationEntries = navigation.Entries;
+        _createManualFiling = navigation.CreateManualFiling;
 
         _selectedEntry = NavigationEntries[0];
         _currentViewModel = NavigationEntries[0].ViewModel!;
@@ -245,7 +244,7 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
 
             case NavigationTarget.ManualFiling:
                 // A fresh form each time; it is a hidden sub-page, not a sidebar entry.
-                var manualVm = ActivatorUtilities.CreateInstance<ManualFilingViewModel>(_provider);
+                var manualVm = _createManualFiling();
                 SelectedEntry = new NavigationEntry(string.Empty, manualVm, IsVisible: false);
                 break;
         }
@@ -280,59 +279,6 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         this.RaisePropertyChanged(nameof(UpdateErrorMessage));
         this.RaisePropertyChanged(nameof(UpdateFailedText));
         CurrentUpdateState = UpdateState.Error;
-    }
-
-    private List<NavigationEntry> BuildNavigationEntries(
-        IServiceProvider provider, ILocalizationService localizationService)
-    {
-        // Pages raise cross-page jumps through INavigationService; OnNavigationRequested performs them.
-        var dashboardVm = ActivatorUtilities.CreateInstance<DashboardViewModel>(provider);
-        var filingsVm = ActivatorUtilities.CreateInstance<FilingsViewModel>(provider);
-        var reportsVm = ActivatorUtilities.CreateInstance<ReportsViewModel>(provider);
-        var syncVm = ActivatorUtilities.CreateInstance<SyncViewModel>(provider);
-
-        // ── Settings sub-ViewModels ───────────────────────────────────────────
-        var profileVm = provider.GetRequiredService<ProfileSettingsViewModel>();
-        var holidayVm = provider.GetRequiredService<HolidaySettingsViewModel>();
-        var mailboxVm = provider.GetRequiredService<MailboxSettingsViewModel>();
-        var importerVm = provider.GetRequiredService<ImporterSettingsViewModel>();
-        var appearanceVm = provider.GetRequiredService<AppearanceSettingsViewModel>();
-        var diagnosticsVm = provider.GetRequiredService<DiagnosticsSettingsViewModel>();
-        var whatsNewVm = provider.GetRequiredService<WhatsNewSettingsViewModel>();
-
-        var settingsGroup = new NavigationEntry(localizationService["Nav_Settings"], viewModel: null, Icon: NavIcon("NavSettingsIcon"))
-        {
-            IsGroup = true,
-            IsExpanded = true,
-        };
-
-        var profileChild = new NavigationEntry(localizationService["Nav_Settings_Profile"], profileVm, Icon: NavIcon("NavProfileIcon")) { IndentLevel = 1, ParentGroup = settingsGroup };
-        var holidaysChild = new NavigationEntry(localizationService["Nav_Settings_Holidays"], holidayVm, Icon: NavIcon("NavHolidaysIcon")) { IndentLevel = 1, ParentGroup = settingsGroup };
-        var mailboxesChild = new NavigationEntry(localizationService["Nav_Settings_Mailboxes"], mailboxVm, Icon: NavIcon("NavMailboxesIcon")) { IndentLevel = 1, ParentGroup = settingsGroup };
-        var importersChild = new NavigationEntry(localizationService["Nav_Settings_Importers"], importerVm, Icon: NavIcon("NavImportersIcon")) { IndentLevel = 1, ParentGroup = settingsGroup };
-        var languageChild = new NavigationEntry(localizationService["Nav_Settings_Appearance"], appearanceVm, Icon: NavIcon("NavLanguageIcon")) { IndentLevel = 1, ParentGroup = settingsGroup };
-
-        var diagnosticsChild = new NavigationEntry(localizationService["Nav_Settings_Diagnostics"], diagnosticsVm, Icon: NavIcon("NavDiagnosticsIcon")) { IndentLevel = 1, ParentGroup = settingsGroup };
-
-        var whatsNewChild = new NavigationEntry(localizationService["Nav_Settings_WhatsNew"], whatsNewVm, Icon: NavIcon("NavWhatsNewIcon")) { IndentLevel = 1, ParentGroup = settingsGroup };
-
-        settingsGroup.Children = new[] { profileChild, holidaysChild, mailboxesChild, importersChild, languageChild, diagnosticsChild, whatsNewChild };
-
-        return new List<NavigationEntry>
-        {
-            new(localizationService["Nav_Dashboard"], dashboardVm, Icon: NavIcon("NavHomeIcon")),
-            new(localizationService["Nav_Filings"],   filingsVm,   Icon: NavIcon("NavFilingsIcon")),
-            new(localizationService["Nav_Reports"],   reportsVm,   Icon: NavIcon("NavReportsIcon")),
-            new(localizationService["Nav_Sync"],      syncVm,      Icon: NavIcon("NavSyncIcon")),
-            settingsGroup,
-            profileChild,
-            holidaysChild,
-            mailboxesChild,
-            importersChild,
-            languageChild,
-            diagnosticsChild,
-            whatsNewChild,
-        };
     }
 
     private void RegisterActivation(MultipleDisposable disposables)
@@ -432,46 +378,8 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
     {
         foreach (var entry in NavigationEntries)
         {
-            if (entry.IsGroup)
-            {
-                entry.Label = loc["Nav_Settings"];
-                continue;
-            }
-
-            var key = entry.ViewModel switch
-            {
-                DashboardViewModel => "Nav_Dashboard",
-                FilingsViewModel => "Nav_Filings",
-                ReportsViewModel => "Nav_Reports",
-                SyncViewModel => "Nav_Sync",
-                ProfileSettingsViewModel => "Nav_Settings_Profile",
-                HolidaySettingsViewModel => "Nav_Settings_Holidays",
-                MailboxSettingsViewModel => "Nav_Settings_Mailboxes",
-                ImporterSettingsViewModel => "Nav_Settings_Importers",
-                AppearanceSettingsViewModel => "Nav_Settings_Appearance",
-                DiagnosticsSettingsViewModel => "Nav_Settings_Diagnostics",
-                WhatsNewSettingsViewModel => "Nav_Settings_WhatsNew",
-                _ => null,
-            };
-
-            if (key is not null)
-                entry.Label = loc[key];
+            if (entry.LabelKey is not null)
+                entry.Label = loc[entry.LabelKey];
         }
-    }
-
-    private static StreamGeometry? NavIcon(string key)
-    {
-        try
-        {
-            if (Avalonia.Application.Current?.TryGetResource(key, Avalonia.Styling.ThemeVariant.Default, out var resource) == true)
-                return resource as StreamGeometry;
-        }
-        catch (InvalidOperationException)
-        {
-            // Returns null when called from a non-UI thread (e.g., tests running alongside
-            // Avalonia headless tests that have initialized Application.Current).
-        }
-        return null;
     }
 }
-

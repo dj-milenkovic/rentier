@@ -29,6 +29,12 @@ public class NavigationEntry : ReactiveObject
     }
 
     /// <summary>
+    /// Localization key of <see cref="Label"/>; the shell re-reads it when the culture changes.
+    /// <c>null</c> for entries whose label is never shown (hidden sub-pages).
+    /// </summary>
+    public string? LabelKey { get; init; }
+
+    /// <summary>
     /// The content ViewModel for this entry. Nullable — group headers have no ViewModel.
     /// </summary>
     public ReactiveObject? ViewModel { get; init; }
