@@ -6,10 +6,16 @@
 # they never bootstrap one). graphify-out/ is gitignored, so every checkout
 # builds its own.
 #
-#   no graph            -> build in the background (AST-only, no LLM, no API cost)
+#   no graph            -> build in the background (AST-only, no LLM, no API cost; a full
+#                          build takes minutes, so the session does not wait for it)
 #   graph built for an
-#   older HEAD          -> incremental `graphify update .` in the background
+#   older HEAD          -> incremental `graphify update .`, and the session WAITS for it
+#                          (up to GRAPHIFY_SESSION_WAIT_SEC, default 90 s) so work starts on a
+#                          graph that matches HEAD. Past the cap the build carries on in the
+#                          background and the session is told the graph is stale until then.
 #   graph current       -> nothing to build
+#
+# The settings.json timeout for this hook must stay above the wait cap.
 #
 # Whatever this script writes to stdout is added to the session's context.
 # Fails open (exit 0) on any problem: a missing graph must never block a session.
@@ -26,6 +32,7 @@ param([string]$Build)
 
 $ErrorActionPreference = 'Stop'
 $HEAD_MARKER = '.built-head'
+$DEFAULT_WAIT_SEC = 90
 
 function Find-GraphifyPython {
     $probe = "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('graphify') else 1)"
@@ -121,8 +128,32 @@ try {
         if (-not $worker) { throw 'Start-Process returned no process for the background build.' }
     }
 
+    # An existing graph only needs an incremental refresh: wait for it (capped), so the session
+    # starts on a graph that matches HEAD. The worker reports through the status file, which
+    # works the same on every OS (on Unix the worker is detached and we hold no handle to it).
+    $outcome = $null
+    if ($needsBuild -and $hasGraph) {
+        $waitSec = $DEFAULT_WAIT_SEC
+        if ($env:GRAPHIFY_SESSION_WAIT_SEC -match '^\d+$') { $waitSec = [int]$env:GRAPHIFY_SESSION_WAIT_SEC }
+        $deadline = (Get-Date).AddSeconds($waitSec)
+        $outcome = 'running'
+        while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 500
+            $current = if (Test-Path -LiteralPath $statusPath) { (Get-Content -LiteralPath $statusPath -Raw).Trim() } else { '' }
+            if ($current -and $current -ne 'running') { $outcome = $current; break }
+        }
+    }
+
     if ($hasGraph) {
-        $state = if ($needsBuild) { "an incremental refresh for HEAD $($head.Substring(0, 8)) is running in the background" } else { 'it is current with HEAD' }
+        $short = if ($head) { $head.Substring(0, 8) } else { 'HEAD' }
+        $builtShort = if ($builtHead) { $builtHead.Substring(0, [Math]::Min(8, $builtHead.Length)) } else { 'an unknown commit' }
+        $state = if (-not $needsBuild -or $outcome -eq 'ok') {
+            'it is current with HEAD'
+        } elseif ($outcome -eq 'running') {
+            "STALE: it still reflects $builtShort; the refresh for HEAD $short did not finish within the wait and continues in the background (log: $log). Verify results against the source for files changed since $builtShort"
+        } else {
+            "STALE: the refresh for HEAD $short $outcome (see $log and $log.err); it still reflects $builtShort. Verify results against the source"
+        }
         Write-Output @"
 Graphify knowledge graph is available at graphify-out/ ($state).
 For any codebase/architecture question, use the graphify skill FIRST: run ``graphify query "<question>"`` (or ``graphify path "<A>" "<B>"`` / ``graphify explain "<concept>"``) before grepping or reading source files.
