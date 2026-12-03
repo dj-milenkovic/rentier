@@ -13,10 +13,12 @@ namespace Rentier.Infrastructure;
 /// database to write-ahead logging (WAL).
 /// <para>
 /// On SQLite, EF Core takes its migration lock by inserting a row into <c>__EFMigrationsLock</c>.
-/// If a migration is interrupted (the app is killed or stopped in the debugger mid-migration)
-/// that row is left behind and every later <c>MigrateAsync</c> waits for it forever. The timeout
-/// turns that silent hang into a clear startup error, and skipping <c>MigrateAsync</c> when
-/// nothing is pending means a leftover lock only matters when an update actually has to migrate.
+/// If a migration is interrupted (the app crashes, is killed or loses power mid-migration) that
+/// row is left behind and every later <c>MigrateAsync</c> waits for it forever. So migrating first
+/// takes a <see cref="MigrationFileLock"/>, which the operating system releases however a process
+/// ends: while holding it, a lock row can only be a leftover, and it is removed. The file lock also
+/// makes a second running Rentier wait for the first one's migration. The timeout bounds that wait,
+/// and skipping all of it when nothing is pending keeps the usual start free of it.
 /// </para>
 /// <para>
 /// WAL lets readers keep going while a write runs and shortens lock waits between the short-lived
@@ -52,8 +54,8 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
     }
 
     /// <exception cref="TimeoutException">
-    /// Migrations did not finish within the timeout, typically because an interrupted earlier
-    /// migration left its lock behind.
+    /// Migrations did not finish within the timeout, typically because another running Rentier
+    /// kept migrating the same database.
     /// </exception>
     public async Task InitializeAsync(CancellationToken ct = default)
     {
@@ -78,7 +80,11 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
         timeoutCts.CancelAfter(_timeout);
         try
         {
-            await db.Database.MigrateAsync(timeoutCts.Token);
+            await using (await AcquireMigrationFileLockAsync(db, timeoutCts.Token))
+            {
+                await RemoveStaleMigrationLockAsync(db, timeoutCts.Token);
+                await db.Database.MigrateAsync(timeoutCts.Token);
+            }
         }
         // Only our timeout is translated; a caller's cancellation propagates unchanged.
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
@@ -86,14 +92,45 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
             _logger.MigrationTimedOut((int)_timeout.TotalSeconds, pending);
             throw new TimeoutException(
                 $"Updating the Rentier database did not finish within {(int)_timeout.TotalSeconds} seconds. " +
-                "This usually means an earlier update was interrupted (for example Rentier was closed or " +
-                "stopped in the debugger while it was updating the database) and left a lock behind. " +
-                "Close every other Rentier window and start Rentier again. If this keeps happening, delete " +
-                "the rows in the __EFMigrationsLock table of the Rentier database, then start Rentier again.",
+                "Another Rentier window may be updating the same database. Close every other Rentier " +
+                "window and start Rentier again.",
                 ex);
         }
 
         _logger.MigrationCompleted(pending, stopwatch.ElapsedMilliseconds);
+    }
+
+    /// <summary>
+    /// Takes the database file's <see cref="MigrationFileLock"/>. Returns <see langword="null"/> for a
+    /// database no other process can open (in memory), which needs no cross-process lock.
+    /// </summary>
+    private async Task<MigrationFileLock?> AcquireMigrationFileLockAsync(AppDbContext db, CancellationToken ct)
+    {
+        var path = db.Database.GetDbConnection().DataSource;
+        if (string.IsNullOrEmpty(path) || path == ":memory:")
+            return null;
+
+        return await MigrationFileLock.AcquireAsync(path, _logger.MigrationWaitingForOtherInstance, ct);
+    }
+
+    /// <summary>
+    /// Removes the <c>__EFMigrationsLock</c> row an interrupted migration left behind. Call it only
+    /// while holding the <see cref="MigrationFileLock"/>: then no other process can be migrating.
+    /// </summary>
+    private async Task RemoveStaleMigrationLockAsync(AppDbContext db, CancellationToken ct)
+    {
+        // The table EF Core's SQLite provider creates for its lock (SqliteHistoryRepository); it
+        // exists only once some migration ran with a lock-taking EF Core version.
+        var tableExists = await db.Database
+            .SqlQueryRaw<int>(
+                """SELECT COUNT(*) AS "Value" FROM sqlite_master WHERE type = 'table' AND name = '__EFMigrationsLock'""")
+            .SingleAsync(ct) > 0;
+        if (!tableExists)
+            return;
+
+        var removed = await db.Database.ExecuteSqlRawAsync("""DELETE FROM "__EFMigrationsLock";""", ct);
+        if (removed > 0)
+            _logger.StaleMigrationLockRemoved();
     }
 
     /// <summary>

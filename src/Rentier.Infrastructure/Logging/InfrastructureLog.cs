@@ -148,8 +148,14 @@ internal static partial class InfrastructureLog
     [LoggerMessage(6004, LogLevel.Information, "Database migrated: {Pending} migrations applied in {ElapsedMs} ms")]
     public static partial void MigrationCompleted(this ILogger logger, int pending, long elapsedMs);
 
-    [LoggerMessage(6005, LogLevel.Error, "Database migration timed out after {TimeoutSeconds} s with {Pending} pending migrations; an interrupted earlier migration probably left a lock in __EFMigrationsLock")]
+    [LoggerMessage(6005, LogLevel.Error, "Database migration timed out after {TimeoutSeconds} s with {Pending} pending migrations; another Rentier instance probably kept migrating the same database")]
     public static partial void MigrationTimedOut(this ILogger logger, int timeoutSeconds, int pending);
+
+    [LoggerMessage(6008, LogLevel.Warning, "Removed a stale migration lock left in __EFMigrationsLock by an interrupted migration")]
+    public static partial void StaleMigrationLockRemoved(this ILogger logger);
+
+    [LoggerMessage(6009, LogLevel.Information, "Another Rentier instance is migrating the database; waiting for it to finish")]
+    public static partial void MigrationWaitingForOtherInstance(this ILogger logger);
 
     [LoggerMessage(6006, LogLevel.Warning, "SQLite write-ahead logging could not be enabled; the database stays in {JournalMode} journal mode, so concurrent writes wait longer")]
     public static partial void WriteAheadLoggingNotEnabled(this ILogger logger, string journalMode);
