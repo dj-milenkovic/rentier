@@ -37,21 +37,37 @@ const INPUT_PATHS = ['CLAUDE.md', '.claude', 'evals'];
 const EVERYDAY_MODEL = 'claude-sonnet-5-5';
 const STAMP_REPEAT = 3;
 
-function parseArgs(argv) {
-  const opts = { cases: [], repeat: STAMP_REPEAT, jobs: 2, model: null, stamp: false };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    const next = () => {
-      if (i + 1 >= argv.length) throw new Error(`${a} needs a value`);
-      return argv[++i];
-    };
-    if (a === '--case') opts.cases.push(...next().split(',').map((s) => s.trim()).filter(Boolean));
-    else if (a === '--repeat') opts.repeat = Number(next());
-    else if (a === '--jobs' || a === '-j') opts.jobs = Number(next());
-    else if (a === '--model') opts.model = next();
-    else if (a === '--stamp') opts.stamp = true;
-    else throw new Error(`unknown argument ${a}`);
+function takeValue(args, flag) {
+  if (args.length === 0) throw new Error(`${flag} needs a value`);
+  return args.shift();
+}
+
+/** Apply one option to `opts`; `args` holds what follows it, so a value-taking option can consume its value. */
+function applyOption(opts, flag, args) {
+  switch (flag) {
+    case '--case':
+      opts.cases.push(...takeValue(args, flag).split(',').map((s) => s.trim()).filter(Boolean));
+      break;
+    case '--repeat':
+      opts.repeat = Number(takeValue(args, flag));
+      break;
+    case '--jobs':
+    case '-j':
+      opts.jobs = Number(takeValue(args, flag));
+      break;
+    case '--model':
+      opts.model = takeValue(args, flag);
+      break;
+    case '--stamp':
+      opts.stamp = true;
+      break;
+    default:
+      throw new Error(`unknown argument ${flag}`);
   }
+}
+
+/** Reject impossible combinations and settle the model (a stamp run is always on STAMP_MODEL). */
+function finalizeOptions(opts) {
   if (!Number.isInteger(opts.repeat) || opts.repeat < 1) throw new Error('--repeat must be a positive integer');
   if (!Number.isInteger(opts.jobs) || opts.jobs < 1) throw new Error('--jobs must be a positive integer');
   if (opts.stamp) {
@@ -61,6 +77,13 @@ function parseArgs(argv) {
   }
   opts.model = opts.model || EVERYDAY_MODEL;
   return opts;
+}
+
+function parseArgs(argv) {
+  const opts = { cases: [], repeat: STAMP_REPEAT, jobs: 2, model: null, stamp: false };
+  const args = [...argv];
+  while (args.length > 0) applyOption(opts, args.shift(), args);
+  return finalizeOptions(opts);
 }
 
 function runPromptfoo(opts, inputDir) {
@@ -102,12 +125,17 @@ function runPromptfoo(opts, inputDir) {
   });
 }
 
+function liftSuffix(v) {
+  if (!v.lift) return '';
+  const last = v.previousScore == null ? '' : ` last=${v.previousScore}`;
+  return ` with=${v.score} without=${v.scoreWithout}${last}`;
+}
+
 function printSummary(verdicts) {
   const icon = { pass: 'PASS ', fail: 'FAIL ', error: 'ERROR' };
   console.log('\nCase verdicts');
   for (const v of verdicts) {
-    const lift = v.lift ? ` with=${v.score} without=${v.scoreWithout}${v.previousScore != null ? ` last=${v.previousScore}` : ''}` : '';
-    console.log(`  ${icon[v.verdict]} ${v.caseId}  (${v.passes}/${v.runs} runs passed, ${v.errors} errors, score ${v.score}${lift})`);
+    console.log(`  ${icon[v.verdict]} ${v.caseId}  (${v.passes}/${v.runs} runs passed, ${v.errors} errors, score ${v.score}${liftSuffix(v)})`);
     for (const r of v.reasons) console.log(`         ${r}`);
   }
 }
@@ -146,26 +174,40 @@ async function evaluate(opts, inputs, inputDir) {
   fs.writeFileSync(path.join(RESULTS_DIR, 'raw', 'summary.json'), JSON.stringify({ model: opts.model, repeat: opts.repeat, verdicts }, null, 2));
   printSummary(verdicts);
 
-  const hasError = verdicts.some((v) => v.verdict === 'error');
-  const hasFail = verdicts.some((v) => v.verdict === 'fail');
-
   if (opts.stamp) {
-    const live = worktreeSnapshot(REPO_ROOT);
-    if (hasError) {
-      console.log('\nNo stamps written: at least one case errored (infra failure or missing runs). Re-run when the cause is fixed.');
-    } else if (!sameHashes(computeHashes(live, cases), hashesAtStart)) {
-      console.log('\nNo stamps written: CLAUDE.md, .claude/ or evals/ changed while the eval ran, so these results');
-      console.log('describe older content. Re-run `npm run stamp` on the final content.');
-      return 2;
-    } else {
-      const result = applyStamps({ hashes: hashesAtStart, cases, stamps: loadStamps(live), verdicts, model: opts.model });
-      writeStamps(result.stamps);
-      console.log(`\nStamped: ${result.stamped.join(', ') || '(none)'}`);
-      for (const s of result.skipped) console.log(`Not stamped: ${s.asset} - ${s.reason}`);
-      console.log('Commit evals/results/stamps.json together with the asset change.');
-    }
+    const override = stampRun({ cases, hashesAtStart, verdicts, model: opts.model });
+    if (override !== null) return override;
   }
-  return hasError ? 2 : hasFail ? 1 : 0;
+  return exitCodeFor(verdicts);
+}
+
+/** 2 when a case errored (infra), 1 when one failed, else 0. */
+function exitCodeFor(verdicts) {
+  if (verdicts.some((v) => v.verdict === 'error')) return 2;
+  return verdicts.some((v) => v.verdict === 'fail') ? 1 : 0;
+}
+
+/**
+ * Write stamps for the assets whose cases all passed, unless the run cannot be trusted.
+ * @returns {number|null} an exit code that replaces the verdict-based one, or null to keep it
+ */
+function stampRun({ cases, hashesAtStart, verdicts, model }) {
+  if (verdicts.some((v) => v.verdict === 'error')) {
+    console.log('\nNo stamps written: at least one case errored (infra failure or missing runs). Re-run when the cause is fixed.');
+    return null;
+  }
+  const live = worktreeSnapshot(REPO_ROOT);
+  if (!sameHashes(computeHashes(live, cases), hashesAtStart)) {
+    console.log('\nNo stamps written: CLAUDE.md, .claude/ or evals/ changed while the eval ran, so these results');
+    console.log('describe older content. Re-run `npm run stamp` on the final content.');
+    return 2;
+  }
+  const result = applyStamps({ hashes: hashesAtStart, cases, stamps: loadStamps(live), verdicts, model });
+  writeStamps(result.stamps);
+  console.log(`\nStamped: ${result.stamped.join(', ') || '(none)'}`);
+  for (const s of result.skipped) console.log(`Not stamped: ${s.asset} - ${s.reason}`);
+  console.log('Commit evals/results/stamps.json together with the asset change.');
+  return null;
 }
 
 if (require.main === module) {

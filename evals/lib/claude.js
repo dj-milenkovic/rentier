@@ -17,6 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
 const { parseTrace } = require('./trace');
+const { killTree, resolveExecutable } = require('./exec');
 
 const BASE_ALLOW = [
   'Read',
@@ -87,9 +88,9 @@ function buildArgs({ model, settingsFile, mcpFile }) {
 /** The claude executable. On Windows the npm shim is a .cmd; resolve the real .exe behind it. */
 function resolveClaude() {
   if (process.env.EVALS_CLAUDE_BIN) return process.env.EVALS_CLAUDE_BIN;
-  if (process.platform !== 'win32') return 'claude';
+  if (process.platform !== 'win32') return resolveExecutable('claude');
   try {
-    const hits = execFileSync('where', ['claude'], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+    const hits = execFileSync(resolveExecutable('where'), ['claude'], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
     const exe = hits.find((h) => h.toLowerCase().endsWith('.exe'));
     if (exe) return exe;
     const cmd = hits.find((h) => h.toLowerCase().endsWith('.cmd'));
@@ -101,19 +102,6 @@ function resolveClaude() {
     // fall through
   }
   throw new Error('Could not find the claude executable (set EVALS_CLAUDE_BIN to its full path)');
-}
-
-function killTree(child) {
-  if (!child.pid) return;
-  if (process.platform === 'win32') {
-    try {
-      execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-    } catch {
-      // already gone
-    }
-  } else {
-    child.kill('SIGKILL');
-  }
 }
 
 /**

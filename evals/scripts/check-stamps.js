@@ -13,12 +13,13 @@
 
 const { execFileSync } = require('node:child_process');
 const { REPO_ROOT } = require('../lib/paths');
+const { resolveExecutable } = require('../lib/exec');
 const { indexSnapshot, worktreeSnapshot } = require('../lib/snapshot');
 const { checkStamps, STAMP_MODEL } = require('../lib/stamps');
 const { parseGitOps, decideSnapshot, isEvalRelevant } = require('../lib/staging');
 
 function gitPaths(args) {
-  return execFileSync('git', ['-c', 'core.quotepath=off', ...args, '-z'], { cwd: REPO_ROOT, encoding: 'utf8' })
+  return execFileSync(resolveExecutable('git'), ['-c', 'core.quotepath=off', ...args, '-z'], { cwd: REPO_ROOT, encoding: 'utf8' })
     .split('\0')
     .filter(Boolean);
 }

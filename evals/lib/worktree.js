@@ -15,12 +15,13 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { REPO_ROOT, WORKTREE_ROOT } = require('./paths');
 const { assetPath } = require('./assets');
+const { killWindowsProcessTree, resolveExecutable } = require('./exec');
 const { filesUnder } = require('./snapshot');
 
 const CONFIG_PATHS = ['CLAUDE.md', '.claude'];
 
 function git(args, cwd = REPO_ROOT) {
-  return execFileSync('git', ['-c', 'core.longpaths=true', ...args], {
+  return execFileSync(resolveExecutable('git'), ['-c', 'core.longpaths=true', ...args], {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -74,7 +75,7 @@ function sleep(ms) {
 function killStrayProcesses(worktree) {
   try {
     if (process.platform === 'win32') {
-      const needle = worktree.replace(/'/g, "''");
+      const needle = worktree.replaceAll("'", "''");
       // Never kill ourselves or an ancestor (a shell that launched the eval may mention the path).
       const script = [
         '$all = @{}; Get-CimInstance Win32_Process | ForEach-Object { $all[[int]$_.ProcessId] = $_ }',
@@ -83,20 +84,16 @@ function killStrayProcesses(worktree) {
         '$keep[$PID] = 1',
         `$all.Values | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('${needle}') -and -not $keep.ContainsKey([int]$_.ProcessId) } | ForEach-Object { $_.ProcessId }`,
       ].join('; ');
-      const pids = execFileSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' })
+      const pids = execFileSync(resolveExecutable('pwsh'), ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' })
         .split(/\r?\n/)
         .map((s) => s.trim())
         .filter((s) => /^\d+$/.test(s));
       for (const pid of pids) {
-        try {
-          execFileSync('taskkill', ['/pid', pid, '/T', '/F'], { stdio: 'ignore' });
-        } catch {
-          // exited on its own meanwhile
-        }
+        killWindowsProcessTree(pid);
       }
     } else {
       const self = new Set([String(process.pid), String(process.ppid)]);
-      const pids = execFileSync('pgrep', ['-f', worktree], { encoding: 'utf8' })
+      const pids = execFileSync(resolveExecutable('pgrep'), ['-f', worktree], { encoding: 'utf8' })
         .split('\n')
         .map((s) => s.trim())
         .filter((s) => /^\d+$/.test(s) && !self.has(s));

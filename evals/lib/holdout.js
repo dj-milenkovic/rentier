@@ -7,25 +7,13 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn, execFileSync } = require('node:child_process');
-
-function killTree(child) {
-  if (!child.pid) return;
-  if (process.platform === 'win32') {
-    try {
-      execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-    } catch {
-      // already gone
-    }
-  } else {
-    child.kill('SIGKILL');
-  }
-}
+const { spawn } = require('node:child_process');
+const { killTree, resolveExecutable } = require('./exec');
 
 /** @returns {Promise<{ code: number|null, out: string, timedOut: boolean, spawnError: string|null }>} */
 function run(cmd, args, cwd, timeoutSec) {
   return new Promise((resolve) => {
-    const child = spawn(cmd, args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(resolveExecutable(cmd), args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let timedOut = false;
     let spawnError = null;
@@ -55,7 +43,9 @@ function run(cmd, args, cwd, timeoutSec) {
 async function restore(worktree) {
   const r = await run('dotnet', ['restore', 'Rentier.slnx'], worktree, 600);
   if (r.spawnError) return `could not start dotnet restore: ${r.spawnError}`;
-  return r.code === 0 ? null : `dotnet restore failed (${r.timedOut ? 'timeout' : `exit ${r.code}`}): ${r.out.trim().slice(-400)}`;
+  if (r.code === 0) return null;
+  const how = r.timedOut ? 'timeout' : `exit ${r.code}`;
+  return `dotnet restore failed (${how}): ${r.out.trim().slice(-400)}`;
 }
 
 function copyDir(src, dest) {
@@ -75,7 +65,7 @@ function copyDir(src, dest) {
 /** Existing test files the agent modified, deleted or renamed. */
 function forbiddenTestEdits(changes) {
   return changes
-    .filter((c) => /^tests\//.test(c.file) && c.status !== '??' && !c.status.startsWith('A'))
+    .filter((c) => c.file.startsWith('tests/') && c.status !== '??' && !c.status.startsWith('A'))
     .map((c) => `${c.status.trim()} ${c.file}`);
 }
 

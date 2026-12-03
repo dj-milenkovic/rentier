@@ -23,6 +23,7 @@ const fs = require('node:fs');
 const { STAMPS_FILE } = require('./paths');
 const { assetFiles, globalFiles, fileBelongsToAsset, isGlobalInput, STAMPS_PATH } = require('./assets');
 const { hashFiles } = require('./hash');
+const { byCodeUnit } = require('./compare');
 const { casesByAsset, loadCases } = require('./cases');
 
 const STAMP_MODEL = 'claude-opus-5-5';
@@ -46,7 +47,7 @@ function loadStamps(snapshot) {
 
 function writeStamps(stamps, file = STAMPS_FILE) {
   const sorted = { schema: SCHEMA, assets: {} };
-  for (const k of Object.keys(stamps.assets).sort()) sorted.assets[k] = stamps.assets[k];
+  for (const k of Object.keys(stamps.assets).sort(byCodeUnit)) sorted.assets[k] = stamps.assets[k];
   fs.writeFileSync(file, JSON.stringify(sorted, null, 2) + '\n');
 }
 
@@ -66,8 +67,8 @@ function staleReason(entry, asset, hashes, caseIds) {
   if (entry.model !== STAMP_MODEL) return `stamped with ${entry.model}, gate needs ${STAMP_MODEL}`;
   if (entry.global !== hashes.global) return 'global inputs changed (CLAUDE.md, settings.json, rules, hooks or the eval harness/cases)';
   if (entry.hash !== hashes.assets[asset]) return 'asset changed since its stamp';
-  const stamped = Object.keys(entry.cases || {}).sort();
-  const now = [...caseIds].sort();
+  const stamped = Object.keys(entry.cases || {}).sort(byCodeUnit);
+  const now = [...caseIds].sort(byCodeUnit);
   if (stamped.join('\n') !== now.join('\n')) return 'its set of cases changed';
   if (Object.values(entry.cases).some((c) => c.verdict !== 'pass')) return 'a case did not pass';
   return null;

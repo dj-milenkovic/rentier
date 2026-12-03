@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { parseGitOps, decideSnapshot, isEvalRelevant } = require('../lib/staging');
+const { parseGitOps, decideSnapshot, isEvalRelevant, stripQuoted } = require('../lib/staging');
 
 const repoRoot = path.resolve('/repo');
 const ops = (cmd, cwd = repoRoot) => parseGitOps(cmd, { cwd, repoRoot });
@@ -89,4 +89,16 @@ test('isEvalRelevant_Paths', () => {
   for (const p of ['src/a.cs', 'docs/TESTING.md', 'evals/node_modules/x/index.js', 'evals/results/raw/latest.json']) {
     assert.equal(isEvalRelevant(p), false, p);
   }
+});
+
+test('stripQuoted_HeredocWithoutTerminator_IsLeftAlone', () => {
+  assert.equal(stripQuoted('cat <<EOF\nbody\n'), 'cat <<EOF\nbody\n');
+});
+
+test('stripQuoted_IndentedTerminatorAndLaterOpener_StripsBothHeredocs', () => {
+  assert.equal(stripQuoted('a <<-EOF\nx\n\tEOF\nb <<X\ny\nX'), 'a  _heredoc_ \nb  _heredoc_ ');
+});
+
+test('stripQuoted_TerminatorTextInsideLongerWord_DoesNotEndHeredoc', () => {
+  assert.equal(stripQuoted('a <<EOF\nEOFX\nEOF\n'), 'a  _heredoc_ \n');
 });

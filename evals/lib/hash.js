@@ -17,43 +17,56 @@
 const crypto = require('node:crypto');
 const path = require('node:path');
 const YAML = require('yaml');
+const { byCodeUnit } = require('./compare');
 
 const TEXT_EXTENSIONS = new Set(['.md', '.ps1', '.psm1', '.yaml', '.yml', '.json', '.js', '.cjs', '.mjs', '.ts', '.txt', '.sh', '']);
+
+/** `line` without trailing spaces and tabs (a loop: a `[ \t]+$` regex backtracks quadratically). */
+function trimTrailingBlanks(line) {
+  let end = line.length;
+  while (end > 0 && (line[end - 1] === ' ' || line[end - 1] === '\t')) end--;
+  return line.slice(0, end);
+}
 
 function normaliseWhitespace(text) {
   return text
     .split('\n')
-    .map((l) => l.replace(/[ \t]+$/, ''))
+    .map(trimTrailingBlanks)
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
-function stripPowerShellComments(text) {
-  const out = [];
-  let hereEnd = null; // the terminator of the here-string we are inside, e.g. "'@"
-  let inBlock = false;
-  for (const line of text.split('\n')) {
-    if (hereEnd) {
-      out.push(line);
-      if (line.startsWith(hereEnd)) hereEnd = null;
-      continue;
-    }
-    const t = line.trim();
-    if (inBlock) {
-      if (t.endsWith('#>')) inBlock = false;
-      continue;
-    }
-    if (t.startsWith('<#')) {
-      if (!t.endsWith('#>') || t.length < 4) inBlock = true;
-      continue;
-    }
-    if (/^#(?!requires\b)/i.test(t)) continue;
-    out.push(line);
-    const opener = /@(['"])$/.exec(line.trimEnd());
-    if (opener) hereEnd = `${opener[1]}@`;
+/**
+ * Whether a line survives comment stripping. `state` carries what the previous lines opened:
+ * the terminator of a here-string (e.g. "'@") and whether a `<# ... #>` block is open.
+ */
+function keepPowerShellLine(line, state) {
+  if (state.hereEnd) {
+    if (line.startsWith(state.hereEnd)) state.hereEnd = null;
+    return true;
   }
-  return out.join('\n');
+  const t = line.trim();
+  if (state.inBlock) {
+    if (t.endsWith('#>')) state.inBlock = false;
+    return false;
+  }
+  if (t.startsWith('<#')) {
+    if (!t.endsWith('#>') || t.length < 4) state.inBlock = true;
+    return false;
+  }
+  if (/^#(?!requires\b)/i.test(t)) return false;
+  const opener = /@(['"])$/.exec(line.trimEnd());
+  if (opener) state.hereEnd = `${opener[1]}@`;
+  return true;
+}
+
+function stripPowerShellComments(text) {
+  const state = { hereEnd: null, inBlock: false };
+  return text
+    .split('\n')
+    .filter((line) => keepPowerShellLine(line, state))
+    .join('\n');
 }
 
 /** Canonical form of a file's content for hashing. `content` is a Buffer or string. */
@@ -85,7 +98,7 @@ function normalise(relPath, content) {
 /** sha256 over (path, normalised content) of the given snapshot files; none hashes as "absent". */
 function hashFiles(snapshot, relFiles) {
   const h = crypto.createHash('sha256');
-  const files = [...new Set(relFiles)].sort();
+  const files = [...new Set(relFiles)].sort(byCodeUnit);
   if (files.length === 0) h.update('<absent>');
   for (const rel of files) {
     h.update(rel);

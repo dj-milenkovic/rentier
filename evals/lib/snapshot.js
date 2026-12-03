@@ -11,11 +11,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
+const { byCodeUnit } = require('./compare');
+const { resolveExecutable } = require('./exec');
 
 const toPosix = (p) => p.split(path.sep).join('/');
 
 function gitZ(args, cwd) {
-  return execFileSync('git', ['-c', 'core.quotepath=off', ...args], {
+  return execFileSync(resolveExecutable('git'), ['-c', 'core.quotepath=off', ...args], {
     cwd,
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
@@ -25,7 +27,7 @@ function gitZ(args, cwd) {
 }
 
 function make(root, files, read) {
-  const sorted = [...new Set(files)].sort();
+  const sorted = [...new Set(files)].sort(byCodeUnit);
   const set = new Set(sorted);
   return {
     root,
@@ -49,12 +51,15 @@ function indexSnapshot(repoRoot) {
   // "<mode> <sha> <stage>\t<path>"; stage > 0 only during a conflicted merge, which cannot commit.
   const entries = gitZ(['ls-files', '--stage', '-z'], repoRoot)
     .map((line) => /^(\d+) ([0-9a-f]+) (\d)\t(.*)$/s.exec(line))
-    .filter((m) => m && m[3] === '0' && m[1] !== '160000');
+    .filter((m) => m?.[3] === '0' && m[1] !== '160000');
   const sha = new Map(entries.map((m) => [m[4], m[2]]));
   const cache = new Map();
   const read = (rel) => {
     if (!cache.has(rel)) {
-      const r = spawnSync('git', ['cat-file', 'blob', sha.get(rel)], { cwd: repoRoot, maxBuffer: 256 * 1024 * 1024 });
+      const r = spawnSync(resolveExecutable('git'), ['cat-file', 'blob', sha.get(rel)], {
+        cwd: repoRoot,
+        maxBuffer: 256 * 1024 * 1024,
+      });
       if (r.status !== 0) throw new Error(`git cat-file failed for ${rel}: ${r.stderr}`);
       cache.set(rel, r.stdout);
     }

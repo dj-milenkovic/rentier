@@ -7,6 +7,7 @@ const YAML = require('yaml');
 const { REPO_ROOT } = require('./paths');
 const { parseAssetId } = require('./trace');
 const { worktreeSnapshot } = require('./snapshot');
+const { byCodeUnit } = require('./compare');
 
 const CASES_PREFIX = 'evals/cases';
 const KINDS = new Set(['routing', 'knowledge', 'code-change']);
@@ -19,6 +20,42 @@ function validateAssetId(asset, where) {
   if (!ASSET_KINDS.has(kind)) throw new Error(`${where}: unknown asset kind in '${asset}'`);
   if (kind !== 'claude-md' && !name) throw new Error(`${where}: asset '${asset}' needs a name (kind:name)`);
   return { kind, name };
+}
+
+function validateRouting(c, expect, { where, fail }) {
+  if (c.lift) fail('lift does not apply to routing cases');
+  const fires = expect.fires || fail('routing cases need expect.fires');
+  const { kind } = validateAssetId(fires, where);
+  if (!ROUTABLE_KINDS.has(kind)) fail(`expect.fires: routing is not observable for '${kind}' assets`);
+  (expect.notFires || []).forEach((a) => validateAssetId(a, where));
+}
+
+function validateKnowledge(_c, expect, { fail }) {
+  if (!Array.isArray(expect.regex) || expect.regex.length === 0) fail('knowledge cases need expect.regex');
+  [...expect.regex, ...(expect.notRegex || [])].forEach((r) => new RegExp(r, 'i'));
+}
+
+function validateCodeChange(_c, expect, { fail, hasHoldout }) {
+  const h = expect.holdout || fail('code-change cases need expect.holdout');
+  if (!h.project) fail('expect.holdout.project is required');
+  if (!hasHoldout) fail('code-change cases need a holdout/ folder');
+}
+
+const KIND_VALIDATORS = {
+  routing: validateRouting,
+  knowledge: validateKnowledge,
+  'code-change': validateCodeChange,
+};
+
+/** The case with its defaults filled in. */
+function withDefaults(c, dir) {
+  return {
+    ...c,
+    lift: Boolean(c.lift),
+    timeoutSec: c.timeoutSec || DEFAULT_TIMEOUT_SEC[c.kind],
+    extraAllow: c.extraAllow || [],
+    dir,
+  };
 }
 
 /**
@@ -40,39 +77,18 @@ function validateCase(c, id, { hasHoldout = false, dir = null } = {}) {
   if (typeof c.prompt !== 'string' || !c.prompt.trim()) fail('prompt is required');
   const expect = c.expect || fail('expect is required');
 
-  if (c.kind === 'routing') {
-    if (c.lift) fail('lift does not apply to routing cases');
-    const fires = expect.fires || fail('routing cases need expect.fires');
-    const { kind } = validateAssetId(fires, where);
-    if (!ROUTABLE_KINDS.has(kind)) fail(`expect.fires: routing is not observable for '${kind}' assets`);
-    (expect.notFires || []).forEach((a) => validateAssetId(a, where));
-  }
-  if (c.kind === 'knowledge') {
-    if (!Array.isArray(expect.regex) || expect.regex.length === 0) fail('knowledge cases need expect.regex');
-    [...expect.regex, ...(expect.notRegex || [])].forEach((r) => new RegExp(r, 'i'));
-  }
-  if (c.kind === 'code-change') {
-    const h = expect.holdout || fail('code-change cases need expect.holdout');
-    if (!h.project) fail('expect.holdout.project is required');
-    if (!hasHoldout) fail('code-change cases need a holdout/ folder');
-  }
-  return {
-    ...c,
-    lift: Boolean(c.lift),
-    timeoutSec: c.timeoutSec || DEFAULT_TIMEOUT_SEC[c.kind],
-    extraAllow: c.extraAllow || [],
-    dir,
-  };
+  KIND_VALIDATORS[c.kind](c, expect, { where, fail, hasHoldout });
+  return withDefaults(c, dir);
 }
 
 /** Every case in the snapshot (default: the live working tree), sorted by id. */
 function loadCases(snapshot = worktreeSnapshot(REPO_ROOT)) {
   const ids = new Set();
   for (const f of snapshot.files) {
-    const m = new RegExp(`^${CASES_PREFIX}/([^/]+)/case\\.yaml$`).exec(f);
+    const m = new RegExp(String.raw`^${CASES_PREFIX}/([^/]+)/case\.yaml$`).exec(f);
     if (m) ids.add(m[1]);
   }
-  return [...ids].sort().map((id) => {
+  return [...ids].sort(byCodeUnit).map((id) => {
     const rel = `${CASES_PREFIX}/${id}/case.yaml`;
     return validateCase(YAML.parse(snapshot.read(rel).toString('utf8')), id, {
       hasHoldout: snapshot.files.some((f) => f.startsWith(`${CASES_PREFIX}/${id}/holdout/`)),

@@ -213,3 +213,14 @@ test('freeze_LiveEditAfterFreeze_HashesDiffer', () => {
   assert.ok(!sameHashes(atStart, computeHashes(worktreeSnapshot(root), cases)), 'a mid-run edit is detected');
   assert.equal(frozen.read('.claude/skills/rentier-tax-rules/SKILL.md').toString(), '# Tax\n15%\n', 'the frozen copy is unaffected');
 });
+
+test('normalise_TrailingSpacesAndTabs_AreStrippedPerLine', () => {
+  assert.equal(normalise('a.md', 'a \t \nb\t\n\n\n\nc  '), 'a\nb\n\nc');
+  assert.equal(normalise('a.md', 'keep \nx'), 'keep \nx');
+});
+
+test('normalise_LongRunOfBlanksInsideALine_StaysFast', () => {
+  const started = Date.now();
+  normalise('a.md', `a${' '.repeat(200000)}b`);
+  assert.ok(Date.now() - started < 1000);
+});

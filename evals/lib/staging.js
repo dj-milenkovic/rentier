@@ -26,6 +26,43 @@ const COMMIT_OPTS_WITH_VALUE = new Set([
 ]);
 const INDEX_CHANGING = new Set(['rm', 'mv', 'reset', 'restore', 'stash', 'checkout', 'switch', 'apply', 'am', 'merge', 'rebase', 'cherry-pick', 'revert', 'update-index', 'read-tree', 'pull']);
 
+/** End of the heredoc terminator line at `lineStart` (optional indentation, then `delimiter`), or -1. */
+function terminatorEnd(text, lineStart, delimiter) {
+  let i = lineStart;
+  while (text[i] === ' ' || text[i] === '\t') i++;
+  if (!text.startsWith(delimiter, i)) return -1;
+  const end = i + delimiter.length;
+  return end === text.length || /\s/.test(text[end]) ? end : -1;
+}
+
+/** End of the first terminator line at or after the newline ending the body's first line, or -1. */
+function heredocEnd(text, bodyStart, delimiter) {
+  for (let nl = text.indexOf('\n', bodyStart); nl !== -1; nl = text.indexOf('\n', nl + 1)) {
+    const end = terminatorEnd(text, nl + 1, delimiter);
+    if (end !== -1) return end;
+  }
+  return -1;
+}
+
+/** Replace every `<<DELIM ... DELIM` heredoc (opener line, body, terminator) with an inert marker. */
+function stripHeredocs(text) {
+  const opener = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n/g;
+  let out = '';
+  let copied = 0;
+  let m;
+  while ((m = opener.exec(text)) !== null) {
+    const end = heredocEnd(text, opener.lastIndex, m[2]);
+    if (end === -1) {
+      opener.lastIndex = m.index + 1; // not a heredoc; a later `<<` on the same line may still be one
+      continue;
+    }
+    out += `${text.slice(copied, m.index)} _heredoc_ `;
+    copied = end;
+    opener.lastIndex = end;
+  }
+  return out + text.slice(copied);
+}
+
 /**
  * Drop heredoc bodies and turn every quoted string into ONE inert token (its text with
  * whitespace and shell operators replaced), so a commit message cannot look like a command
@@ -33,8 +70,7 @@ const INDEX_CHANGING = new Set(['rm', 'mv', 'reset', 'restore', 'stash', 'checko
  */
 function stripQuoted(command) {
   const flatten = (inner) => inner.replace(/[\s;&|<>()$`]/g, '_') || '_';
-  return String(command)
-    .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n[ \t]*\2(?=\s|$)/g, ' _heredoc_ ')
+  return stripHeredocs(String(command))
     .replace(/"((?:[^"\\]|\\.)*)"/g, (_m, inner) => flatten(inner))
     .replace(/'([^']*)'/g, (_m, inner) => flatten(inner));
 }
@@ -45,6 +81,96 @@ function toRepoRel(spec, cwd, repoRoot) {
   return rel;
 }
 
+const isGitToken = (t) => t === 'git' || /[\\/]git(\.exe)?$/.test(t);
+const ADD_ALL_FLAGS = new Set(['-A', '--all', '--no-ignore-removal']);
+const ADD_UPDATE_FLAGS = new Set(['-u', '--update']);
+const COMMIT_INCLUDE_ONLY_FLAGS = new Set(['-i', '--include', '-o', '--only']);
+
+/** Skip git's own options (`-C <dir>`, `-c k=v`, ...) after `start`: the subcommand, its arguments and the effective cwd. */
+function readInvocation(tokens, start, cwd) {
+  let i = start;
+  let effCwd = cwd;
+  while (i < tokens.length && tokens[i].startsWith('-')) {
+    if (tokens[i] === '-C' && tokens[i + 1]) {
+      effCwd = path.resolve(effCwd, tokens[i + 1]);
+      i += 2;
+    } else if (tokens[i] === '-c' && tokens[i + 1]) i += 2;
+    else i += 1;
+  }
+  return { sub: tokens[i], args: tokens.slice(i + 1), effCwd };
+}
+
+/** What one `git add` pathspec means: the whole repo, something unpredictable, a repo-relative path, or nothing. */
+function classifyPathspec(spec, sub, cwd, repoRoot) {
+  if (spec === ':/' || spec === ':(top)') return { whole: true };
+  if (/[*?[]/.test(spec) || spec.startsWith(':')) return { unknown: `git ${sub} with pathspec magic or a glob (${spec})` };
+  const rel = toRepoRel(spec, cwd, repoRoot);
+  if (rel === '') return { whole: true };
+  return rel ? { path: rel } : {};
+}
+
+function parseAdd(sub, args, cwd, repoRoot) {
+  const flags = args.filter((a) => a.startsWith('-') && a !== '--');
+  const specs = args.filter((a) => !a.startsWith('-'));
+  if (flags.some((f) => ADD_ALL_FLAGS.has(f))) return [{ op: 'all' }];
+  if (flags.some((f) => ADD_UPDATE_FLAGS.has(f)) && specs.length === 0) return [{ op: 'tracked' }];
+  const ops = [];
+  const paths = [];
+  let wholeRepo = false;
+  for (const spec of specs) {
+    const c = classifyPathspec(spec, sub, cwd, repoRoot);
+    if (c.unknown) ops.push({ op: 'unknown', why: c.unknown });
+    else if (c.path) paths.push(c.path);
+    else if (c.whole) wholeRepo = true;
+  }
+  if (wholeRepo) ops.push({ op: 'all' });
+  else if (paths.length) ops.push({ op: 'paths', paths });
+  return ops;
+}
+
+/** Ops implied by one `git commit` flag (-a, --all, a cluster containing a, or -i/-o). */
+function commitFlagOps(a) {
+  const ops = [];
+  if (a === '--all' || (/^-[a-zA-Z]+$/.test(a) && a.includes('a'))) ops.push({ op: 'tracked' });
+  if (COMMIT_INCLUDE_ONLY_FLAGS.has(a)) ops.push({ op: 'unknown', why: `git commit ${a}` });
+  return ops;
+}
+
+/** A cluster ending in a value-taking flag (-am "msg", -aF file) consumes the next token. */
+const endsWithValueFlag = (a) => /^-[a-zA-Z]{2,}$/.test(a) && 'mFCct'.includes(a.at(-1));
+
+function parseCommit(args) {
+  const ops = [];
+  let pathspecs = false;
+  for (let k = 0; k < args.length; k++) {
+    const a = args[k];
+    if (a === '--') {
+      pathspecs = k + 1 < args.length;
+      break;
+    }
+    if (COMMIT_OPTS_WITH_VALUE.has(a)) {
+      k++;
+      continue;
+    }
+    ops.push(...commitFlagOps(a));
+    if (endsWithValueFlag(a)) {
+      k++;
+      continue;
+    }
+    if (a.startsWith('-') || a === '_heredoc_') continue;
+    pathspecs = true; // a bare argument is a pathspec (implicit --only)
+  }
+  if (pathspecs) ops.push({ op: 'unknown', why: 'git commit with pathspecs' });
+  return ops;
+}
+
+function opsOfSubcommand(sub, args, cwd, repoRoot) {
+  if (sub === 'add' || sub === 'stage') return parseAdd(sub, args, cwd, repoRoot);
+  if (sub === 'commit') return parseCommit(args);
+  if (INDEX_CHANGING.has(sub)) return [{ op: 'unknown', why: `git ${sub}` }];
+  return [];
+}
+
 /**
  * Parse the git operations in a shell command that affect what gets committed.
  * @returns {{ op: 'all'|'tracked'|'paths'|'unknown', paths?: string[], why?: string }[]}
@@ -53,74 +179,10 @@ function parseGitOps(command, { cwd, repoRoot }) {
   const ops = [];
   for (const segment of stripQuoted(command).split(/&&|\|\||;|\||\n/)) {
     const tokens = segment.trim().split(/\s+/).filter(Boolean);
-    const gi = tokens.findIndex((t) => t === 'git' || /[\\/]git(\.exe)?$/.test(t));
+    const gi = tokens.findIndex(isGitToken);
     if (gi === -1) continue;
-    let i = gi + 1;
-    let effCwd = cwd;
-    while (i < tokens.length && tokens[i].startsWith('-')) {
-      if (tokens[i] === '-C' && tokens[i + 1]) {
-        effCwd = path.resolve(effCwd, tokens[i + 1]);
-        i += 2;
-      } else if (tokens[i] === '-c' && tokens[i + 1]) i += 2;
-      else i += 1;
-    }
-    const sub = tokens[i];
-    const args = tokens.slice(i + 1);
-    if (sub === 'add' || sub === 'stage') {
-      const flags = args.filter((a) => a.startsWith('-') && a !== '--');
-      const specs = args.filter((a) => !a.startsWith('-'));
-      if (flags.some((f) => f === '-A' || f === '--all' || f === '--no-ignore-removal')) {
-        ops.push({ op: 'all' });
-        continue;
-      }
-      if (flags.some((f) => f === '-u' || f === '--update') && specs.length === 0) {
-        ops.push({ op: 'tracked' });
-        continue;
-      }
-      const paths = [];
-      let wholeRepo = false;
-      for (const s of specs) {
-        if (s === ':/' || s === ':(top)') {
-          wholeRepo = true;
-          continue;
-        }
-        if (/[*?[]/.test(s) || s.startsWith(':')) {
-          ops.push({ op: 'unknown', why: `git ${sub} with pathspec magic or a glob (${s})` });
-          continue;
-        }
-        const rel = toRepoRel(s, effCwd, repoRoot);
-        if (rel === '') wholeRepo = true;
-        else if (rel) paths.push(rel);
-      }
-      if (wholeRepo) ops.push({ op: 'all' });
-      else if (paths.length) ops.push({ op: 'paths', paths });
-    } else if (sub === 'commit') {
-      let pathspecs = false;
-      for (let k = 0; k < args.length; k++) {
-        const a = args[k];
-        if (a === '--') {
-          pathspecs = k + 1 < args.length;
-          break;
-        }
-        if (COMMIT_OPTS_WITH_VALUE.has(a)) {
-          k++;
-          continue;
-        }
-        const shortCluster = /^-[a-zA-Z]{2,}$/.test(a);
-        if (a === '--all' || (/^-[a-zA-Z]+$/.test(a) && a.includes('a'))) ops.push({ op: 'tracked' });
-        if (['-i', '--include', '-o', '--only'].includes(a)) ops.push({ op: 'unknown', why: `git commit ${a}` });
-        // A cluster ending in a value-taking flag (-am "msg", -aF file) consumes the next token.
-        if (shortCluster && 'mFCct'.includes(a[a.length - 1])) {
-          k++;
-          continue;
-        }
-        if (a.startsWith('-') || a === '_heredoc_') continue;
-        pathspecs = true; // a bare argument is a pathspec (implicit --only)
-      }
-      if (pathspecs) ops.push({ op: 'unknown', why: 'git commit with pathspecs' });
-    } else if (INDEX_CHANGING.has(sub)) {
-      ops.push({ op: 'unknown', why: `git ${sub}` });
-    }
+    const { sub, args, effCwd } = readInvocation(tokens, gi + 1, cwd);
+    ops.push(...opsOfSubcommand(sub, args, effCwd, repoRoot));
   }
   return ops;
 }

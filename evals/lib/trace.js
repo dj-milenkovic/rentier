@@ -39,7 +39,7 @@ function toolUses(events) {
 function relativeInstructionPath(filePath, cwd) {
   if (!filePath) return null;
   const rel = cwd ? path.relative(cwd, filePath) : filePath;
-  return rel.split(path.sep).join('/').replace(/\\/g, '/');
+  return rel.split(path.sep).join('/').replaceAll('\\', '/');
 }
 
 /**
@@ -53,7 +53,7 @@ function parseTrace(streamText, instructionsText, cwd) {
   const init = events.find((e) => e.type === 'system' && e.subtype === 'init') || null;
   const result = [...events].reverse().find((e) => e.type === 'result') || null;
   const rateLimited = events.some(
-    (e) => e.type === 'rate_limit_event' && e.rate_limit_info && e.rate_limit_info.status === 'rejected',
+    (e) => e.type === 'rate_limit_event' && e.rate_limit_info?.status === 'rejected',
   );
 
   const skills = uses
