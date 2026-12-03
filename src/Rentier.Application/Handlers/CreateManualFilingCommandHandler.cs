@@ -40,10 +40,9 @@ public sealed class CreateManualFilingCommandHandler
             return Result<Guid, Error>.Failure(incomeEvent.Error);
 
         var holidays = await _holidayRepository.GetHolidayCalendarAsync(ct);
-        var context = new FilingContext(command.TaxpayerProfileId, holidays);
+        var context = new FilingContext(command.TaxpayerProfileId, holidays, PaymentNotes: command.PaymentNotes);
 
-        var outcome = await _filer.FileAsync(
-            incomeEvent.Value, context, _filingRepository, command.PaymentNotes, ct);
+        var outcome = await _filer.FileAsync(incomeEvent.Value, context, _filingRepository, ct);
 
         return outcome switch
         {

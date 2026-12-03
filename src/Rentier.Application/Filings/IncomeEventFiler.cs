@@ -62,7 +62,6 @@ public sealed class IncomeEventFiler
         IncomeEvent incomeEvent,
         FilingContext context,
         IFilingRepository filings,
-        string? paymentNotes = null,
         CancellationToken ct = default)
     {
         var assessment = await AssessAsync(incomeEvent, context, ct);
@@ -98,7 +97,7 @@ public sealed class IncomeEventFiler
                     ExchangeRateSourceDate: rate.SourceDate,
                     ExchangeRateSourceType: rate.SourceType,
                     Ticker: incomeEvent.PayingEntity,
-                    PaymentNotes: paymentNotes,
+                    PaymentNotes: context.PaymentNotes,
                     IncomeCurrency: incomeEvent.Currency));
 
             await filings.AddAsync(filing, ct);
