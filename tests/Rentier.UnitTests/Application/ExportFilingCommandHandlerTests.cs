@@ -17,8 +17,6 @@ public class ExportFilingCommandHandlerTests
 {
     private readonly IFilingRepository _filings = Substitute.For<IFilingRepository>();
     private readonly ITaxpayerProfileRepository _profiles = Substitute.For<ITaxpayerProfileRepository>();
-    private readonly IReportRepository _reports = Substitute.For<IReportRepository>();
-    private readonly IImporterRepository _importers = Substitute.For<IImporterRepository>();
     private readonly IXmlFilingSerializer _serializer = Substitute.For<IXmlFilingSerializer>();
     private readonly ExportFilingCommandHandler _sut;
 
@@ -27,7 +25,7 @@ public class ExportFilingCommandHandlerTests
         _serializer.Serialize(Arg.Any<Filing>(), Arg.Any<TaxpayerProfile>(), Arg.Any<string>())
             .Returns(Result<byte[], Error>.Success("<?"u8.ToArray())); // minimal non-empty byte array
 
-        _sut = new ExportFilingCommandHandler(_filings, _profiles, _reports, _importers, _serializer);
+        _sut = new ExportFilingCommandHandler(_filings, _profiles, _serializer);
     }
 
     private static Filing MakeFiling(
@@ -88,18 +86,6 @@ public class ExportFilingCommandHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_NullReportId_DoesNotLookUpReport()
-    {
-        var filing = MakeFiling(reportId: null);
-        _filings.GetByIdAsync(filing.Id, Arg.Any<CancellationToken>()).Returns(filing);
-        _profiles.GetAsync(Arg.Any<CancellationToken>()).Returns(MakeProfile());
-
-        await _sut.HandleAsync(new ExportFilingCommand(filing.Id), TestContext.Current.CancellationToken);
-
-        await _reports.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
     public async Task HandleAsync_NullReportIdWithFilingPaymentNotes_UsesFilingPaymentNotes()
     {
         var filing = MakeFiling(reportId: null, paymentNotes: "Isplata na brokerski racun");
@@ -111,49 +97,24 @@ public class ExportFilingCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         _serializer.Received(1).Serialize(filing, profile, "Isplata na brokerski racun");
-        await _reports.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task HandleAsync_ReportBackedFiling_IgnoresFilingPaymentNotesAndUsesImporterPaymentNotes()
+    public async Task HandleAsync_ReportBackedFiling_UsesItsOwnSnapshotNotes()
     {
-        var report = Report.Create(Guid.NewGuid(), "report.csv", null, null, TestClock.TODAY);
-        var filing = MakeFiling(reportId: report.Id, paymentNotes: "Should not be used");
+        var filing = MakeFiling(reportId: Guid.NewGuid(), paymentNotes: "Notes when filed");
         var profile = MakeProfile();
-        var importer = Importer.Create("Test Importer");
-        importer.UpdateDetails(new ImporterDetails(
-            "Test Importer", ReportType.IbkrCsv, null, null, "", "", "",
-            PaymentNotes: "Importer payment notes"));
         _filings.GetByIdAsync(filing.Id, Arg.Any<CancellationToken>()).Returns(filing);
         _profiles.GetAsync(Arg.Any<CancellationToken>()).Returns(profile);
-        _reports.GetByIdAsync(report.Id, Arg.Any<CancellationToken>()).Returns(report);
-        _importers.GetByIdAsync(report.ImporterId, Arg.Any<CancellationToken>()).Returns(importer);
 
         var result = await _sut.HandleAsync(new ExportFilingCommand(filing.Id), TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
-        _serializer.Received(1).Serialize(filing, profile, "Importer payment notes");
+        _serializer.Received(1).Serialize(filing, profile, "Notes when filed");
     }
 
     [Fact]
-    public async Task HandleAsync_ReportBackedFilingWithEmptyImporterNotes_UsesDefaultPaymentNotes()
-    {
-        var report = Report.Create(Guid.NewGuid(), "report.csv", null, null, TestClock.TODAY);
-        var filing = MakeFiling(reportId: report.Id);
-        var profile = MakeProfile();
-        var importer = Importer.Create("Test Importer");
-        _filings.GetByIdAsync(filing.Id, Arg.Any<CancellationToken>()).Returns(filing);
-        _profiles.GetAsync(Arg.Any<CancellationToken>()).Returns(profile);
-        _reports.GetByIdAsync(report.Id, Arg.Any<CancellationToken>()).Returns(report);
-        _importers.GetByIdAsync(report.ImporterId, Arg.Any<CancellationToken>()).Returns(importer);
-
-        await _sut.HandleAsync(new ExportFilingCommand(filing.Id), TestContext.Current.CancellationToken);
-
-        _serializer.Received(1).Serialize(filing, profile, "Isplata na brokerski račun");
-    }
-
-    [Fact]
-    public async Task HandleAsync_ReportBackedFilingWithMissingReport_UsesDefaultPaymentNotes()
+    public async Task HandleAsync_ReportBackedFilingWithoutNotes_UsesDefaultPaymentNotes()
     {
         var filing = MakeFiling(reportId: Guid.NewGuid());
         var profile = MakeProfile();

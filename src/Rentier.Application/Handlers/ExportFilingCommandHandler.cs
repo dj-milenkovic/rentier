@@ -12,21 +12,15 @@ public sealed class ExportFilingCommandHandler
 {
     private readonly IFilingRepository _filings;
     private readonly ITaxpayerProfileRepository _profiles;
-    private readonly IReportRepository _reports;
-    private readonly IImporterRepository _importers;
     private readonly IXmlFilingSerializer _serializer;
 
     public ExportFilingCommandHandler(
         IFilingRepository filings,
         ITaxpayerProfileRepository profiles,
-        IReportRepository reports,
-        IImporterRepository importers,
         IXmlFilingSerializer serializer)
     {
         _filings = filings;
         _profiles = profiles;
-        _reports = reports;
-        _importers = importers;
         _serializer = serializer;
     }
 
@@ -43,7 +37,7 @@ public sealed class ExportFilingCommandHandler
             return Result<ExportFilingResult, Error>.Failure(
                 Error.Domain("Taxpayer profile is required before exporting."));
 
-        var paymentNotes = await ResolvePaymentNotesAsync(filing, ct);
+        var paymentNotes = ResolvePaymentNotes(filing);
 
         var serializeResult = _serializer.Serialize(filing, profile, paymentNotes);
         if (!serializeResult.IsSuccess)
@@ -56,27 +50,14 @@ public sealed class ExportFilingCommandHandler
     }
 
     /// <summary>
-    /// Resolves the text for PP-OPO field 3.3 ("Ostalo"): the importer's notes for
-    /// report-backed filings, the filing's own notes for manual ones. NacinIsplate is
-    /// always 3 ("other"), so 3.3 must never be empty — blank notes fall back to
+    /// Resolves the text for PP-OPO field 3.3 ("Ostalo") from the filing's own snapshot, taken when
+    /// the filing was created, so re-exporting a filed declaration never changes with the importer's
+    /// current notes (or with the importer or report being deleted). NacinIsplate is always 3
+    /// ("other"), so 3.3 must never be empty — blank notes fall back to
     /// <see cref="PpOpoDefaults.DEFAULT_PAYMENT_NOTES"/>.
     /// </summary>
-    private async Task<string> ResolvePaymentNotesAsync(Filing filing, CancellationToken ct)
-    {
-        string? notes;
-        if (filing.ReportId.HasValue)
-        {
-            var report = await _reports.GetByIdAsync(filing.ReportId.Value, ct);
-            var importer = report is null ? null : await _importers.GetByIdAsync(report.ImporterId, ct);
-            notes = importer?.PaymentNotes;
-        }
-        else
-        {
-            notes = filing.PaymentNotes;
-        }
-
-        return string.IsNullOrWhiteSpace(notes) ? PpOpoDefaults.DEFAULT_PAYMENT_NOTES : notes;
-    }
+    private static string ResolvePaymentNotes(Filing filing) =>
+        string.IsNullOrWhiteSpace(filing.PaymentNotes) ? PpOpoDefaults.DEFAULT_PAYMENT_NOTES : filing.PaymentNotes;
 
     /// <summary>
     /// Builds the suggested export filename.
