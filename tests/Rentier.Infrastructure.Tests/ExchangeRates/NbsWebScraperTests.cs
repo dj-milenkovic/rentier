@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using FluentAssertions;
 using NSubstitute;
+using Rentier.Application.Common;
 using Rentier.Application.Repositories;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.ExchangeRates;
@@ -127,5 +128,112 @@ public class NbsWebScraperTests
         var result = await scraper.FetchRateAsync(TestDate, "USD", TestContext.Current.CancellationToken);
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("NBS_HTTP_ERROR");
+    }
+
+    private static string Row(string code, string unit, string buying, string selling) =>
+        $"<tr><td>{code}</td><td>N</td><td>C</td><td>{unit}</td><td>{buying}</td><td>{selling}</td></tr>";
+
+    private static string Table(params string[] rows) =>
+        "<html><body><table><tbody>" + string.Concat(rows) + "</tbody></table></body></html>";
+
+    private static Task<Result<ExchangeRate, Error>> ScrapeAsync(
+        string html, string currency) =>
+        Make(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(html) })
+            .FetchRateAsync(TestDate, currency, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task FetchRateAsync_BuyingAndSellingDiffer_ReturnsArithmeticMean()
+    {
+        // Using only the buying (116.9765) or only the selling (117.1139) column fails this.
+        var result = await ScrapeAsync(Table(Row("EUR", "1", "116,9765", "117,1139")), "EUR");
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.RateToRsd.Should().Be(117.0452m);
+    }
+
+    [Fact]
+    public async Task FetchRateAsync_UnitHundred_DividesMeanByUnit()
+    {
+        // JPY is quoted per 100 units: mean 73.3 RSD per 100 JPY -> 0.733 RSD per JPY.
+        var result = await ScrapeAsync(Table(Row("JPY", "100", "73,1000", "73,5000")), "JPY");
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.RateToRsd.Should().Be(0.733m);
+    }
+
+    [Fact]
+    public async Task FetchRateAsync_OddLastDigit_KeepsUnroundedMean()
+    {
+        // The mean gains a 5th decimal; the scraper stores it unrounded (documented in
+        // NbsWebScraper.ParseRatesFromHtml, issue #226) rather than 117.0452.
+        var result = await ScrapeAsync(Table(Row("EUR", "1", "116,9765", "117,1138")), "EUR");
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.RateToRsd.Should().Be(117.04515m);
+    }
+
+    [Fact]
+    public async Task FetchRateAsync_ThousandsSeparatorInRate_ParsedCorrectly()
+    {
+        var result = await ScrapeAsync(Table(Row("KWD", "1", "1.234,5678", "1.234,5678")), "KWD");
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.RateToRsd.Should().Be(1234.5678m);
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("1,5")]
+    [InlineData("0")]
+    [InlineData("-1")]
+    public async Task FetchRateAsync_InvalidUnit_SkipsRow(string unit)
+    {
+        var html = Table(
+            Row("EUR", unit, "116,9765", "117,1139"),
+            Row("USD", "1", "107,0539", "107,0539"));
+
+        var eur = await ScrapeAsync(html, "EUR");
+        var usd = await ScrapeAsync(html, "USD");
+
+        eur.IsSuccess.Should().BeFalse();
+        eur.Error.Code.Should().Be("RATE_NOT_FOUND");
+        usd.IsSuccess.Should().BeTrue();
+        usd.Value.RateToRsd.Should().Be(107.0539m);
+    }
+
+    [Theory]
+    [InlineData("EUR")]
+    [InlineData("USD")]
+    [InlineData("JPY")]
+    public async Task FetchRateAsync_SameDateXmlAndScrape_AgreeOnRate(string currency)
+    {
+        // Equivalent data for both sources: each HTML row's buying/selling mean equals the
+        // XML Middle_Rate, with the same unit.
+        const string xml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <ArrayOfExchangeRateXml xmlns="http://www.nbs.rs/kursnaListaModul/schema">
+              <ExchangeRateXml><CurrencyCodeCo>EUR</CurrencyCodeCo><Unit>1</Unit><Middle_Rate>117.0452</Middle_Rate></ExchangeRateXml>
+              <ExchangeRateXml><CurrencyCodeCo>USD</CurrencyCodeCo><Unit>1</Unit><Middle_Rate>107.3758</Middle_Rate></ExchangeRateXml>
+              <ExchangeRateXml><CurrencyCodeCo>JPY</CurrencyCodeCo><Unit>100</Unit><Middle_Rate>73.3000</Middle_Rate></ExchangeRateXml>
+            </ArrayOfExchangeRateXml>
+            """;
+        var html = Table(
+            Row("EUR", "1", "116,9765", "117,1139"),
+            Row("USD", "1", "107,0537", "107,6979"),
+            Row("JPY", "100", "73,1000", "73,5000"));
+
+        var cache = Substitute.For<IExchangeRateCacheRepository>();
+        cache.GetAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((ExchangeRate?)null);
+        var xmlFetcher = new NbsExchangeRateFetcher(
+            new HttpClient(new FakeHandler(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(xml) })),
+            cache, NullLogger<NbsExchangeRateFetcher>.Instance);
+
+        var fromXml = await xmlFetcher.FetchRateAsync(TestDate, currency, TestContext.Current.CancellationToken);
+        var fromHtml = await ScrapeAsync(html, currency);
+
+        fromXml.IsSuccess.Should().BeTrue();
+        fromHtml.IsSuccess.Should().BeTrue();
+        fromHtml.Value.RateToRsd.Should().Be(fromXml.Value.RateToRsd);
     }
 }

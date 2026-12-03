@@ -1,3 +1,4 @@
+using Rentier.Tests.Common.Async;
 using Rentier.Desktop.Services;
 using Rentier.Desktop.Resources;
 using ReactiveUI.Primitives.Concurrency;
@@ -76,13 +77,18 @@ public class SyncViewModelTests
     [Fact]
     public async Task SyncCommand_Execute_SetsIsRunning()
     {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var tcs = new TaskCompletionSource<Result<SyncAllResult, Error>>();
         var handler = Substitute.For<ISyncAllCommandHandler>();
         handler.HandleAsync(
                 Arg.Any<SyncAllCommand>(),
                 Arg.Any<IProgress<SyncProgressEntry>>(),
                 Arg.Any<CancellationToken>())
-            .Returns(_ => tcs.Task);
+            .Returns(_ =>
+            {
+                started.TrySetResult();
+                return tcs.Task;
+            });
 
         var vm = CreateVm(handler);
 
@@ -91,13 +97,12 @@ public class SyncViewModelTests
         var runningValues = new List<bool>();
         vm.WhenAnyValue(x => x.IsRunning).Subscribe(v => runningValues.Add(v));
 
-        var executeTask = vm.SyncCommand.Execute().FirstAsync(TestContext.Current.CancellationToken).GetAwaiter();
-
-        // Allow command to start
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        var execution = vm.SyncCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+        await Eventually.WithinAsync(started.Task, "the sync handler to start",
+            cancellationToken: TestContext.Current.CancellationToken);
         tcs.SetResult(Result<SyncAllResult, Error>.Success(new SyncAllResult(1, 0, 0, 0, [])));
-
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await Eventually.WithinAsync(execution, "the sync command to finish",
+            cancellationToken: TestContext.Current.CancellationToken);
 
         runningValues.Should().Contain(true);
     }
@@ -274,6 +279,7 @@ public class SyncViewModelTests
     public async Task CancelCommand_WhenRunning_CancelsToken()
     {
         CancellationToken capturedToken = default;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var tcs = new TaskCompletionSource<Result<SyncAllResult, Error>>();
 
         var handler = Substitute.For<ISyncAllCommandHandler>();
@@ -284,23 +290,21 @@ public class SyncViewModelTests
             .Returns(async ci =>
             {
                 capturedToken = ci.ArgAt<CancellationToken>(2);
+                started.TrySetResult();
                 return await tcs.Task;
             });
 
         var vm = new SyncViewModel(handler, TestClock.Provider());
         using var _ = vm.Activator.Activate();
 
-        var executeTask = vm.SyncCommand.Execute().FirstAsync(TestContext.Current.CancellationToken).GetAwaiter();
+        var pendingExecution = vm.SyncCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+        await Eventually.WithinAsync(started.Task, "the sync handler to start",
+            cancellationToken: TestContext.Current.CancellationToken);
 
-        // Wait until the handler is invoked and running
-        await Task.Delay(100, TestContext.Current.CancellationToken);
-
-        // Cancel
         await vm.CancelCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
         tcs.SetCanceled(capturedToken);
 
-        await Task.Delay(100, TestContext.Current.CancellationToken);
-
+        // CancellationTokenSource.Cancel is synchronous: the token is cancelled once CancelCommand returns.
         capturedToken.IsCancellationRequested.Should().BeTrue();
     }
 

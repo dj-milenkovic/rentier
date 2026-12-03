@@ -184,19 +184,21 @@ public class ImapSyncEdgeCaseTests
 
     /// <summary>
     /// S16: When a message has no Date header (MimeKit returns DateTimeOffset.MinValue),
-    /// the sync service falls back to today's UTC date and creates the report.
+    /// the sync service still creates the report, named with the Unix-epoch sentinel date
+    /// so the name is the same on every replay and never depends on the clock.
     /// </summary>
     [Fact]
-    public async Task SyncAsync_MessageWithMissingDateHeader_FallsBackToTodayAndCreatesReport()
+    public async Task SyncAsync_MessageWithMissingDateHeader_UsesEpochSentinelAndCreatesReport()
     {
         var mailbox = MakeMailbox();
         var importer = MakeImporter(mailbox.Id);
         var (reportRepo, mailboxRepo, credStore) = MakeDefaultDependencies();
 
-        // Message with NO Date header — MimeKit sets Date to DateTimeOffset.MinValue
+        // new MimeMessage() stamps a Date header with the machine's current time, so remove it
+        // explicitly: with no Date header MimeKit reports DateTimeOffset.MinValue.
         var message = new MimeMessage();
+        message.Headers.Remove(HeaderId.Date);
         message.Subject = "Dividend statement";
-        // Intentionally do NOT set message.Date → it stays at DateTimeOffset.MinValue
         var bodyBuilder = new BodyBuilder { TextBody = "body" };
         bodyBuilder.Attachments.Add("statement.csv", Encoding.UTF8.GetBytes("col1,col2\n1,2"));
         message.Body = bodyBuilder.ToMessageBody();
@@ -209,9 +211,9 @@ public class ImapSyncEdgeCaseTests
         result.IsSuccess.Should().BeTrue();
         result.Value.ReportsCreated.Should().Be(1);
 
-        // The report name should use today's date (not 0001-01-01)
+        // The report name uses the fixed epoch sentinel (not 0001-01-01, not the current date)
         await reportRepo.Received(1).AddAsync(
-            Arg.Is<Report>(r => r!.ReportName.StartsWith(DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd"))),
+            Arg.Is<Report>(r => r!.ReportName.StartsWith("1970-01-01_", StringComparison.Ordinal)),
             Arg.Any<CancellationToken>());
     }
 

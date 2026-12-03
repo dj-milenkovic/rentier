@@ -31,7 +31,7 @@ public sealed class DbContextLifetimeTests : IAsyncLifetime
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        await services.AddInfrastructureServicesAsync(_dbPath, NullLogger.Instance);
+        services.AddInfrastructureServices(_dbPath);
         services.AddSingleton<ICredentialStore>(new FakeCredentialStore());
         services.AddSingleton(TimeProvider.System);
         // The validation the desktop composition root switches on (CompositionRoot.ServiceProviderOptions):
@@ -74,7 +74,7 @@ public sealed class DbContextLifetimeTests : IAsyncLifetime
     }
 
     [Fact]
-    public void AddInfrastructureServicesAsync_ContextType_IsNotResolvable()
+    public void AddInfrastructureServices_ContextType_IsNotResolvable()
     {
         // AddDbContextFactory also registers the context itself (scoped); resolved from the root it
         // would be kept for the whole session, the #222 leak. Only the factory may be injected.

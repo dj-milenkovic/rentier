@@ -16,6 +16,14 @@ internal static class ViewModelSettle
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     /// <summary>Completes once <paramref name="command"/> is not executing (immediately if idle).</summary>
+    /// <remarks>
+    /// This waits for a command that succeeds, not for one that fails: <c>ReactiveCommand</c> reports
+    /// <c>IsExecuting == false</c> before it publishes <c>ThrownExceptions</c>, and with
+    /// <c>ImmediateSequencer</c> it publishes on the pool thread the command body finished on. In a
+    /// headless test, a handler that fails (or a bare substitute returning a null <c>Result</c>) can
+    /// therefore update bound ViewModel state after the test ended, and Avalonia then gives the next
+    /// test's UI dispatcher to that pool thread. Make handlers a headless test can trigger succeed.
+    /// </remarks>
     public static Task SettleAsync<TParam, TResult>(this ReactiveCommand<TParam, TResult> command)
     {
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

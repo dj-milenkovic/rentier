@@ -1,3 +1,4 @@
+using Rentier.Tests.Common.Files;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -122,22 +123,47 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
             """,
             TestContext.Current.CancellationToken);
 
+    private static async Task<int> CountMigrationLockRowsAsync(AppDbContext ctx) =>
+        await ctx.Database
+            .SqlQueryRaw<int>("""SELECT COUNT(*) AS "Value" FROM "__EFMigrationsLock" """)
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+    /// <summary>
+    /// What another running Rentier holds while it migrates the same database file.
+    /// </summary>
+    private static FileStream HoldMigrationFileLock(AppDbContext ctx) =>
+        new(ctx.Database.GetDbConnection().DataSource + MigrationFileLock.SUFFIX,
+            FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
     [Fact]
-    public async Task InitializeAsync_StaleLockWithPendingMigrations_ThrowsTimeoutInsteadOfHanging()
+    public async Task InitializeAsync_StaleLockWithPendingMigrations_RemovesLockAndMigrates()
     {
         await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
         await using var ctx = factory.OpenContext();
         await LeaveStaleMigrationLockAsync(ctx);
         var sut = new DatabaseInitializer(factory, NullLogger<DatabaseInitializer>.Instance, SHORT_TIMEOUT);
 
-        var act = () => sut.InitializeAsync(TestContext.Current.CancellationToken);
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<TimeoutException>())
-            .WithMessage("*__EFMigrationsLock*");
+        var pending = await ctx.Database.GetPendingMigrationsAsync(TestContext.Current.CancellationToken);
+        pending.Should().BeEmpty(because: "a lock left by an interrupted migration must not block the next update");
     }
 
     [Fact]
-    public async Task InitializeAsync_StaleLockWithPendingMigrations_LogsTheTimeoutAsError()
+    public async Task InitializeAsync_StaleLockWithPendingMigrations_LeavesNoLockRow()
+    {
+        await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
+        await using var ctx = factory.OpenContext();
+        await LeaveStaleMigrationLockAsync(ctx);
+        var sut = new DatabaseInitializer(factory, NullLogger<DatabaseInitializer>.Instance, SHORT_TIMEOUT);
+
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
+
+        (await CountMigrationLockRowsAsync(ctx)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_StaleLockWithPendingMigrations_LogsTheRemovalAsWarning()
     {
         await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
         await using var ctx = factory.OpenContext();
@@ -145,10 +171,71 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
         var logger = new CapturingLogger<DatabaseInitializer>();
         var sut = new DatabaseInitializer(factory, logger, SHORT_TIMEOUT);
 
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
+
+        logger.Entries.Should().Contain(e => e.Level == LogLevel.Warning && e.Message.Contains("stale migration lock"));
+    }
+
+    [Fact]
+    public async Task InitializeAsync_AnotherInstanceIsMigrating_ThrowsTimeoutInsteadOfHanging()
+    {
+        await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
+        await using var ctx = factory.OpenContext();
+        await using var otherInstance = HoldMigrationFileLock(ctx);
+        var sut = new DatabaseInitializer(factory, NullLogger<DatabaseInitializer>.Instance, SHORT_TIMEOUT);
+
+        var act = () => sut.InitializeAsync(TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<TimeoutException>())
+            .WithMessage("*other Rentier window*");
+    }
+
+    [Fact]
+    public async Task InitializeAsync_AnotherInstanceIsMigrating_LogsTheTimeoutAsError()
+    {
+        await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
+        await using var ctx = factory.OpenContext();
+        await using var otherInstance = HoldMigrationFileLock(ctx);
+        var logger = new CapturingLogger<DatabaseInitializer>();
+        var sut = new DatabaseInitializer(factory, logger, SHORT_TIMEOUT);
+
         try { await sut.InitializeAsync(TestContext.Current.CancellationToken); }
         catch (TimeoutException) { /* asserted in the test above */ }
 
         logger.Entries.Should().Contain(e => e.Level == LogLevel.Error && e.Message.Contains("timed out"));
+    }
+
+    [Fact]
+    public async Task InitializeAsync_AnotherInstanceIsMigrating_LeavesItsLockRowAlone()
+    {
+        // The row belongs to a live migration: removing it would let two processes migrate at once.
+        await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
+        await using var ctx = factory.OpenContext();
+        await LeaveStaleMigrationLockAsync(ctx);
+        await using var otherInstance = HoldMigrationFileLock(ctx);
+        var sut = new DatabaseInitializer(factory, NullLogger<DatabaseInitializer>.Instance, SHORT_TIMEOUT);
+
+        try { await sut.InitializeAsync(TestContext.Current.CancellationToken); }
+        catch (TimeoutException) { /* expected: the other instance never finishes */ }
+
+        (await CountMigrationLockRowsAsync(ctx)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_AnotherInstanceFinishesMigrating_WaitsThenCompletes()
+    {
+        await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
+        await using var ctx = factory.OpenContext();
+        var otherInstance = HoldMigrationFileLock(ctx);
+        var sut = new DatabaseInitializer(factory, NullLogger<DatabaseInitializer>.Instance, TimeSpan.FromSeconds(30));
+
+        var initialize = sut.InitializeAsync(TestContext.Current.CancellationToken);
+        await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
+        await otherInstance.DisposeAsync();
+        await initialize;
+
+        var pending = await ctx.Database.GetPendingMigrationsAsync(TestContext.Current.CancellationToken);
+        pending.Should().BeEmpty();
     }
 
     [Fact]
@@ -176,6 +263,83 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
         var act = () => sut.InitializeAsync(cts.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    // ── Write-ahead logging (#190) ────────────────────────────────────────────
+
+    private static async Task<string?> QueryJournalModeAsync(SqliteConnection connection)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA journal_mode;";
+        return await command.ExecuteScalarAsync(TestContext.Current.CancellationToken) as string;
+    }
+
+    [Fact]
+    public async Task InitializeAsync_FreshDatabase_SetsJournalModeToWal()
+    {
+        var sut = new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance);
+
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
+
+        (await QueryJournalModeAsync(_connection)).Should().Be("wal");
+    }
+
+    [Fact]
+    public async Task InitializeAsync_UpToDateDatabaseInRollbackJournalMode_SwitchesToWal()
+    {
+        await new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance)
+            .InitializeAsync(TestContext.Current.CancellationToken);
+        await using (var command = _connection.CreateCommand())
+        {
+            // An install from before WAL: migrated, but still in the default rollback-journal mode.
+            command.CommandText = "PRAGMA journal_mode=DELETE;";
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+        var sut = new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance);
+
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
+
+        (await QueryJournalModeAsync(_connection)).Should().Be("wal",
+            because: "existing databases with no pending migrations must be switched too");
+    }
+
+    [Fact]
+    public async Task InitializeAsync_FreshDatabase_WalPersistsForLaterConnections()
+    {
+        var sut = new DatabaseInitializer(new TestDbContextFactory(_connection), NullLogger<DatabaseInitializer>.Instance);
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
+
+        await using var later = new SqliteConnection($"Data Source={_dbPath};Pooling=False");
+        await later.OpenAsync(TestContext.Current.CancellationToken);
+
+        (await QueryJournalModeAsync(later)).Should().Be("wal",
+            because: "the journal mode is stored in the database file, so each per-call context gets it");
+    }
+
+    [Fact]
+    public async Task InitializeAsync_FreshDatabase_LogsNoWalWarning()
+    {
+        var logger = new CapturingLogger<DatabaseInitializer>();
+
+        await new DatabaseInitializer(new TestDbContextFactory(_connection), logger)
+            .InitializeAsync(TestContext.Current.CancellationToken);
+
+        logger.Entries.Should().NotContain(e => e.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_JournalModeCannotBeWal_LogsWarningAndStarts()
+    {
+        // An in-memory database cannot use WAL; SQLite keeps "memory" mode, like a file system
+        // without shared-memory support would keep the rollback journal.
+        await using var memory = new SqliteConnection("Data Source=:memory:");
+        await memory.OpenAsync(TestContext.Current.CancellationToken);
+        var logger = new CapturingLogger<DatabaseInitializer>();
+
+        await new DatabaseInitializer(new TestDbContextFactory(memory), logger)
+            .InitializeAsync(TestContext.Current.CancellationToken);
+
+        logger.Entries.Should().Contain(e => e.Level == LogLevel.Warning && e.Message.Contains("memory"));
     }
 
     // ── Diagnostics ───────────────────────────────────────────────────────────
@@ -212,16 +376,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
     {
         await _connection.CloseAsync();
         await _connection.DisposeAsync();
-        SqliteConnection.ClearPool(_connection);
-        foreach (var path in new[] { _dbPath, $"{_dbPath}-wal", $"{_dbPath}-shm" })
-        {
-            for (var attempt = 1; attempt <= 3; attempt++)
-            {
-                if (!File.Exists(path)) break;
-                try { File.Delete(path); break; }
-                catch (IOException) when (attempt < 3) { await Task.Delay(50); }
-                catch (UnauthorizedAccessException) when (attempt < 3) { await Task.Delay(50); }
-            }
-        }
+        SqliteDatabaseFiles.Delete(_dbPath);
     }
 }

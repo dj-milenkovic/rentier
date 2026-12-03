@@ -1,3 +1,4 @@
+using Rentier.Tests.Common.Files;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,7 +16,7 @@ using Rentier.Tests.Common.Fakes;
 namespace Rentier.Scenarios.Tests;
 
 /// <summary>
-/// Bootstraps real DI with the production AddInfrastructureServicesAsync registration and a SQLite temp file.
+/// Bootstraps real DI with the production AddInfrastructureServices registration and a SQLite temp file.
 /// Applies migrations via IDatabaseInitializer (MigrateAsync) — not EnsureCreated.
 /// Each test class creates its own instance for full data isolation.
 /// </summary>
@@ -32,14 +33,15 @@ public sealed class ScenarioFixture : IAsyncLifetime
         var services = new ServiceCollection();
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
 
-        await services.AddInfrastructureServicesAsync(_dbPath, NullLogger.Instance);
+        services.AddInfrastructureServices(_dbPath);
 
         // Override externals — last registration wins in .NET DI
         services.AddSingleton<ICredentialStore>(new FakeCredentialStore());
         services.AddSingleton(NSubstitute.Substitute.For<IMailboxSyncService>());
 
         // The clock is registered by the Desktop composition root in production.
-        services.AddSingleton(TimeProvider.System);
+        // Pinned so no scenario depends on the machine clock; all scenario data predates it.
+        services.AddSingleton<TimeProvider>(TestClock.Provider());
 
         // Application layer: command handlers
         services.AddSingleton<ReportProcessingGate>();
@@ -81,16 +83,7 @@ public sealed class ScenarioFixture : IAsyncLifetime
 
         SqliteConnection.ClearAllPools();
 
-        if (_dbPath is null) return;
-        foreach (var path in new[] { _dbPath, $"{_dbPath}-wal", $"{_dbPath}-shm" })
-        {
-            for (var attempt = 1; attempt <= 3; attempt++)
-            {
-                if (!File.Exists(path)) break;
-                try { File.Delete(path); break; }
-                catch (IOException) when (attempt < 3) { await Task.Delay(50); }
-                catch (UnauthorizedAccessException) when (attempt < 3) { await Task.Delay(50); }
-            }
-        }
+        if (_dbPath is not null)
+            SqliteDatabaseFiles.Delete(_dbPath);
     }
 }

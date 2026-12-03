@@ -1,3 +1,4 @@
+using Rentier.Tests.Common.Async;
 using FluentAssertions;
 using NSubstitute;
 using ReactiveUI.Primitives;
@@ -124,12 +125,12 @@ public class WhatsNewSettingsViewModelTests
 
         using (h.Vm.Activator.Activate())
         {
-            for (var i = 0; i < 100 && h.Vm.Notes.Count == 0; i++)
-                await Task.Delay(10, TestContext.Current.CancellationToken);
+            await Eventually.UntilAsync(() => h.Vm.Notes.Count > 0 && !h.Vm.IsLoading,
+                "the activation load to finish", cancellationToken: TestContext.Current.CancellationToken);
 
             h.CultureChanged.OnNext("sr-Latn");
-            for (var i = 0; i < 100 && h.GetNotes.ReceivedCalls().Count() < 2; i++)
-                await Task.Delay(10, TestContext.Current.CancellationToken);
+            await Eventually.UntilAsync(() => h.GetNotes.ReceivedCalls().Count() >= 2 && !h.Vm.IsLoading,
+                "the reload after the language change to finish", cancellationToken: TestContext.Current.CancellationToken);
         }
 
         h.Vm.Notes.Should().HaveCount(2);

@@ -101,6 +101,9 @@ internal static partial class InfrastructureLog
     [LoggerMessage(5002, LogLevel.Warning, "Credential store unavailable ({Code}); mailbox credentials cannot be saved or read")]
     public static partial void CredentialStoreUnavailable(this ILogger logger, string code);
 
+    [LoggerMessage(5013, LogLevel.Warning, "Credential store did not respond within {TimeoutSeconds} s; mailbox credentials cannot be saved or read until restart")]
+    public static partial void CredentialStoreSelectionTimedOut(this ILogger logger, int timeoutSeconds);
+
     [LoggerMessage(5003, LogLevel.Warning, "Update check failed; the app will continue without update information.")]
     public static partial void UpdateCheckFailed(this ILogger logger, Exception exception);
 
@@ -145,6 +148,18 @@ internal static partial class InfrastructureLog
     [LoggerMessage(6004, LogLevel.Information, "Database migrated: {Pending} migrations applied in {ElapsedMs} ms")]
     public static partial void MigrationCompleted(this ILogger logger, int pending, long elapsedMs);
 
-    [LoggerMessage(6005, LogLevel.Error, "Database migration timed out after {TimeoutSeconds} s with {Pending} pending migrations; an interrupted earlier migration probably left a lock in __EFMigrationsLock")]
+    [LoggerMessage(6005, LogLevel.Error, "Database migration timed out after {TimeoutSeconds} s with {Pending} pending migrations; another Rentier instance probably kept migrating the same database")]
     public static partial void MigrationTimedOut(this ILogger logger, int timeoutSeconds, int pending);
+
+    [LoggerMessage(6008, LogLevel.Warning, "Removed a stale migration lock left in __EFMigrationsLock by an interrupted migration")]
+    public static partial void StaleMigrationLockRemoved(this ILogger logger);
+
+    [LoggerMessage(6009, LogLevel.Information, "Another Rentier instance is migrating the database; waiting for it to finish")]
+    public static partial void MigrationWaitingForOtherInstance(this ILogger logger);
+
+    [LoggerMessage(6006, LogLevel.Warning, "SQLite write-ahead logging could not be enabled; the database stays in {JournalMode} journal mode, so concurrent writes wait longer")]
+    public static partial void WriteAheadLoggingNotEnabled(this ILogger logger, string journalMode);
+
+    [LoggerMessage(6007, LogLevel.Warning, "Enabling SQLite write-ahead logging failed; the database keeps its current journal mode")]
+    public static partial void WriteAheadLoggingFailed(this ILogger logger, Exception exception);
 }
