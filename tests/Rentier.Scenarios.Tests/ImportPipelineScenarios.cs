@@ -347,6 +347,31 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
     }
 
     /// <summary>
+    /// Issue #198, back-filing: income 2024-12-02 → +30 = Wed 2025-01-01. Neither year was imported.
+    /// The income year (rate walk-back) and the next year (deadline) are both imported, so the New
+    /// Year holidays shift the deadline to Fri 2025-01-03 instead of leaving it on 01-01.
+    /// </summary>
+    [Fact]
+    public async Task DeadlineInNextYear_ImportsBothYearsAndShiftsPastNewYear()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await SeedRateAsync(new DateOnly(2024, 12, 2), 106.8m, ct);
+        _fixture.HolidayImporter.Returns(2025,
+            new HolidayEntryDto(new DateOnly(2025, 1, 1), "New Year's Day", HolidaySource.Web),
+            new HolidayEntryDto(new DateOnly(2025, 1, 2), "New Year Holiday", HolidaySource.Web));
+
+        var result = await _fixture.Get<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>()
+            .HandleAsync(new ImportReportCommand(_importerId, "backfill_2024.csv", DividendCsv("2024-12-02")), ct);
+
+        result.IsSuccess.Should().BeTrue(because: result.IsSuccess ? string.Empty : result.Error.Message);
+        var filings = await _fixture.Get<IFilingRepository>().GetAllAsync(ct);
+        filings.Should().ContainSingle().Which.FilingDeadline.Should().Be(new DateOnly(2025, 1, 3),
+            because: "01-01 (New Year's Day) → 01-02 (New Year Holiday) → 01-03");
+        _fixture.HolidayImporter.RequestedYears.Should().Equal(2024, 2025);
+        (await _fixture.Get<IHolidayRepository>().GetImportedYearsAsync(ct)).Should().BeEquivalentTo([2024, 2025]);
+    }
+
+    /// <summary>
     /// The year the deadline depends on cannot be imported (offline): nothing is filed with a
     /// calendar that would treat its holidays as working days. The report stays pending for retry.
     /// </summary>
