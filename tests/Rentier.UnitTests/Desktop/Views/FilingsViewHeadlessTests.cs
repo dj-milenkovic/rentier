@@ -904,7 +904,15 @@ public class FilingsViewHeadlessTests
         IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>> getFilings)
     {
         var updateStatus = Substitute.For<ICommandHandler<UpdateFilingStatusCommand, Result<VoidResult, Error>>>();
+
+        // A bare substitute returns a null Result, which faults the save a test can trigger by editing a
+        // payment reference and closing the window. That error would be published on a pool thread after
+        // the test settled the command (see ViewModelSettle.SettleAsync) and reach the view's bindings,
+        // and Avalonia would then make that pool thread the UI thread of the next headless test.
         var updateRef = Substitute.For<ICommandHandler<UpdatePaymentReferenceCommand, Result<VoidResult, Error>>>();
+        updateRef.HandleAsync(Arg.Any<UpdatePaymentReferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<VoidResult, Error>.Success(VoidResult.Value));
+
         var deleteFiling = Substitute.For<ICommandHandler<DeleteFilingCommand, Result<VoidResult, Error>>>();
         var exportFiling = Substitute.For<ICommandHandler<ExportFilingCommand, Result<ExportFilingResult, Error>>>();
         var bulkDelete = Substitute.For<ICommandHandler<BulkDeleteFilingsCommand, Result<VoidResult, Error>>>();
