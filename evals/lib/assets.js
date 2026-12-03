@@ -1,5 +1,5 @@
 'use strict';
-// Asset ids and the files behind them.
+// Asset ids and the files behind them, resolved against a snapshot (see snapshot.js).
 //
 //   skill:<name>  .claude/skills/<name>/        (whole directory)
 //   rule:<name>   .claude/rules/<name>.md
@@ -11,12 +11,11 @@
 // invalidates every stamp: CLAUDE.md, .claude/settings.json, .claude/rules/**, .claude/hooks/**,
 // and the eval harness itself (case files, provider, graders, lockfile).
 
-const fs = require('node:fs');
-const path = require('node:path');
 const { parseAssetId } = require('./trace');
-const { listFiles } = require('./hash');
+const { filesUnder } = require('./snapshot');
 
 const GLOBAL_PATHS = ['CLAUDE.md', '.claude/settings.json', '.claude/rules', '.claude/hooks', 'evals'];
+const STAMPS_PATH = 'evals/results/stamps.json';
 
 // Parts of evals/ that do not affect a run or its grade: outputs, local installs, the harness's
 // own unit tests, and prose.
@@ -29,7 +28,7 @@ function isExcludedFromGlobal(rel) {
 }
 
 /** Repo-relative path (file or directory) that holds the asset. */
-function assetPath(repoRoot, asset) {
+function assetPath(snapshot, asset) {
   const { kind, name } = parseAssetId(asset);
   switch (kind) {
     case 'skill':
@@ -40,7 +39,7 @@ function assetPath(repoRoot, asset) {
       return `.claude/agents/${name}.md`;
     case 'hook': {
       const dir = `.claude/hooks/${name}`;
-      return fs.existsSync(path.join(repoRoot, dir)) ? dir : `${dir}.ps1`;
+      return snapshot.files.some((f) => f.startsWith(`${dir}/`)) ? dir : `${dir}.ps1`;
     }
     case 'claude-md':
       return 'CLAUDE.md';
@@ -49,17 +48,17 @@ function assetPath(repoRoot, asset) {
   }
 }
 
-function assetFiles(repoRoot, asset) {
-  return listFiles(repoRoot, assetPath(repoRoot, asset));
+function assetFiles(snapshot, asset) {
+  return filesUnder(snapshot, assetPath(snapshot, asset));
 }
 
-function globalFiles(repoRoot) {
-  return GLOBAL_PATHS.flatMap((p) => listFiles(repoRoot, p, isExcludedFromGlobal));
+function globalFiles(snapshot) {
+  return GLOBAL_PATHS.flatMap((p) => filesUnder(snapshot, p)).filter((f) => !isExcludedFromGlobal(f));
 }
 
 /** Does repo-relative `file` belong to `asset`? */
-function fileBelongsToAsset(repoRoot, file, asset) {
-  const p = assetPath(repoRoot, asset);
+function fileBelongsToAsset(snapshot, file, asset) {
+  const p = assetPath(snapshot, asset);
   return file === p || file.startsWith(`${p}/`);
 }
 
@@ -68,4 +67,12 @@ function isGlobalInput(file) {
   return GLOBAL_PATHS.some((p) => file === p || file.startsWith(`${p}/`));
 }
 
-module.exports = { assetPath, assetFiles, globalFiles, fileBelongsToAsset, isGlobalInput, GLOBAL_PATHS };
+module.exports = {
+  assetPath,
+  assetFiles,
+  globalFiles,
+  fileBelongsToAsset,
+  isGlobalInput,
+  GLOBAL_PATHS,
+  STAMPS_PATH,
+};

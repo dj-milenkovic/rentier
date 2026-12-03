@@ -1,13 +1,14 @@
 'use strict';
-// Case files: evals/cases/<id>/case.yaml (+ optional holdout/ for code-change cases).
-// See docs/TESTING.md -> "Claude Code asset evals" for the schema.
+// Case files: evals/cases/<id>/case.yaml (+ optional holdout/ for code-change cases), read from
+// a snapshot (see snapshot.js). See docs/TESTING.md -> "Claude Code asset evals" for the schema.
 
-const fs = require('node:fs');
 const path = require('node:path');
 const YAML = require('yaml');
-const { CASES_DIR } = require('./paths');
+const { REPO_ROOT } = require('./paths');
 const { parseAssetId } = require('./trace');
+const { worktreeSnapshot } = require('./snapshot');
 
+const CASES_PREFIX = 'evals/cases';
 const KINDS = new Set(['routing', 'knowledge', 'code-change']);
 const ASSET_KINDS = new Set(['skill', 'rule', 'agent', 'hook', 'claude-md']);
 const ROUTABLE_KINDS = new Set(['skill', 'rule', 'agent', 'claude-md']);
@@ -20,13 +21,18 @@ function validateAssetId(asset, where) {
   return { kind, name };
 }
 
-function validateCase(c, dir) {
-  const where = `case '${path.basename(dir)}'`;
+/**
+ * @param {object} c  parsed case.yaml
+ * @param {string} id  the case's folder name
+ * @param {{ hasHoldout?: boolean, dir?: string|null }} opts
+ */
+function validateCase(c, id, { hasHoldout = false, dir = null } = {}) {
+  const where = `case '${id}'`;
   const fail = (msg) => {
     throw new Error(`${where}: ${msg}`);
   };
   if (!c || typeof c !== 'object') fail('case.yaml is empty or not a mapping');
-  if (c.id !== path.basename(dir)) fail(`id '${c.id}' must equal its folder name`);
+  if (c.id !== id) fail(`id '${c.id}' must equal its folder name`);
   if (!KINDS.has(c.kind)) fail(`kind must be one of ${[...KINDS].join(', ')}`);
   if (!Array.isArray(c.assets) || c.assets.length === 0) fail('assets must list at least one asset id');
   c.assets.forEach((a) => validateAssetId(a, where));
@@ -48,7 +54,7 @@ function validateCase(c, dir) {
   if (c.kind === 'code-change') {
     const h = expect.holdout || fail('code-change cases need expect.holdout');
     if (!h.project) fail('expect.holdout.project is required');
-    if (!fs.existsSync(path.join(dir, 'holdout'))) fail('code-change cases need a holdout/ folder');
+    if (!hasHoldout) fail('code-change cases need a holdout/ folder');
   }
   return {
     ...c,
@@ -59,20 +65,26 @@ function validateCase(c, dir) {
   };
 }
 
-function loadCase(id, casesDir = CASES_DIR) {
-  const dir = path.join(casesDir, id);
-  const file = path.join(dir, 'case.yaml');
-  if (!fs.existsSync(file)) throw new Error(`No case file at ${file}`);
-  return validateCase(YAML.parse(fs.readFileSync(file, 'utf8')), dir);
+/** Every case in the snapshot (default: the live working tree), sorted by id. */
+function loadCases(snapshot = worktreeSnapshot(REPO_ROOT)) {
+  const ids = new Set();
+  for (const f of snapshot.files) {
+    const m = new RegExp(`^${CASES_PREFIX}/([^/]+)/case\\.yaml$`).exec(f);
+    if (m) ids.add(m[1]);
+  }
+  return [...ids].sort().map((id) => {
+    const rel = `${CASES_PREFIX}/${id}/case.yaml`;
+    return validateCase(YAML.parse(snapshot.read(rel).toString('utf8')), id, {
+      hasHoldout: snapshot.files.some((f) => f.startsWith(`${CASES_PREFIX}/${id}/holdout/`)),
+      dir: snapshot.root ? path.join(snapshot.root, CASES_PREFIX, id) : null,
+    });
+  });
 }
 
-function loadCases(casesDir = CASES_DIR) {
-  if (!fs.existsSync(casesDir)) return [];
-  return fs
-    .readdirSync(casesDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && fs.existsSync(path.join(casesDir, d.name, 'case.yaml')))
-    .map((d) => loadCase(d.name, casesDir))
-    .sort((a, b) => a.id.localeCompare(b.id));
+function loadCase(id, snapshot) {
+  const c = loadCases(snapshot).find((x) => x.id === id);
+  if (!c) throw new Error(`No case '${id}'`);
+  return c;
 }
 
 /** Variants a case runs in: "with" always; "without" (assets deleted) for lift cases. */
@@ -92,4 +104,4 @@ function casesByAsset(cases) {
   return map;
 }
 
-module.exports = { loadCase, loadCases, validateCase, variantsOf, casesByAsset };
+module.exports = { loadCase, loadCases, validateCase, variantsOf, casesByAsset, CASES_PREFIX };

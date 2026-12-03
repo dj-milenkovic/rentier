@@ -1,7 +1,8 @@
 'use strict';
 // promptfoo provider: one call = one Claude Code session in a fresh worktree.
 //
-//   1. worktree at the case's pinned commit, current CLAUDE.md/.claude overlaid
+//   1. worktree at the case's pinned commit, CLAUDE.md/.claude overlaid from the eval's input
+//      snapshot (the frozen copy scripts/run.js made at start; else the live working tree)
 //      ("without" variant: the case's assets deleted from the overlay)
 //   2. code-change cases: dotnet restore (failure = infra error)
 //   3. claude -p in the worktree (lib/claude.js)
@@ -12,11 +13,12 @@
 
 const path = require('node:path');
 const { loadCase } = require('./lib/cases');
+const { dirSnapshot, worktreeSnapshot } = require('./lib/snapshot');
 const { createWorktree, removeWorktree, changedFiles } = require('./lib/worktree');
 const { runClaude } = require('./lib/claude');
 const { restore, gradeHoldout } = require('./lib/holdout');
 const { gradeRun } = require('./lib/grade');
-const { RESULTS_DIR } = require('./lib/paths');
+const { RESULTS_DIR, REPO_ROOT, INPUT_DIR_ENV } = require('./lib/paths');
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
@@ -34,8 +36,10 @@ class ClaudeCodeProvider {
     const { caseId, variant } = context.vars;
     const model = process.env.EVALS_MODEL || this.config.model || DEFAULT_MODEL;
     let c;
+    let inputs;
     try {
-      c = loadCase(caseId);
+      inputs = process.env[INPUT_DIR_ENV] ? dirSnapshot(process.env[INPUT_DIR_ENV]) : worktreeSnapshot(REPO_ROOT);
+      c = loadCase(caseId, inputs);
     } catch (err) {
       return { error: `case ${caseId}: ${err.message}` };
     }
@@ -46,6 +50,7 @@ class ClaudeCodeProvider {
     try {
       worktree = createWorktree({
         commit: c.commit,
+        inputs,
         removeAssets: variant === 'without' ? c.assets : [],
         label: caseId,
       });
@@ -77,6 +82,7 @@ class ClaudeCodeProvider {
           allowTestEdits: Boolean(c.expect.allowTestEdits),
           changes: changedFiles(worktree),
         });
+        if (run.holdout.infraError) return { error: run.holdout.infraError, metadata: { caseId, variant, runDir: workDir } };
       }
       const grade = gradeRun(c, run);
 

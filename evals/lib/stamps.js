@@ -15,14 +15,15 @@
 // }
 //
 // A stamp is current only if the asset hash, the global hash, the stamp model and the set of
-// cases covering the asset all still match. Stamps are written only by `npm run stamp`, which
-// runs the cases on STAMP_MODEL, and only when the whole run had zero errors.
+// cases covering the asset all still match. Checking reads the cases, the stamps file and the
+// assets from ONE snapshot (see snapshot.js). Stamping records the hashes of the frozen input
+// copy the runs actually used, never the live checkout as it is when the runs end.
 
 const fs = require('node:fs');
 const { STAMPS_FILE } = require('./paths');
-const { assetFiles, globalFiles, fileBelongsToAsset, isGlobalInput } = require('./assets');
+const { assetFiles, globalFiles, fileBelongsToAsset, isGlobalInput, STAMPS_PATH } = require('./assets');
 const { hashFiles } = require('./hash');
-const { casesByAsset } = require('./cases');
+const { casesByAsset, loadCases } = require('./cases');
 
 const STAMP_MODEL = 'claude-opus-5-5';
 const SCHEMA = 1;
@@ -31,11 +32,16 @@ function emptyStamps() {
   return { schema: SCHEMA, assets: {} };
 }
 
-function loadStamps(file = STAMPS_FILE) {
-  if (!fs.existsSync(file)) return emptyStamps();
-  const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-  if (parsed.schema !== SCHEMA) throw new Error(`${file}: unsupported schema ${parsed.schema} (expected ${SCHEMA})`);
+function parseStamps(text, where) {
+  const parsed = JSON.parse(text);
+  if (parsed.schema !== SCHEMA) throw new Error(`${where}: unsupported schema ${parsed.schema} (expected ${SCHEMA})`);
   return parsed;
+}
+
+/** stamps.json as it is in the snapshot (empty if the snapshot has none). */
+function loadStamps(snapshot) {
+  if (!snapshot.has(STAMPS_PATH)) return emptyStamps();
+  return parseStamps(snapshot.read(STAMPS_PATH).toString('utf8'), STAMPS_PATH);
 }
 
 function writeStamps(stamps, file = STAMPS_FILE) {
@@ -44,10 +50,14 @@ function writeStamps(stamps, file = STAMPS_FILE) {
   fs.writeFileSync(file, JSON.stringify(sorted, null, 2) + '\n');
 }
 
-function computeHashes(repoRoot, cases) {
+function computeHashes(snapshot, cases) {
   const assets = {};
-  for (const asset of casesByAsset(cases).keys()) assets[asset] = hashFiles(repoRoot, assetFiles(repoRoot, asset));
-  return { global: hashFiles(repoRoot, globalFiles(repoRoot)), assets };
+  for (const asset of casesByAsset(cases).keys()) assets[asset] = hashFiles(snapshot, assetFiles(snapshot, asset));
+  return { global: hashFiles(snapshot, globalFiles(snapshot)), assets };
+}
+
+function sameHashes(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** Why `asset`'s stamp is not current, or null when it is. */
@@ -64,16 +74,20 @@ function staleReason(entry, asset, hashes, caseIds) {
 }
 
 /**
- * Which assets a change touches and whether their stamps are current.
- * @param {string[]} changed  repo-relative paths changed in the working tree / index
+ * Within one snapshot: which eval-covered assets do `changed` paths touch, and are their stamps
+ * current? Cases, stamps.json and asset contents are all read from `snapshot`.
+ * @param {object} snapshot  see snapshot.js
+ * @param {string[]} changed  repo-relative paths this commit changes (relative to HEAD)
  * @returns {{ checked: string[], stale: { asset: string, reason: string }[] }}
  */
-function checkStamps(repoRoot, cases, stamps, changed) {
+function checkStamps(snapshot, changed) {
+  const cases = loadCases(snapshot);
+  const stamps = loadStamps(snapshot);
   const byAsset = casesByAsset(cases);
-  const hashes = computeHashes(repoRoot, cases);
+  const hashes = computeHashes(snapshot, cases);
   const globalTouched = changed.some(isGlobalInput);
   const checked = [...byAsset.keys()].filter(
-    (asset) => globalTouched || changed.some((f) => fileBelongsToAsset(repoRoot, f, asset)),
+    (asset) => globalTouched || changed.some((f) => fileBelongsToAsset(snapshot, f, asset)),
   );
   const stale = checked
     .map((asset) => ({ asset, reason: staleReason(stamps.assets[asset], asset, hashes, byAsset.get(asset)) }))
@@ -82,13 +96,13 @@ function checkStamps(repoRoot, cases, stamps, changed) {
 }
 
 /**
- * Stamp every asset whose cases ALL ran and passed in this run. Returns the new stamps object
- * and the assets that could not be stamped (with why).
+ * Stamp every asset whose cases ALL ran and passed in this run.
+ * @param {object} args.hashes  computeHashes() of the frozen inputs the runs used
+ * @returns {{ stamps, stamped: string[], skipped: { asset, reason }[] }}
  */
-function applyStamps({ repoRoot, cases, stamps, verdicts, model, now = new Date() }) {
+function applyStamps({ hashes, cases, stamps, verdicts, model, now = new Date() }) {
   if (model !== STAMP_MODEL) throw new Error(`stamps can only be written by a ${STAMP_MODEL} run (this run: ${model})`);
   if (verdicts.some((v) => v.verdict === 'error')) throw new Error('the run had errors; no stamps written');
-  const hashes = computeHashes(repoRoot, cases);
   const byCase = new Map(verdicts.map((v) => [v.caseId, v]));
   const next = { schema: SCHEMA, assets: { ...stamps.assets } };
   const stamped = [];
@@ -127,9 +141,11 @@ function previousScores(stamps) {
 module.exports = {
   STAMP_MODEL,
   loadStamps,
+  parseStamps,
   writeStamps,
   emptyStamps,
   computeHashes,
+  sameHashes,
   staleReason,
   checkStamps,
   applyStamps,

@@ -1,0 +1,4 @@
+# Paths kept out of the graphify knowledge graph (gitignore syntax; .gitignore applies too).
+# evals/ is the local Claude Code asset eval harness, not app code: it only adds noise to
+# codebase queries.
+evals/

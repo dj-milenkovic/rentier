@@ -1,11 +1,14 @@
 'use strict';
 // Cross-run verdicts, from promptfoo's output rows.
 //
+//   a variant has != `repeat` rows     -> "error" (missing runs must never count as passing)
 //   any run errored                    -> "error" (says nothing about the asset; blocks stamping)
 //   lift case                          -> pass iff mean(with) >= mean(without)
 //                                          AND mean(with) >= the score stored with the last stamp
 //   every other case                   -> pass iff at least 2 of 3 runs pass
 //                                          (in general: passes / runs >= 2/3)
+
+const { variantsOf } = require('./cases');
 
 const PASS_RATIO = 2 / 3;
 
@@ -33,17 +36,23 @@ const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
 const round = (x) => Math.round(x * 1000) / 1000;
 
 /**
+ * One verdict for EVERY case in `casesById` (the selected cases), including cases with no rows.
  * @param {object[]} rows  promptfoo `results.results`
- * @param {Map<string, object>|Record<string, object>} casesById  validated cases
+ * @param {Map<string, object>|Record<string, object>} casesById  validated cases that were selected
  * @param {Record<string, number>} previousScores  caseId -> score stored with the last stamp
+ * @param {{ repeat: number }} opts  runs requested per case and variant
  */
-function aggregate(rows, casesById, previousScores = {}) {
+function aggregate(rows, casesById, previousScores = {}, { repeat } = {}) {
+  if (!Number.isInteger(repeat) || repeat < 1) throw new Error('aggregate needs the requested repeat count');
   const byId = casesById instanceof Map ? casesById : new Map(Object.entries(casesById));
   const runs = rows.map(toRun);
   const verdicts = [];
   for (const [caseId, c] of byId) {
     const mine = runs.filter((r) => r.caseId === caseId);
-    if (mine.length === 0) continue;
+    const missing = variantsOf(c)
+      .map((variant) => ({ variant, got: mine.filter((r) => r.variant === variant).length }))
+      .filter((x) => x.got !== repeat)
+      .map((x) => `expected ${repeat} "${x.variant}" run(s), got ${x.got}`);
     const withRuns = mine.filter((r) => r.variant === 'with');
     const withoutRuns = mine.filter((r) => r.variant === 'without');
     const errors = mine.filter((r) => r.status === 'error');
@@ -57,10 +66,13 @@ function aggregate(rows, casesById, previousScores = {}) {
       passes,
       errors: errors.length,
       score: round(mean(withRuns.map((r) => r.score))),
-      reasons: [...new Set(mine.filter((r) => r.status !== 'pass').map((r) => `[${r.variant}/${r.status}] ${r.reason}`))],
+      reasons: [
+        ...missing,
+        ...new Set(mine.filter((r) => r.status !== 'pass').map((r) => `[${r.variant}/${r.status}] ${r.reason}`)),
+      ],
     };
 
-    if (errors.length) {
+    if (missing.length || errors.length) {
       v.verdict = 'error';
     } else if (c.lift) {
       v.scoreWithout = round(mean(withoutRuns.map((r) => r.score)));

@@ -2,10 +2,12 @@
 // One throwaway git worktree per run.
 //
 // The FIXTURE (source code) comes from the commit the case pins, so code-change cases are
-// reproducible. The Claude Code CONFIG under test (CLAUDE.md + .claude/) comes from the current
-// working tree, so an uncommitted edit to a skill is what gets evaluated: that is the point of a
-// pre-commit gate. Only files git would track are copied (gitignored ones such as
-// .claude/settings.local.json stay behind, so the "local" settings source is empty).
+// reproducible. The Claude Code CONFIG under test (CLAUDE.md + .claude/) comes from the eval's
+// input snapshot: the frozen copy scripts/run.js takes of the working tree when the eval starts
+// (or, outside run.js, the live working tree). So an uncommitted edit to a skill is what gets
+// evaluated, and an edit made while the eval runs is not. Only files git would track are in a
+// snapshot (gitignored ones such as .claude/settings.local.json stay behind, so the "local"
+// settings source is empty).
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -13,6 +15,7 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { REPO_ROOT, WORKTREE_ROOT } = require('./paths');
 const { assetPath } = require('./assets');
+const { filesUnder } = require('./snapshot');
 
 const CONFIG_PATHS = ['CLAUDE.md', '.claude'];
 
@@ -25,41 +28,36 @@ function git(args, cwd = REPO_ROOT) {
   });
 }
 
-/** Tracked + untracked-but-not-ignored config files in the source checkout. */
-function configFiles(sourceRoot) {
-  const out = git(['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', ...CONFIG_PATHS], sourceRoot);
-  return [...new Set(out.split('\0').filter(Boolean))].filter((f) => fs.existsSync(path.join(sourceRoot, f)));
-}
-
-function overlayConfig(worktree, sourceRoot) {
+function overlayConfig(worktree, inputs) {
   for (const p of CONFIG_PATHS) fs.rmSync(path.join(worktree, p), { recursive: true, force: true });
-  for (const rel of configFiles(sourceRoot)) {
+  for (const rel of CONFIG_PATHS.flatMap((p) => filesUnder(inputs, p))) {
     const dest = path.join(worktree, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(path.join(sourceRoot, rel), dest);
+    fs.writeFileSync(dest, inputs.read(rel));
   }
 }
 
 /**
  * Create a worktree for one run.
- * @param {{ commit: string, removeAssets?: string[], label?: string, sourceRoot?: string }} opts
+ * @param {{ commit: string, inputs: object, removeAssets?: string[], label?: string, repoRoot?: string }} opts
+ *   inputs: the snapshot (see snapshot.js) to take CLAUDE.md and .claude/ from
  * @returns {string} absolute worktree path
  */
-function createWorktree({ commit, removeAssets = [], label = 'run', sourceRoot = REPO_ROOT }) {
+function createWorktree({ commit, inputs, removeAssets = [], label = 'run', repoRoot = REPO_ROOT }) {
   fs.mkdirSync(WORKTREE_ROOT, { recursive: true });
   const id = `${label.replace(/[^\w-]/g, '').slice(0, 24)}-${crypto.randomBytes(3).toString('hex')}`;
   const worktree = path.join(WORKTREE_ROOT, id);
-  git(['worktree', 'add', '--detach', worktree, commit], sourceRoot);
+  git(['worktree', 'add', '--detach', worktree, commit], repoRoot);
   try {
-    overlayConfig(worktree, sourceRoot);
+    overlayConfig(worktree, inputs);
     for (const asset of removeAssets) {
-      fs.rmSync(path.join(worktree, assetPath(sourceRoot, asset)), { recursive: true, force: true });
+      fs.rmSync(path.join(worktree, assetPath(inputs, asset)), { recursive: true, force: true });
     }
     // Make the overlay the new baseline, so `git status` after the run shows only the agent's edits.
     git(['add', '-A', '--', ...CONFIG_PATHS], worktree);
     git(['-c', 'user.name=evals', '-c', 'user.email=evals@localhost', 'commit', '-q', '--no-verify', '--allow-empty', '-m', 'evals: overlay config'], worktree);
   } catch (err) {
-    removeWorktree(worktree, sourceRoot);
+    removeWorktree(worktree, repoRoot);
     throw err;
   }
   return worktree;
@@ -154,4 +152,4 @@ function changedFiles(worktree) {
   return changes;
 }
 
-module.exports = { createWorktree, removeWorktree, changedFiles, configFiles, git };
+module.exports = { createWorktree, removeWorktree, changedFiles, git };

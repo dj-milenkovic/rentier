@@ -7,7 +7,7 @@ const path = require('node:path');
 const { aggregate, toRun } = require('../lib/aggregate');
 const { gradeRun } = require('../lib/grade');
 const { validateCase, variantsOf } = require('../lib/cases');
-const { forbiddenTestEdits, parseCounts } = require('../lib/holdout');
+const { forbiddenTestEdits, parseCounts, scoreHoldout } = require('../lib/holdout');
 const { classifyInfraError, buildSettings } = require('../lib/claude');
 const { parseArgs } = require('../scripts/run');
 
@@ -21,42 +21,62 @@ const row = (caseId, status, score, variant = 'with') => ({
   gradingResult: status === 'error' ? undefined : { score, reason: 'r' },
 });
 const routing = { kind: 'routing', lift: false, assets: ['skill:x'], expect: { fires: 'skill:x' } };
+const R3 = { repeat: 3 };
 const liftCase = { kind: 'knowledge', lift: true, assets: ['skill:x'] };
 
 test('aggregate_TwoOfThreePass_Pass', () => {
-  const [v] = aggregate([row('r', 'pass', 1), row('r', 'fail', 0), row('r', 'pass', 1)], { r: routing });
+  const [v] = aggregate([row('r', 'pass', 1), row('r', 'fail', 0), row('r', 'pass', 1)], { r: routing }, {}, R3);
   assert.equal(v.verdict, 'pass');
   assert.equal(v.passes, 2);
 });
 
 test('aggregate_OneOfThreePass_Fail', () => {
-  const [v] = aggregate([row('r', 'pass', 1), row('r', 'fail', 0), row('r', 'fail', 0)], { r: routing });
+  const [v] = aggregate([row('r', 'pass', 1), row('r', 'fail', 0), row('r', 'fail', 0)], { r: routing }, {}, R3);
   assert.equal(v.verdict, 'fail');
 });
 
 test('aggregate_AnyError_ErrorEvenIfOthersPass', () => {
-  const [v] = aggregate([row('r', 'pass', 1), row('r', 'pass', 1), row('r', 'error', 0)], { r: routing });
+  const [v] = aggregate([row('r', 'pass', 1), row('r', 'pass', 1), row('r', 'error', 0)], { r: routing }, {}, R3);
   assert.equal(v.verdict, 'error');
   assert.equal(v.errors, 1);
   assert.match(v.reasons[0], /timed out/);
 });
 
+test('aggregate_MissingRows_ErrorNotPass', () => {
+  // One passing row for two selected cases: neither may pass.
+  const verdicts = aggregate([row('a', 'pass', 1)], { a: routing, b: routing }, {}, R3);
+  assert.deepEqual(verdicts.map((v) => [v.caseId, v.verdict]), [['a', 'error'], ['b', 'error']]);
+  assert.match(verdicts[0].reasons[0], /expected 3 "with" run\(s\), got 1/);
+  assert.match(verdicts[1].reasons[0], /got 0/);
+});
+
+test('aggregate_LiftMissingWithoutRuns_Error', () => {
+  const rows = [row('l', 'pass', 1), row('l', 'pass', 1), row('l', 'pass', 1)];
+  const [v] = aggregate(rows, { l: liftCase }, {}, R3);
+  assert.equal(v.verdict, 'error');
+  assert.match(v.reasons[0], /"without" run\(s\), got 0/);
+});
+
+test('aggregate_NoRepeat_Throws', () => {
+  assert.throws(() => aggregate([], { r: routing }), /repeat/);
+});
+
 test('aggregate_Lift_WithBeatsWithoutAndNoRegression_Pass', () => {
   const rows = [row('l', 'pass', 1), row('l', 'fail', 0.5), row('l', 'fail', 0.5, 'without'), row('l', 'fail', 0, 'without')];
-  const [v] = aggregate(rows, { l: liftCase }, { l: 0.7 });
+  const [v] = aggregate(rows, { l: liftCase }, { l: 0.7 }, { repeat: 2 });
   assert.equal(v.score, 0.75);
   assert.equal(v.scoreWithout, 0.25);
   assert.equal(v.verdict, 'pass');
 });
 
 test('aggregate_Lift_WorseThanWithout_Fail', () => {
-  const [v] = aggregate([row('l', 'fail', 0.2), row('l', 'pass', 1, 'without')], { l: liftCase });
+  const [v] = aggregate([row('l', 'fail', 0.2), row('l', 'pass', 1, 'without')], { l: liftCase }, {}, { repeat: 1 });
   assert.equal(v.verdict, 'fail');
   assert.ok(v.reasons.some((r) => /lift: with 0.2 < without 1/.test(r)));
 });
 
 test('aggregate_Lift_BelowLastStampedScore_Fail', () => {
-  const [v] = aggregate([row('l', 'pass', 0.6), row('l', 'fail', 0.1, 'without')], { l: liftCase }, { l: 0.9 });
+  const [v] = aggregate([row('l', 'pass', 0.6), row('l', 'fail', 0.1, 'without')], { l: liftCase }, { l: 0.9 }, { repeat: 1 });
   assert.equal(v.verdict, 'fail');
   assert.ok(v.reasons.some((r) => /regression/.test(r)));
 });
@@ -83,16 +103,18 @@ test('gradeRun_Knowledge_PartialScore', () => {
 });
 
 test('validateCase_BadInputs_Throw', () => {
-  const dir = path.join(os.tmpdir(), 'routing-ok');
-  const base = { id: 'routing-ok', kind: 'routing', assets: ['skill:x'], commit: SHA, prompt: 'p', expect: { fires: 'skill:x' } };
-  assert.equal(validateCase(base, dir).timeoutSec, 300);
-  assert.throws(() => validateCase({ ...base, id: 'other' }, dir), /folder name/);
-  assert.throws(() => validateCase({ ...base, commit: 'abc' }, dir), /40-char/);
-  assert.throws(() => validateCase({ ...base, lift: true }, dir), /lift/);
-  assert.throws(() => validateCase({ ...base, expect: { fires: 'hook:format-gate' } }, dir), /not observable/);
-  assert.throws(() => validateCase({ ...base, assets: ['widget:x'] }, dir), /unknown asset kind/);
-  assert.throws(() => validateCase({ ...base, kind: 'knowledge', expect: { regex: ['('] } }, dir));
-  assert.throws(() => validateCase({ ...base, kind: 'code-change', expect: { holdout: { project: 'tests/X' } } }, dir), /holdout\/ folder/);
+  const id = 'routing-ok';
+  const base = { id, kind: 'routing', assets: ['skill:x'], commit: SHA, prompt: 'p', expect: { fires: 'skill:x' } };
+  assert.equal(validateCase(base, id).timeoutSec, 300);
+  assert.throws(() => validateCase({ ...base, id: 'other' }, id), /folder name/);
+  assert.throws(() => validateCase({ ...base, commit: 'abc' }, id), /40-char/);
+  assert.throws(() => validateCase({ ...base, lift: true }, id), /lift/);
+  assert.throws(() => validateCase({ ...base, expect: { fires: 'hook:format-gate' } }, id), /not observable/);
+  assert.throws(() => validateCase({ ...base, assets: ['widget:x'] }, id), /unknown asset kind/);
+  assert.throws(() => validateCase({ ...base, kind: 'knowledge', expect: { regex: ['('] } }, id));
+  const cc = { ...base, kind: 'code-change', expect: { holdout: { project: 'tests/X' } } };
+  assert.throws(() => validateCase(cc, id), /holdout\/ folder/);
+  assert.equal(validateCase(cc, id, { hasHoldout: true }).timeoutSec, 900);
 });
 
 test('validateCase_RealCases_AllValid', () => {
@@ -114,6 +136,25 @@ test('forbiddenTestEdits_ModifiedExistingTest_Flagged_NewTestAllowed', () => {
     { status: ' M', file: 'src/Rentier.Domain/C.cs' },
   ]);
   assert.deepEqual(edits, ['M tests/Rentier.UnitTests/A.cs', 'D tests/Rentier.UnitTests/B.cs']);
+});
+
+test('scoreHoldout_RunnerProblems_NeverFullCredit', () => {
+  const ok = 'Passed!  - Failed:     0, Passed:     3, Skipped:     0, Total:     3';
+  assert.deepEqual(scoreHoldout({ code: 0, out: ok, timedOut: false, spawnError: null }, []), { pass: true, score: 1, reason: 'holdout: 3/3 passed' });
+  // Passing counts printed, then a timeout or a non-zero exit: score 0, not 1.
+  assert.equal(scoreHoldout({ code: null, out: ok, timedOut: true, spawnError: null }, []).score, 0);
+  const crashed = scoreHoldout({ code: 1, out: ok, timedOut: false, spawnError: null }, []);
+  assert.equal(crashed.pass, false);
+  assert.equal(crashed.score, 0);
+  assert.match(crashed.reason, /exited 1 although no test failed/);
+  // Real failures keep partial credit.
+  const partial = scoreHoldout({ code: 1, out: 'Failed!  - Failed:     1, Passed:     3, Skipped:     0, Total:     4', timedOut: false, spawnError: null }, []);
+  assert.equal(partial.pass, false);
+  assert.equal(partial.score, 0.75);
+  // Could not start dotnet: infra error. Edited tests: 0. Build failure: 0.
+  assert.match(scoreHoldout({ code: null, out: '', timedOut: false, spawnError: 'ENOENT' }, []).infraError, /could not start/);
+  assert.equal(scoreHoldout({ code: 0, out: ok, timedOut: false, spawnError: null }, ['M tests/A.cs']).score, 0);
+  assert.equal(scoreHoldout({ code: 1, out: 'error CS1002', timedOut: false, spawnError: null }, []).score, 0);
 });
 
 test('parseCounts_VstestAndMtpOutput_Parsed', () => {

@@ -11,6 +11,12 @@
 #   no eval-covered asset touched             -> allow
 #   touched assets all have current stamps    -> allow
 #   a touched asset's stamp is stale          -> block (exit 2); stderr says how to re-stamp
+#   can't tell what the commit will contain   -> block (exit 2), e.g. `git add <some files>`
+#   (it would mix staged and unstaged eval       while other eval files stay unstaged
+#   files)
+#
+# Stamps, cases and assets are read from the snapshot the commit will record (the staged
+# content, or the working tree when the command stages everything), never mixed.
 #
 # Fails open (exit 0) when it cannot run the check (node missing, evals/ missing, the check
 # crashing) - but never silently: it prints a warning on stderr.
@@ -41,6 +47,10 @@ if (-not (Test-Path -LiteralPath (Join-Path $root 'evals/node_modules/yaml'))) {
     exit 0
 }
 
+# check-stamps.js works out from the command which snapshot the commit records (the index, or
+# the working tree when the command stages everything) and checks stamps against exactly that.
+$env:EVAL_GATE_COMMAND = $command
+$env:EVAL_GATE_CWD = if ($json.cwd) { [string]$json.cwd } else { $root }
 $output = & node $check 2>&1 | ForEach-Object { "$_" }
 $code = $LASTEXITCODE
 
