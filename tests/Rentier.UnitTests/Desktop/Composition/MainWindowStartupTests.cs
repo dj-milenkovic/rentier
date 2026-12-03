@@ -92,6 +92,9 @@ public class MainWindowStartupTests
 
         var closed = CloseWindowAndReport(window);
 
+        // Finish startup so the held close goes through: no window or animation outlives the test.
+        pending.SetResult(null!);
+        Dispatcher.UIThread.RunJobs();
         closed.Should().BeFalse();
     }
 
