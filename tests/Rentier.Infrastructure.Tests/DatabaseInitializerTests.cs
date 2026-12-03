@@ -123,22 +123,47 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
             """,
             TestContext.Current.CancellationToken);
 
+    private static async Task<int> CountMigrationLockRowsAsync(AppDbContext ctx) =>
+        await ctx.Database
+            .SqlQueryRaw<int>("""SELECT COUNT(*) AS "Value" FROM "__EFMigrationsLock" """)
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+    /// <summary>
+    /// What another running Rentier holds while it migrates the same database file.
+    /// </summary>
+    private static FileStream HoldMigrationFileLock(AppDbContext ctx) =>
+        new(ctx.Database.GetDbConnection().DataSource + MigrationFileLock.SUFFIX,
+            FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
     [Fact]
-    public async Task InitializeAsync_StaleLockWithPendingMigrations_ThrowsTimeoutInsteadOfHanging()
+    public async Task InitializeAsync_StaleLockWithPendingMigrations_RemovesLockAndMigrates()
     {
         await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
         await using var ctx = factory.OpenContext();
         await LeaveStaleMigrationLockAsync(ctx);
         var sut = new DatabaseInitializer(factory, NullLogger<DatabaseInitializer>.Instance, SHORT_TIMEOUT);
 
-        var act = () => sut.InitializeAsync(TestContext.Current.CancellationToken);
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<TimeoutException>())
-            .WithMessage("*__EFMigrationsLock*");
+        var pending = await ctx.Database.GetPendingMigrationsAsync(TestContext.Current.CancellationToken);
+        pending.Should().BeEmpty(because: "a lock left by an interrupted migration must not block the next update");
     }
 
     [Fact]
-    public async Task InitializeAsync_StaleLockWithPendingMigrations_LogsTheTimeoutAsError()
+    public async Task InitializeAsync_StaleLockWithPendingMigrations_LeavesNoLockRow()
+    {
+        await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
+        await using var ctx = factory.OpenContext();
+        await LeaveStaleMigrationLockAsync(ctx);
+        var sut = new DatabaseInitializer(factory, NullLogger<DatabaseInitializer>.Instance, SHORT_TIMEOUT);
+
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
+
+        (await CountMigrationLockRowsAsync(ctx)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_StaleLockWithPendingMigrations_LogsTheRemovalAsWarning()
     {
         await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
         await using var ctx = factory.OpenContext();
@@ -146,10 +171,71 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
         var logger = new CapturingLogger<DatabaseInitializer>();
         var sut = new DatabaseInitializer(factory, logger, SHORT_TIMEOUT);
 
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
+
+        logger.Entries.Should().Contain(e => e.Level == LogLevel.Warning && e.Message.Contains("stale migration lock"));
+    }
+
+    [Fact]
+    public async Task InitializeAsync_AnotherInstanceIsMigrating_ThrowsTimeoutInsteadOfHanging()
+    {
+        await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
+        await using var ctx = factory.OpenContext();
+        await using var otherInstance = HoldMigrationFileLock(ctx);
+        var sut = new DatabaseInitializer(factory, NullLogger<DatabaseInitializer>.Instance, SHORT_TIMEOUT);
+
+        var act = () => sut.InitializeAsync(TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<TimeoutException>())
+            .WithMessage("*other Rentier window*");
+    }
+
+    [Fact]
+    public async Task InitializeAsync_AnotherInstanceIsMigrating_LogsTheTimeoutAsError()
+    {
+        await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
+        await using var ctx = factory.OpenContext();
+        await using var otherInstance = HoldMigrationFileLock(ctx);
+        var logger = new CapturingLogger<DatabaseInitializer>();
+        var sut = new DatabaseInitializer(factory, logger, SHORT_TIMEOUT);
+
         try { await sut.InitializeAsync(TestContext.Current.CancellationToken); }
         catch (TimeoutException) { /* asserted in the test above */ }
 
         logger.Entries.Should().Contain(e => e.Level == LogLevel.Error && e.Message.Contains("timed out"));
+    }
+
+    [Fact]
+    public async Task InitializeAsync_AnotherInstanceIsMigrating_LeavesItsLockRowAlone()
+    {
+        // The row belongs to a live migration: removing it would let two processes migrate at once.
+        await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
+        await using var ctx = factory.OpenContext();
+        await LeaveStaleMigrationLockAsync(ctx);
+        await using var otherInstance = HoldMigrationFileLock(ctx);
+        var sut = new DatabaseInitializer(factory, NullLogger<DatabaseInitializer>.Instance, SHORT_TIMEOUT);
+
+        try { await sut.InitializeAsync(TestContext.Current.CancellationToken); }
+        catch (TimeoutException) { /* expected: the other instance never finishes */ }
+
+        (await CountMigrationLockRowsAsync(ctx)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_AnotherInstanceFinishesMigrating_WaitsThenCompletes()
+    {
+        await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
+        await using var ctx = factory.OpenContext();
+        var otherInstance = HoldMigrationFileLock(ctx);
+        var sut = new DatabaseInitializer(factory, NullLogger<DatabaseInitializer>.Instance, TimeSpan.FromSeconds(30));
+
+        var initialize = sut.InitializeAsync(TestContext.Current.CancellationToken);
+        await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
+        await otherInstance.DisposeAsync();
+        await initialize;
+
+        var pending = await ctx.Database.GetPendingMigrationsAsync(TestContext.Current.CancellationToken);
+        pending.Should().BeEmpty();
     }
 
     [Fact]
