@@ -61,6 +61,11 @@
             "type": "command",
             "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/format-gate.ps1",
             "timeout": 180
+          },
+          {
+            "type": "command",
+            "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/eval-gate.ps1",
+            "timeout": 60
           }
         ]
       },
@@ -94,7 +99,7 @@
           {
             "type": "command",
             "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/graphify-session.ps1",
-            "timeout": 30
+            "timeout": 120
           }
         ]
       },
