@@ -38,7 +38,31 @@
     </Style>
   </Window.Styles>
 
-  <DockPanel>
+  <Panel>
+
+  <!-- ── Loading state (#192): the window opens at once, before startup has finished. It gets its
+       ViewModel when the database is ready. No words here: the saved language and theme are
+       not known yet, so only the logo, the name and a progress bar show. ── -->
+  <Border Background="{DynamicResource RentierRegionBrush}"
+          IsVisible="{Binding $parent[Window].DataContext, Converter={x:Static ObjectConverters.IsNull}}"
+          AutomationProperties.Name="Starting Rentier">
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
+      <Image Source="avares://Rentier.Desktop/Assets/Icons/app-icon-alpha.png"
+             Width="96" Height="96"
+             HorizontalAlignment="Center"
+             RenderOptions.BitmapInterpolationMode="HighQuality" />
+      <TextBlock Text="Rentier"
+                 FontSize="25" FontWeight="SemiBold"
+                 LetterSpacing="1.25"
+                 Foreground="{DynamicResource RentierTextPrimaryBrush}"
+                 HorizontalAlignment="Center" />
+      <ProgressBar IsIndeterminate="True"
+                   Width="200"
+                   AutomationProperties.Name="Loading" />
+    </StackPanel>
+  </Border>
+
+  <DockPanel IsVisible="{Binding $parent[Window].DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
 
     <!-- ── Update notification bar: one thin strip across the whole window ── -->
     <Border DockPanel.Dock="Top"
@@ -247,4 +271,6 @@
     </DockPanel>
 
   </DockPanel>
+
+  </Panel>
 </Window>

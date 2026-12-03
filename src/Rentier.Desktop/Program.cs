@@ -185,8 +185,10 @@ public static class Program
         // real wiring. No session was started on this path, so logging is disabled (no file).
         var loggingSession = LoggingSession.CreateDisabled(AppPaths.LogDirectory);
         services.AddRentierLogging(loggingSession);
-        using var startupLoggerFactory = new Serilog.Extensions.Logging.SerilogLoggerFactory(loggingSession.Logger);
-        await services.AddInfrastructureServicesAsync(dbPath, startupLoggerFactory.CreateLogger("Startup"));
+        services.AddInfrastructureServices(dbPath);
+        // The Desktop registrations too: the container is validated on build, and Infrastructure
+        // alone does not register what it needs from them (TimeProvider, for one).
+        services.AddDesktopServices();
 
         await using var provider = services.BuildServiceProvider(CompositionRoot.ServiceProviderOptions);
         await provider.GetRequiredService<IDatabaseInitializer>().InitializeAsync();

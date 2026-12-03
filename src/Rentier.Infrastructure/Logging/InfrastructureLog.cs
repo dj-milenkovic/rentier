@@ -101,6 +101,9 @@ internal static partial class InfrastructureLog
     [LoggerMessage(5002, LogLevel.Warning, "Credential store unavailable ({Code}); mailbox credentials cannot be saved or read")]
     public static partial void CredentialStoreUnavailable(this ILogger logger, string code);
 
+    [LoggerMessage(5013, LogLevel.Warning, "Credential store did not respond within {TimeoutSeconds} s; mailbox credentials cannot be saved or read until restart")]
+    public static partial void CredentialStoreSelectionTimedOut(this ILogger logger, int timeoutSeconds);
+
     [LoggerMessage(5003, LogLevel.Warning, "Update check failed; the app will continue without update information.")]
     public static partial void UpdateCheckFailed(this ILogger logger, Exception exception);
 

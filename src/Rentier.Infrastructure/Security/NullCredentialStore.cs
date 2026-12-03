@@ -5,8 +5,8 @@ using Rentier.Application.Interfaces;
 namespace Rentier.Infrastructure.Security;
 
 /// <summary>
-/// Credential store implementation that always returns a failure, used when
-/// <see cref="CredentialStoreFactory"/> cannot initialise a real provider at startup.
+/// Credential store implementation that always returns a failure, used by
+/// <see cref="LazyCredentialStore"/> when the platform provider cannot be reached.
 /// This ensures the application starts cleanly and surfaces a clear error on first credential access.
 /// </summary>
 [ExcludeFromCodeCoverage]

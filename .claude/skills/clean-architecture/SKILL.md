@@ -127,7 +127,7 @@ and a has-content flag (`HasData`/`HasItems`). Every data-loading View binds all
 
 `CompositionRoot.AddDesktopServices` (`src/Rentier.Desktop/Composition/`) registers
 Application handlers and ViewModels; Infrastructure registers itself via
-`AddInfrastructureServicesAsync`, called explicitly from `App.axaml.cs` (and the
+`AddInfrastructureServices`, called explicitly from `App.axaml.cs` (and the
 `--smoke-test` path in `Program.cs`). Only this bootstrap code may use Infrastructure
 types; `LayerDependencyTests` fails if a ViewModel/View/Service/Converter does:
 

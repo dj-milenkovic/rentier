@@ -281,6 +281,58 @@ public class MainWindowViewHeadlessTests
             "the second consecutive click must toggle it back — this is the bug from issue #67");
     }
 
+    private static Border FindLoadingState(Window window) =>
+        window.GetVisualDescendants().OfType<Border>()
+            .Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Starting Rentier");
+
+    [AvaloniaFact]
+    public void MainWindow_ShownWithoutViewModel_ShowsLoadingState()
+    {
+        // #192: the window opens before startup has finished, so it must have a loading state.
+        var window = new MainWindow();
+
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        FindLoadingState(window).IsEffectivelyVisible.Should().BeTrue();
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_ViewModelAttachedAfterShow_HidesLoadingState()
+    {
+        var window = new MainWindow();
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        window.DataContext = CreateVm();
+        Dispatcher.UIThread.RunJobs();
+
+        FindLoadingState(window).IsEffectivelyVisible.Should().BeFalse();
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_ViewModelAttachedAfterShow_ActivatesViewModel()
+    {
+        // #192: the ViewModel arrives after the window has loaded; ReactiveWindow activates it then
+        // (ActivateViewModelOnLoad only covers a ViewModel present at load). Activation runs the
+        // update check, so a pending update showing up proves the ViewModel was activated.
+        var vm = CreateVm(new UpdateCheckResult(true, "9.9.9"));
+        var window = new MainWindow();
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        window.DataContext = vm;
+        Dispatcher.UIThread.RunJobs();
+
+        vm.CurrentUpdateState.Should().Be(UpdateState.UpdateAvailable);
+
+        window.Close();
+    }
+
     private static Border FindUpdateBar(Window window) =>
         window.GetVisualDescendants().OfType<Border>()
             .Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Update Notification Bar");
