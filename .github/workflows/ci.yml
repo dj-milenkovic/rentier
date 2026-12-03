@@ -443,6 +443,8 @@ jobs:
 
           echo "SONAR_ANALYSIS_SKIPPED=false" >> "$GITHUB_ENV"
 
+          # evals/ is a local-only Node harness (no CI job, no lcov report — see docs/TESTING.md),
+          # so it is analysed for issues but excluded from coverage; otherwise its JS counts as 0%.
           dotnet tool run dotnet-sonarscanner begin \
             /k:"${SONAR_PROJECT_KEY}" \
             /o:"${SONAR_ORGANIZATION}" \
@@ -451,9 +453,9 @@ jobs:
             /d:sonar.sourceEncoding="UTF-8" \
             /d:sonar.cs.opencover.reportsPaths="${COV_PATHS}" \
             /d:sonar.exclusions="**/Migrations/**,**/obj/**,**/bin/**,**/Properties/**,**/*.Designer.cs,**/*.g.cs,**/*.axaml.cs,**/AssemblyInfo.cs,**/coverage-raw/**,**/coverage-report/**,.claude/**,graphify-out/**" \
-            /d:sonar.coverage.exclusions="tests/**,**/*.Tests/**,**/Migrations/**,**/Program.cs,**/*.axaml.cs,**/Properties/**" \
+            /d:sonar.coverage.exclusions="tests/**,**/*.Tests/**,**/Migrations/**,**/Program.cs,**/*.axaml.cs,**/Properties/**,evals/**" \
             /d:sonar.cpd.exclusions="tests/**,**/*.Tests/**,**/*.g.cs,.claude/**,graphify-out/**" \
-            /d:sonar.test.inclusions="tests/**,**/*.Tests/**,**/*Tests.cs"
+            /d:sonar.test.inclusions="tests/**,**/*.Tests/**,**/*Tests.cs,evals/test/**"
 
           for proj in \
             src/Rentier.Domain/Rentier.Domain.csproj \
