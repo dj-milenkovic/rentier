@@ -1,0 +1,129 @@
+'use strict';
+// Parse a `claude -p --output-format stream-json --verbose` transcript plus the
+// InstructionsLoaded log into the facts the graders need.
+//
+// stream-json carries tool calls (so Skill / Agent invocations are visible) but NOT which
+// CLAUDE.md or .claude/rules/* files were loaded. Those come from an InstructionsLoaded hook
+// the harness injects via --settings (see claude.js), one JSON object per line.
+
+const path = require('node:path');
+
+const AGENT_TOOL_NAMES = new Set(['Task', 'Agent']);
+
+function parseJsonLines(text) {
+  const events = [];
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    try {
+      events.push(JSON.parse(trimmed));
+    } catch {
+      // A partial last line (process killed mid-write) is not worth failing the parse over.
+    }
+  }
+  return events;
+}
+
+function toolUses(events) {
+  const uses = [];
+  for (const e of events) {
+    if (e.type !== 'assistant' || !e.message || !Array.isArray(e.message.content)) continue;
+    for (const block of e.message.content) {
+      if (block.type === 'tool_use') uses.push({ name: block.name, input: block.input || {} });
+    }
+  }
+  return uses;
+}
+
+// Normalise an instructions-log path to a repo-relative, forward-slash path.
+function relativeInstructionPath(filePath, cwd) {
+  if (!filePath) return null;
+  const rel = cwd ? path.relative(cwd, filePath) : filePath;
+  return rel.split(path.sep).join('/').replace(/\\/g, '/');
+}
+
+/**
+ * @param {string} streamText  raw stream-json stdout
+ * @param {string} instructionsText  raw InstructionsLoaded log (JSON lines), may be empty
+ * @param {string} cwd  the worktree the run used, to make instruction paths relative
+ */
+function parseTrace(streamText, instructionsText, cwd) {
+  const events = parseJsonLines(streamText);
+  const uses = toolUses(events);
+  const init = events.find((e) => e.type === 'system' && e.subtype === 'init') || null;
+  const result = [...events].reverse().find((e) => e.type === 'result') || null;
+  const rateLimited = events.some(
+    (e) => e.type === 'rate_limit_event' && e.rate_limit_info && e.rate_limit_info.status === 'rejected',
+  );
+
+  const skills = uses
+    .filter((u) => u.name === 'Skill')
+    .map((u) => String(u.input.skill || u.input.command || u.input.name || ''))
+    .filter(Boolean);
+  const agents = uses
+    .filter((u) => AGENT_TOOL_NAMES.has(u.name))
+    .map((u) => String(u.input.subagent_type || ''))
+    .filter(Boolean);
+
+  const instructions = parseJsonLines(instructionsText)
+    .filter((e) => e.hook_event_name === 'InstructionsLoaded')
+    .map((e) => ({
+      file: relativeInstructionPath(e.file_path, cwd),
+      reason: e.load_reason || null,
+      memoryType: e.memory_type || null,
+    }));
+
+  return {
+    model: init ? init.model : null,
+    sessionStarted: Boolean(init),
+    toolUses: uses.map((u) => u.name),
+    skills,
+    agents,
+    instructions,
+    rules: instructions
+      .map((i) => /^\.claude\/rules\/(.+)\.md$/.exec(i.file || ''))
+      .filter(Boolean)
+      .map((m) => m[1]),
+    claudeMdLoaded: instructions.some((i) => i.file === 'CLAUDE.md'),
+    finalText: result && typeof result.result === 'string' ? result.result : '',
+    result: result
+      ? {
+          subtype: result.subtype,
+          isError: Boolean(result.is_error),
+          apiErrorStatus: result.api_error_status ?? null,
+          numTurns: result.num_turns ?? null,
+          costUsd: result.total_cost_usd ?? null,
+          permissionDenials: (result.permission_denials || []).map((d) => d.tool_name || String(d)),
+        }
+      : null,
+    rateLimited,
+  };
+}
+
+/** Did the asset named in a routing expectation fire in this trace? */
+function assetFired(trace, asset) {
+  const { kind, name } = parseAssetId(asset);
+  switch (kind) {
+    case 'skill':
+      // Plugin skills are namespaced ("plugin:skill"); project skills are bare.
+      return trace.skills.some((s) => s === name || s.endsWith(`:${name}`));
+    case 'agent':
+      return trace.agents.includes(name);
+    case 'rule':
+      return trace.rules.includes(name);
+    case 'claude-md':
+      return trace.claudeMdLoaded;
+    default:
+      throw new Error(`Routing is not defined for asset kind '${kind}' (${asset})`);
+  }
+}
+
+/** "skill:rentier-tax-rules" -> { kind: "skill", name: "rentier-tax-rules" }; "claude-md" -> { kind: "claude-md" } */
+function parseAssetId(asset) {
+  const s = String(asset);
+  const idx = s.indexOf(':');
+  if (idx === -1) return { kind: s, name: null };
+  return { kind: s.slice(0, idx), name: s.slice(idx + 1) };
+}
+
+module.exports = { parseJsonLines, parseTrace, assetFired, parseAssetId };

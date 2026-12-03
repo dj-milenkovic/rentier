@@ -1,0 +1,18 @@
+'use strict';
+// Shared locations. The repo root is the parent of evals/.
+
+const os = require('node:os');
+const path = require('node:path');
+
+const EVALS_DIR = path.resolve(__dirname, '..');
+const REPO_ROOT = path.resolve(EVALS_DIR, '..');
+const CASES_DIR = path.join(EVALS_DIR, 'cases');
+const RESULTS_DIR = path.join(EVALS_DIR, 'results');
+const STAMPS_FILE = path.join(RESULTS_DIR, 'stamps.json');
+const RAW_RESULTS_FILE = path.join(RESULTS_DIR, 'raw', 'latest.json');
+
+// Worktrees live under a SHORT root: the repo has test snapshot files whose names alone are
+// ~150 chars, so a deep root (e.g. a session scratchpad) blows the Windows 260-char limit.
+const WORKTREE_ROOT = process.env.EVALS_WORKTREE_ROOT || path.join(os.tmpdir(), 'rentier-evals');
+
+module.exports = { EVALS_DIR, REPO_ROOT, CASES_DIR, RESULTS_DIR, STAMPS_FILE, RAW_RESULTS_FILE, WORKTREE_ROOT };

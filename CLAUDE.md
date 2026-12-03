@@ -34,6 +34,7 @@ tests/Rentier.Infrastructure.Tests/  EF Core/SQLite, parser, serializer integrat
 tests/Rentier.Scenarios.Tests/     End-to-end scenario tests
 tests/Rentier.Tests.Common/        Shared test fixtures/builders
 .github/tools/Rentier.ReleaseNotes(.Tests)/  Release-notes tool + its tests (not in Rentier.slnx; checked by release-tools.yml)
+evals/                       Local evals for the Claude Code assets (promptfoo + real `claude -p`; Node, not in Rentier.slnx)
 ```
 
 ## Common Commands
@@ -108,12 +109,18 @@ Hooks fail open (exit 0) but must never fail silently: print a warning when a re
 The one deliberate block is `format-gate.ps1`: it stops a `git commit` while
 `dotnet format Rentier.slnx --verify-no-changes` (CI's format gate) fails; fix with
 `dotnet format Rentier.slnx --no-restore`, re-stage, and commit again.
+`eval-gate.ps1` likewise blocks a `git commit` that changes an eval-covered asset (a skill,
+rule, agent, hook, CLAUDE.md, `.claude/settings.json`, or `evals/`) whose stamp in
+`evals/results/stamps.json` is stale: run `npm run stamp` in `evals/`, stage the stamps file,
+and commit again, or add an `Eval-Skip: <reason>` line to the commit message. See
+docs/TESTING.md → "Claude Code asset evals".
 
 ## Graphify
 
 `graphify-out/` holds a per-checkout knowledge graph, kept current by
-`.claude/hooks/graphify-session.ps1`. For codebase questions, use the `graphify` skill
-before grepping or reading source.
+`.claude/hooks/graphify-session.ps1`: when HEAD moved, session start waits (up to 90 s) for the
+incremental refresh, and says so if the graph is still stale. For codebase questions, use the
+`graphify` skill before grepping or reading source.
 
 ## Where to Look Next
 - **`.claude/rules/`** — path-scoped constraints for each layer (Domain, Application,
