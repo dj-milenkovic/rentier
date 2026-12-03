@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -8,13 +9,22 @@ using Rentier.Infrastructure.Persistence;
 namespace Rentier.Infrastructure;
 
 /// <summary>
-/// Applies pending EF Core migrations at startup, bounded by a timeout.
+/// Applies pending EF Core migrations at startup, bounded by a timeout, then switches the
+/// database to write-ahead logging (WAL).
 /// <para>
 /// On SQLite, EF Core takes its migration lock by inserting a row into <c>__EFMigrationsLock</c>.
 /// If a migration is interrupted (the app is killed or stopped in the debugger mid-migration)
 /// that row is left behind and every later <c>MigrateAsync</c> waits for it forever. The timeout
 /// turns that silent hang into a clear startup error, and skipping <c>MigrateAsync</c> when
 /// nothing is pending means a leftover lock only matters when an update actually has to migrate.
+/// </para>
+/// <para>
+/// WAL lets readers keep going while a write runs and shortens lock waits between the short-lived
+/// contexts the repositories open per call, which matters once handler work runs in parallel off
+/// the UI thread (#190). The journal mode is stored in the database file, so setting it once is
+/// enough; it is reapplied every start because it costs nothing when already set. It runs after
+/// migrations so it never competes with the migration lock. The <c>-wal</c>/<c>-shm</c> sidecar
+/// files it creates sit next to the database and inherit the owner-only data folder.
 /// </para>
 /// </summary>
 public sealed class DatabaseInitializer : IDatabaseInitializer
@@ -48,6 +58,12 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
     public async Task InitializeAsync(CancellationToken ct = default)
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        await MigrateIfPendingAsync(db, ct);
+        await EnableWriteAheadLoggingAsync(db, ct);
+    }
+
+    private async Task MigrateIfPendingAsync(AppDbContext db, CancellationToken ct)
+    {
         var pending = (await db.Database.GetPendingMigrationsAsync(ct)).Count();
         if (pending == 0)
         {
@@ -78,5 +94,41 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
         }
 
         _logger.MigrationCompleted(pending, stopwatch.ElapsedMilliseconds);
+    }
+
+    /// <summary>
+    /// Sets <c>PRAGMA journal_mode=WAL</c>. Not fatal when it does not take: SQLite answers with the
+    /// mode it kept (for example on a file system without shared-memory support, or while another
+    /// process holds the database), and the app then runs in the default rollback-journal mode as
+    /// before, so a warning is logged and startup continues.
+    /// </summary>
+    private async Task EnableWriteAheadLoggingAsync(AppDbContext db, CancellationToken ct)
+    {
+        string? mode;
+        try
+        {
+            var connection = db.Database.GetDbConnection();
+            await db.Database.OpenConnectionAsync(ct);
+            try
+            {
+                await using var command = connection.CreateCommand();
+                command.CommandText = "PRAGMA journal_mode=WAL;";
+                mode = await command.ExecuteScalarAsync(ct) as string;
+            }
+            finally
+            {
+                await db.Database.CloseConnectionAsync();
+            }
+        }
+        catch (DbException ex)
+        {
+            _logger.WriteAheadLoggingFailed(ex);
+            return;
+        }
+
+        if (!string.Equals(mode, "wal", StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.WriteAheadLoggingNotEnabled(mode ?? "unknown");
+        }
     }
 }
