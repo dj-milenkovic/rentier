@@ -32,5 +32,12 @@ public sealed class MailboxConfiguration : IEntityTypeConfiguration<Mailbox>
             .UsePropertyAccessMode(Microsoft.EntityFrameworkCore.PropertyAccessMode.Field)
             .HasColumnName("Cursor_LastUid")
             .IsRequired(false);
+
+        // The folder's IMAP UIDVALIDITY the stored UIDs belong to; NULL = unknown (pre-0019 rows).
+        builder.Property<long?>("_cursorUidValidity")
+            .HasField("_cursorUidValidity")
+            .UsePropertyAccessMode(Microsoft.EntityFrameworkCore.PropertyAccessMode.Field)
+            .HasColumnName("Cursor_UidValidity")
+            .IsRequired(false);
     }
 }

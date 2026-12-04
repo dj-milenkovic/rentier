@@ -20,12 +20,17 @@ public class LazyCredentialStoreTests
 
     private sealed class CountingFactory(Func<Task<Result<(ICredentialStore Store, ProviderInfo Info), Error>>> create)
     {
+        private readonly TaskCompletionSource _called = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _calls;
         public int Calls => Volatile.Read(ref _calls);
+
+        /// <summary>Completes once the factory has been invoked (it runs on the thread pool).</summary>
+        public Task Called => _called.Task;
 
         public Task<Result<(ICredentialStore Store, ProviderInfo Info), Error>> CreateAsync()
         {
             Interlocked.Increment(ref _calls);
+            _called.TrySetResult();
             return create();
         }
     }
@@ -129,6 +134,9 @@ public class LazyCredentialStoreTests
 
         await sut.GetCredentialAsync(Key, ct);
 
+        // The factory runs via Task.Run, so a busy runner can let the 50 ms timeout fire before it
+        // has even started; wait for it to be entered before counting.
+        await factory.Called.WaitAsync(TimeSpan.FromSeconds(30), ct);
         factory.Calls.Should().Be(1, "the choice is made once per session, as the startup probe was");
     }
 }

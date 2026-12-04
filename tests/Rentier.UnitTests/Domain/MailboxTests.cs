@@ -177,4 +177,15 @@ public class MailboxTests
         // Without the guard, null falls through the switch to "Unknown MailboxCursor subtype".
         act.Should().Throw<DomainException>().WithMessage("*Cursor must not be null*");
     }
+
+    [Fact]
+    public void UpdateCursor_WithUidValidity_CursorReturnsIt()
+    {
+        var mailbox = Mailbox.Create("imap.example.com", 993, "user@example.com", new DateOnly(2026, 1, 1));
+        var cursor = new MailboxCursor.SyncedTo(new DateOnly(2026, 2, 1), 42, UidValidity: 7);
+
+        mailbox.UpdateCursor(cursor);
+
+        mailbox.Cursor.Should().Be(cursor);
+    }
 }

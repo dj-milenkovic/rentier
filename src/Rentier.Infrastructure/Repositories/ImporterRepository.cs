@@ -45,6 +45,28 @@ public sealed class ImporterRepository : IImporterRepository
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task<bool> UpdateSyncedUidAsync(Importer importer, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(importer);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var uid = importer.LastSyncedUid;
+        var mailboxId = importer.MailboxId;
+        var fromFilter = importer.FromFilter;
+        var subjectFilter = importer.SubjectFilter;
+        var attachmentRegex = importer.AttachmentRegex;
+
+        // A single conditional UPDATE: the cursor is written only if the row still matches what
+        // was searched, so a concurrent edit (which cleared the cursor) is never undone.
+        var updated = await db.Importers
+            .Where(i => i.Id == importer.Id
+                && i.MailboxId == mailboxId
+                && i.FromFilter == fromFilter
+                && i.SubjectFilter == subjectFilter
+                && i.AttachmentRegex == attachmentRegex)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.LastSyncedUid, uid), ct);
+        return updated > 0;
+    }
+
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);

@@ -110,16 +110,19 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
             await ctx.PublicHolidays.AddRangeAsync(SeedDataBuilder.SerbianHolidays2024());
             await ctx.HolidayYearRange.AddAsync(SeedDataBuilder.HolidayYearRange2024To2026());
 
+            await ctx.ExchangeRateCache.AddRangeAsync(SeedDataBuilder.ExchangeRates());
+            await ctx.SaveChangesAsync();
+
+            // Mailboxes and Importers gained columns in 0019, so they are seeded with raw SQL
+            // matching the baseline schema rather than through the latest model.
             var mailbox = SeedDataBuilder.Mailbox();
-            await ctx.Mailboxes.AddAsync(mailbox);
+            await PreImporterCursorRows.InsertMailboxAsync(conn, mailbox);
 
             var linked = SeedDataBuilder.LinkedImporter(primary.Id, mailbox.Id);
             var standalone = SeedDataBuilder.StandaloneImporter();
-            await ctx.Importers.AddRangeAsync(linked, standalone);
+            await PreImporterCursorRows.InsertImporterAsync(conn, linked);
+            await PreImporterCursorRows.InsertImporterAsync(conn, standalone);
             importerId = linked.Id;
-
-            await ctx.ExchangeRateCache.AddRangeAsync(SeedDataBuilder.ExchangeRates());
-            await ctx.SaveChangesAsync();
 
             // Seed schema-evolving entities using raw SQL matching the baseline column set.
             // FK enforcement is temporarily disabled so the raw inserts succeed even though
