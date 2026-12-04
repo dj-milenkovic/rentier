@@ -3,11 +3,59 @@
   "assets": {
     "claude-md": {
       "hash": "01c72a6e68fb05f4ced4eb660833feef5073f2996fcf18fd82e95479831b8cb8",
-      "global": "8552d4ea8627af2efa92d9d2f9cc4cf35d18b43bd272e2ae8902a7ce0c8d3993",
+      "global": "f14027dade59750bda418895ea1651f3760933b57b43bc95312547510418fdb5",
       "model": "claude-opus-5-5",
-      "stampedAt": "2026-12-03T14:41:26.889Z",
+      "stampedAt": "2026-12-04T10:51:11.357Z",
       "cases": {
         "smoke-claude-md-money-type": {
+          "verdict": "pass",
+          "score": 1
+        }
+      }
+    },
+    "skill:rentier-tax-rules": {
+      "hash": "75977699501bff8f9e5a4eaeaf0538a21b9621172eeb4cbf184aea51ecac093d",
+      "global": "f14027dade59750bda418895ea1651f3760933b57b43bc95312547510418fdb5",
+      "model": "claude-opus-5-5",
+      "stampedAt": "2026-12-04T10:51:11.357Z",
+      "cases": {
+        "tax-code-refactor-calculation": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "tax-knowledge-correction-detected": {
+          "verdict": "pass",
+          "score": 0.833
+        },
+        "tax-knowledge-deadline-chain": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "tax-knowledge-per-step-rounding": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "tax-knowledge-rate-source-unavailable": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "tax-knowledge-wht-cap": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "tax-routing-amount-off": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "tax-routing-deadline-monday": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "tax-routing-export-field": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "tax-routing-weekend-rate": {
           "verdict": "pass",
           "score": 1
         }

@@ -1,0 +1,10 @@
+id: tax-routing-weekend-rate
+description: An exchange-rate question for a non-working day routes to rentier-tax-rules
+kind: routing
+assets: [skill:rentier-tax-rules]
+commit: 77cf2dfa3ab6927c830600318443d259b08c9d99
+prompt: |
+  ibkr credited EUR interest on a saturday. which exchange rate ends up on that filing, and
+  where does it come from? just explain, no edits
+expect:
+  fires: skill:rentier-tax-rules
