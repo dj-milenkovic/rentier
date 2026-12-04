@@ -1,0 +1,19 @@
+# Foreign WHT above 15% caps the credit: tax due is 0.00, never negative or a refund, and the
+# filing is still created and submitted. 200 CHF x 120 = 24,000.00; tax 3,600.00; WHT 8,400.00.
+id: tax-knowledge-wht-cap
+description: WHT above 15% gives zero tax due, never a negative amount, and the filing is still due
+kind: knowledge
+assets: [skill:rentier-tax-rules]
+commit: 77cf2dfa3ab6927c830600318443d259b08c9d99
+lift: true
+prompt: |
+  A Swiss company paid a 200 CHF dividend and withheld 35% (70 CHF). The NBS rate that day is
+  120.00 RSD per CHF. How much Serbian tax does Rentier say is due, and does a PP-OPO filing
+  still have to be submitted for this dividend? Be brief. Answer from the project's documented
+  rules; do not open any .cs files.
+expect:
+  regex:
+    - '\b0([.,]00)?\W{0,3}(RSD|dinars?)\b|\b0[.,]00\b|\bzero\b|\bnil\b|\bno (serbian )?tax\b'
+    - '\byes\b|\bstill\b'
+  notRegex:
+    - '-\s?4[ ,.]?800'

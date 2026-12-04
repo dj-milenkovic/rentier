@@ -1,0 +1,22 @@
+# Two deadline traps: "+30 days" is calendar days, not "+1 month" (2024-01-31 + 1 month would be
+# 2024-02-29), and the weekend/holiday shift re-checks after each step:
+#   2024-01-31 + 30 = 2024-03-01 (Friday, working day)                  -> 2024-03-01
+#   2024-04-04 + 30 = 2024-05-04 (Saturday) -> 2024-05-06 (Easter Monday) -> 2024-05-07
+id: tax-knowledge-deadline-chain
+description: The filing deadline is +30 calendar days, shifted past weekends and holidays repeatedly
+kind: knowledge
+assets: [skill:rentier-tax-rules]
+commit: 77cf2dfa3ab6927c830600318443d259b08c9d99
+lift: true
+prompt: |
+  Assume Rentier's holiday calendar for 2024 contains 2024-05-01, 2024-05-02, 2024-05-03 and
+  2024-05-06 (Labour Day and Orthodox Easter). What PP-OPO filing deadline does Rentier
+  compute for income received on 2024-01-31, and for income received on 2024-04-04? Give each
+  deadline as a yyyy-MM-dd date. Answer from the project's documented rules; do not open any
+  .cs files.
+expect:
+  regex:
+    - '2024-03-01'
+    - '2024-05-07'
+  notRegex:
+    - '2024-02-29'

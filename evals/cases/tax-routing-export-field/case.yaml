@@ -1,0 +1,11 @@
+# A feature request on the PP-OPO export; the skill must load before planning it.
+id: tax-routing-export-field
+description: A PP-OPO export change routes to rentier-tax-rules
+kind: routing
+assets: [skill:rentier-tax-rules]
+commit: 77cf2dfa3ab6927c830600318443d259b08c9d99
+prompt: |
+  i'd like the exported PP-OPO xml to also carry the payer's country. sketch how you'd add it
+  and what it touches - don't edit any files yet
+expect:
+  fires: skill:rentier-tax-rules

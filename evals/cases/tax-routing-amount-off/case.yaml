@@ -1,0 +1,12 @@
+# Indirect trigger: a complaint about an amount, with no tax vocabulary beyond "tax due".
+id: tax-routing-amount-off
+description: A wrong-looking filed amount routes to rentier-tax-rules
+kind: routing
+assets: [skill:rentier-tax-rules]
+commit: 77cf2dfa3ab6927c830600318443d259b08c9d99
+prompt: |
+  someone using the app says the tax due on one of their dividend filings is a dinar off from
+  what their own spreadsheet gives. figure out where a difference like that could come from.
+  don't change anything, just explain
+expect:
+  fires: skill:rentier-tax-rules
