@@ -76,9 +76,7 @@ public class ImapMailboxSyncService(
             await inbox.OpenAsync(FolderAccess.ReadOnly, ct);
 
             var cursor = mailbox.Cursor;
-            var storedUidValidity = cursor is MailboxCursor.SyncedTo { UidValidity: { } stored } ? stored : (long?)null;
-            // RFC 3501: UIDVALIDITY is a non-zero 32-bit value; 0 means the server did not report it.
-            var currentUidValidity = inbox.UidValidity == 0 ? (long?)null : inbox.UidValidity;
+            var (storedUidValidity, currentUidValidity) = ReadUidValidity(cursor, inbox);
             var uidCursorsValid = UidCursorsStillValid(storedUidValidity, currentUidValidity);
             if (!uidCursorsValid)
                 _logger.MailboxUidValidityChanged(mailbox.Id, storedUidValidity!.Value, currentUidValidity!.Value);
@@ -108,18 +106,12 @@ public class ImapMailboxSyncService(
                 // lost for good.
                 var nextUid = NextImporterUid(
                     importerUid, importerResult.MaxUid, importerResult.LowestFailedUid, importerResult.Incomplete);
-                if (nextUid is { } next && (highestImporterUid == null || next > highestImporterUid.Value))
-                    highestImporterUid = next;
+                highestImporterUid = HigherUid(highestImporterUid, nextUid);
 
                 // Saved before the mailbox's UIDVALIDITY below: if the run stops in between, the
                 // next run sees a "changed" UIDVALIDITY and re-scans by date (safe), never the
                 // reverse (an old-UIDVALIDITY cursor trusted under the new one).
-                if (nextUid != importer.LastSyncedUid)
-                {
-                    importer.RecordSyncedUid(nextUid);
-                    if (!await importerRepository.UpdateSyncedUidAsync(importer, ct))
-                        _logger.ImporterCursorNotSaved(importer.Id);
-                }
+                await SaveImporterCursorAsync(importer, nextUid, ct);
             }
 
             await inbox.CloseAsync(expunge: false, ct);
@@ -142,6 +134,33 @@ public class ImapMailboxSyncService(
             return Result<SyncResult, Error>.Failure(
                 Error.Infrastructure($"IMAP sync failed for mailbox {mailbox.Id}: {ex.Message}"));
         }
+    }
+
+    /// <summary>
+    /// The UIDVALIDITY the stored cursors belong to and the one the server reports now; null when
+    /// unknown. RFC 3501: UIDVALIDITY is a non-zero 32-bit value, so 0 means the server sent none.
+    /// </summary>
+    private static (long? Stored, long? Current) ReadUidValidity(MailboxCursor cursor, IMailFolder inbox)
+    {
+        var stored = cursor is MailboxCursor.SyncedTo synced ? synced.UidValidity : null;
+        var current = inbox.UidValidity == 0 ? (long?)null : inbox.UidValidity;
+        return (stored, current);
+    }
+
+    private static long? HigherUid(long? a, long? b) => a is null || b > a ? b : a;
+
+    /// <summary>
+    /// Records and persists the importer's new cursor when it changed. Not saved (and logged) when
+    /// the importer was edited or deleted during the sync: that edit already cleared the cursor.
+    /// </summary>
+    private async Task SaveImporterCursorAsync(Importer importer, long? nextUid, CancellationToken ct)
+    {
+        if (nextUid == importer.LastSyncedUid)
+            return;
+
+        importer.RecordSyncedUid(nextUid);
+        if (!await importerRepository.UpdateSyncedUidAsync(importer, ct))
+            _logger.ImporterCursorNotSaved(importer.Id);
     }
 
     /// <summary>
