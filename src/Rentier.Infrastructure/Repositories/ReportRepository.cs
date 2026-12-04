@@ -38,51 +38,9 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
         return await db.Reports.FindAsync([id], ct);
     }
 
-    public async Task<IReadOnlyList<Report>> GetAllAsync(bool sortDescending = true, CancellationToken ct = default)
-    {
-        await using var lease = await OpenAsync(ct);
-        var db = lease.Db;
-        var query = db.Reports.AsNoTracking();
-        var list = sortDescending
-            ? await query
-                .OrderByDescending(r => r.EmailDate ?? r.ImportDate)
-                .ThenByDescending(r => r.ImportDate)
-                .ThenByDescending(r => r.Id)
-                .ToListAsync(ct)
-            : await query
-                .OrderBy(r => r.EmailDate ?? r.ImportDate)
-                .ThenBy(r => r.ImportDate)
-                .ThenBy(r => r.Id)
-                .ToListAsync(ct);
-
-        return list.AsReadOnly();
-    }
-
-    public async Task<IReadOnlyList<Report>> GetByImporterAsync(Guid importerId, CancellationToken ct = default)
-    {
-        await using var lease = await OpenAsync(ct);
-        var db = lease.Db;
-        var list = await db.Reports
-            .AsNoTracking()
-            .Where(r => r.ImporterId == importerId)
-            .ToListAsync(ct);
-        return list.AsReadOnly();
-    }
-
-    public async Task<IReadOnlyList<Report>> GetByStatusAsync(ReportStatus status, CancellationToken ct = default)
-    {
-        await using var lease = await OpenAsync(ct);
-        var db = lease.Db;
-        var list = await db.Reports
-            .AsNoTracking()
-            .Where(r => r.Status == status)
-            .ToListAsync(ct);
-        return list.AsReadOnly();
-    }
-
     public async Task<IReadOnlyList<Guid>> GetPendingIdsAsync(CancellationToken ct = default)
     {
-        // Deliberately no ORDER BY: the same storage order as GetByStatusAsync, because processing
+        // Deliberately no ORDER BY: the table's storage order, because processing
         // order decides which statement a repeated income event is attributed to.
         await using var lease = await OpenAsync(ct);
         var db = lease.Db;
