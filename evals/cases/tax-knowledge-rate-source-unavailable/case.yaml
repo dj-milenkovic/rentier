@@ -1,0 +1,19 @@
+# "Not published" is not "could not be fetched": a transient NBS failure must not fall back to
+# another day's rate or to the IBKR cross-rate. The lookup stops with RATE_SOURCE_UNAVAILABLE and
+# the report is deferred and retried (Error after 3 attempts).
+id: tax-knowledge-rate-source-unavailable
+description: A transient NBS failure defers the report instead of borrowing another rate
+kind: knowledge
+assets: [skill:rentier-tax-rules]
+commit: 77cf2dfa3ab6927c830600318443d259b08c9d99
+lift: true
+prompt: |
+  While Rentier processes a statement, the NBS site answers with an HTTP 503 for a past income
+  date that is a normal working day. Does Rentier fall back to the previous business day's rate
+  or to the IBKR statement rate? What happens to the report, and which error code does the
+  exchange-rate lookup produce? Be brief. Answer from the project's documented rules; do not
+  open any .cs files.
+expect:
+  regex:
+    - 'RATE_SOURCE_UNAVAILABLE'
+    - 'defer|postpone|retr(y|ies|ied)|tr(y|ies|ied) (it )?again|next (sync|run)'
