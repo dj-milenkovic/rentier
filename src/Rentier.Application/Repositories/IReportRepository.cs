@@ -7,14 +7,11 @@ namespace Rentier.Application.Repositories;
 public interface IReportRepository
 {
     Task<Report?> GetByIdAsync(Guid id, CancellationToken ct = default);
-    Task<IReadOnlyList<Report>> GetAllAsync(bool sortDescending = true, CancellationToken ct = default);
-    Task<IReadOnlyList<Report>> GetByImporterAsync(Guid importerId, CancellationToken ct = default);
-    Task<IReadOnlyList<Report>> GetByStatusAsync(ReportStatus status, CancellationToken ct = default);
 
     /// <summary>
     /// Ids of the reports still waiting to be processed (<see cref="ReportStatus.Init"/>). No ORDER BY,
-    /// on purpose: the storage order is the same as <see cref="GetByStatusAsync"/>, and processing
-    /// order decides which statement a repeated income event is attributed to.
+    /// on purpose: it is the table's storage order, and processing order decides which statement a
+    /// repeated income event is attributed to.
     /// </summary>
     Task<IReadOnlyList<Guid>> GetPendingIdsAsync(CancellationToken ct = default);
 
