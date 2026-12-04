@@ -229,33 +229,35 @@ public class ReportRepositoryFilterTests : IAsyncLifetime
         items[1].ReportName.Should().Be("older.csv");
     }
 
-    // ── GetAllAsync sort ────────────────────────────────────────────────────
+    // ── Status filter ───────────────────────────────────────────────────────
 
     [Fact]
-    public async Task GetAllAsync_SortAscending_OrdersOldestEmailDateFirst()
+    public async Task GetPagedAsync_StatusFilter_ReturnsOnlyMatchingStatus()
     {
-        var older = Report.Create(_importer.Id, "older.csv", null, null, TestClock.TODAY, new DateOnly(2023, 6, 1));
-        var newer = Report.Create(_importer.Id, "newer.csv", null, null, TestClock.TODAY, new DateOnly(2024, 1, 1));
+        var init = Report.Create(_importer.Id, "init.csv", null, null, TestClock.TODAY);
+        var processed = Report.Create(_importer.Id, "processed.csv", null, null, TestClock.TODAY);
+        processed.SetStatus(ReportStatus.Processed);
+        await _repository.AddAsync(init, TestContext.Current.CancellationToken);
+        await _repository.AddAsync(processed, TestContext.Current.CancellationToken);
 
-        await _repository.AddAsync(older, TestContext.Current.CancellationToken);
-        await _repository.AddAsync(newer, TestContext.Current.CancellationToken);
+        var filter = new ReportColumnFilter(StatusFilters: new HashSet<ReportStatus> { ReportStatus.Init });
+        var (items, total) = await _repository.GetPagedAsync(filter, 0, 10, sortDescending: true, TestContext.Current.CancellationToken);
 
-        var all = await _repository.GetAllAsync(sortDescending: false, TestContext.Current.CancellationToken);
-
-        all.Select(r => r.ReportName).Should().ContainInOrder("older.csv", "newer.csv");
+        total.Should().Be(1);
+        items.Should().ContainSingle().Which.ReportName.Should().Be("init.csv");
     }
 
-    // ── GetByStatusAsync extended ───────────────────────────────────────────
-
     [Fact]
-    public async Task GetByStatusAsync_NoMatchingStatus_ReturnsEmpty()
+    public async Task GetPagedAsync_StatusFilter_NoMatchingStatus_ReturnsEmpty()
     {
         var report = Report.Create(_importer.Id, "r.csv", null, null, TestClock.TODAY);
-        // Default status is Init; querying for Processed returns nothing
+        // Default status is Init; filtering for Processed returns nothing
         await _repository.AddAsync(report, TestContext.Current.CancellationToken);
 
-        var result = await _repository.GetByStatusAsync(ReportStatus.Processed, TestContext.Current.CancellationToken);
+        var filter = new ReportColumnFilter(StatusFilters: new HashSet<ReportStatus> { ReportStatus.Processed });
+        var (items, total) = await _repository.GetPagedAsync(filter, 0, 10, sortDescending: true, TestContext.Current.CancellationToken);
 
-        result.Should().BeEmpty();
+        items.Should().BeEmpty();
+        total.Should().Be(0);
     }
 }

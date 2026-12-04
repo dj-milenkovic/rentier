@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Rentier.Application.DTOs;
+using Rentier.Application.Repositories;
 using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Infrastructure.Persistence;
@@ -47,6 +48,12 @@ public class ReportRepositoryTests : IAsyncLifetime
     private static Report MakeReport(Guid importerId, string name = "report.csv")
         => Report.Create(importerId, name, [1, 2, 3], 100L, TestClock.TODAY);
 
+    private async Task<IReadOnlyList<ReportListItem>> GetAllReportsAsync()
+    {
+        var (items, _) = await _repository.GetPagedAsync(null, 0, 1000, sortDescending: true, TestContext.Current.CancellationToken);
+        return items;
+    }
+
     [Fact]
     public async Task AddAsync_ValidReport_PersistedInDb()
     {
@@ -57,47 +64,10 @@ public class ReportRepositoryTests : IAsyncLifetime
         var report = MakeReport(importer.Id);
         await _repository.AddAsync(report, TestContext.Current.CancellationToken);
 
-        var all = await _repository.GetAllAsync(ct: TestContext.Current.CancellationToken);
+        var all = await GetAllReportsAsync();
         all.Should().HaveCount(1);
         all[0].Id.Should().Be(report.Id);
         all[0].ReportName.Should().Be("report.csv");
-    }
-
-    [Fact]
-    public async Task GetAllAsync_DefaultSortDescending_OrdersByLatestEmailDateFirst()
-    {
-        var importer = MakeImporter();
-        await _context.Importers.AddAsync(importer, TestContext.Current.CancellationToken);
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var older = Report.Create(importer.Id, "older.csv", [1], 100L, TestClock.TODAY, new DateOnly(2024, 1, 15));
-        var newer = Report.Create(importer.Id, "newer.csv", [1], 101L, TestClock.TODAY, new DateOnly(2024, 3, 15));
-
-        await _repository.AddAsync(older, TestContext.Current.CancellationToken);
-        await _repository.AddAsync(newer, TestContext.Current.CancellationToken);
-
-        var reports = await _repository.GetAllAsync(ct: TestContext.Current.CancellationToken);
-
-        reports.Select(report => report.ReportName).Should().ContainInOrder("newer.csv", "older.csv");
-    }
-
-    [Fact]
-    public async Task GetByStatusAsync_InitStatus_ReturnsMatchingReports()
-    {
-        var importer = MakeImporter();
-        await _context.Importers.AddAsync(importer, TestContext.Current.CancellationToken);
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var r1 = MakeReport(importer.Id, "init.csv");
-        var r2 = MakeReport(importer.Id, "processed.csv");
-        r2.SetStatus(ReportStatus.Processed);
-
-        await _repository.AddAsync(r1, TestContext.Current.CancellationToken);
-        await _repository.AddAsync(r2, TestContext.Current.CancellationToken);
-
-        var result = await _repository.GetByStatusAsync(ReportStatus.Init, TestContext.Current.CancellationToken);
-        result.Should().HaveCount(1);
-        result[0].ReportName.Should().Be("init.csv");
     }
 
     [Fact]
@@ -181,32 +151,6 @@ public class ReportRepositoryTests : IAsyncLifetime
         result.Should().BeNull();
     }
 
-    // ── GetByImporterAsync tests ─────────────────────────────────────────────
-
-    [Fact]
-    public async Task GetByImporterAsync_WithMatchingReports_ReturnsAll()
-    {
-        var importer = MakeImporter();
-        await _context.Importers.AddAsync(importer, TestContext.Current.CancellationToken);
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        await _repository.AddAsync(MakeReport(importer.Id, "r1.csv"), TestContext.Current.CancellationToken);
-        await _repository.AddAsync(MakeReport(importer.Id, "r2.csv"), TestContext.Current.CancellationToken);
-
-        var result = await _repository.GetByImporterAsync(importer.Id, TestContext.Current.CancellationToken);
-
-        result.Should().HaveCount(2);
-        result.Select(r => r.ReportName).Should().BeEquivalentTo(["r1.csv", "r2.csv"]);
-    }
-
-    [Fact]
-    public async Task GetByImporterAsync_WithNoMatch_ReturnsEmpty()
-    {
-        var result = await _repository.GetByImporterAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
-
-        result.Should().BeEmpty();
-    }
-
     // ── UpdateAsync tests ────────────────────────────────────────────────────
 
     [Fact]
@@ -240,7 +184,7 @@ public class ReportRepositoryTests : IAsyncLifetime
 
         await _repository.DeleteAsync(report.Id, TestContext.Current.CancellationToken);
 
-        var all = await _repository.GetAllAsync(ct: TestContext.Current.CancellationToken);
+        var all = await GetAllReportsAsync();
         all.Should().BeEmpty();
     }
 
@@ -270,7 +214,7 @@ public class ReportRepositoryTests : IAsyncLifetime
 
         await _repository.DeleteManyAsync([r1.Id, r2.Id], TestContext.Current.CancellationToken);
 
-        var remaining = await _repository.GetAllAsync(ct: TestContext.Current.CancellationToken);
+        var remaining = await GetAllReportsAsync();
         remaining.Should().HaveCount(1);
         remaining[0].Id.Should().Be(r3.Id);
     }
