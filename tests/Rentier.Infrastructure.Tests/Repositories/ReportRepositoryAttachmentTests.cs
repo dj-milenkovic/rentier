@@ -236,7 +236,7 @@ public sealed class ReportRepositoryAttachmentTests : IAsyncLifetime
     // ── Pending reports ─────────────────────────────────────────────────────
 
     [Fact]
-    public async Task GetPendingIdsAsync_MixedStatuses_ReturnsOnlyInitIdsInSameOrderAsGetByStatus()
+    public async Task GetPendingIdsAsync_MixedStatuses_ReturnsOnlyInitIdsInStorageOrder()
     {
         var init1 = await SeedAsync("a.csv");
         await SeedAsync("done.csv", status: ReportStatus.Processed);
@@ -244,9 +244,13 @@ public sealed class ReportRepositoryAttachmentTests : IAsyncLifetime
         var init3 = await SeedAsync("c.csv");
 
         var ids = await _repository.GetPendingIdsAsync(TestContext.Current.CancellationToken);
-        var byStatus = await _repository.GetByStatusAsync(ReportStatus.Init, TestContext.Current.CancellationToken);
+        // Processing order must equal the table's storage order, which an unordered full-entity read shows.
+        var storageOrder = (await _context.Reports.AsNoTracking()
+            .Where(r => r.Status == ReportStatus.Init)
+            .ToListAsync(TestContext.Current.CancellationToken))
+            .Select(r => r.Id);
 
-        ids.Should().Equal(byStatus.Select(r => r.Id));
+        ids.Should().Equal(storageOrder);
         ids.Should().BeEquivalentTo([init1.Id, init2.Id, init3.Id]);
     }
 

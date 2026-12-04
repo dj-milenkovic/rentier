@@ -2,6 +2,7 @@ using System.Text;
 using FluentAssertions;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
+using Rentier.Application.DTOs;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Repositories;
 using Rentier.Domain.Entities;
@@ -56,6 +57,13 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
     }
 
     public ValueTask DisposeAsync() => _fixture.DisposeAsync();
+
+    private async Task<IReadOnlyList<ReportListItem>> GetErroredReportsAsync(CancellationToken ct)
+    {
+        var filter = new ReportColumnFilter(StatusFilters: new HashSet<ReportStatus> { ReportStatus.Error });
+        var (items, _) = await _fixture.Get<IReportRepository>().GetPagedAsync(filter, 0, 100, sortDescending: true, ct);
+        return items;
+    }
 
     private Task SeedRateAsync(DateOnly date, decimal rateToRsd, CancellationToken ct = default) =>
         SeedRateAsync(date, "USD", rateToRsd, ct);
@@ -203,7 +211,7 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
         filings.Should().HaveCount(1, because: "the correction must not create a second filing for the same income event");
         filings[0].GrossIncomeRsd.Should().Be(30.56m, because: "the original filing stays untouched");
 
-        var erroredReports = await _fixture.Get<IReportRepository>().GetByStatusAsync(ReportStatus.Error, ct);
+        var erroredReports = await GetErroredReportsAsync(ct);
         erroredReports.Should().ContainSingle(r => r.ReportName == "statement_20240616.csv",
             because: "the correction statement is flagged for manual review");
     }
@@ -227,7 +235,7 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
         var filings = await _fixture.Get<IFilingRepository>().GetAllAsync(ct);
         filings.Should().HaveCount(1, because: "an identical income event from another statement is an idempotent skip");
 
-        var erroredReports = await _fixture.Get<IReportRepository>().GetByStatusAsync(ReportStatus.Error, ct);
+        var erroredReports = await GetErroredReportsAsync(ct);
         erroredReports.Should().BeEmpty(because: "an exact duplicate is not a correction — no error is raised");
     }
 
