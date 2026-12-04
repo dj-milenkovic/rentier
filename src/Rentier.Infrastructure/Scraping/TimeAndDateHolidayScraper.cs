@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
 using Rentier.Application.Interfaces;
+using Rentier.Domain.Enums;
 using Rentier.Infrastructure.Logging;
 
 namespace Rentier.Infrastructure.Scraping;
@@ -126,7 +127,7 @@ internal sealed class TimeAndDateHolidayScraper : IHolidayImporter
             return null;
 
         return TryParseHolidayDate(dateText, year, out var date)
-            ? new HolidayEntryDto(date, name)
+            ? new HolidayEntryDto(date, name, HolidaySource.Web)
             : null;
     }
 

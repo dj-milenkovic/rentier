@@ -1,6 +1,7 @@
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
 using Rentier.Application.Parsing;
+using Rentier.Domain.Services;
 using Rentier.Domain.ValueObjects;
 
 namespace Rentier.Application.Interfaces;
@@ -30,7 +31,7 @@ public interface IExchangeRateResolver
         DateOnly date,
         string currency,
         HolidayConf holidays,
-        int maxLookbackDays = 10,
+        int maxLookbackDays = BusinessDayResolver.DefaultMaxLookbackDays,
         IReadOnlyList<IbkrExchangeRate>? brokerRates = null,
         CancellationToken ct = default);
 }

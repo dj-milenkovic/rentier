@@ -23,8 +23,6 @@ public class ProcessReportsCommandHandlerPartialSuccessTests
     private readonly Guid ProfileId = Guid.NewGuid();
     private static readonly DateOnly TestDate = new(2024, 6, 17); // Monday
 
-    private static HolidayConfDto MakeHolidayDto()
-        => new HolidayConfDto([], 2024, 2024);
 
     private Importer MakeImporter()
     {
@@ -46,11 +44,9 @@ public class ProcessReportsCommandHandlerPartialSuccessTests
         ExchangeRateResolver resolver,
         IStatementParser parser)
     {
-        var holidayRepo = Substitute.For<IHolidayRepository>();
-        holidayRepo.GetHolidayConfAsync(Arg.Any<CancellationToken>()).Returns(MakeHolidayDto());
 
         return new ProcessReportsCommandHandler(
-            reportRepo, importerRepo, new FakeUnitOfWorkFactory(reportRepo, filingRepo), resolver, holidayRepo, parser,
+            reportRepo, importerRepo, new FakeUnitOfWorkFactory(reportRepo, filingRepo), resolver, new FakeHolidayCalendarProvider(), parser,
             NullLogger<ProcessReportsCommandHandler>.Instance,
             TestClock.Provider());
     }

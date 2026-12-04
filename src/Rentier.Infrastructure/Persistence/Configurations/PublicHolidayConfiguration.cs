@@ -13,6 +13,8 @@ internal sealed class PublicHolidayConfiguration : IEntityTypeConfiguration<Publ
         builder.Property(h => h.Name).IsRequired().HasMaxLength(200);
         builder.Property(h => h.Date).IsRequired();
         builder.Property(h => h.Year).IsRequired();
+        // Stored as int; never renumber HolidaySource. Migration 0019 gives existing rows 0 (Manual).
+        builder.Property(h => h.Source).IsRequired().HasConversion<int>();
         builder.HasIndex(h => h.Year);
     }
 }

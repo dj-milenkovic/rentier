@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Rentier.Application.DTOs;
 using Rentier.Domain.Entities;
+using Rentier.Domain.Enums;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
 using Rentier.Infrastructure.Tests.Persistence;
@@ -89,15 +90,93 @@ public class HolidayRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetYearRangeAsync_WhenExists_ReturnsSingleton()
+    public async Task SaveHolidaysAsync_KeepsEachRowsSource()
     {
-        var yearRange = new HolidayYearRange(2024, 2027);
-        await _repository.SaveHolidaysAsync(Array.Empty<PublicHoliday>(), yearRange, TestContext.Current.CancellationToken);
+        var ct = TestContext.Current.CancellationToken;
+        await _repository.SaveHolidaysAsync(
+            [
+                PublicHoliday.Create(new DateOnly(2027, 4, 30), "Good Friday", HolidaySource.Web),
+                PublicHoliday.Create(new DateOnly(2027, 6, 1), "Company day off"),
+            ],
+            new HolidayYearRange(2027, 2027), ct);
 
-        var result = await _repository.GetYearRangeAsync(TestContext.Current.CancellationToken);
+        var dto = await _repository.GetHolidayConfAsync(ct);
 
-        result.Should().NotBeNull();
-        result!.Id.Should().Be(1);
-        result.StartYear.Should().Be(2024);
+        dto.Holidays.Select(h => (h.Date, h.Source)).Should().Equal(
+            (new DateOnly(2027, 4, 30), HolidaySource.Web),
+            (new DateOnly(2027, 6, 1), HolidaySource.Manual));
+    }
+
+    [Fact]
+    public async Task GetImportedYearsAsync_EmptyDatabase_ReturnsEmpty()
+    {
+        var years = await _repository.GetImportedYearsAsync(TestContext.Current.CancellationToken);
+
+        years.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SaveImportedYearAsync_NewYear_AddsHolidaysAndMarksYearImported()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        await _repository.SaveImportedYearAsync(2027,
+            [
+                PublicHoliday.Create(new DateOnly(2027, 4, 30), "Good Friday", HolidaySource.Web),
+                PublicHoliday.Create(new DateOnly(2027, 5, 4), "Labor Day Holiday", HolidaySource.Web),
+            ], ct);
+
+        (await _repository.GetImportedYearsAsync(ct)).Should().BeEquivalentTo([2027]);
+        var dto = await _repository.GetHolidayConfAsync(ct);
+        dto.Holidays.Select(h => h.Date).Should().Equal(new DateOnly(2027, 4, 30), new DateOnly(2027, 5, 4));
+        dto.Holidays.Should().OnlyContain(h => h.Source == HolidaySource.Web);
+    }
+
+    [Fact]
+    public async Task SaveImportedYearAsync_DateAlreadyStored_KeepsTheStoredRow()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await _repository.SaveHolidaysAsync(
+            [PublicHoliday.Create(new DateOnly(2027, 5, 3), "My Easter Monday")],
+            new HolidayYearRange(2027, 2027), ct);
+
+        await _repository.SaveImportedYearAsync(2027,
+            [
+                PublicHoliday.Create(new DateOnly(2027, 5, 3), "Easter Monday", HolidaySource.Web),
+                PublicHoliday.Create(new DateOnly(2027, 5, 4), "Labor Day Holiday", HolidaySource.Web),
+            ], ct);
+
+        var dto = await _repository.GetHolidayConfAsync(ct);
+        dto.Holidays.Should().Equal(
+            new HolidayEntryDto(new DateOnly(2027, 5, 3), "My Easter Monday", HolidaySource.Manual),
+            new HolidayEntryDto(new DateOnly(2027, 5, 4), "Labor Day Holiday", HolidaySource.Web));
+    }
+
+    [Fact]
+    public async Task SaveImportedYearAsync_YearAlreadyImported_AddsNothing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await _repository.SaveImportedYearAsync(2027,
+            [PublicHoliday.Create(new DateOnly(2027, 4, 30), "Good Friday", HolidaySource.Web)], ct);
+
+        await _repository.SaveImportedYearAsync(2027,
+            [PublicHoliday.Create(new DateOnly(2027, 11, 11), "Armistice Day", HolidaySource.Web)], ct);
+
+        var dto = await _repository.GetHolidayConfAsync(ct);
+        dto.Holidays.Select(h => h.Date).Should().Equal(new DateOnly(2027, 4, 30));
+        (await _repository.GetImportedYearsAsync(ct)).Should().BeEquivalentTo([2027]);
+    }
+
+    [Fact]
+    public async Task SaveHolidaysAsync_AfterImport_KeepsTheYearImported()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await _repository.SaveImportedYearAsync(2027,
+            [PublicHoliday.Create(new DateOnly(2027, 4, 30), "Good Friday", HolidaySource.Web)], ct);
+
+        await _repository.SaveHolidaysAsync([], new HolidayYearRange(2027, 2027), ct);
+
+        (await _repository.GetImportedYearsAsync(ct)).Should().BeEquivalentTo([2027],
+            "a page save replaces the rows the user sees, not the record of what was imported");
     }
 }

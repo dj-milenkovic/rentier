@@ -36,7 +36,7 @@ public sealed class SaveHolidayConfCommandHandler
             return Result<VoidResult, Error>.Failure(new Error(ErrorCodes.HOLIDAY_SAVE_DUPLICATE_DATES, "Holiday list contains duplicate dates."));
 
         var holidays = cmd.Holidays
-            .Select(dto => PublicHoliday.Create(dto.Date, dto.Name))
+            .Select(dto => PublicHoliday.Create(dto.Date, dto.Name, dto.Source))
             .ToList();
 
         await _repository.SaveHolidaysAsync(holidays, yearRange, ct);

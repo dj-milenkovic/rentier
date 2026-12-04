@@ -44,15 +44,12 @@ public class CrossRateSynthesisTests
         IExchangeRateFetcher rateFetcher,
         IStatementParser parser)
     {
-        var holidayRepo = Substitute.For<IHolidayRepository>();
-        holidayRepo.GetHolidayConfAsync(Arg.Any<CancellationToken>())
-            .Returns(new HolidayConfDto([], 2024, 2024));
 
         var resolver = new ExchangeRateResolver(rateFetcher, TestClock.Provider(), NullLogger<ExchangeRateResolver>.Instance);
 
         return new ProcessReportsCommandHandler(
             reportRepo, importerRepo, new FakeUnitOfWorkFactory(reportRepo, filingRepo), resolver,
-            holidayRepo, parser,
+            new FakeHolidayCalendarProvider(), parser,
             NullLogger<ProcessReportsCommandHandler>.Instance,
             TestClock.Provider());
     }

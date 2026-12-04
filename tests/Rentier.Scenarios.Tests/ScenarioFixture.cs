@@ -26,6 +26,9 @@ public sealed class ScenarioFixture : IAsyncLifetime
 
     public IServiceProvider Services { get; private set; } = null!;
 
+    /// <summary>The holiday importer the pipeline uses; scenarios may set up per-year results.</summary>
+    public FakeHolidayImporter HolidayImporter { get; } = new();
+
     public async ValueTask InitializeAsync()
     {
         _dbPath = Path.Combine(Path.GetTempPath(), $"rentier_e2e_{Guid.NewGuid():N}.db");
@@ -38,6 +41,8 @@ public sealed class ScenarioFixture : IAsyncLifetime
         // Override externals — last registration wins in .NET DI
         services.AddSingleton<ICredentialStore>(new FakeCredentialStore());
         services.AddSingleton(NSubstitute.Substitute.For<IMailboxSyncService>());
+        // Holidays: no web calls. Each needed year imports with no holidays unless a scenario seeds some.
+        services.AddSingleton<IHolidayImporter>(HolidayImporter);
 
         // The clock is registered by the Desktop composition root in production.
         // Pinned so no scenario depends on the machine clock; all scenario data predates it.

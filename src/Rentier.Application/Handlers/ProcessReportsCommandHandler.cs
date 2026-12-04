@@ -23,7 +23,7 @@ public sealed class ProcessReportsCommandHandler
     private readonly IImporterRepository _importerRepository;
     private readonly IUnitOfWorkFactory _unitOfWorkFactory;
     private readonly IncomeEventFiler _filer;
-    private readonly IHolidayRepository _holidayRepository;
+    private readonly IHolidayCalendarProvider _holidayCalendar;
     private readonly IStatementParser _statementParser;
     private readonly ILogger<ProcessReportsCommandHandler> _logger;
     private readonly TimeProvider _timeProvider;
@@ -35,7 +35,7 @@ public sealed class ProcessReportsCommandHandler
         IImporterRepository importerRepository,
         IUnitOfWorkFactory unitOfWorkFactory,
         IExchangeRateResolver exchangeRateResolver,
-        IHolidayRepository holidayRepository,
+        IHolidayCalendarProvider holidayCalendar,
         IStatementParser statementParser,
         ILogger<ProcessReportsCommandHandler> logger,
         TimeProvider timeProvider)
@@ -45,7 +45,7 @@ public sealed class ProcessReportsCommandHandler
         _importerRepository = importerRepository;
         _unitOfWorkFactory = unitOfWorkFactory;
         _filer = new IncomeEventFiler(exchangeRateResolver);
-        _holidayRepository = holidayRepository;
+        _holidayCalendar = holidayCalendar;
         _statementParser = statementParser;
         _logger = logger;
     }
@@ -53,8 +53,6 @@ public sealed class ProcessReportsCommandHandler
     public async Task<Result<ProcessReportsResult, Error>> HandleAsync(
         ProcessReportsCommand command, CancellationToken ct = default)
     {
-        var holidays = await _holidayRepository.GetHolidayCalendarAsync(ct);
-
         var pendingIds = await _reportRepository.GetPendingIdsAsync(ct);
 
         var tally = new ProcessingTally();
@@ -80,7 +78,7 @@ public sealed class ProcessReportsCommandHandler
             ReportOutcome outcome;
             try
             {
-                outcome = await ProcessAndCommitReportAsync(report, holidays, ct);
+                outcome = await ProcessAndCommitReportAsync(report, ct);
             }
             // Only the caller's cancellation stops the run. An OperationCanceledException without
             // it (e.g. an internal timeout) is an unexpected failure of this report, handled below.
@@ -245,11 +243,11 @@ public sealed class ProcessReportsCommandHandler
     /// commit fails, that instance is discarded (never reused or re-saved): the failed-attempt
     /// path re-reads the persisted report instead.
     /// </remarks>
-    private async Task<ReportOutcome> ProcessAndCommitReportAsync(Report report, HolidayConf holidays, CancellationToken ct)
+    private async Task<ReportOutcome> ProcessAndCommitReportAsync(Report report, CancellationToken ct)
     {
         await using var unitOfWork = _unitOfWorkFactory.Create();
 
-        var processing = await ProcessReportAsync(report, holidays, unitOfWork.Filings, ct);
+        var processing = await ProcessReportAsync(report, unitOfWork.Filings, ct);
 
         if (processing is ReportProcessing.Deferred deferred)
         {
@@ -347,7 +345,7 @@ public sealed class ProcessReportsCommandHandler
         {
         }
 
-        /// <summary>Nothing was persisted (unexpected failure or rate source unavailable); retry later.</summary>
+        /// <summary>Nothing was persisted (unexpected failure, rate source or holidays unavailable); retry later.</summary>
         public sealed record AttemptFailed(string Reason) : ReportOutcome;
 
         /// <summary>The report was rejected (and committed as Error) before any event was processed.</summary>
@@ -381,7 +379,7 @@ public sealed class ProcessReportsCommandHandler
     }
 
     private async Task<ReportProcessing> ProcessReportAsync(
-        Report report, HolidayConf holidays, IFilingRepository filings, CancellationToken ct)
+        Report report, IFilingRepository filings, CancellationToken ct)
     {
         if (report.AttachmentContent == null || report.AttachmentContent.Length == 0)
             return new ReportProcessing.Rejected(
@@ -406,8 +404,16 @@ public sealed class ProcessReportsCommandHandler
                 new Error(ErrorCodes.REPORT_PROCESS_PARSE_FAILED, parseResult.Error.Message));
 
         var parsed = parseResult.Value;
+        var incomeEvents = ToIncomeEvents(parsed).ToList();
+
+        // Every holiday year the events' deadlines and rate walk-backs touch must be imported; a
+        // failed import is temporary (like an NBS outage), so the report is deferred and retried.
+        var holidays = await _holidayCalendar.GetCalendarForAsync(incomeEvents.Select(e => e.Date), ct);
+        if (!holidays.IsSuccess)
+            return new ReportProcessing.Deferred(holidays.Error.Message);
+
         var context = new FilingContext(
-            taxpayerProfileId, holidays, report.Id, parsed.EmbeddedRates, importer.PaymentNotes);
+            taxpayerProfileId, holidays.Value, report.Id, parsed.EmbeddedRates, importer.PaymentNotes);
         var created = 0;
         var succeeded = 0;
         var failed = 0;
@@ -434,7 +440,7 @@ public sealed class ProcessReportsCommandHandler
         // work's filing repository includes filings staged earlier in this report, so a repeated or
         // corrected event inside the same statement is detected before commit. Storage failures are
         // not caught: they fail the whole report, which is retried, instead of losing an event.
-        foreach (var incomeEvent in ToIncomeEvents(parsed))
+        foreach (var incomeEvent in incomeEvents)
         {
             ct.ThrowIfCancellationRequested();
 

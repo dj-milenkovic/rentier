@@ -3,7 +3,6 @@ using Rentier.Application.Common;
 using Rentier.Application.DTOs;
 using Rentier.Application.Filings;
 using Rentier.Application.Interfaces;
-using Rentier.Application.Repositories;
 
 namespace Rentier.Application.Handlers;
 
@@ -15,16 +14,16 @@ public sealed class CalculateManualFilingCommandHandler
     : ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>
 {
     private readonly IncomeEventFiler _filer;
-    private readonly IHolidayRepository _holidayRepository;
+    private readonly IHolidayCalendarProvider _holidayCalendar;
     private readonly TimeProvider _timeProvider;
 
     public CalculateManualFilingCommandHandler(
         IExchangeRateResolver exchangeRateResolver,
-        IHolidayRepository holidayRepository,
+        IHolidayCalendarProvider holidayCalendar,
         TimeProvider timeProvider)
     {
         _filer = new IncomeEventFiler(exchangeRateResolver);
-        _holidayRepository = holidayRepository;
+        _holidayCalendar = holidayCalendar;
         _timeProvider = timeProvider;
     }
 
@@ -37,9 +36,12 @@ public sealed class CalculateManualFilingCommandHandler
         if (!incomeEvent.IsSuccess)
             return Result<ManualFilingPreviewDto, Error>.Failure(incomeEvent.Error);
 
-        var holidays = await _holidayRepository.GetHolidayCalendarAsync(ct);
+        var holidays = await _holidayCalendar.GetCalendarForAsync([incomeEvent.Value.Date], ct);
+        if (!holidays.IsSuccess)
+            return Result<ManualFilingPreviewDto, Error>.Failure(holidays.Error);
+
         var assessment = await _filer.AssessAsync(
-            incomeEvent.Value, new FilingContext(command.TaxpayerProfileId, holidays), ct);
+            incomeEvent.Value, new FilingContext(command.TaxpayerProfileId, holidays.Value), ct);
         if (!assessment.IsSuccess)
             return Result<ManualFilingPreviewDto, Error>.Failure(assessment.Error);
 

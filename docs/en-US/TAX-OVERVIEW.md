@@ -96,17 +96,25 @@ PP-OPO must be filed within **30 days** of the income date. If the deadline fall
 
 ## Serbian Public Holidays
 
-Rentier uses a configured holiday calendar (`HolidayConf`). Standard holidays:
+Rentier imports the official list of Serbian public holidays for each year from the web ([timeanddate.com](https://www.timeanddate.com/holidays/serbia/)). The list includes the moving Orthodox Easter holidays (Good Friday to Easter Monday) and the days off that replace a holiday falling on a Sunday (for example, Tuesday 4 May 2027, when Labour Day overlaps Easter).
+
+- At startup, Rentier imports the current and the next year. If you are offline, it tries again at the next start.
+- When a filing needs a year that is not imported yet (for example, last year's dividends), Rentier imports that year first. This covers the year of the income date, the year of the deadline, and the year the exchange-rate look-back reaches.
+- If a needed year cannot be imported, Rentier **does not calculate the filing**, because a missing holiday could move the deadline or change the exchange rate. A statement is retried at the next sync, and a manual entry shows an error. Check your internet connection and try again.
+- You can review the list, and add or edit days, under **Settings → Holidays**. An import never changes a day you added or edited yourself.
+
+Standard holidays:
 
 | Date | Holiday |
 |---|---|
 | January 1–2 | New Year |
 | January 7 | Orthodox Christmas |
 | February 15–16 | Statehood Day |
+| Good Friday – Easter Monday | Orthodox Easter (date changes every year) |
 | May 1–2 | Labour Day |
 | November 11 | Armistice Day |
 
-> Orthodox Easter is a moveable holiday and must be updated in the configuration every year. Check the official calendar at [www.gov.rs](https://www.gov.rs).
+> If New Year, Statehood Day, Labour Day or Armistice Day falls on a Sunday, the next working day is also a day off.
 
 ---
 
