@@ -60,7 +60,17 @@ internal sealed class TimeAndDateHolidayScraper : IHolidayImporter
                     new Error("HOLIDAY_PARSE_ERROR", "Could not find #holidays-table in the response"));
             }
 
-            var results = ParseHolidays(table, year);
+            // All or nothing: a row that cannot be read may be a holiday that would then be missing
+            // for the whole year (a missing Good Friday moves deadlines), so the year is not imported.
+            var unreadableRow = TryParseHolidays(table, year, out var results);
+            if (unreadableRow is { } rowNumber)
+            {
+                _logger.HolidayRowUnreadable(year, rowNumber);
+                return Result<IReadOnlyList<HolidayEntryDto>, Error>.Failure(
+                    new Error("HOLIDAY_PARSE_ERROR",
+                        $"Row {rowNumber} of the holiday list for {year} could not be read, so none of that " +
+                        "year's holidays were imported. The website layout may have changed."));
+            }
 
             if (results.Count == 0)
             {
@@ -83,58 +93,75 @@ internal sealed class TimeAndDateHolidayScraper : IHolidayImporter
         }
     }
 
-    // Extracted from ImportAsync (S3776 cognitive complexity) — walks the holiday
-    // table rows, keeping the first occurrence of each date.
-    private static List<HolidayEntryDto> ParseHolidays(IElement table, int year)
+    /// <summary>
+    /// Reads every holiday row of the table and keeps the national holidays, the first occurrence
+    /// of each date. A holiday row is a row with data cells (header and month-separator rows have
+    /// none): it must have a date, a weekday that matches that date in <paramref name="year"/>
+    /// (which also proves the page is for that year), a name and a type.
+    /// </summary>
+    /// <returns>Null when every row was read; otherwise the 1-based number of the first unreadable row.</returns>
+    private static int? TryParseHolidays(IElement table, int year, out List<HolidayEntryDto> results)
     {
-        var rows = table.QuerySelectorAll("tr");
-        var results = new List<HolidayEntryDto>();
+        results = [];
         var seenDates = new HashSet<DateOnly>();
+        var rowNumber = 0;
 
-        foreach (var row in rows)
+        foreach (var row in table.QuerySelectorAll("tr"))
         {
-            var entry = ParseHolidayRow(row, year);
-            if (entry is null)
+            var cells = row.QuerySelectorAll("td");
+            if (cells.Length == 0)
                 continue;
 
-            if (!seenDates.Add(entry.Date))
-                continue;
+            rowNumber++;
+            var parsed = ParseHolidayRow(row, cells, year);
+            if (parsed is null)
+                return rowNumber;
 
-            results.Add(entry);
+            var (date, name, isNational) = parsed.Value;
+            if (isNational && seenDates.Add(date))
+                results.Add(new HolidayEntryDto(date, name, HolidaySource.Web));
         }
 
-        return results;
+        return null;
     }
 
-    private static HolidayEntryDto? ParseHolidayRow(IElement row, int year)
+    private static (DateOnly Date, string Name, bool IsNational)? ParseHolidayRow(
+        IElement row, IHtmlCollection<IElement> cells, int year)
     {
-        if (!row.ClassList.Contains("showrow"))
+        if (cells.Length < 3)
             return null;
 
         var dateText = row.QuerySelector("th")?.TextContent.Trim();
-        if (string.IsNullOrWhiteSpace(dateText))
+        if (dateText is null || !TryParseHolidayDate(dateText, year, out var date))
             return null;
 
-        var tds = row.QuerySelectorAll("td");
-        if (tds.Length < 3)
+        if (!TryParseWeekday(cells[0].TextContent.Trim(), out var weekday) || weekday != date.DayOfWeek)
             return null;
 
-        var name = tds[1].QuerySelector("a")?.TextContent.Trim()
-            ?? tds[1].TextContent.Trim();
-        var type = tds[2].TextContent.Trim();
-
-        if (!type.Contains("National Holiday") || string.IsNullOrWhiteSpace(name))
+        var name = (cells[1].QuerySelector("a")?.TextContent ?? cells[1].TextContent).Trim();
+        var type = cells[2].TextContent.Trim();
+        if (name.Length == 0 || type.Length == 0)
             return null;
 
-        return TryParseHolidayDate(dateText, year, out var date)
-            ? new HolidayEntryDto(date, name, HolidaySource.Web)
-            : null;
+        return (date, name, type.Contains("National Holiday", StringComparison.Ordinal));
+    }
+
+    /// <summary>Reads an English weekday name, full ("Friday") or abbreviated ("Fri").</summary>
+    private static bool TryParseWeekday(string text, out DayOfWeek weekday)
+    {
+        var format = CultureInfo.InvariantCulture.DateTimeFormat;
+        var index = Array.FindIndex(format.DayNames, n => n.Equals(text, StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+            index = Array.FindIndex(format.AbbreviatedDayNames, n => n.Equals(text, StringComparison.OrdinalIgnoreCase));
+        weekday = index < 0 ? default : (DayOfWeek)index;
+        return index >= 0;
     }
 
     private static bool TryParseHolidayDate(string text, int year, out DateOnly date)
     {
         if (DateTime.TryParseExact(text, ["d MMM", "dd MMM"], CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out var parsed))
+                DateTimeStyles.None, out var parsed)
+            && (parsed.Month != 2 || parsed.Day != 29 || DateTime.IsLeapYear(year)))
         {
             date = new DateOnly(year, parsed.Month, parsed.Day);
             return true;

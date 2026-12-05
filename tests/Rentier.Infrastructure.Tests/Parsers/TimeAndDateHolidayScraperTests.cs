@@ -134,6 +134,47 @@ public class TimeAndDateHolidayScraperTests
         result.Value.Should().Contain(e => e.Date == new DateOnly(2027, 5, 4) && e.Name == "Labor Day Holiday");
     }
 
+    private const string GOOD_FRIDAY_2027_ROW =
+        "<tr class=\"showrow\"><th>30 Apr</th><td>Friday</td><td><a>Good Friday</a></td><td>National Holiday, Orthodox</td></tr>";
+
+    [Theory]
+    [InlineData("<tr class=\"showrow\"><th>30 Apri</th><td>Friday</td><td><a>Good Friday</a></td><td>National Holiday, Orthodox</td></tr>")]
+    [InlineData("<tr class=\"showrow\"><td>30 Apr</td><td>Friday</td><td><a>Good Friday</a></td><td>National Holiday, Orthodox</td></tr>")]
+    [InlineData("<tr class=\"showrow\"><th>30 Apr</th><td><a>Good Friday</a></td><td>National Holiday, Orthodox</td></tr>")]
+    [InlineData("<tr class=\"showrow\"><th>30 Apr</th><td>Friday</td><td></td><td>National Holiday, Orthodox</td></tr>")]
+    [InlineData("<tr class=\"showrow\"><th>30 Apr</th><td>Friday</td><td><a>Good Friday</a></td><td></td></tr>")]
+    public async Task ImportAsync_OneUnreadableRow_RejectsTheWholeYear(string brokenRow)
+    {
+        var html = SERBIA_2027_HTML.Replace(GOOD_FRIDAY_2027_ROW, brokenRow, StringComparison.Ordinal);
+
+        var result = await CreateScraper(html).ImportAsync(2027, TestContext.Current.CancellationToken);
+
+        result.Error.Code.Should().Be("HOLIDAY_PARSE_ERROR",
+            because: "importing the other rows would leave Good Friday out of the year's calendar");
+    }
+
+    [Fact]
+    public async Task ImportAsync_PageForAnotherYear_RejectsTheWholeYear()
+    {
+        // The 2027 weekdays do not match 2028 dates: the site served a different year's page.
+        var result = await CreateScraper(SERBIA_2027_HTML).ImportAsync(2028, TestContext.Current.CancellationToken);
+
+        result.Error.Code.Should().Be("HOLIDAY_PARSE_ERROR");
+    }
+
+    [Fact]
+    public async Task ImportAsync_HeaderAndMonthSeparatorRows_AreNotHolidayRows()
+    {
+        var html = SERBIA_2027_HTML.Replace(
+            "<tbody>",
+            "<thead><tr><th>Date</th><th>&nbsp;</th><th>Name</th><th>Type</th></tr><tr></tr></thead><tbody><tr id=\"hol_jan\"></tr>",
+            StringComparison.Ordinal);
+
+        var result = await CreateScraper(html).ImportAsync(2027, TestContext.Current.CancellationToken);
+
+        result.Value.Should().HaveCount(11);
+    }
+
     [Fact]
     public async Task ImportAsync_AnyYear_MarksEveryEntryAsWebSourced()
     {
