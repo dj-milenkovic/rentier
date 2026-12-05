@@ -101,7 +101,8 @@ Rentier preuzima zvanični spisak državnih praznika u Srbiji za svaku godinu sa
 
 - Pri pokretanju Rentier preuzima tekuću i sledeću godinu. Ako niste povezani na internet, pokušava ponovo pri sledećem pokretanju.
 - Kada je za prijavu potrebna godina koja još nije preuzeta (na primer, dividende iz prošle godine), Rentier prvo preuzima tu godinu. To važi za godinu datuma prihoda, godinu roka i godinu do koje seže traženje kursa unazad.
-- Ako potrebna godina ne može da se preuzme, Rentier **ne obračunava prijavu**, jer bi praznik koji nedostaje mogao da pomeri rok ili promeni kurs. Izvod se ponovo obrađuje pri sledećoj sinhronizaciji, a ručni unos prikazuje grešku. Proverite internet konekciju i pokušajte ponovo.
+- Ako potrebna godina ne može da se preuzme, Rentier **ne obračunava prijavu**, jer bi praznik koji nedostaje mogao da pomeri rok ili promeni kurs. Izvod se ponovo obrađuje pri svakoj sinhronizaciji dok praznici ne budu preuzeti; to se ne računa u 3 neuspela pokušaja posle kojih se izvod označava kao **Greška**. Ručni unos prikazuje grešku. Proverite internet konekciju i pokušajte ponovo.
+- Godina se preuzima samo ako je ceo spisak praznika mogao da se pročita. Ako se sajt promeni pa deo spiska ne može da se pročita, iz te godine se ne preuzima ništa, umesto spiska u kome nedostaje neki praznik.
 - Spisak možete da pregledate, i da dodate ili izmenite dane, u **Podešavanja → Praznici**. Preuzimanje nikada ne menja dan koji ste sami dodali ili izmenili.
 
 Standardni praznici:

@@ -91,8 +91,14 @@ created and must still be submitted (informational filing obligation).
   (`HolidayCalendarCoverage.YearsFor`: income date − 10 days through + 30 + 28 days) that is not
   in `HolidayImportedYears`; startup imports the current and next year in the background.
 - **A missing year blocks the calculation** (`HOLIDAYS_UNAVAILABLE`): a statement is deferred
-  and retried like `RATE_SOURCE_UNAVAILABLE`, a manual entry is refused. Never compute a filing
-  on a calendar with a missing year — its holidays would count as working days.
+  (`Report.RecordPostponement`, `FailedAttemptKind.Postponed`) and retried by every later run
+  **without** using up `MAX_PROCESSING_ATTEMPTS` (unlike `RATE_SOURCE_UNAVAILABLE`), so an offline
+  period never moves it to Error; a manual entry is refused. Never compute a filing on a calendar
+  with a missing year — its holidays would count as working days.
+- A year is marked imported only if **every** holiday row of its page was read (date, a weekday
+  matching that date in the requested year, name, type); one unreadable row fails the whole year.
+- The Holidays page save is refused (`HOLIDAY_SAVE_STALE`) when the stored rows changed since the
+  page loaded them (`HolidayRevision`), so it cannot delete rows a background import added.
 - `PublicHoliday.Source` is `Web` or `Manual`. An import adds only dates not stored yet and never
   changes a `Manual` row (user-entered or edited on the Holidays page, or stored before 0019).
 

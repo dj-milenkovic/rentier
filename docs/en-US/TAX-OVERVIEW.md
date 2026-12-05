@@ -100,7 +100,8 @@ Rentier imports the official list of Serbian public holidays for each year from 
 
 - At startup, Rentier imports the current and the next year. If you are offline, it tries again at the next start.
 - When a filing needs a year that is not imported yet (for example, last year's dividends), Rentier imports that year first. This covers the year of the income date, the year of the deadline, and the year the exchange-rate look-back reaches.
-- If a needed year cannot be imported, Rentier **does not calculate the filing**, because a missing holiday could move the deadline or change the exchange rate. A statement is retried at the next sync, and a manual entry shows an error. Check your internet connection and try again.
+- If a needed year cannot be imported, Rentier **does not calculate the filing**, because a missing holiday could move the deadline or change the exchange rate. A statement is retried at every sync until the holidays can be imported; this does not count toward the 3 failed attempts after which a statement is marked as **Error**. A manual entry shows an error. Check your internet connection and try again.
+- A year is imported only if its whole holiday list could be read. If the website changes and part of the list cannot be read, nothing from that year is imported, rather than a list with a holiday missing.
 - You can review the list, and add or edit days, under **Settings → Holidays**. An import never changes a day you added or edited yourself.
 
 Standard holidays:

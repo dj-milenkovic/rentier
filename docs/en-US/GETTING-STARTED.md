@@ -177,7 +177,8 @@ For each filing:
 | No filings created after processing | CSV does not contain the `Dividends` or `Interest` sections | Check the [IBKR setup guide](IBKR-SETUP.md) and make sure those sections are included |
 | WHT amount shows 0 even though tax was withheld | The `Withholding Tax` section is missing from your CSV | Re-export the report with that section enabled |
 | Exchange rate not found | NBS did not publish a rate for that date (holiday/weekend) | Rentier automatically falls back to the last prior business day; if the problem persists, check your internet connection |
-| Statement stays unprocessed: "Serbian public holidays for … could not be imported" | The holiday list for a year the filing needs could not be downloaded (no internet) | Check your internet connection; the statement is processed at the next sync |
+| Statement stays unprocessed: "Serbian public holidays for … could not be imported" | The holiday list for a year the filing needs could not be downloaded (no internet), or part of it could not be read (the website changed) | Check your internet connection; the statement is processed at the next sync that can import the holidays. These retries never mark it as Error |
+| Holidays page: "The holidays were updated since this page was opened" | The holiday import finished in the background while the page was open, so saving would have deleted the new days | Open the Holidays page again and repeat your changes |
 | Mailbox sync imports 0 reports | Attachment regex is empty, or filters are too strict | Verify all three importer filter fields; test with `.*\.csv` as the attachment regex |
 | "IMAP sync failed" error | Wrong credentials, wrong port, or an app password is needed | Re-enter your credentials and use port 993 with SSL |
 
