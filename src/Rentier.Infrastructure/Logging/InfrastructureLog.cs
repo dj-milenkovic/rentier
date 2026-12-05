@@ -99,6 +99,12 @@ internal static partial class InfrastructureLog
     [LoggerMessage(4010, LogLevel.Information, "Importer {ImporterId}: changed or deleted during sync; its cursor was not saved")]
     public static partial void ImporterCursorNotSaved(this ILogger logger, Guid importerId);
 
+    [LoggerMessage(4011, LogLevel.Information, "Mailbox {MailboxId}: connection changed or mailbox deleted during sync; its cursor was not saved")]
+    public static partial void MailboxCursorNotSaved(this ILogger logger, Guid mailboxId);
+
+    [LoggerMessage(4012, LogLevel.Information, "Mailbox {MailboxId}: UIDVALIDITY not recorded yet; importer UID cursors are checked by a date catch-up")]
+    public static partial void MailboxUidValidityNotRecorded(this ILogger logger, Guid mailboxId);
+
     // ── Startup (5xxx) ───────────────────────────────────────────────────────
 
     [LoggerMessage(5001, LogLevel.Information, "Credential store provider: {Provider}")]

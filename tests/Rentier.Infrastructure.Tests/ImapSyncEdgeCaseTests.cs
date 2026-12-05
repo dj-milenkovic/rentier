@@ -46,7 +46,7 @@ public class ImapSyncEdgeCaseTests
         private static IImporterRepository SavingImporterRepository()
         {
             var importers = Substitute.For<IImporterRepository>();
-            importers.UpdateSyncedUidAsync(Arg.Any<Importer>(), Arg.Any<CancellationToken>()).Returns(true);
+            importers.UpdateSyncedUidAsync(Arg.Any<Importer>(), Arg.Any<Mailbox>(), Arg.Any<CancellationToken>()).Returns(true);
             return importers;
         }
     }

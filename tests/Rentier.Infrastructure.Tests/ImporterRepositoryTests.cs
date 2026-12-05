@@ -162,36 +162,50 @@ public sealed class ImporterRepositoryTests : IAsyncLifetime
         result.Should().BeNull();
     }
 
-    private static Importer MakeFilteredImporter(string fromFilter)
+    private async Task<Mailbox> AddMailboxAsync(CancellationToken ct)
     {
-        var importer = MakeImporter();
-        importer.UpdateDetails(new ImporterDetails(
-            "Test", ReportType.IbkrCsv, null, null, fromFilter, "Activity Statement", @".*\.csv", ""));
-        return importer;
+        var mailbox = new Mailbox(Guid.NewGuid(), "imap.example.com", 993, "user@example.com",
+            new MailboxCursor.SyncedTo(new DateOnly(2026, 11, 1), 120, 7));
+        await new MailboxRepository(new TestDbContextFactory(_connection)).AddAsync(mailbox, ct);
+        return mailbox;
     }
+
+    private static ImporterDetails Details(Guid mailboxId, string fromFilter, string displayName = "Test")
+        => new(displayName, ReportType.IbkrCsv, null, mailboxId, fromFilter, "Activity Statement", @".*\.csv", "");
+
+    private async Task<(Importer Importer, Mailbox Mailbox)> AddSyncedImporterAsync(long uid, CancellationToken ct)
+    {
+        var mailbox = await AddMailboxAsync(ct);
+        var importer = MakeImporter();
+        importer.UpdateDetails(Details(mailbox.Id, "ibkr@example.com"));
+        importer.RecordSyncedUid(uid);
+        await _repository.AddAsync(importer, ct);
+        return (importer, mailbox);
+    }
+
+    private async Task<long?> StoredUidAsync(Guid importerId, CancellationToken ct)
+        => (await _repository.GetByIdAsync(importerId, ct))!.LastSyncedUid;
 
     [Fact]
     public async Task UpdateSyncedUidAsync_FiltersUnchanged_SavesCursor()
     {
         var ct = TestContext.Current.CancellationToken;
-        var importer = MakeFilteredImporter("ibkr@example.com");
-        await _repository.AddAsync(importer, ct);
+        var (importer, mailbox) = await AddSyncedImporterAsync(50, ct);
         importer.RecordSyncedUid(120);
 
-        await _repository.UpdateSyncedUidAsync(importer, ct);
+        await _repository.UpdateSyncedUidAsync(importer, mailbox, ct);
 
-        (await _repository.GetByIdAsync(importer.Id, ct))!.LastSyncedUid.Should().Be(120);
+        (await StoredUidAsync(importer.Id, ct)).Should().Be(120);
     }
 
     [Fact]
     public async Task UpdateSyncedUidAsync_FiltersUnchanged_ReturnsTrue()
     {
         var ct = TestContext.Current.CancellationToken;
-        var importer = MakeFilteredImporter("ibkr@example.com");
-        await _repository.AddAsync(importer, ct);
+        var (importer, mailbox) = await AddSyncedImporterAsync(50, ct);
         importer.RecordSyncedUid(120);
 
-        var saved = await _repository.UpdateSyncedUidAsync(importer, ct);
+        var saved = await _repository.UpdateSyncedUidAsync(importer, mailbox, ct);
 
         saved.Should().BeTrue();
     }
@@ -200,32 +214,101 @@ public sealed class ImporterRepositoryTests : IAsyncLifetime
     public async Task UpdateSyncedUidAsync_FilterEditedDuringSync_KeepsTheClearedCursor()
     {
         var ct = TestContext.Current.CancellationToken;
-        var syncing = MakeFilteredImporter("ibkr@example.com");
-        syncing.RecordSyncedUid(50);
-        await _repository.AddAsync(syncing, ct);
+        var (syncing, mailbox) = await AddSyncedImporterAsync(50, ct);
         var edited = (await _repository.GetByIdAsync(syncing.Id, ct))!;
-        edited.UpdateDetails(new ImporterDetails(
-            "Test", ReportType.IbkrCsv, null, null, "other@example.com", "Activity Statement", @".*\.csv", ""));
+        edited.UpdateDetails(Details(mailbox.Id, "other@example.com"));
         await _repository.UpdateAsync(edited, ct);
         syncing.RecordSyncedUid(120);
 
-        var saved = await _repository.UpdateSyncedUidAsync(syncing, ct);
+        var saved = await _repository.UpdateSyncedUidAsync(syncing, mailbox, ct);
 
         saved.Should().BeFalse();
-        (await _repository.GetByIdAsync(syncing.Id, ct))!.LastSyncedUid.Should().BeNull();
+        (await StoredUidAsync(syncing.Id, ct)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task UpdateSyncedUidAsync_MailboxConnectionEditedDuringSync_KeepsTheClearedCursor()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (syncing, mailbox) = await AddSyncedImporterAsync(50, ct);
+        var mailboxes = new MailboxRepository(new TestDbContextFactory(_connection));
+        var edited = (await mailboxes.GetByIdAsync(mailbox.Id, ct))!;
+        edited.UpdateDetails("imap.other.example", 993, "user@example.com");
+        await mailboxes.UpdateAsync(edited, ct);
+        syncing.RecordSyncedUid(120);
+
+        var saved = await _repository.UpdateSyncedUidAsync(syncing, mailbox, ct);
+
+        saved.Should().BeFalse();
+        (await StoredUidAsync(syncing.Id, ct)).Should().BeNull();
     }
 
     [Fact]
     public async Task UpdateSyncedUidAsync_ImporterDeleted_ReturnsFalse()
     {
         var ct = TestContext.Current.CancellationToken;
-        var importer = MakeFilteredImporter("ibkr@example.com");
-        await _repository.AddAsync(importer, ct);
+        var (importer, mailbox) = await AddSyncedImporterAsync(50, ct);
         await _repository.DeleteAsync(importer.Id, ct);
         importer.RecordSyncedUid(120);
 
-        var saved = await _repository.UpdateSyncedUidAsync(importer, ct);
+        var saved = await _repository.UpdateSyncedUidAsync(importer, mailbox, ct);
 
         saved.Should().BeFalse();
+    }
+
+    // ── Settings saves never write a cursor back ──────────────────────────
+
+    [Fact]
+    public async Task UpdateAsync_RenameLoadedBeforeSyncMovedCursor_KeepsTheCursorTheSyncSaved()
+    {
+        // A copy loaded at UID 48,000 must not write it back over the cursor a sync saved since
+        // (possibly under a new UIDVALIDITY).
+        var ct = TestContext.Current.CancellationToken;
+        var (syncing, mailbox) = await AddSyncedImporterAsync(48_000, ct);
+        var settingsCopy = (await _repository.GetByIdAsync(syncing.Id, ct))!;
+        syncing.RecordSyncedUid(50);
+        await _repository.UpdateSyncedUidAsync(syncing, mailbox, ct);
+        settingsCopy.UpdateDetails(Details(mailbox.Id, "ibkr@example.com", displayName: "Renamed"));
+
+        await _repository.UpdateAsync(settingsCopy, ct);
+
+        (await StoredUidAsync(syncing.Id, ct)).Should().Be(50);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_Rename_SavesTheNewName()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (importer, mailbox) = await AddSyncedImporterAsync(50, ct);
+        importer.UpdateDetails(Details(mailbox.Id, "ibkr@example.com", displayName: "Renamed"));
+
+        await _repository.UpdateAsync(importer, ct);
+
+        (await _repository.GetByIdAsync(importer.Id, ct))!.DisplayName.Should().Be("Renamed");
+    }
+
+    [Fact]
+    public async Task UpdateAsync_FilterChanged_ClearsTheStoredCursor()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (importer, mailbox) = await AddSyncedImporterAsync(50, ct);
+        importer.UpdateDetails(Details(mailbox.Id, "other@example.com"));
+
+        await _repository.UpdateAsync(importer, ct);
+
+        (await StoredUidAsync(importer.Id, ct)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task UpdateAsync_MailboxRemoved_ClearsTheStoredCursor()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (importer, _) = await AddSyncedImporterAsync(50, ct);
+        importer.UpdateDetails(new ImporterDetails(
+            "Test", ReportType.IbkrCsv, null, null, "ibkr@example.com", "Activity Statement", @".*\.csv", ""));
+
+        await _repository.UpdateAsync(importer, ct);
+
+        (await StoredUidAsync(importer.Id, ct)).Should().BeNull();
     }
 }

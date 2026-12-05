@@ -47,8 +47,15 @@ public class ImapMailboxSyncServiceTests
     private static IImporterRepository SavingImporterRepository()
     {
         var importers = Substitute.For<IImporterRepository>();
-        importers.UpdateSyncedUidAsync(Arg.Any<Importer>(), Arg.Any<CancellationToken>()).Returns(true);
+        importers.UpdateSyncedUidAsync(Arg.Any<Importer>(), Arg.Any<Mailbox>(), Arg.Any<CancellationToken>()).Returns(true);
         return importers;
+    }
+
+    private static IMailboxRepository SavingMailboxRepository()
+    {
+        var mailboxes = Substitute.For<IMailboxRepository>();
+        mailboxes.UpdateCursorAsync(Arg.Any<Mailbox>(), Arg.Any<CancellationToken>()).Returns(true);
+        return mailboxes;
     }
 
     private static Mailbox MakeMailbox()
@@ -769,7 +776,7 @@ public class ImapMailboxSyncServiceTests
         var (_, importers, _) = await SyncWithNoNewMailAsync(mailbox, serverUidValidity: 8, importer);
 
         await importers.Received(1).UpdateSyncedUidAsync(
-            Arg.Is<Importer>(i => i.Id == importer.Id && i.LastSyncedUid == null), Arg.Any<CancellationToken>());
+            Arg.Is<Importer>(i => i.Id == importer.Id && i.LastSyncedUid == null), mailbox, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -784,14 +791,59 @@ public class ImapMailboxSyncServiceTests
     }
 
     [Fact]
-    public async Task SyncAsync_UidValidityNotRecordedYet_KeepsUsingTheImporterUidCursor()
+    public async Task SyncAsync_UidValidityNotRecordedYet_SearchesAboveLegacyCursorOrByDate()
     {
+        // A pre-upgrade cursor may predate a renumbering: it is still searched (to retry the
+        // failures it holds back) but next to a date catch-up.
         var mailbox = MakeMailbox();
         mailbox.UpdateCursor(new MailboxCursor.SyncedTo(LAST_SYNC, 48_000));
 
         var (inbox, _, _) = await SyncWithNoNewMailAsync(mailbox, serverUidValidity: 8, MakeSyncedImporter(48_000));
 
-        await inbox.Received(1).SearchAsync(Arg.Is<SearchQuery>(q => q is UidSearchQuery), Arg.Any<CancellationToken>());
+        await inbox.Received(1).SearchAsync(
+            Arg.Is<SearchQuery>(q => q is BinarySearchQuery && ((BinarySearchQuery)q).Term == SearchTerm.Or),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncAsync_UidValidityNotRecordedYetAndRenumberedMailFound_BindsCursorToTheNewUid()
+    {
+        var mailbox = MakeMailbox();
+        mailbox.UpdateCursor(new MailboxCursor.SyncedTo(LAST_SYNC, 48_000));
+        var importer = MakeSyncedImporter(48_000);
+        var (importers, _) = await SyncWithOneMessageAsync(mailbox, serverUidValidity: 8, uid: 50, SyncParameters.Default, importer);
+
+        await importers.Received(1).UpdateSyncedUidAsync(
+            Arg.Is<Importer>(i => i.Id == importer.Id && i.LastSyncedUid == 50), mailbox, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncAsync_UidValidityNotRecordedYetAndCatchUpDone_RecordsUidValidity()
+    {
+        var mailbox = MakeMailbox();
+        mailbox.UpdateCursor(new MailboxCursor.SyncedTo(LAST_SYNC, 48_000));
+
+        await SyncWithOneMessageAsync(mailbox, serverUidValidity: 8, uid: 50, SyncParameters.Default, MakeSyncedImporter(48_000));
+
+        mailbox.Cursor.Should().Be(new MailboxCursor.SyncedTo(TestClock.TODAY, 50, 8));
+    }
+
+    [Fact]
+    public async Task SyncAsync_UidValidityNotRecordedYetAndImporterSearchFails_LeavesUidValidityUnrecorded()
+    {
+        // The legacy cursor is kept but still unbound, so the next run must repeat the catch-up.
+        var mailbox = MakeMailbox();
+        mailbox.UpdateCursor(new MailboxCursor.SyncedTo(LAST_SYNC, 48_000));
+        var (client, inbox) = MakeConnectedClient(mailbox);
+        inbox.UidValidity.Returns(8u);
+        inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
+            .Returns<Task<IList<UniqueId>>>(_ => throw new InvalidOperationException("search failed"));
+        var svc = new TestableImapMailboxSyncService(
+            Substitute.For<IReportRepository>(), SavingMailboxRepository(), MakeCredentialStore(), client);
+
+        await svc.SyncAsync(mailbox, new[] { MakeSyncedImporter(48_000) }, SyncParameters.Default, null, CancellationToken.None);
+
+        mailbox.Cursor.Should().Be(new MailboxCursor.SyncedTo(LAST_SYNC, 48_000, UidValidity: null));
     }
 
     [Fact]
@@ -841,9 +893,125 @@ public class ImapMailboxSyncServiceTests
         NSubstitute.Received.InOrder(() =>
         {
             importerRepository.UpdateSyncedUidAsync(
-                Arg.Is<Importer>(i => i.LastSyncedUid == 30), Arg.Any<CancellationToken>());
-            mailboxRepository.UpdateAsync(mailbox, Arg.Any<CancellationToken>());
+                Arg.Is<Importer>(i => i.LastSyncedUid == 30), mailbox, Arg.Any<CancellationToken>());
+            mailboxRepository.UpdateCursorAsync(mailbox, Arg.Any<CancellationToken>());
         });
+    }
+
+    // ── Date replays never set a UID cursor ──────────────────────────────
+
+    private static readonly SyncParameters REPLAY_LAST_WEEK =
+        SyncParameters.ReplayFrom(TestClock.TODAY.AddDays(-7), TestClock.TODAY);
+
+    private static async Task<(IImporterRepository Importers, IMailboxRepository Mailboxes)> SyncWithOneMessageAsync(
+        Mailbox mailbox, uint serverUidValidity, uint uid, SyncParameters parameters, params Importer[] importers)
+    {
+        var (client, inbox) = MakeConnectedClient(mailbox);
+        inbox.UidValidity.Returns(serverUidValidity);
+        var found = new UniqueId(uid);
+        inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IList<UniqueId>>(new[] { found }));
+        inbox.GetMessageAsync(found, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(MakeMessageWithAttachment("Dividend statement", "statement.csv")));
+        var importerRepository = SavingImporterRepository();
+        var mailboxRepository = SavingMailboxRepository();
+        var svc = new TestableImapMailboxSyncService(
+            Substitute.For<IReportRepository>(), mailboxRepository, MakeCredentialStore(), client,
+            importerRepository: importerRepository);
+
+        var result = await svc.SyncAsync(mailbox, importers, parameters, null, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        return (importerRepository, mailboxRepository);
+    }
+
+    [Fact]
+    public async Task SyncAsync_DateReplayForImporterWithoutCursor_DoesNotSetACursor()
+    {
+        // The replay did not search the catch-up window: a cursor at UID 30 would make the next
+        // incremental run skip an older statement at UID 10.
+        var mailbox = MakeMailbox();
+        mailbox.UpdateCursor(new MailboxCursor.SyncedTo(LAST_SYNC, 5_000, UidValidity: 7));
+
+        var (importers, _) = await SyncWithOneMessageAsync(mailbox, serverUidValidity: 7, uid: 30, REPLAY_LAST_WEEK, MakeImporter());
+
+        await importers.DidNotReceiveWithAnyArgs().UpdateSyncedUidAsync(default!, default!, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task SyncAsync_DateReplayForImporterWithoutCursor_KeepsTheMailboxDate()
+    {
+        var mailbox = MakeMailbox();
+        mailbox.UpdateCursor(new MailboxCursor.SyncedTo(LAST_SYNC, 5_000, UidValidity: 7));
+
+        await SyncWithOneMessageAsync(mailbox, serverUidValidity: 7, uid: 30, REPLAY_LAST_WEEK, MakeImporter());
+
+        mailbox.Cursor.Should().BeOfType<MailboxCursor.SyncedTo>().Which.Date.Should().Be(LAST_SYNC);
+    }
+
+    [Fact]
+    public async Task SyncAsync_DateReplayAfterUidValidityChange_ClearsTheStaleCursorInsteadOfSettingOne()
+    {
+        var mailbox = MakeMailbox();
+        mailbox.UpdateCursor(new MailboxCursor.SyncedTo(LAST_SYNC, 48_000, UidValidity: 7));
+        var importer = MakeSyncedImporter(48_000);
+
+        var (importers, _) = await SyncWithOneMessageAsync(mailbox, serverUidValidity: 8, uid: 30, REPLAY_LAST_WEEK, importer);
+
+        await importers.Received(1).UpdateSyncedUidAsync(
+            Arg.Is<Importer>(i => i.Id == importer.Id && i.LastSyncedUid == null), mailbox, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncAsync_DateReplayWithTrustedCursor_KeepsCursorAndAdvancesMailboxDate()
+    {
+        var mailbox = MakeMailbox();
+        mailbox.UpdateCursor(new MailboxCursor.SyncedTo(LAST_SYNC, 5_000, UidValidity: 7));
+
+        await SyncWithOneMessageAsync(mailbox, serverUidValidity: 7, uid: 5_010, REPLAY_LAST_WEEK, MakeSyncedImporter(5_000));
+
+        mailbox.Cursor.Should().Be(new MailboxCursor.SyncedTo(TestClock.TODAY, 5_000, 7));
+    }
+
+    [Fact]
+    public async Task SyncAsync_DateReplayWithLegacyCursor_LeavesUidValidityUnrecorded()
+    {
+        var mailbox = MakeMailbox();
+        mailbox.UpdateCursor(new MailboxCursor.SyncedTo(LAST_SYNC, 48_000));
+
+        await SyncWithOneMessageAsync(mailbox, serverUidValidity: 8, uid: 50, REPLAY_LAST_WEEK, MakeSyncedImporter(48_000));
+
+        mailbox.Cursor.Should().BeOfType<MailboxCursor.SyncedTo>().Which.UidValidity.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SyncAsync_FullReplayForImporterWithoutCursor_SetsTheCursor()
+    {
+        var mailbox = MakeMailbox();
+        var importer = MakeImporter();
+
+        var (importers, _) = await SyncWithOneMessageAsync(
+            mailbox, serverUidValidity: 7, uid: 30, new SyncParameters(SyncMode.FullReplay), importer);
+
+        await importers.Received(1).UpdateSyncedUidAsync(
+            Arg.Is<Importer>(i => i.Id == importer.Id && i.LastSyncedUid == 30), mailbox, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncAsync_MailboxConnectionChangedDuringSync_SyncStillSucceeds()
+    {
+        var mailbox = MakeMailbox();
+        var (client, inbox) = MakeConnectedClient(mailbox);
+        inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IList<UniqueId>>(Array.Empty<UniqueId>()));
+        var mailboxRepository = Substitute.For<IMailboxRepository>();
+        mailboxRepository.UpdateCursorAsync(Arg.Any<Mailbox>(), Arg.Any<CancellationToken>()).Returns(false);
+        var svc = new TestableImapMailboxSyncService(
+            Substitute.For<IReportRepository>(), mailboxRepository, MakeCredentialStore(), client);
+
+        var result = await svc.SyncAsync(mailbox, new[] { MakeImporter() }, SyncParameters.Default, null, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
     }
 
     [Fact]
@@ -857,7 +1025,7 @@ public class ImapMailboxSyncServiceTests
         inbox.GetMessageAsync(uid, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(MakeMessageWithAttachment("Dividend statement", "statement.csv")));
         var importerRepository = Substitute.For<IImporterRepository>();
-        importerRepository.UpdateSyncedUidAsync(Arg.Any<Importer>(), Arg.Any<CancellationToken>()).Returns(false);
+        importerRepository.UpdateSyncedUidAsync(Arg.Any<Importer>(), Arg.Any<Mailbox>(), Arg.Any<CancellationToken>()).Returns(false);
         var svc = new TestableImapMailboxSyncService(
             Substitute.For<IReportRepository>(), Substitute.For<IMailboxRepository>(), MakeCredentialStore(), client,
             importerRepository: importerRepository);

@@ -72,6 +72,12 @@ public sealed class Mailbox
             new MailboxCursor.SyncedTo(defaultStart, null));
     }
 
+    /// <summary>
+    /// Updates the connection settings. A different host, port or username can be a different
+    /// inbox, whose UIDs (and UIDVALIDITY) say nothing about the old one, so the cursor's UID and
+    /// UIDVALIDITY are cleared; its date is kept. The importers' UID cursors must be cleared with
+    /// it (the repository does that when it saves the change).
+    /// </summary>
     public void UpdateDetails(string host, int port, string username)
     {
         if (string.IsNullOrWhiteSpace(host))
@@ -81,10 +87,26 @@ public sealed class Mailbox
         if (string.IsNullOrWhiteSpace(username))
             throw new DomainException("Username must not be null or whitespace");
 
+        if (!IsConnection(host, port, username))
+        {
+            _cursorUid = null;
+            _cursorUidValidity = null;
+        }
+
         Host = host;
         Port = port;
         Username = username;
     }
+
+    /// <summary>
+    /// Whether the mailbox connects to <paramref name="host"/>, <paramref name="port"/> and
+    /// <paramref name="username"/>. Compared exactly: a case-only change counts as a new
+    /// connection, which costs one catch-up search but never trusts a cursor it should not.
+    /// </summary>
+    public bool IsConnection(string host, int port, string username) =>
+        string.Equals(Host, host, StringComparison.Ordinal)
+        && Port == port
+        && string.Equals(Username, username, StringComparison.Ordinal);
 
     public void UpdateCursor(MailboxCursor cursor)
     {

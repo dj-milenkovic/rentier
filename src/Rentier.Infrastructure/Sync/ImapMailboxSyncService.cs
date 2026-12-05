@@ -23,6 +23,8 @@ namespace Rentier.Infrastructure.Sync;
 /// Each importer keeps its own UID cursor (<see cref="Importer.LastSyncedUid"/>), so an importer
 /// added later still finds the statements that arrived before it. All UIDs are tied to the
 /// folder's UIDVALIDITY, recorded on the mailbox cursor; when it changes they are discarded.
+/// A UID cursor is only ever set by a run that searched everything the importer still needed:
+/// a date replay leaves it as it was.
 /// </remarks>
 public class ImapMailboxSyncService(
     IReportRepository reportRepository,
@@ -77,12 +79,19 @@ public class ImapMailboxSyncService(
 
             var cursor = mailbox.Cursor;
             var (storedUidValidity, currentUidValidity) = ReadUidValidity(cursor, inbox);
-            var uidCursorsValid = UidCursorsStillValid(storedUidValidity, currentUidValidity);
-            if (!uidCursorsValid)
+            var trust = ClassifyUidCursors(storedUidValidity, currentUidValidity);
+            if (trust == UidCursorTrust.Discarded)
                 _logger.MailboxUidValidityChanged(mailbox.Id, storedUidValidity!.Value, currentUidValidity!.Value);
+            else if (trust == UidCursorTrust.Unbound)
+                _logger.MailboxUidValidityNotRecorded(mailbox.Id);
 
+            // Only an incremental run or a full replay searches everything an importer still needs
+            // (above its cursor, or its whole catch-up window); a date replay searches what the
+            // user picked, so it must not set a cursor.
+            var coversCatchUp = parameters.Mode != Domain.Enums.SyncMode.ReplayFromDate;
             long? highestImporterUid = null;
-            var anyImporterIncomplete = false;
+            var keepMailboxDate = false;
+            var keepUidValidityUnknown = false;
             var utcNow = timeProvider.GetUtcNow();
             var utcToday = DateOnly.FromDateTime(utcNow.UtcDateTime);
 
@@ -92,35 +101,43 @@ public class ImapMailboxSyncService(
             {
                 ct.ThrowIfCancellationRequested();
 
-                // A UID from before a UIDVALIDITY change names a different (or no) message now.
-                var importerUid = uidCursorsValid ? importer.LastSyncedUid : null;
-                var baseQuery = BuildBaseQuery(cursor, importerUid, parameters, utcToday);
+                var (trustedUid, legacyUid) = SplitImporterUid(importer.LastSyncedUid, trust);
+                var baseQuery = BuildBaseQuery(cursor, trustedUid, legacyUid, parameters, utcToday);
                 var importerResult = await ProcessImporterAsync(inbox, importer, baseQuery, progress, ct);
 
                 reportsCreated += importerResult.ReportsCreated;
                 errors.AddRange(importerResult.Errors);
-                anyImporterIncomplete |= importerResult.Incomplete;
 
                 // The importer's cursor must never move past a message that failed: an incremental
                 // sync only searches UIDs above it, so a skipped message (and its income) would be
                 // lost for good.
                 var nextUid = NextImporterUid(
-                    importerUid, importerResult.MaxUid, importerResult.LowestFailedUid, importerResult.Incomplete);
+                    trustedUid, legacyUid, coversCatchUp,
+                    importerResult.MaxUid, importerResult.LowestFailedUid, importerResult.Incomplete);
                 highestImporterUid = HigherUid(highestImporterUid, nextUid);
+
+                // The mailbox date is the floor of a date-based catch-up, so it stays while an
+                // importer that needs one has not had it.
+                var settled = coversCatchUp && !importerResult.Incomplete;
+                keepMailboxDate |= importerResult.Incomplete || (!settled && trustedUid is null);
+                // A pre-UIDVALIDITY cursor that was kept is still unbound: recording the current
+                // UIDVALIDITY now would make the next run trust it.
+                keepUidValidityUnknown |= !settled && legacyUid is not null;
 
                 // Saved before the mailbox's UIDVALIDITY below: if the run stops in between, the
                 // next run sees a "changed" UIDVALIDITY and re-scans by date (safe), never the
                 // reverse (an old-UIDVALIDITY cursor trusted under the new one).
-                await SaveImporterCursorAsync(importer, nextUid, ct);
+                await SaveImporterCursorAsync(importer, mailbox, nextUid, ct);
             }
 
             await inbox.CloseAsync(expunge: false, ct);
             await client.DisconnectAsync(quit: true, ct);
 
             // Cursor dates are UTC calendar dates, consistent with email dates (normalised to UTC below).
-            mailbox.UpdateCursor(NextMailboxCursor(
-                cursor, utcToday, highestImporterUid, currentUidValidity ?? storedUidValidity, anyImporterIncomplete));
-            await mailboxRepository.UpdateAsync(mailbox, ct);
+            var uidValidity = keepUidValidityUnknown ? storedUidValidity : currentUidValidity ?? storedUidValidity;
+            mailbox.UpdateCursor(NextMailboxCursor(cursor, utcToday, highestImporterUid, uidValidity, keepMailboxDate));
+            if (!await mailboxRepository.UpdateCursorAsync(mailbox, ct))
+                _logger.MailboxCursorNotSaved(mailbox.Id);
 
             _logger.MailboxSyncFinished(mailbox.Id, reportsCreated, errors.Count);
             return Result<SyncResult, Error>.Success(new SyncResult(reportsCreated, errors));
@@ -151,55 +168,99 @@ public class ImapMailboxSyncService(
 
     /// <summary>
     /// Records and persists the importer's new cursor when it changed. Not saved (and logged) when
-    /// the importer was edited or deleted during the sync: that edit already cleared the cursor.
+    /// the importer or its mailbox connection was edited, or the importer deleted, during the
+    /// sync: that edit already cleared the cursor.
     /// </summary>
-    private async Task SaveImporterCursorAsync(Importer importer, long? nextUid, CancellationToken ct)
+    private async Task SaveImporterCursorAsync(Importer importer, Mailbox mailbox, long? nextUid, CancellationToken ct)
     {
         if (nextUid == importer.LastSyncedUid)
             return;
 
         importer.RecordSyncedUid(nextUid);
-        if (!await importerRepository.UpdateSyncedUidAsync(importer, ct))
+        if (!await importerRepository.UpdateSyncedUidAsync(importer, mailbox, ct))
             _logger.ImporterCursorNotSaved(importer.Id);
     }
 
-    /// <summary>
-    /// Whether UIDs recorded under <paramref name="stored"/> still name the same messages. Only a
-    /// known value that differs from the server's invalidates them; an unknown value on either side
-    /// (a cursor saved before UIDVALIDITY was tracked, or a server that does not report it) keeps
-    /// the UID cursors, so a message still held back by a failure is not dropped from the retry.
-    /// </summary>
-    internal static bool UidCursorsStillValid(long? stored, long? current) =>
-        stored is null || current is null || stored == current;
+    /// <summary>How far the importers' stored UID cursors can be trusted in this run.</summary>
+    internal enum UidCursorTrust
+    {
+        /// <summary>
+        /// The UIDs belong to the folder's current UIDVALIDITY, or the server reports none (then
+        /// nothing better is known, and dropping them would drop held-back failures from the retry).
+        /// </summary>
+        Trusted,
+
+        /// <summary>The UIDVALIDITY changed: the stored UIDs name different (or no) messages now.</summary>
+        Discarded,
+
+        /// <summary>
+        /// The UIDs were saved before UIDVALIDITY was tracked (an upgraded database), so it is
+        /// unknown whether the folder was renumbered since. They are still searched, to retry
+        /// failures they hold back, but only a date catch-up beside them binds a new cursor.
+        /// </summary>
+        Unbound,
+    }
 
     /// <summary>
-    /// The importer's UID cursor after a sync, from its cursor before it (null after a UIDVALIDITY
-    /// change or for a new importer).
+    /// Compares the UIDVALIDITY the stored cursors belong to with the one the server reports now.
     /// </summary>
+    internal static UidCursorTrust ClassifyUidCursors(long? stored, long? current) =>
+        (stored, current) switch
+        {
+            (_, null) => UidCursorTrust.Trusted,
+            (null, _) => UidCursorTrust.Unbound,
+            _ when stored == current => UidCursorTrust.Trusted,
+            _ => UidCursorTrust.Discarded,
+        };
+
+    /// <summary>
+    /// Splits an importer's stored cursor into a trusted UID (searched above, and a floor for the
+    /// next cursor) or an unbound legacy UID (see <see cref="UidCursorTrust.Unbound"/>).
+    /// </summary>
+    internal static (long? Trusted, long? Legacy) SplitImporterUid(long? storedUid, UidCursorTrust trust) =>
+        trust switch
+        {
+            UidCursorTrust.Trusted => (storedUid, null),
+            UidCursorTrust.Unbound => (null, storedUid),
+            _ => (null, null),
+        };
+
+    /// <summary>
+    /// The importer's UID cursor after a sync.
+    /// </summary>
+    /// <param name="trustedUid">The cursor before the run, when it can be trusted.</param>
+    /// <param name="legacyUid">An unbound cursor from before UIDVALIDITY was tracked.</param>
+    /// <param name="coversCatchUp">
+    /// Whether the run searched everything the importer still needed: false for a date replay.
+    /// </param>
     /// <remarks>
     /// <list type="bullet">
-    /// <item>An importer that failed as a whole (invalid regex, failed search) has an unknown set
-    /// of unprocessed messages, so its cursor is left unchanged and the next run re-scans them.</item>
+    /// <item>A date replay, or an importer that failed as a whole (invalid regex, failed search),
+    /// leaves the cursor as it was (cleared when it was discarded): what is still unsearched is
+    /// unknown, so the next incremental run searches it.</item>
     /// <item>A failed message caps the cursor just below it, so the next incremental run retries
     /// it. Messages above it that did succeed are re-scanned but skipped as already imported
     /// (reports are de-duplicated by importer and name).</item>
+    /// <item>A legacy cursor is never a floor: the folder may have been renumbered since, so the
+    /// new cursor comes only from what this run found.</item>
     /// </list>
     /// A message that fails permanently therefore holds the cursor back (and is reported as an
     /// error on every run) rather than being skipped silently.
     /// </remarks>
-    internal static long? NextImporterUid(long? previousUid, long? maxUid, long? lowestFailedUid, bool incomplete)
+    internal static long? NextImporterUid(
+        long? trustedUid, long? legacyUid, bool coversCatchUp, long? maxUid, long? lowestFailedUid, bool incomplete)
     {
-        if (incomplete)
-            return previousUid;
+        if (incomplete || !coversCatchUp)
+            return trustedUid ?? legacyUid;
 
         if (lowestFailedUid is { } failed)
         {
             var cappedUid = failed - 1;
             var uid = maxUid is { } max && max < cappedUid ? max : cappedUid;
-            return previousUid is { } prev && uid < prev ? prev : uid;
+            return trustedUid is { } prev && uid < prev ? prev : uid;
         }
 
-        return maxUid ?? previousUid;
+        return maxUid ?? trustedUid;
     }
 
     /// <summary>
@@ -207,13 +268,14 @@ public class ImapMailboxSyncService(
     /// the folder's UIDVALIDITY those UIDs belong to.
     /// </summary>
     /// <remarks>
-    /// When an importer failed as a whole the date is kept, because it is the floor of that
-    /// importer's date-based catch-up on a mailbox that has never synced.
+    /// <paramref name="keepDate"/> is set when an importer failed as a whole, or an importer
+    /// without a UID cursor did not get its catch-up (a date replay): the date is the floor of
+    /// that catch-up on a mailbox that has not synced for longer than the look-back.
     /// </remarks>
     internal static MailboxCursor NextMailboxCursor(
-        MailboxCursor current, DateOnly today, long? highestImporterUid, long? uidValidity, bool anyImporterIncomplete)
+        MailboxCursor current, DateOnly today, long? highestImporterUid, long? uidValidity, bool keepDate)
     {
-        if (!anyImporterIncomplete)
+        if (!keepDate)
             return new MailboxCursor.SyncedTo(today, highestImporterUid, uidValidity);
 
         return current is MailboxCursor.SyncedTo synced
@@ -364,13 +426,15 @@ public class ImapMailboxSyncService(
     /// The search for one importer before its From/Subject filters are added.
     /// </summary>
     /// <remarks>
-    /// An incremental run searches the UIDs above the importer's cursor. An importer without a
-    /// usable cursor (new, filters changed, or the folder's UIDVALIDITY changed) is caught up by
-    /// date instead: <see cref="Mailbox.DEFAULT_LOOKBACK_DAYS"/> days back, or from the mailbox's
-    /// cursor date when that is earlier (a mailbox that has not synced since it was added).
+    /// An incremental run searches the UIDs above the importer's trusted cursor. An importer
+    /// without one (new, filters or connection changed, or the folder's UIDVALIDITY changed) is
+    /// caught up by date instead: <see cref="Mailbox.DEFAULT_LOOKBACK_DAYS"/> days back, or from
+    /// the mailbox's cursor date when that is earlier (a mailbox that has not synced for longer).
+    /// An unbound legacy cursor gets both: the UIDs above it, to retry the failures it holds back,
+    /// and the date catch-up, in case the folder was renumbered.
     /// </remarks>
     internal static SearchQuery BuildBaseQuery(
-        MailboxCursor cursor, long? importerUid, SyncParameters parameters, DateOnly utcToday)
+        MailboxCursor cursor, long? trustedUid, long? legacyUid, SyncParameters parameters, DateOnly utcToday)
     {
         var effectiveDate = parameters.GetEffectiveStartDate(cursor);
 
@@ -382,21 +446,22 @@ public class ImapMailboxSyncService(
 
         if (parameters.Mode == Domain.Enums.SyncMode.Incremental)
         {
-            if (importerUid is { } uid)
-            {
-                return SearchQuery.Uids(
-                    new UniqueIdRange(new UniqueId((uint)(uid + 1)), UniqueId.MaxValue));
-            }
+            if (trustedUid is { } uid)
+                return UidsAbove(uid);
 
             var catchUpStart = effectiveDate is { } cursorDate && cursorDate < lookbackStart
                 ? cursorDate
                 : lookbackStart;
-            return SearchQuery.DeliveredAfter(catchUpStart.ToDateTime(TimeOnly.MinValue));
+            var catchUp = SearchQuery.DeliveredAfter(catchUpStart.ToDateTime(TimeOnly.MinValue));
+            return legacyUid is { } legacy ? SearchQuery.Or(UidsAbove(legacy), catchUp) : catchUp;
         }
 
         // ReplayFromDate
         return SearchQuery.DeliveredAfter((effectiveDate ?? lookbackStart).ToDateTime(TimeOnly.MinValue));
     }
+
+    private static SearchQuery UidsAbove(long uid) =>
+        SearchQuery.Uids(new UniqueIdRange(new UniqueId((uint)(uid + 1)), UniqueId.MaxValue));
 
     private static SearchQuery ComposeImporterQuery(SearchQuery baseQuery, Importer importer)
     {
