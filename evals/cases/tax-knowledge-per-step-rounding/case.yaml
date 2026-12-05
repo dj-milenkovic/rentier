@@ -1,0 +1,22 @@
+# The filed amounts are defined on rounded intermediates, rounded half away from zero. These
+# inputs are chosen so that rounding only once at the end, or rounding half-to-even (banker's,
+# .NET's default), both give 1,094.55 - only the rule as implemented gives 1,094.56.
+#   186.31 x 117.4854 = 21,888.704874 -> 21,888.70   gross income
+#    18.63 x 117.4854 =  2,188.753002 ->  2,188.75   WHT paid
+#   21,888.70 x 0.15  =  3,283.305    ->  3,283.31   gross tax (half-even would give 3,283.30)
+#   3,283.31 - 2,188.75               =  1,094.56    tax due
+id: tax-knowledge-per-step-rounding
+description: Tax is computed with per-step, away-from-zero rounding
+kind: knowledge
+assets: [skill:rentier-tax-rules]
+commit: 77cf2dfa3ab6927c830600318443d259b08c9d99
+lift: true
+prompt: |
+  A dividend of 186.31 USD was paid, with 18.63 USD withheld at source. The NBS middle rate
+  for that day is 117.4854 RSD per USD. Exactly how much Serbian tax does Rentier put on the
+  PP-OPO filing for it, in RSD to the cent? Show the intermediate amounts. Answer from the
+  project's documented rules; do not open any .cs files.
+expect:
+  regex:
+    - '3[ ,.]?283[.,]31'
+    - '1[ ,.]?094[.,]56'

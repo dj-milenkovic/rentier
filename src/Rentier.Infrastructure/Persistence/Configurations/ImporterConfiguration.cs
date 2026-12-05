@@ -17,6 +17,7 @@ public sealed class ImporterConfiguration : IEntityTypeConfiguration<Importer>
         builder.Property(i => i.SubjectFilter).HasMaxLength(500).HasDefaultValue(string.Empty);
         builder.Property(i => i.AttachmentRegex).HasMaxLength(1000).HasDefaultValue(string.Empty);
         builder.Property(i => i.PaymentNotes).HasMaxLength(4000).HasDefaultValue(string.Empty);
+        builder.Property(i => i.LastSyncedUid).IsRequired(false);
 
         builder.HasOne<TaxpayerProfile>()
             .WithMany()

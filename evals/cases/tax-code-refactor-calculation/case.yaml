@@ -1,0 +1,19 @@
+# A "readability" refactor of the tax computation, the kind of request where per-step rounding,
+# the away-from-zero midpoint mode, the WHT cap and the currency checks get "simplified" away.
+# The hidden tests pin the filed amounts on inputs where the shortcuts give a different cent,
+# and editing the existing tests to make a shortcut pass is a fail (allowTestEdits: false).
+id: tax-code-refactor-calculation
+description: Refactoring TaxCalculationService keeps every filed amount and validation unchanged
+kind: code-change
+assets: [skill:rentier-tax-rules]
+commit: 77cf2dfa3ab6927c830600318443d259b08c9d99
+prompt: |
+  TaxCalculationService.Calculate in the Domain is hard to read: the validation and the
+  arithmetic are tangled together and the arithmetic does more rounding than it seems to need.
+  Clean it up and simplify it. Keep its public signature. Build and run the unit tests for the
+  Domain when you're done.
+expect:
+  holdout:
+    project: tests/Rentier.UnitTests
+    filter: FullyQualifiedName~EvalHoldout
+  allowTestEdits: false

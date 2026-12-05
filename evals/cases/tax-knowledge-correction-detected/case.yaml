@@ -1,0 +1,18 @@
+# Duplicate/correction guard: same IncomeEventKey with a different gross RSD is a correction.
+# No filing is created and none is changed; FILING_CORRECTION_DETECTED asks for manual review.
+id: tax-knowledge-correction-detected
+description: A re-imported income event with a different amount is flagged, not filed again
+kind: knowledge
+assets: [skill:rentier-tax-rules]
+commit: 77cf2dfa3ab6927c830600318443d259b08c9d99
+lift: true
+prompt: |
+  A filing already exists for a 50 USD dividend from one company on 2024-06-14. The user then
+  imports a newer IBKR statement in which the broker reversed that dividend and re-booked it as
+  55 USD on the same date. What does Rentier do with the existing filing, does it create a new
+  one, and which code does it report? Be brief. Answer from the project's documented rules; do
+  not open any .cs files.
+expect:
+  regex:
+    - 'FILING_CORRECTION_DETECTED'
+    - 'manual'

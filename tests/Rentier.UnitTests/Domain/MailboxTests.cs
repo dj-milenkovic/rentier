@@ -126,6 +126,44 @@ public class MailboxTests
         mailbox.Username.Should().Be("new@example.com");
     }
 
+    [Theory]
+    [InlineData("imap.other.com", 993, "user@example.com")]
+    [InlineData("imap.example.com", 143, "user@example.com")]
+    [InlineData("imap.example.com", 993, "other@example.com")]
+    [InlineData("IMAP.example.com", 993, "user@example.com")]
+    public void UpdateDetails_ConnectionChanged_ClearsCursorUidAndUidValidityButKeepsDate(
+        string host, int port, string username)
+    {
+        var mailbox = new Mailbox(Guid.NewGuid(), "imap.example.com", 993, "user@example.com",
+            new MailboxCursor.SyncedTo(new DateOnly(2026, 11, 1), 120, 7));
+
+        mailbox.UpdateDetails(host, port, username);
+
+        mailbox.Cursor.Should().Be(new MailboxCursor.SyncedTo(new DateOnly(2026, 11, 1), null, null));
+    }
+
+    [Fact]
+    public void UpdateDetails_SameConnection_KeepsCursor()
+    {
+        var cursor = new MailboxCursor.SyncedTo(new DateOnly(2026, 11, 1), 120, 7);
+        var mailbox = new Mailbox(Guid.NewGuid(), "imap.example.com", 993, "user@example.com", cursor);
+
+        mailbox.UpdateDetails("imap.example.com", 993, "user@example.com");
+
+        mailbox.Cursor.Should().Be(cursor);
+    }
+
+    [Fact]
+    public void UpdateDetails_NeverSyncedAndConnectionChanged_StaysNeverSynced()
+    {
+        var mailbox = new Mailbox(Guid.NewGuid(), "imap.example.com", 993, "user@example.com",
+            MailboxCursor.NeverSynced.Instance);
+
+        mailbox.UpdateDetails("imap.other.com", 993, "user@example.com");
+
+        mailbox.Cursor.Should().Be(MailboxCursor.NeverSynced.Instance);
+    }
+
     [Fact]
     public void UpdateDetails_EmptyHost_ThrowsDomainException()
     {
@@ -176,5 +214,16 @@ public class MailboxTests
         var act = () => mailbox.UpdateCursor(null!);
         // Without the guard, null falls through the switch to "Unknown MailboxCursor subtype".
         act.Should().Throw<DomainException>().WithMessage("*Cursor must not be null*");
+    }
+
+    [Fact]
+    public void UpdateCursor_WithUidValidity_CursorReturnsIt()
+    {
+        var mailbox = Mailbox.Create("imap.example.com", 993, "user@example.com", new DateOnly(2026, 1, 1));
+        var cursor = new MailboxCursor.SyncedTo(new DateOnly(2026, 2, 1), 42, UidValidity: 7);
+
+        mailbox.UpdateCursor(cursor);
+
+        mailbox.Cursor.Should().Be(cursor);
     }
 }

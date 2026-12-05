@@ -1,0 +1,10 @@
+id: tax-routing-deadline-monday
+description: A question about a shifted deadline routes to rentier-tax-rules
+kind: routing
+assets: [skill:rentier-tax-rules]
+commit: 77cf2dfa3ab6927c830600318443d259b08c9d99
+prompt: |
+  why does a filing for income from 1 march 2024 show its deadline on 1 april and not on
+  31 march? explain, no code changes
+expect:
+  fires: skill:rentier-tax-rules

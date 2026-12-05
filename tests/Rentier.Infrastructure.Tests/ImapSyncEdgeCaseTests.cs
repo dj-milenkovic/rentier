@@ -36,12 +36,19 @@ public class ImapSyncEdgeCaseTests
             IMailboxRepository mailboxRepository,
             ICredentialStore credentialStore,
             ImapClient client)
-            : base(reportRepository, mailboxRepository, credentialStore, TestClock.Provider(), NullLogger<ImapMailboxSyncService>.Instance)
+            : base(reportRepository, mailboxRepository, SavingImporterRepository(), credentialStore, TestClock.Provider(), NullLogger<ImapMailboxSyncService>.Instance)
         {
             _client = client;
         }
 
         protected override ImapClient CreateClient() => _client;
+
+        private static IImporterRepository SavingImporterRepository()
+        {
+            var importers = Substitute.For<IImporterRepository>();
+            importers.UpdateSyncedUidAsync(Arg.Any<Importer>(), Arg.Any<Mailbox>(), Arg.Any<CancellationToken>()).Returns(true);
+            return importers;
+        }
     }
 
     private static Mailbox MakeMailbox()

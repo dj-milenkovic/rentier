@@ -17,7 +17,8 @@ namespace Rentier.Infrastructure.Tests.Migrations;
 /// <summary>
 /// Migration 0018 copies each importer's PP-OPO 3.3 notes onto its statement-backed filings, so
 /// an export no longer depends on the importer's current notes (a filed declaration must stay
-/// reproducible). 0018 changes no schema, so a database at 0017 can be seeded through the current model.
+/// reproducible). 0018 changes no schema; Reports and Filings are seeded through the current model, while
+/// Mailboxes and Importers (changed by 0019) are seeded with their 0017 column set.
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class FilingPaymentNotesSnapshotMigrationTests
@@ -109,8 +110,16 @@ public sealed class FilingPaymentNotesSnapshotMigrationTests
         await using (var ctx = new AppDbContext(options))
         {
             ctx.TaxpayerProfiles.Add(profile);
-            ctx.Mailboxes.Add(mailbox);
-            ctx.Importers.AddRange(noted, padded, blank);
+            await ctx.SaveChangesAsync();
+        }
+
+        // Mailboxes and Importers gained columns in 0019: seed them with the 0017 column set.
+        await PreImporterCursorRows.InsertMailboxAsync(conn, mailbox);
+        foreach (var importer in new[] { noted, padded, blank })
+            await PreImporterCursorRows.InsertImporterAsync(conn, importer);
+
+        await using (var ctx = new AppDbContext(options))
+        {
             ctx.Reports.AddRange(notedReport, paddedReport, blankReport);
             ctx.Filings.AddRange(notedFiling, paddedFiling, blankFiling, manual, manualWithout);
             await ctx.SaveChangesAsync();
