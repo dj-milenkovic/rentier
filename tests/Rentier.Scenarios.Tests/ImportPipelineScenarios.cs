@@ -295,12 +295,14 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
         await SeedRateAsync(new DateOnly(2024, 1, 16), 117.5432m, ct);
 
-        await _fixture.Get<IHolidayRepository>().SaveHolidaysAsync(
+        var holidays = _fixture.Get<IHolidayRepository>();
+        await holidays.SaveHolidaysAsync(
             [
                 PublicHoliday.Create(new DateOnly(2024, 2, 15), "Statehood Day"),
                 PublicHoliday.Create(new DateOnly(2024, 2, 16), "Statehood Day")
             ],
             new HolidayYearRange(2024, 2024),
+            (await holidays.GetHolidayConfAsync(ct)).Revision,
             ct);
 
         var csvBytes = Encoding.UTF8.GetBytes(

@@ -41,6 +41,15 @@ public class HolidayRepositoryTests : IAsyncLifetime
         await _connection.DisposeAsync();
     }
 
+    /// <summary>A page save that has seen the rows stored right now (its revision is current).</summary>
+    private async Task SaveOverStoredAsync(
+        IReadOnlyList<PublicHoliday> holidays, HolidayYearRange yearRange, CancellationToken ct)
+    {
+        var revision = (await _repository.GetHolidayConfAsync(ct)).Revision;
+        var saved = await _repository.SaveHolidaysAsync(holidays, yearRange, revision, ct);
+        saved.Should().BeTrue("the revision was read just before the save");
+    }
+
     [Fact]
     public async Task GetHolidayConfAsync_EmptyDatabase_ReturnsEmptyDto()
     {
@@ -59,7 +68,7 @@ public class HolidayRepositoryTests : IAsyncLifetime
         var h2 = PublicHoliday.Create(new DateOnly(2025, 1, 1), "Nova godina");
         var h3 = PublicHoliday.Create(new DateOnly(2025, 5, 1), "Praznik rada");
 
-        await _repository.SaveHolidaysAsync(new[] { h1, h2, h3 }, yearRange, TestContext.Current.CancellationToken);
+        await SaveOverStoredAsync(new[] { h1, h2, h3 }, yearRange, TestContext.Current.CancellationToken);
 
         var dto = await _repository.GetHolidayConfAsync(TestContext.Current.CancellationToken);
 
@@ -77,11 +86,11 @@ public class HolidayRepositoryTests : IAsyncLifetime
         var yearRange1 = new HolidayYearRange(2025, 2028);
         var h1 = PublicHoliday.Create(new DateOnly(2025, 1, 1), "Nova godina");
         var h2 = PublicHoliday.Create(new DateOnly(2025, 1, 7), "Božić");
-        await _repository.SaveHolidaysAsync(new[] { h1, h2 }, yearRange1, TestContext.Current.CancellationToken);
+        await SaveOverStoredAsync(new[] { h1, h2 }, yearRange1, TestContext.Current.CancellationToken);
 
         var yearRange2 = new HolidayYearRange(2026, 2029);
         var newHoliday = PublicHoliday.Create(new DateOnly(2026, 1, 1), "Nova godina 2026");
-        await _repository.SaveHolidaysAsync(new[] { newHoliday }, yearRange2, TestContext.Current.CancellationToken);
+        await SaveOverStoredAsync(new[] { newHoliday }, yearRange2, TestContext.Current.CancellationToken);
 
         var dto = await _repository.GetHolidayConfAsync(TestContext.Current.CancellationToken);
         dto.Holidays.Should().HaveCount(1);
@@ -93,7 +102,7 @@ public class HolidayRepositoryTests : IAsyncLifetime
     public async Task SaveHolidaysAsync_KeepsEachRowsSource()
     {
         var ct = TestContext.Current.CancellationToken;
-        await _repository.SaveHolidaysAsync(
+        await SaveOverStoredAsync(
             [
                 PublicHoliday.Create(new DateOnly(2027, 4, 30), "Good Friday", HolidaySource.Web),
                 PublicHoliday.Create(new DateOnly(2027, 6, 1), "Company day off"),
@@ -136,7 +145,7 @@ public class HolidayRepositoryTests : IAsyncLifetime
     public async Task SaveImportedYearAsync_DateAlreadyStored_KeepsTheStoredRow()
     {
         var ct = TestContext.Current.CancellationToken;
-        await _repository.SaveHolidaysAsync(
+        await SaveOverStoredAsync(
             [PublicHoliday.Create(new DateOnly(2027, 5, 3), "My Easter Monday")],
             new HolidayYearRange(2027, 2027), ct);
 
@@ -174,9 +183,51 @@ public class HolidayRepositoryTests : IAsyncLifetime
         await _repository.SaveImportedYearAsync(2027,
             [PublicHoliday.Create(new DateOnly(2027, 4, 30), "Good Friday", HolidaySource.Web)], ct);
 
-        await _repository.SaveHolidaysAsync([], new HolidayYearRange(2027, 2027), ct);
+        await SaveOverStoredAsync([], new HolidayYearRange(2027, 2027), ct);
 
         (await _repository.GetImportedYearsAsync(ct)).Should().BeEquivalentTo([2027],
             "a page save replaces the rows the user sees, not the record of what was imported");
+    }
+
+    [Fact]
+    public async Task SaveHolidaysAsync_ImportFinishedAfterPageLoaded_ReturnsFalse()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var loadedRevision = (await _repository.GetHolidayConfAsync(ct)).Revision;
+        await _repository.SaveImportedYearAsync(2027,
+            [PublicHoliday.Create(new DateOnly(2027, 4, 30), "Good Friday", HolidaySource.Web)], ct);
+
+        var saved = await _repository.SaveHolidaysAsync([], new HolidayYearRange(2027, 2027), loadedRevision, ct);
+
+        saved.Should().BeFalse("the page never saw the imported Good Friday");
+    }
+
+    [Fact]
+    public async Task SaveHolidaysAsync_ImportFinishedAfterPageLoaded_KeepsTheImportedRows()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var loadedRevision = (await _repository.GetHolidayConfAsync(ct)).Revision;
+        await _repository.SaveImportedYearAsync(2027,
+            [PublicHoliday.Create(new DateOnly(2027, 4, 30), "Good Friday", HolidaySource.Web)], ct);
+
+        await _repository.SaveHolidaysAsync([], new HolidayYearRange(2028, 2028), loadedRevision, ct);
+
+        var dto = await _repository.GetHolidayConfAsync(ct);
+        dto.Holidays.Select(h => h.Date).Should().Equal(new DateOnly(2027, 4, 30));
+    }
+
+    [Fact]
+    public async Task SaveHolidaysAsync_StaleRevision_KeepsTheStoredYearRange()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await SaveOverStoredAsync([], new HolidayYearRange(2026, 2027), ct);
+        var loadedRevision = (await _repository.GetHolidayConfAsync(ct)).Revision;
+        await _repository.SaveImportedYearAsync(2027,
+            [PublicHoliday.Create(new DateOnly(2027, 4, 30), "Good Friday", HolidaySource.Web)], ct);
+
+        await _repository.SaveHolidaysAsync([], new HolidayYearRange(2028, 2028), loadedRevision, ct);
+
+        var dto = await _repository.GetHolidayConfAsync(ct);
+        (dto.StartYear, dto.EndYear).Should().Be((2026, 2027));
     }
 }

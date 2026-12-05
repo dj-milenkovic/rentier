@@ -36,6 +36,7 @@ public class GetHolidayConfQueryHandlerTests
         await _repo.DidNotReceive().SaveHolidaysAsync(
             Arg.Any<IReadOnlyList<PublicHoliday>>(),
             Arg.Any<HolidayYearRange>(),
+            Arg.Any<string>(),
             Arg.Any<CancellationToken>());
     }
 

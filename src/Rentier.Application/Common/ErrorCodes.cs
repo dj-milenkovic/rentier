@@ -59,6 +59,9 @@ public static class ErrorCodes
     public const string HOLIDAY_SAVE_INVALID_YEAR_RANGE = "HOLIDAY_SAVE_INVALID_YEAR_RANGE";
     public const string HOLIDAY_FETCH_ALL_FAILED = "HOLIDAY_FETCH_ALL_FAILED";
 
+    /// <summary>The stored holidays changed since the Holidays page loaded them; nothing was saved.</summary>
+    public const string HOLIDAY_SAVE_STALE = "HOLIDAY_SAVE_STALE";
+
     /// <summary>
     /// A year the calculation needs has no imported holidays and the web import failed. Temporary:
     /// a statement import is deferred and retried, a manual entry is refused until it succeeds.

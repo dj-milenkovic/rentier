@@ -10,10 +10,16 @@ public interface IHolidayRepository
 {
     Task<HolidayConfDto> GetHolidayConfAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Replaces every stored holiday and the year range (the Holidays settings page save).</summary>
-    Task SaveHolidaysAsync(
+    /// <summary>
+    /// Replaces every stored holiday and the year range (the Holidays settings page save), but only
+    /// if the stored rows still have <paramref name="expectedRevision"/> (see
+    /// <see cref="Common.HolidayRevision"/>). The check and the save run in one transaction.
+    /// </summary>
+    /// <returns>False, with nothing changed, when the stored rows changed since the page loaded them.</returns>
+    Task<bool> SaveHolidaysAsync(
         IReadOnlyList<PublicHoliday> holidays,
         HolidayYearRange yearRange,
+        string expectedRevision,
         CancellationToken cancellationToken = default);
 
     /// <summary>The years whose holidays were imported from the web (<see cref="HolidayImportedYear"/>).</summary>

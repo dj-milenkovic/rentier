@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Rentier.Application.Common;
 using Rentier.Application.DTOs;
 using Rentier.Application.Repositories;
 using Rentier.Domain.Entities;
@@ -64,15 +65,28 @@ public sealed class HolidayRepository(IDbContextFactory<AppDbContext> dbFactory,
         await tx.CommitAsync(cancellationToken);
     }
 
-    public async Task SaveHolidaysAsync(
+    public async Task<bool> SaveHolidaysAsync(
         IReadOnlyList<PublicHoliday> holidays,
         HolidayYearRange yearRange,
+        string expectedRevision,
         CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            // Checked in the same transaction as the delete, so an import cannot commit in between.
+            var stored = await db.PublicHolidays
+                .AsNoTracking()
+                .Select(h => new HolidayEntryDto(h.Date, h.Name, h.Source))
+                .ToListAsync(cancellationToken);
+            if (HolidayRevision.Of(stored) != expectedRevision)
+            {
+                logger.HolidaySaveStale();
+                await tx.RollbackAsync(cancellationToken);
+                return false;
+            }
+
             await db.PublicHolidays.ExecuteDeleteAsync(cancellationToken);
             db.PublicHolidays.AddRange(holidays);
 
@@ -95,6 +109,7 @@ public sealed class HolidayRepository(IDbContextFactory<AppDbContext> dbFactory,
 
             await db.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
+            return true;
         }
         catch
         {
