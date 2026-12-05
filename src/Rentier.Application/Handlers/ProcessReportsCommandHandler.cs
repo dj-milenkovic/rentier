@@ -133,7 +133,9 @@ public sealed class ProcessReportsCommandHandler
                     // Nothing was persisted. Record the attempt so the failure is visible and
                     // bounded: the report stays Init and is retried by the next run, until
                     // MAX_PROCESSING_ATTEMPTS failures move it to Error for manual attention.
-                    var attempt = await RecordFailedAttemptAsync(report, failedAttempt.Reason, ct);
+                    // A postponement (CountsAsAttempt false) is recorded but never counted.
+                    var attempt = await RecordFailedAttemptAsync(
+                        report, failedAttempt.Reason, failedAttempt.CountsAsAttempt, ct);
                     tally.Count(attempt);
                     severity = attempt.Kind == FailedAttemptKind.Exhausted
                         ? SyncProgressSeverity.Error
@@ -215,6 +217,7 @@ public sealed class ProcessReportsCommandHandler
             {
                 case FailedAttemptKind.PendingRetry:
                 case FailedAttemptKind.NotRecorded:
+                case FailedAttemptKind.Postponed:
                     ReportsPendingRetry++;
                     break;
                 case FailedAttemptKind.Exhausted:
@@ -252,7 +255,7 @@ public sealed class ProcessReportsCommandHandler
         if (processing is ReportProcessing.Deferred deferred)
         {
             // Not committed: the staged filings are discarded with the unit of work.
-            return new ReportOutcome.AttemptFailed(deferred.Reason);
+            return new ReportOutcome.AttemptFailed(deferred.Reason, deferred.CountsAsAttempt);
         }
 
         if (processing is ReportProcessing.Rejected rejection)
@@ -296,7 +299,8 @@ public sealed class ProcessReportsCommandHandler
     /// Records a failed attempt on the persisted report in a fresh unit of work. Never throws
     /// (except on cancellation), so one report's failure cannot stop the remaining reports.
     /// </summary>
-    private async Task<ReportFailedAttempt> RecordFailedAttemptAsync(Report report, string reason, CancellationToken ct)
+    private async Task<ReportFailedAttempt> RecordFailedAttemptAsync(
+        Report report, string reason, bool countsAsAttempt, CancellationToken ct)
     {
         try
         {
@@ -310,6 +314,15 @@ public sealed class ProcessReportsCommandHandler
                 // Deleted (or processed elsewhere) while this run was working on it.
                 _logger.ReportNoLongerPending(report.Id, persisted?.Status.ToString() ?? "deleted");
                 return new ReportFailedAttempt(report.Id, report.ReportName, reason, 0, FailedAttemptKind.ReportGone);
+            }
+
+            if (!countsAsAttempt)
+            {
+                persisted.RecordPostponement(reason);
+                await unitOfWork.Reports.UpdateProcessingStateAsync(persisted, ct);
+                await unitOfWork.SaveChangesAsync(ct);
+                return new ReportFailedAttempt(report.Id, report.ReportName, reason, persisted.ProcessingAttempts,
+                    FailedAttemptKind.Postponed);
             }
 
             var exhausted = persisted.RecordFailedAttempt(reason, MAX_PROCESSING_ATTEMPTS);
@@ -345,8 +358,12 @@ public sealed class ProcessReportsCommandHandler
         {
         }
 
-        /// <summary>Nothing was persisted (unexpected failure, rate source or holidays unavailable); retry later.</summary>
-        public sealed record AttemptFailed(string Reason) : ReportOutcome;
+        /// <summary>
+        /// Nothing was persisted (unexpected failure, rate source or holidays unavailable); retry later.
+        /// <paramref name="CountsAsAttempt"/> is false for a holiday-calendar outage, which must not use up
+        /// the report's <see cref="MAX_PROCESSING_ATTEMPTS"/>.
+        /// </summary>
+        public sealed record AttemptFailed(string Reason, bool CountsAsAttempt = true) : ReportOutcome;
 
         /// <summary>The report was rejected (and committed as Error) before any event was processed.</summary>
         public sealed record Rejected(Error Error) : ReportOutcome;
@@ -371,7 +388,7 @@ public sealed class ProcessReportsCommandHandler
         public sealed record Rejected(Error Error) : ReportProcessing;
 
         /// <summary>Processing stopped for a temporary reason; the report must not be committed.</summary>
-        public sealed record Deferred(string Reason) : ReportProcessing;
+        public sealed record Deferred(string Reason, bool CountsAsAttempt = true) : ReportProcessing;
 
         /// <summary>All events were processed; filings are staged in the unit of work.</summary>
         public sealed record Completed(int Created, int Succeeded, int Failed, List<FilingCreationError> Errors)
@@ -406,11 +423,12 @@ public sealed class ProcessReportsCommandHandler
         var parsed = parseResult.Value;
         var incomeEvents = ToIncomeEvents(parsed).ToList();
 
-        // Every holiday year the events' deadlines and rate walk-backs touch must be imported; a
-        // failed import is temporary (like an NBS outage), so the report is deferred and retried.
+        // Every holiday year the events' deadlines and rate walk-backs touch must be imported. A
+        // failed import says nothing about the report itself, so it is deferred without using up an
+        // attempt: three offline syncs must not move it to Error, where it would never be retried.
         var holidays = await _holidayCalendar.GetCalendarForAsync(incomeEvents.Select(e => e.Date), ct);
         if (!holidays.IsSuccess)
-            return new ReportProcessing.Deferred(holidays.Error.Message);
+            return new ReportProcessing.Deferred(holidays.Error.Message, CountsAsAttempt: false);
 
         var context = new FilingContext(
             taxpayerProfileId, holidays.Value, report.Id, parsed.EmbeddedRates, importer.PaymentNotes);

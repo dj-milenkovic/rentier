@@ -400,7 +400,30 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
         var pending = await _fixture.Get<IReportRepository>().GetPendingIdsAsync(ct);
         var report = await _fixture.Get<IReportRepository>().GetByIdAsync(pending.Should().ContainSingle().Which, ct);
         report!.Status.Should().Be(ReportStatus.Init);
-        report.ProcessingAttempts.Should().Be(1);
+        report.ProcessingAttempts.Should().Be(0, because: "an offline holiday import is not the statement's fault");
         report.LastProcessingError.Should().Contain("2025");
+    }
+
+    /// <summary>
+    /// More offline syncs than the attempt limit, then the connection is back: the statement is
+    /// still pending (not Error), so the next sync imports the holidays and files it.
+    /// </summary>
+    [Fact]
+    public async Task HolidayImportFailsOnManySyncs_StatementIsFiledOnceOnlineAgain()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await SeedRateAsync(new DateOnly(2025, 3, 21), 108.5m, ct);
+        _fixture.HolidayImporter.Fails(2025);
+        await _fixture.Get<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>()
+            .HandleAsync(new ImportReportCommand(_importerId, "offline.csv", DividendCsv("2025-03-21")), ct);
+        var sync = _fixture.Get<ICommandHandler<ProcessReportsCommand, Result<ProcessReportsResult, Error>>>();
+        for (var i = 0; i < 3; i++)
+            await sync.HandleAsync(new ProcessReportsCommand(), ct);
+
+        _fixture.HolidayImporter.Returns(2025,
+            new HolidayEntryDto(new DateOnly(2025, 1, 1), "New Year's Day", HolidaySource.Web));
+        var online = await sync.HandleAsync(new ProcessReportsCommand(), ct);
+
+        online.Value.FilingsCreated.Should().Be(1);
     }
 }

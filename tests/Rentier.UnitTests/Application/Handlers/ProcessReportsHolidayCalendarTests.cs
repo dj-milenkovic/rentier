@@ -110,7 +110,31 @@ public class ProcessReportsHolidayCalendarTests
         await ProcessAsync(FakeHolidayCalendarProvider.Failing("Holidays for 2024 are missing"));
 
         _persisted.Status.Should().Be(ReportStatus.Init);
-        _persisted.ProcessingAttempts.Should().Be(1);
         _persisted.LastProcessingError.Should().Be("Holidays for 2024 are missing");
+    }
+
+    [Fact]
+    public async Task HandleAsync_HolidaysUnavailable_DoesNotUseUpAnAttempt()
+    {
+        await ProcessAsync(FakeHolidayCalendarProvider.Failing("Holidays for 2024 are missing"));
+
+        _persisted.ProcessingAttempts.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task HandleAsync_HolidaysUnavailableMoreTimesThanTheAttemptLimit_ReportStaysPending()
+    {
+        for (var i = 0; i < ProcessReportsCommandHandler.MAX_PROCESSING_ATTEMPTS + 1; i++)
+            await ProcessAsync(FakeHolidayCalendarProvider.Failing("Holidays for 2024 are missing"));
+
+        _persisted.Status.Should().Be(ReportStatus.Init);
+    }
+
+    [Fact]
+    public async Task HandleAsync_HolidaysUnavailable_ReportsThePostponement()
+    {
+        var result = await ProcessAsync(FakeHolidayCalendarProvider.Failing("Holidays for 2024 are missing"));
+
+        result.Value.FailedAttempts.Should().ContainSingle().Which.Kind.Should().Be(FailedAttemptKind.Postponed);
     }
 }

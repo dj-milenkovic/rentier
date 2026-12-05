@@ -127,6 +127,20 @@ public sealed class Report
         return true;
     }
 
+    /// <summary>
+    /// Records a processing attempt that was postponed because something outside the report was
+    /// unavailable (the holiday calendar could not be imported). The report stays Init and the
+    /// reason is shown, but <see cref="ProcessingAttempts"/> is not increased: the report must be
+    /// processed once the dependency is back, however many syncs that takes.
+    /// </summary>
+    public void RecordPostponement(string reason)
+    {
+        if (Status != ReportStatus.Init)
+            throw new DomainException($"Only a pending (Init) report can be postponed; status is {Status}");
+
+        LastProcessingError = TruncateReason(reason);
+    }
+
     private static string TruncateReason(string reason)
     {
         var text = string.IsNullOrWhiteSpace(reason) ? "Unknown error" : reason.Trim();

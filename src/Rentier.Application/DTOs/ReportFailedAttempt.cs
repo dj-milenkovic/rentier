@@ -14,10 +14,18 @@ public enum FailedAttemptKind
 
     /// <summary>The report was deleted (or processed elsewhere) during the run; there is nothing to retry.</summary>
     ReportGone,
+
+    /// <summary>
+    /// Something outside the report was unavailable (the holiday calendar could not be imported). The
+    /// report stays pending and is retried by the next run; this does not count toward the attempt limit.
+    /// </summary>
+    Postponed,
 }
 
 /// <summary>A report processing attempt that failed and persisted nothing.</summary>
-/// <param name="Attempt">The report's failed-attempt count after this attempt (0 when not recorded).</param>
+/// <param name="Attempt">
+/// The report's failed-attempt count after this attempt (0 when not recorded; unchanged when postponed).
+/// </param>
 public sealed record ReportFailedAttempt(
     Guid ReportId,
     string ReportName,
@@ -25,7 +33,8 @@ public sealed record ReportFailedAttempt(
     int Attempt,
     FailedAttemptKind Kind)
 {
-    public bool WillBeRetried => Kind is FailedAttemptKind.PendingRetry or FailedAttemptKind.NotRecorded;
+    public bool WillBeRetried =>
+        Kind is FailedAttemptKind.PendingRetry or FailedAttemptKind.NotRecorded or FailedAttemptKind.Postponed;
 
     public string ToLogMessage() => Kind switch
     {
@@ -35,6 +44,9 @@ public sealed record ReportFailedAttempt(
         FailedAttemptKind.Exhausted =>
             $"Report '{ReportName}': processing failed {Attempt} times — {Reason}. " +
             "It was marked as Error and will not be retried automatically.",
+        FailedAttemptKind.Postponed =>
+            $"Report '{ReportName}': processing postponed — {Reason}. " +
+            "Nothing was saved; it will be retried on the next sync.",
         FailedAttemptKind.NotRecorded =>
             $"Report '{ReportName}': processing failed — {Reason}. " +
             "Nothing was saved and the failure could not be recorded; it will be retried on the next sync.",
