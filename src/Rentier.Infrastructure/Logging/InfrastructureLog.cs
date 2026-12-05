@@ -67,6 +67,12 @@ internal static partial class InfrastructureLog
     [LoggerMessage(3005, LogLevel.Warning, "Failed to parse the holiday page for {Year}")]
     public static partial void HolidayParseFailed(this ILogger logger, Exception exception, int year);
 
+    [LoggerMessage(3006, LogLevel.Warning, "Holiday page for {Year}: row {RowNumber} could not be read; the whole year was rejected")]
+    public static partial void HolidayRowUnreadable(this ILogger logger, int year, int rowNumber);
+
+    [LoggerMessage(3007, LogLevel.Information, "Holiday save refused: the stored holidays changed since the page loaded them")]
+    public static partial void HolidaySaveStale(this ILogger logger);
+
     // ── Mailbox sync (4xxx) ──────────────────────────────────────────────────
 
     [LoggerMessage(4001, LogLevel.Information, "Syncing mailbox {MailboxId} with {ImporterCount} importers")]

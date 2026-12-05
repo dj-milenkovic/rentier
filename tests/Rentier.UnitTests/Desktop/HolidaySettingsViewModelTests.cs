@@ -85,6 +85,65 @@ public class HolidaySettingsViewModelTests
             Arg.Any<CancellationToken>());
     }
 
+    private static readonly HolidayConfDto LoadedConf = new(
+        new List<HolidayEntryDto> { new(new DateOnly(2027, 4, 30), "Good Friday", Rentier.Domain.Enums.HolidaySource.Web) },
+        2027, 2027);
+
+    private static (HolidaySettingsViewModel Vm, ICommandHandler<SaveHolidayConfCommand, Result<VoidResult, Error>> Save)
+        CreateLoadedVm(Result<VoidResult, Error> saveResult)
+    {
+        var queryHandler = MockQueryHandler();
+        queryHandler.HandleAsync(Arg.Any<GetHolidayConfQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result<HolidayConfDto, Error>.Success(LoadedConf));
+        var saveHandler = MockSaveHandler();
+        saveHandler.HandleAsync(Arg.Any<SaveHolidayConfCommand>(), Arg.Any<CancellationToken>())
+            .Returns(saveResult);
+        return (CreateVm(query: queryHandler, save: saveHandler), saveHandler);
+    }
+
+    [Fact]
+    public async Task SaveCommand_AfterLoad_SendsTheRevisionOfTheLoadedRows()
+    {
+        var (vm, saveHandler) = CreateLoadedVm(Result<VoidResult, Error>.Success(VoidResult.Value));
+        using var _ = vm.Activator.Activate();
+
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        await saveHandler.Received(1).HandleAsync(
+            Arg.Is<SaveHolidayConfCommand>(c => c!.ExpectedRevision == LoadedConf.Revision),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SaveCommand_SecondSave_SendsTheRevisionOfTheFirstSave()
+    {
+        var (vm, saveHandler) = CreateLoadedVm(Result<VoidResult, Error>.Success(VoidResult.Value));
+        using var _ = vm.Activator.Activate();
+        vm.Entries.Add(new HolidayEntryViewModel { Date = new DateOnly(2027, 6, 1), Name = "Company day off" });
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+        var firstSaved = HolidayRevision.Of(vm.Entries.Select(e => e.ToDto()));
+
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        await saveHandler.Received(1).HandleAsync(
+            Arg.Is<SaveHolidayConfCommand>(c => c!.ExpectedRevision == firstSaved),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SaveCommand_HolidaysChangedSinceLoad_ShowsTheErrorAndKeepsUnsavedChanges()
+    {
+        var (vm, _) = CreateLoadedVm(Result<VoidResult, Error>.Failure(
+            new Error(ErrorCodes.HOLIDAY_SAVE_STALE, "The holidays were updated since this page was opened.")));
+        using var _ = vm.Activator.Activate();
+        vm.AddRowCommand.Execute().Subscribe();
+
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        (vm.ErrorMessage, vm.HasUnsavedChanges).Should().Be(
+            ("The holidays were updated since this page was opened.", true));
+    }
+
     // T005: Date mutation
     [Fact]
     public void HolidayEntryViewModel_DateProperty_CanBeSetAndRead()

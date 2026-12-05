@@ -95,6 +95,16 @@ namespace Rentier.Infrastructure.Persistence.Migrations
                     b.ToTable("Filings", (string)null);
                 });
 
+            modelBuilder.Entity("Rentier.Domain.Entities.HolidayImportedYear", b =>
+                {
+                    b.Property<int>("Year")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Year");
+
+                    b.ToTable("HolidayImportedYears", (string)null);
+                });
+
             modelBuilder.Entity("Rentier.Domain.Entities.HolidayYearRange", b =>
                 {
                     b.Property<int>("Id")
@@ -221,6 +231,9 @@ namespace Rentier.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("Year")
                         .HasColumnType("INTEGER");

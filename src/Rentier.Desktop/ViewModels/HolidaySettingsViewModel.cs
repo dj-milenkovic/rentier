@@ -23,6 +23,12 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
     private readonly ICommandHandler<FetchHolidaysFromWebCommand, Result<IReadOnlyList<HolidayEntryDto>, Error>> _fetchHandler;
     private readonly ISequencer _scheduler;
 
+    /// <summary>
+    /// Fingerprint of the stored rows this page last loaded or saved. A save names it, so it is
+    /// refused when a background web import changed the rows meanwhile (the page must be reopened).
+    /// </summary>
+    private string _loadedRevision = HolidayRevision.Of([]);
+
     private int _startYear;
     private int _endYear;
     private string? _successMessage;
@@ -117,15 +123,19 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
 
     protected override void OnBusyStarting() => SuccessMessage = null;
 
-    private Task OnSaveAsync(CancellationToken ct) =>
-        RunBusyAsync(
-            () => _saveHandler.HandleAsync(
-                new SaveHolidayConfCommand(Entries.Select(e => e.ToDto()).ToList(), StartYear, EndYear), ct),
+    private Task OnSaveAsync(CancellationToken ct)
+    {
+        var holidays = Entries.Select(e => e.ToDto()).ToList();
+        var command = new SaveHolidayConfCommand(holidays, StartYear, EndYear, _loadedRevision);
+        return RunBusyAsync(
+            () => _saveHandler.HandleAsync(command, ct),
             _ =>
             {
+                _loadedRevision = HolidayRevision.Of(holidays);
                 SuccessMessage = T(nameof(Strings.Holidays_Saved_Confirmation));
                 HasUnsavedChanges = false;
             });
+    }
 
     private Task OnFetchAsync(CancellationToken ct) =>
         RunBusyAsync(
@@ -195,6 +205,7 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
             {
                 Entries.Clear();
                 foreach (var dto in conf.Holidays) Entries.Add(HolidayEntryViewModel.FromDto(dto));
+                _loadedRevision = conf.Revision;
                 StartYear = conf.StartYear;
                 EndYear = conf.EndYear;
                 HasUnsavedChanges = false;

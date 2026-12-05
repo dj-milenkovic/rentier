@@ -36,10 +36,16 @@ public sealed class SaveHolidayConfCommandHandler
             return Result<VoidResult, Error>.Failure(new Error(ErrorCodes.HOLIDAY_SAVE_DUPLICATE_DATES, "Holiday list contains duplicate dates."));
 
         var holidays = cmd.Holidays
-            .Select(dto => PublicHoliday.Create(dto.Date, dto.Name))
+            .Select(dto => PublicHoliday.Create(dto.Date, dto.Name, dto.Source))
             .ToList();
 
-        await _repository.SaveHolidaysAsync(holidays, yearRange, ct);
+        var saved = await _repository.SaveHolidaysAsync(holidays, yearRange, cmd.ExpectedRevision, ct);
+        if (!saved)
+            return Result<VoidResult, Error>.Failure(new Error(ErrorCodes.HOLIDAY_SAVE_STALE,
+                "The holidays were updated since this page was opened (for example by the automatic web " +
+                "import), so nothing was saved. Open the Holidays page again to load the current list, " +
+                "then make your changes again."));
+
         return Result<VoidResult, Error>.Success(VoidResult.Value);
     }
 }

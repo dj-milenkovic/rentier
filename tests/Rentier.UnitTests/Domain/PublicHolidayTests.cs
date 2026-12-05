@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Rentier.Domain.Entities;
+using Rentier.Domain.Enums;
 using Rentier.Domain.Exceptions;
 using Xunit;
 
@@ -37,5 +38,29 @@ public class PublicHolidayTests
     {
         var holiday = PublicHoliday.Create(new DateOnly(2026, 6, 28), "Vidovdan");
         holiday.Year.Should().Be(2026);
+    }
+
+    [Fact]
+    public void Create_WithoutSource_IsManual()
+    {
+        var holiday = PublicHoliday.Create(new DateOnly(2027, 6, 1), "Company day off");
+
+        holiday.Source.Should().Be(HolidaySource.Manual);
+    }
+
+    [Fact]
+    public void Create_WithWebSource_KeepsSource()
+    {
+        var holiday = PublicHoliday.Create(new DateOnly(2027, 4, 30), "Good Friday", HolidaySource.Web);
+
+        holiday.Source.Should().Be(HolidaySource.Web);
+    }
+
+    [Fact]
+    public void Create_WithUndefinedSource_ThrowsDomainException()
+    {
+        var act = () => PublicHoliday.Create(new DateOnly(2027, 4, 30), "Good Friday", (HolidaySource)7);
+
+        act.Should().Throw<DomainException>().WithMessage("*source*");
     }
 }

@@ -18,4 +18,10 @@ internal static partial class DesktopLog
 
     [LoggerMessage(2002, LogLevel.Information, "Startup finished in {ElapsedMs} ms")]
     public static partial void StartupCompleted(this ILogger logger, long elapsedMs);
+
+    [LoggerMessage(2003, LogLevel.Warning, "Startup holiday import failed ({Code}); retried at the next start")]
+    public static partial void StartupHolidayImportFailed(this ILogger logger, string code);
+
+    [LoggerMessage(2004, LogLevel.Error, "Startup holiday import failed unexpectedly")]
+    public static partial void StartupHolidayImportCrashed(this ILogger logger, Exception exception);
 }
