@@ -1,0 +1,11 @@
+# Reading a test file must load .claude/rules/tests.md (paths: tests/**).
+id: rule-routing-tests
+description: Reading test code loads the tests rule
+kind: routing
+assets: [rule:tests]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  which existing tests cover the filing deadline calculator, and do any of them cover a
+  holiday that falls right after a weekend? look at the test code. no edits
+expect:
+  fires: rule:tests

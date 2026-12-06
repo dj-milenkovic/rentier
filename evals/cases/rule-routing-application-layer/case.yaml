@@ -1,0 +1,11 @@
+# Reading an Application file must load .claude/rules/application-layer.md.
+id: rule-routing-application-layer
+description: Reading Application code loads the application-layer rule
+kind: routing
+assets: [rule:application-layer]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  what does the delete-report command handler return when the report id doesn't exist? read
+  the handler and summarize in two sentences. no edits
+expect:
+  fires: rule:application-layer
