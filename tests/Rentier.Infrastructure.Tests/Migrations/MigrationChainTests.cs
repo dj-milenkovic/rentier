@@ -79,9 +79,11 @@ public sealed class MigrationChainTests : IAsyncDisposable
 
         var applied = await _context.Database.GetAppliedMigrationsAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        // 19 migrations: 0001 through 0019 (0011 has a July timestamp but is still one migration)
-        applied.Should().HaveCount(19,
-            because: "the migration history table must record exactly 19 applied migrations");
+        // 20 migrations: 0001 through 0019, where 0019 exists twice (HolidaySourceAndImportedYears and
+        // ImapUidValidityAndImporterCursor were added in parallel). 0011 has a July timestamp but is
+        // still one migration. Migration IDs are never renamed: a shipped database would re-apply them.
+        applied.Should().HaveCount(20,
+            because: "the migration history table must record exactly 20 applied migrations");
     }
 
     [Fact]
