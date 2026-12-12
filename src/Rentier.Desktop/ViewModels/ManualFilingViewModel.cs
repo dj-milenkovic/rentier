@@ -1,3 +1,4 @@
+using System.Globalization;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Signals;
@@ -147,7 +148,7 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         {
             if (Preview is null) return null;
 
-            var dateText = Preview.ExchangeRateSourceDate.ToString("yyyy-MM-dd");
+            var dateText = Preview.ExchangeRateSourceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             return Preview.ExchangeRateSourceType switch
             {
                 ExchangeRateSourceType.Exact => string.Format(T(nameof(Strings.ManualFiling_RateSource_Exact)), dateText),

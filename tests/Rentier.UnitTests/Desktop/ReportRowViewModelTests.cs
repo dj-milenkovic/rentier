@@ -2,6 +2,7 @@ using FluentAssertions;
 using Rentier.Application.DTOs;
 using Rentier.Desktop.ViewModels;
 using Rentier.Domain.Enums;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -48,6 +49,24 @@ public class ReportRowViewModelTests
         var vm = ReportRowViewModel.From(dto);
 
         vm.EmailDateDisplay.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ImportDateDisplay_NonGregorianOsCulture_ShowsGregorianIsoDate()
+    {
+        using var _ = new CultureScope("ar-SA");
+        var vm = ReportRowViewModel.From(MakeDto(importDate: new DateOnly(2026, 3, 15)));
+
+        vm.ImportDateDisplay.Should().Be("2026-03-15");
+    }
+
+    [Fact]
+    public void EmailDateDisplay_NonGregorianOsCulture_ShowsGregorianIsoDate()
+    {
+        using var _ = new CultureScope("ar-SA");
+        var vm = ReportRowViewModel.From(MakeDto(emailDate: new DateOnly(2026, 3, 15)));
+
+        vm.EmailDateDisplay.Should().Be("2026-03-15");
     }
 
     [Fact]
