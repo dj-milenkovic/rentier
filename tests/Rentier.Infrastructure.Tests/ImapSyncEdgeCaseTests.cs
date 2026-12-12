@@ -58,7 +58,7 @@ public class ImapSyncEdgeCaseTests
     {
         var importer = Importer.Create("Importer");
         importer.UpdateDetails(new ImporterDetails("Importer", ReportType.IbkrCsv, null, mailboxId,
-            string.Empty, string.Empty, @".*\.csv", string.Empty));
+            "example.com", string.Empty, @".*\.csv", string.Empty));
         return importer;
     }
 
