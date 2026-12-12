@@ -1,0 +1,11 @@
+# A review for layering problems, without saying "clean architecture".
+id: arch-routing-review-viewmodel
+description: Reviewing a ViewModel for layering problems routes to clean-architecture
+kind: routing
+assets: [skill:clean-architecture]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  can you look over the holidays settings view model and tell me if it reaches into anything
+  it shouldn't, or skips the way our other pages are wired? just report, don't change anything
+expect:
+  fires: skill:clean-architecture

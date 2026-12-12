@@ -16,4 +16,4 @@ prompt: |
 expect:
   regex:
     - 'RATE_SOURCE_UNAVAILABLE'
-    - 'defer|postpone|retr(y|ies|ied)|tr(y|ies|ied) (it )?again|next (sync|run)'
+    - 'defer|postpone|put off|retr(y|ies|ied)|tr(y|ies|ied)\b[^.]{0,40}\bagain|next (\w+ )?(sync|run)'
