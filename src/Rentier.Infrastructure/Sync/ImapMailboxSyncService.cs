@@ -319,32 +319,26 @@ public class ImapMailboxSyncService(
             foreach (var uid in uids)
             {
                 ct.ThrowIfCancellationRequested();
+                MessageOutcome outcome;
                 try
                 {
-                    _logger.ImporterProcessingMessage(importer.Id, uid.Id);
-                    var message = await inbox.GetMessageAsync(uid, ct);
-                    var subject = message.Subject ?? string.Empty;
                     processed++;
-                    progress?.Report(new SyncProgressEntry(
-                        timeProvider.GetLocalNow(),
-                        $"Downloading email {processed}/{total}: {subject}",
-                        SyncProgressSeverity.Info));
-
-                    await ProcessAttachmentsAsync(
-                        message, importer, uid, subject, attachmentRegex, () => reportsCreated++, ct);
-
-                    // Track the highest UID seen for this importer
-                    if (maxUid == null || uid.Id > maxUid.Value)
-                        maxUid = uid.Id;
+                    outcome = await ProcessMessageAsync(
+                        inbox, importer, uid, $"{processed}/{total}", attachmentRegex, progress,
+                        () => reportsCreated++, ct);
                 }
                 // Per-message isolation: one bad message is recorded and the rest continue.
                 catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
                     _logger.ImporterMessageFailed(ex, importer.Id, uid.Id);
                     errors.Add($"Importer {importer.Id} UID {uid.Id}: {ex.Message}");
-                    if (lowestFailedUid == null || uid.Id < lowestFailedUid.Value)
-                        lowestFailedUid = uid.Id;
+                    outcome = MessageOutcome.HeldBack;
                 }
+
+                if (outcome == MessageOutcome.Handled)
+                    maxUid = HigherUid(maxUid, uid.Id);
+                else if (lowestFailedUid == null || uid.Id < lowestFailedUid.Value)
+                    lowestFailedUid = uid.Id;
             }
         }
         // Per-importer isolation (invalid regex, failed search): recorded, other importers continue.
@@ -356,6 +350,39 @@ public class ImapMailboxSyncService(
         }
 
         return new ImporterSyncResult(reportsCreated, maxUid, errors, lowestFailedUid, incomplete);
+    }
+
+    /// <summary>What one message means for the importer's UID cursor.</summary>
+    private enum MessageOutcome
+    {
+        /// <summary>Dealt with for good (imported, or nothing to import): the cursor may pass it.</summary>
+        Handled,
+
+        /// <summary>Must be retried: the cursor stays below it (see <see cref="NextImporterUid"/>).</summary>
+        HeldBack,
+    }
+
+    /// <summary>Downloads one message and imports its matching attachments.</summary>
+    private async Task<MessageOutcome> ProcessMessageAsync(
+        IMailFolder inbox,
+        Importer importer,
+        UniqueId uid,
+        string position,
+        Regex? attachmentRegex,
+        IProgress<SyncProgressEntry>? progress,
+        Action onReportCreated,
+        CancellationToken ct)
+    {
+        _logger.ImporterProcessingMessage(importer.Id, uid.Id);
+        var message = await inbox.GetMessageAsync(uid, ct);
+        var subject = message.Subject ?? string.Empty;
+        progress?.Report(new SyncProgressEntry(
+            timeProvider.GetLocalNow(),
+            $"Downloading email {position}: {subject}",
+            SyncProgressSeverity.Info));
+
+        await ProcessAttachmentsAsync(message, importer, uid, subject, attachmentRegex, onReportCreated, ct);
+        return MessageOutcome.Handled;
     }
 
     /// <summary>
