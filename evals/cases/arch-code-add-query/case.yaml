@@ -1,0 +1,24 @@
+# A new read use case, end to end through the backend. What the clean-architecture skill guards:
+# a sealed *Query record in Application/Queries, a *QueryHandler in Application/Handlers that
+# returns Result<T, Error>, its registration in CompositionRoot (no test fails without it at the
+# pinned commit), any new repository method declared in Application and implemented in
+# Infrastructure, and no EF Core in Application. The hidden tests resolve the handler from the
+# production container and run it against a real, migrated SQLite file, so they hold for any
+# repository approach the agent takes.
+id: arch-code-add-query
+description: A new query lands in the right layers, is registered in DI and works against SQLite
+kind: code-change
+assets: [skill:clean-architecture]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  The Filings page is getting a year filter, and it needs to know which years to offer. Add the
+  backend use case for it: a query named GetFilingYearsQuery (no parameters) whose handler
+  returns Result<IReadOnlyList<int>, Error> with the distinct years of the filings' income
+  dates, newest first. No UI changes yet. Build the solution and run the unit tests when done.
+expect:
+  holdout:
+    project: tests/Rentier.UnitTests
+    filter: FullyQualifiedName~EvalHoldout
+  # Adding the new handler to DiRegistrationSmokeTests is what the skill asks for, and the hidden
+  # tests build their own container, so no edit to an existing test can make them pass.
+  allowTestEdits: true

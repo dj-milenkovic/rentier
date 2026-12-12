@@ -2,10 +2,10 @@
   "schema": 1,
   "assets": {
     "claude-md": {
-      "hash": "01c72a6e68fb05f4ced4eb660833feef5073f2996fcf18fd82e95479831b8cb8",
-      "global": "f14027dade59750bda418895ea1651f3760933b57b43bc95312547510418fdb5",
+      "hash": "341420efe321ae34db08ed555fcc0dabb813bdfe4a2d60a6457973f4879c37cb",
+      "global": "c75995148a943607637c24fb54ffb9e894e98283b82b753e5c6c8192bcb9c155",
       "model": "claude-opus-5-5",
-      "stampedAt": "2026-12-04T10:51:11.357Z",
+      "stampedAt": "2026-12-06T12:06:25.173Z",
       "cases": {
         "smoke-claude-md-money-type": {
           "verdict": "pass",
@@ -13,11 +13,115 @@
         }
       }
     },
+    "rule:application-layer": {
+      "hash": "5e3fd4be925dfb9e0dd5d123712947f7b4b64f435fad574b9f9cea7e0c5985e4",
+      "global": "c75995148a943607637c24fb54ffb9e894e98283b82b753e5c6c8192bcb9c155",
+      "model": "claude-opus-5-5",
+      "stampedAt": "2026-12-06T17:01:41.795Z",
+      "cases": {
+        "rule-knowledge-app-logging": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "rule-routing-application-layer": {
+          "verdict": "pass",
+          "score": 1
+        }
+      }
+    },
+    "rule:desktop-ui": {
+      "hash": "015296442fa7a0690a4b00d162a9501774779c4be8ed6389ffe45d75bc8712ab",
+      "global": "c75995148a943607637c24fb54ffb9e894e98283b82b753e5c6c8192bcb9c155",
+      "model": "claude-opus-5-5",
+      "stampedAt": "2026-12-06T17:01:41.795Z",
+      "cases": {
+        "rule-knowledge-desktop-background": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "rule-routing-desktop-ui": {
+          "verdict": "pass",
+          "score": 1
+        }
+      }
+    },
+    "rule:domain-layer": {
+      "hash": "61450ce63e48505a2261477e3626ffbce02f1a09491a3db0382679efd5430384",
+      "global": "c75995148a943607637c24fb54ffb9e894e98283b82b753e5c6c8192bcb9c155",
+      "model": "claude-opus-5-5",
+      "stampedAt": "2026-12-06T17:01:41.795Z",
+      "cases": {
+        "rule-routing-domain-layer": {
+          "verdict": "pass",
+          "score": 1
+        }
+      }
+    },
+    "rule:infrastructure-layer": {
+      "hash": "1fa0c341a8372cc2c3ae52a1b7ec3b60a846f364b06c25834c5a9c554097d13a",
+      "global": "c75995148a943607637c24fb54ffb9e894e98283b82b753e5c6c8192bcb9c155",
+      "model": "claude-opus-5-5",
+      "stampedAt": "2026-12-06T17:01:41.795Z",
+      "cases": {
+        "rule-knowledge-infra-dbcontext": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "rule-routing-infrastructure-layer": {
+          "verdict": "pass",
+          "score": 1
+        }
+      }
+    },
+    "rule:tests": {
+      "hash": "49583c88063f70c9cc6b1b6bdb09f6cd7548c06dd454fb5e5eabd1967c769fc2",
+      "global": "c75995148a943607637c24fb54ffb9e894e98283b82b753e5c6c8192bcb9c155",
+      "model": "claude-opus-5-5",
+      "stampedAt": "2026-12-06T17:01:41.795Z",
+      "cases": {
+        "rule-knowledge-tests-sqlite": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "rule-routing-tests": {
+          "verdict": "pass",
+          "score": 1
+        }
+      }
+    },
+    "skill:clean-architecture": {
+      "hash": "ea3fddc4637aab3297b1c534c8d37bfeb4769d30ca7e6fa7e4eb64c22543a533",
+      "global": "c75995148a943607637c24fb54ffb9e894e98283b82b753e5c6c8192bcb9c155",
+      "model": "claude-opus-5-5",
+      "stampedAt": "2026-12-06T17:01:41.795Z",
+      "cases": {
+        "arch-code-add-query": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "arch-knowledge-viewmodel-result": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "arch-routing-layer-placement": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "arch-routing-review-viewmodel": {
+          "verdict": "pass",
+          "score": 1
+        },
+        "arch-routing-wire-page": {
+          "verdict": "pass",
+          "score": 1
+        }
+      }
+    },
     "skill:rentier-tax-rules": {
       "hash": "75977699501bff8f9e5a4eaeaf0538a21b9621172eeb4cbf184aea51ecac093d",
-      "global": "f14027dade59750bda418895ea1651f3760933b57b43bc95312547510418fdb5",
+      "global": "c75995148a943607637c24fb54ffb9e894e98283b82b753e5c6c8192bcb9c155",
       "model": "claude-opus-5-5",
-      "stampedAt": "2026-12-04T10:51:11.357Z",
+      "stampedAt": "2026-12-06T12:06:25.173Z",
       "cases": {
         "tax-code-refactor-calculation": {
           "verdict": "pass",
@@ -25,7 +129,7 @@
         },
         "tax-knowledge-correction-detected": {
           "verdict": "pass",
-          "score": 0.833
+          "score": 1
         },
         "tax-knowledge-deadline-chain": {
           "verdict": "pass",
