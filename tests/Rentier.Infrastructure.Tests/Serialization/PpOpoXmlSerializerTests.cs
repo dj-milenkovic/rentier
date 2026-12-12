@@ -6,6 +6,7 @@ using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Serialization;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.Infrastructure.Tests.Serialization;
@@ -462,5 +463,77 @@ public class PpOpoXmlSerializerTests
 
         root.Element(Ns1 + "PodaciOPrijavi")!.Element(Ns1 + "DatumDospelostiObaveze")!.Value
             .Should().Be("2025-01-30");
+    }
+
+    // ── OS culture must not change the submitted XML (#225) ──────────────────
+    // th-TH (Buddhist), ar-SA (Umm al-Qura) and fa-IR (Persian) default to non-Gregorian calendars:
+    // formatted with the current culture, 2026-03-15 becomes 2569-03-15, 1447-09-26 or 1404-12-24.
+
+    public static TheoryData<string> OsCultures =>
+        new() { "ar-SA", "fa-IR", "th-TH", "sr-Latn-RS", "en-US" };
+
+    [Theory]
+    [MemberData(nameof(OsCultures))]
+    public void Serialize_UnderOsCulture_DatumOstvarivanjaPrihodaIsGregorianIso(string culture)
+    {
+        using var _ = new CultureScope(culture);
+        var filing = MakeFiling(incomeDate: new DateOnly(2026, 3, 15), deadline: new DateOnly(2026, 4, 14));
+
+        var root = ParseRoot(_sut.Serialize(filing, MakeProfile(), string.Empty).Value);
+
+        root.Element(Ns1 + "PodaciOPrijavi")!.Element(Ns1 + "DatumOstvarivanjaPrihoda")!.Value
+            .Should().Be("2026-03-15");
+    }
+
+    [Theory]
+    [MemberData(nameof(OsCultures))]
+    public void Serialize_UnderOsCulture_ObracunskiPeriodIsGregorianYearMonth(string culture)
+    {
+        using var _ = new CultureScope(culture);
+        var filing = MakeFiling(incomeDate: new DateOnly(2026, 3, 15), deadline: new DateOnly(2026, 4, 14));
+
+        var root = ParseRoot(_sut.Serialize(filing, MakeProfile(), string.Empty).Value);
+
+        root.Element(Ns1 + "PodaciOPrijavi")!.Element(Ns1 + "ObracunskiPeriod")!.Value
+            .Should().Be("2026-03");
+    }
+
+    [Theory]
+    [MemberData(nameof(OsCultures))]
+    public void Serialize_UnderOsCulture_DatumDospelostiObavezeIsGregorianIso(string culture)
+    {
+        using var _ = new CultureScope(culture);
+        var filing = MakeFiling(incomeDate: new DateOnly(2026, 3, 15), deadline: new DateOnly(2026, 4, 14));
+
+        var root = ParseRoot(_sut.Serialize(filing, MakeProfile(), string.Empty).Value);
+
+        root.Element(Ns1 + "PodaciOPrijavi")!.Element(Ns1 + "DatumDospelostiObaveze")!.Value
+            .Should().Be("2026-04-14");
+    }
+
+    [Theory]
+    [MemberData(nameof(OsCultures))]
+    public void Serialize_UnderOsCultureDeadlineInNextYear_DatumDospelostiObavezeIsGregorianIso(string culture)
+    {
+        using var _ = new CultureScope(culture);
+        var filing = MakeFiling(incomeDate: new DateOnly(2026, 12, 15), deadline: new DateOnly(2027, 1, 14));
+
+        var root = ParseRoot(_sut.Serialize(filing, MakeProfile(), string.Empty).Value);
+
+        root.Element(Ns1 + "PodaciOPrijavi")!.Element(Ns1 + "DatumDospelostiObaveze")!.Value
+            .Should().Be("2027-01-14");
+    }
+
+    [Theory]
+    [InlineData("sr-Latn-RS")] // decimal separator ','
+    [InlineData("ar-SA")]      // decimal separator '٫' (U+066B)
+    public void Serialize_UnderDecimalCommaCulture_BrutoPrihodUsesDotSeparator(string culture)
+    {
+        using var _ = new CultureScope(culture);
+        var filing = MakeFiling(grossIncome: 1234567.5m);
+
+        var root = ParseRoot(_sut.Serialize(filing, MakeProfile(), string.Empty).Value);
+
+        root.Descendants(Ns1 + "BrutoPrihod").First().Value.Should().Be("1234567.50");
     }
 }

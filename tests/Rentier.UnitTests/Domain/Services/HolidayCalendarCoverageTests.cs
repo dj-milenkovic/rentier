@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Rentier.Domain.Entities;
 using Rentier.Domain.Exceptions;
@@ -21,7 +22,7 @@ public class HolidayCalendarCoverageTests
     [InlineData("2027-12-15", new[] { 2027, 2028 })]   // deadline 2028-01-14 at the earliest
     public void YearsFor_IncomeDate_CoversWalkBackAndDeadlineWindow(string incomeDate, int[] expected)
     {
-        HolidayCalendarCoverage.YearsFor(DateOnly.Parse(incomeDate)).Should().Equal(expected);
+        HolidayCalendarCoverage.YearsFor(DateOnly.Parse(incomeDate, CultureInfo.InvariantCulture)).Should().Equal(expected);
     }
 
     [Fact]

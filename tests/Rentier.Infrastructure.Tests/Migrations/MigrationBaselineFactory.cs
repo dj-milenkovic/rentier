@@ -171,7 +171,7 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
                                   : "(@id,@date,@impId,0,@name,@content,@msgId,NULL)");
 
             cmd.Parameters.AddWithValue("@id", id.ToString());
-            cmd.Parameters.AddWithValue("@date", DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd"));
+            cmd.Parameters.AddWithValue("@date", DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             cmd.Parameters.AddWithValue("@impId", impId.ToString());
             cmd.Parameters.AddWithValue("@name", name);
             cmd.Parameters.AddWithValue("@content", content);
@@ -179,7 +179,7 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
 
             if (includeEmailDate)
                 cmd.Parameters.AddWithValue("@emailDate",
-                    emailDate.HasValue ? emailDate.Value.ToString("yyyy-MM-dd") : (object)DBNull.Value);
+                    emailDate.HasValue ? emailDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : (object)DBNull.Value);
 
             await cmd.ExecuteNonQueryAsync();
         }
@@ -233,7 +233,7 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
         for (var i = 0; i < rows.Length; i++)
         {
             var (pid, incomeType, entity, incomeDate, gross, wht, grossTax, tax) = rows[i];
-            var deadline = DateOnly.ParseExact(incomeDate, "yyyy-MM-dd").AddDays(30).ToString("yyyy-MM-dd");
+            var deadline = DateOnly.ParseExact(incomeDate, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(30).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = $"INSERT INTO Filings ({cols}) VALUES {valTemplate}";
