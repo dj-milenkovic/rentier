@@ -25,6 +25,13 @@ namespace Rentier.Infrastructure.Sync;
 /// folder's UIDVALIDITY, recorded on the mailbox cursor; when it changes they are discarded.
 /// A UID cursor is only ever set by a run that searched everything the importer still needed:
 /// a date replay leaves it as it was.
+/// <para>
+/// A message is imported only from the sender the importer's From filter names, as confirmed by
+/// the receiving server's DKIM/DMARC verdict (<see cref="SenderPolicy"/>, #215). A message that
+/// shows it is not from that sender, or is over <see cref="MAX_MESSAGE_BYTES"/>, is skipped with a
+/// warning and the cursor passes it. A message the server did not verify is a setup problem: it is
+/// reported and held back like a failed message, so it is imported once the setup is fixed.
+/// </para>
 /// </remarks>
 public class ImapMailboxSyncService(
     IReportRepository reportRepository,
@@ -245,7 +252,8 @@ public class ImapMailboxSyncService(
     /// new cursor comes only from what this run found.</item>
     /// </list>
     /// A message that fails permanently therefore holds the cursor back (and is reported as an
-    /// error on every run) rather than being skipped silently.
+    /// error on every run) rather than being skipped silently. A message rejected for its sender or
+    /// size is not a failure: it is reported once and passed (see <c>MessageOutcome.Handled</c>).
     /// </remarks>
     internal static long? NextImporterUid(
         long? trustedUid, long? legacyUid, bool coversCatchUp, long? maxUid, long? lowestFailedUid, bool incomplete)
@@ -285,7 +293,8 @@ public class ImapMailboxSyncService(
 
     /// <summary>
     /// Searches the inbox for messages matching a single importer's filters and processes
-    /// their attachments. Any failure (regex compile, search, or a specific message) is
+    /// their attachments. An importer whose From filter is not a domain or address fails as a whole
+    /// before any search. Any failure (regex compile, search, or a specific message) is
     /// captured in <see cref="ImporterSyncResult.Errors"/> rather than thrown, so one bad
     /// importer or message never aborts the rest of the sync.
     /// </summary>
@@ -302,6 +311,17 @@ public class ImapMailboxSyncService(
         long? lowestFailedUid = null;
         var incomplete = false;
 
+        // Mail is imported only from the sender the From filter names, so without one there is
+        // nothing to search for. Failing the importer as a whole leaves its cursor where it was.
+        var sender = SenderFilter.FromText(importer.FromFilter);
+        if (sender is null)
+        {
+            _logger.ImporterSenderFilterInvalid(importer.Id);
+            errors.Add($"Importer {importer.Id}: nothing imported. Set its From filter to the sender's domain " +
+                "(e.g. interactivebrokers.com) or address.");
+            return new ImporterSyncResult(0, null, errors, null, Incomplete: true);
+        }
+
         try
         {
             // Built once per importer rather than on every filename check. The match timeout
@@ -310,41 +330,38 @@ public class ImapMailboxSyncService(
                 ? null
                 : AttachmentPattern.Create(importer.AttachmentRegex);
 
-            var importerQuery = ComposeImporterQuery(baseQuery, importer);
+            var importerQuery = ComposeImporterQuery(baseQuery, sender, importer.SubjectFilter);
             var uids = await inbox.SearchAsync(importerQuery, ct);
             var total = uids.Count;
             var processed = 0;
             _logger.ImporterMessagesMatched(importer.Id, total);
+            var sizes = await FetchSizesAsync(inbox, uids, ct);
 
             foreach (var uid in uids)
             {
                 ct.ThrowIfCancellationRequested();
+                MessageOutcome outcome;
                 try
                 {
-                    _logger.ImporterProcessingMessage(importer.Id, uid.Id);
-                    var message = await inbox.GetMessageAsync(uid, ct);
-                    var subject = message.Subject ?? string.Empty;
                     processed++;
-                    progress?.Report(new SyncProgressEntry(
-                        timeProvider.GetLocalNow(),
-                        $"Downloading email {processed}/{total}: {subject}",
-                        SyncProgressSeverity.Info));
-
-                    await ProcessAttachmentsAsync(
-                        message, importer, uid, subject, attachmentRegex, () => reportsCreated++, ct);
-
-                    // Track the highest UID seen for this importer
-                    if (maxUid == null || uid.Id > maxUid.Value)
-                        maxUid = uid.Id;
+                    var candidate = new Candidate(uid, sizes.TryGetValue(uid, out var size) ? size : null, $"{processed}/{total}");
+                    (outcome, var problem) = await ProcessMessageAsync(
+                        inbox, importer, sender, candidate, attachmentRegex, progress, () => reportsCreated++, ct);
+                    if (problem is not null)
+                        errors.Add($"Importer {importer.Id} UID {uid.Id}: {problem}");
                 }
                 // Per-message isolation: one bad message is recorded and the rest continue.
                 catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
                     _logger.ImporterMessageFailed(ex, importer.Id, uid.Id);
                     errors.Add($"Importer {importer.Id} UID {uid.Id}: {ex.Message}");
-                    if (lowestFailedUid == null || uid.Id < lowestFailedUid.Value)
-                        lowestFailedUid = uid.Id;
+                    outcome = MessageOutcome.HeldBack;
                 }
+
+                if (outcome == MessageOutcome.Handled)
+                    maxUid = HigherUid(maxUid, uid.Id);
+                else if (lowestFailedUid == null || uid.Id < lowestFailedUid.Value)
+                    lowestFailedUid = uid.Id;
             }
         }
         // Per-importer isolation (invalid regex, failed search): recorded, other importers continue.
@@ -356,6 +373,91 @@ public class ImapMailboxSyncService(
         }
 
         return new ImporterSyncResult(reportsCreated, maxUid, errors, lowestFailedUid, incomplete);
+    }
+
+    /// <summary>
+    /// The largest message downloaded, in bytes (as the server reports it, before decoding). A
+    /// statement CSV is far smaller; anything bigger is skipped without being downloaded.
+    /// </summary>
+    internal const int MAX_MESSAGE_BYTES = 25 * 1024 * 1024;
+
+    /// <summary>What one message means for the importer's UID cursor.</summary>
+    private enum MessageOutcome
+    {
+        /// <summary>
+        /// Dealt with for good: imported, nothing to import, or skipped because the message itself
+        /// shows it is not acceptable (wrong or unauthenticated sender, too large). The cursor may pass it.
+        /// </summary>
+        Handled,
+
+        /// <summary>Must be retried: the cursor stays below it (see <see cref="NextImporterUid"/>).</summary>
+        HeldBack,
+    }
+
+    /// <summary>A message found by the importer's search, its size when the server reported one, and its place in the run.</summary>
+    private readonly record struct Candidate(UniqueId Uid, long? Size, string Position);
+
+    /// <summary>
+    /// Downloads one message, checks its sender (<see cref="SenderPolicy"/>) and imports its matching
+    /// attachments. Returns the outcome and, when it was not imported, why (for the sync log).
+    /// </summary>
+    private async Task<(MessageOutcome Outcome, string? Problem)> ProcessMessageAsync(
+        IMailFolder inbox,
+        Importer importer,
+        SenderFilter sender,
+        Candidate candidate,
+        Regex? attachmentRegex,
+        IProgress<SyncProgressEntry>? progress,
+        Action onReportCreated,
+        CancellationToken ct)
+    {
+        var uid = candidate.Uid;
+        if (candidate.Size > MAX_MESSAGE_BYTES)
+        {
+            _logger.ImporterMessageTooLarge(importer.Id, uid.Id, candidate.Size.Value, MAX_MESSAGE_BYTES);
+            return (MessageOutcome.Handled, $"skipped: the email is larger than {MAX_MESSAGE_BYTES / (1024 * 1024)} MB.");
+        }
+
+        _logger.ImporterProcessingMessage(importer.Id, uid.Id);
+        var message = await inbox.GetMessageAsync(uid, ct);
+        var subject = message.Subject ?? string.Empty;
+        progress?.Report(new SyncProgressEntry(
+            timeProvider.GetLocalNow(),
+            $"Downloading email {candidate.Position}: {subject}",
+            SyncProgressSeverity.Info));
+
+        var verdict = SenderPolicy.Evaluate(sender, message);
+        if (verdict != SenderVerdict.Authenticated)
+        {
+            _logger.ImporterMessageRejected(importer.Id, uid.Id, verdict);
+            return (verdict.IsUnverifiable() ? MessageOutcome.HeldBack : MessageOutcome.Handled, verdict.Describe());
+        }
+
+        await ProcessAttachmentsAsync(message, importer, uid, subject, attachmentRegex, onReportCreated, ct);
+        return (MessageOutcome.Handled, null);
+    }
+
+    /// <summary>
+    /// The size of each message, fetched before any is downloaded. A message the server reports no
+    /// size for is missing from the result, and is downloaded as usual: <c>RFC822.SIZE</c> is a
+    /// mandatory fetch item in IMAP4rev1, so only a non-compliant server leaves it out.
+    /// </summary>
+    private static async Task<IReadOnlyDictionary<UniqueId, long>> FetchSizesAsync(
+        IMailFolder inbox, IList<UniqueId> uids, CancellationToken ct)
+    {
+        var sizes = new Dictionary<UniqueId, long>();
+        if (uids.Count == 0)
+            return sizes;
+
+        var summaries = await inbox.FetchAsync(
+            uids, new FetchRequest(MessageSummaryItems.UniqueId | MessageSummaryItems.Size), ct);
+        foreach (var summary in summaries ?? [])
+        {
+            if (summary.Size is { } size)
+                sizes[summary.UniqueId] = size;
+        }
+
+        return sizes;
     }
 
     /// <summary>
@@ -463,15 +565,16 @@ public class ImapMailboxSyncService(
     private static SearchQuery UidsAbove(long uid) =>
         SearchQuery.Uids(new UniqueIdRange(new UniqueId((uint)(uid + 1)), UniqueId.MaxValue));
 
-    private static SearchQuery ComposeImporterQuery(SearchQuery baseQuery, Importer importer)
+    /// <summary>
+    /// The server-side search for one importer. The From part only narrows the candidates (it is a
+    /// substring match on the header); <see cref="SenderPolicy"/> decides on each downloaded message.
+    /// </summary>
+    private static SearchQuery ComposeImporterQuery(SearchQuery baseQuery, SenderFilter sender, string subjectFilter)
     {
-        var query = baseQuery;
+        var query = SearchQuery.And(baseQuery, SearchQuery.FromContains(sender.SearchText));
 
-        if (!string.IsNullOrEmpty(importer.FromFilter))
-            query = SearchQuery.And(query, SearchQuery.FromContains(importer.FromFilter));
-
-        if (!string.IsNullOrEmpty(importer.SubjectFilter))
-            query = SearchQuery.And(query, SearchQuery.SubjectContains(importer.SubjectFilter));
+        if (!string.IsNullOrEmpty(subjectFilter))
+            query = SearchQuery.And(query, SearchQuery.SubjectContains(subjectFilter));
 
         return query;
     }

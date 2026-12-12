@@ -81,6 +81,7 @@ public static class SrLatnStrings
         ["Importers_TaxpayerProfile_Label"] = "Profil poreskog obveznika",
         ["Importers_Mailbox_Label"] = "Poštansko sanduče",
         ["Importers_FromFilter_Label"] = "Filter pošiljaoca",
+        ["Importers_FromFilter_Hint"] = "Domen ili adresa pošiljaoca, npr. interactivebrokers.com",
         ["Importers_SubjectFilter_Label"] = "Filter predmeta",
         ["Importers_AttachmentRegex_Label"] = "Regex za prilog",
         ["Importers_PaymentNotes_Label"] = "Napomene o uplati",

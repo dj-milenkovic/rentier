@@ -41,7 +41,7 @@ public sealed class GetImportersQueryHandlerTests
         a.UpdateDetails(new ImporterDetails("Alpha", ReportType.IbkrCsv, profileId, null, "f1", "s1", "r1", "p1"));
 
         var b = Importer.Create("Beta", ReportType.IbkrCsv);
-        b.UpdateDetails(new ImporterDetails("Beta", ReportType.IbkrCsv, null, mailboxId, "", "", "", ""));
+        b.UpdateDetails(new ImporterDetails("Beta", ReportType.IbkrCsv, null, mailboxId, "example.com", "", "", ""));
 
         _repo.GetAllAsync(TestContext.Current.CancellationToken).ReturnsForAnyArgs(new List<Importer> { a, b });
 

@@ -83,7 +83,8 @@
         </ComboBox>
 
         <TextBlock Text="{Binding [Importers_FromFilter_Label], Source={StaticResource Localizer}}" />
-        <TextBox Text="{Binding FromFilter}" />
+        <TextBox Text="{Binding FromFilter}"
+                 PlaceholderText="{Binding [Importers_FromFilter_Hint], Source={StaticResource Localizer}}" />
 
         <TextBlock Text="{Binding [Importers_SubjectFilter_Label], Source={StaticResource Localizer}}" />
         <TextBox Text="{Binding SubjectFilter}" />

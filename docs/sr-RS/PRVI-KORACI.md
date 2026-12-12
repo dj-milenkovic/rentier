@@ -91,9 +91,11 @@ Pri prvom pokretanju otvorite **Podešavanja → Profil** i popunite sledeća po
 
 | Polje | Kako funkcioniše | Primer |
 |---|---|---|
-| Filter pošiljaoca | Podudaranje podniza u adresi pošiljaoca | `interactivebrokers.com` |
+| Filter pošiljaoca | Domen pošiljaoca (bilo koja adresa na njemu) ili jedna tačna adresa. Obavezan kada je povezano sanduče. Slični domeni i poddomeni se ne poklapaju | `interactivebrokers.com` |
 | Filter predmeta | Podudaranje podniza u predmetu e-pošte | `Activity Statement` |
 | Regex za prilog | Regularni izraz koji se poredi sa nazivom fajla priloga email-a | `.*\.csv` |
+
+> **Provera pošiljaoca.** Rentier uvozi e-poruku samo ako je adresa pošiljaoca tačno domen ili adresa iz filtera pošiljaoca, **i** ako je vaš dobavljač e-pošte potvrdio (pomoću DKIM ili DMARC) da poruka zaista dolazi sa tog domena. Gmail, Outlook/Microsoft 365, Yahoo, iCloud i Fastmail beleže ovu proveru u zaglavlju `Authentication-Results`. Poruke koje ne prođu proveru se preskaču, a dnevnik sinhronizacije navodi razlog. Ako vaš dobavljač ne beleži ovu proveru, poruka se ne uvozi i pokušava se ponovo pri svakoj sinhronizaciji. U tom slučaju uvezite fajl izveštaja ručno (videti [Korak 4](#korak-4--ručni-uvoz-izjave)).
 
 > **Važno:** Ako uključite automatsku obradu e-pošte, polje **Regex za prilog** ne sme ostati prazno — bez njega se nijedan privitak neće uvesti. Bezbedna podrazumevana vrednost je `.*\.csv`, koja prihvata bilo koji CSV fajl.
 
