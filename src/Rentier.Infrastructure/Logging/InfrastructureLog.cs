@@ -111,6 +111,15 @@ internal static partial class InfrastructureLog
     [LoggerMessage(4012, LogLevel.Information, "Mailbox {MailboxId}: UIDVALIDITY not recorded yet; importer UID cursors are checked by a date catch-up")]
     public static partial void MailboxUidValidityNotRecorded(this ILogger logger, Guid mailboxId);
 
+    [LoggerMessage(4013, LogLevel.Warning, "Importer {ImporterId}: message UID {Uid} not imported, sender check {Verdict}")]
+    public static partial void ImporterMessageRejected(this ILogger logger, Guid importerId, uint uid, Sync.SenderVerdict verdict);
+
+    [LoggerMessage(4014, LogLevel.Warning, "Importer {ImporterId}: message UID {Uid} skipped, {Size} bytes is over the {Limit} byte limit")]
+    public static partial void ImporterMessageTooLarge(this ILogger logger, Guid importerId, uint uid, long size, int limit);
+
+    [LoggerMessage(4015, LogLevel.Warning, "Importer {ImporterId}: From filter is not a domain or address; importer skipped")]
+    public static partial void ImporterSenderFilterInvalid(this ILogger logger, Guid importerId);
+
     // ── Startup (5xxx) ───────────────────────────────────────────────────────
 
     [LoggerMessage(5001, LogLevel.Information, "Credential store provider: {Provider}")]

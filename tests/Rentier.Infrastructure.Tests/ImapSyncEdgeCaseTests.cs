@@ -15,6 +15,7 @@ using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Sync;
+using Rentier.Infrastructure.Tests.Sync;
 using Xunit;
 using Rentier.Tests.Common.Fakes;
 
@@ -112,7 +113,7 @@ public class ImapSyncEdgeCaseTests
         var importer = MakeImporter(mailbox.Id);
         var (reportRepo, mailboxRepo, credStore) = MakeDefaultDependencies();
 
-        var good = new MimeMessage { Subject = "Dividend statement", Date = DateTimeOffset.UtcNow };
+        var good = new MimeMessage { Subject = "Dividend statement", Date = DateTimeOffset.UtcNow }.FromAuthenticatedSender();
         var bodyBuilder = new BodyBuilder { TextBody = "body" };
         bodyBuilder.Attachments.Add("statement.csv", Encoding.UTF8.GetBytes("col1,col2\n1,2"));
         good.Body = bodyBuilder.ToMessageBody();
@@ -209,6 +210,7 @@ public class ImapSyncEdgeCaseTests
         var bodyBuilder = new BodyBuilder { TextBody = "body" };
         bodyBuilder.Attachments.Add("statement.csv", Encoding.UTF8.GetBytes("col1,col2\n1,2"));
         message.Body = bodyBuilder.ToMessageBody();
+        message.FromAuthenticatedSender();
 
         var client = MakeImapClient(mailbox, message);
         var svc = new TestableService(reportRepo, mailboxRepo, credStore, client);
@@ -250,6 +252,7 @@ public class ImapSyncEdgeCaseTests
         var part = (MimePart)bodyBuilder.Attachments.Add("statement.csv", originalContent);
         part.ContentTransferEncoding = ContentEncoding.Base64;
         message.Body = bodyBuilder.ToMessageBody();
+        message.FromAuthenticatedSender();
 
         var client = MakeImapClient(mailbox, message);
         var svc = new TestableService(reportRepo, mailboxRepo, credStore, client);
@@ -286,6 +289,7 @@ public class ImapSyncEdgeCaseTests
         var bodyBuilder = new BodyBuilder { TextBody = "body" };
         bodyBuilder.Attachments.Add("statement.csv", Encoding.UTF8.GetBytes("data"));
         message.Body = bodyBuilder.ToMessageBody();
+        message.FromAuthenticatedSender();
 
         var client = MakeImapClient(mailbox, message);
         var svc = new TestableService(reportRepo, mailboxRepo, credStore, client);
