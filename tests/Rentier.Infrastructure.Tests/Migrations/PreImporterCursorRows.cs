@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Rentier.Domain.Entities;
 using Rentier.Domain.ValueObjects;
@@ -18,7 +19,7 @@ internal static class PreImporterCursorRows
     {
         var (date, uid) = mailbox.Cursor switch
         {
-            MailboxCursor.SyncedTo s => (s.Date.ToString("yyyy-MM-dd"), s.Uid),
+            MailboxCursor.SyncedTo s => (s.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), s.Uid),
             _ => (null, (long?)null),
         };
 
