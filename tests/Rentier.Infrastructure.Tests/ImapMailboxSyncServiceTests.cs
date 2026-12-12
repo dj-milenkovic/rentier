@@ -18,6 +18,7 @@ using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Sync;
 using Xunit;
 using Rentier.Tests.Common.Fakes;
+using Rentier.Tests.Common.Globalization;
 
 namespace Rentier.Infrastructure.Tests;
 
@@ -1056,5 +1057,18 @@ public class ImapMailboxSyncServiceTests
 
         result.Should().HaveLength(500);
         result.Should().StartWith("2024-03-15_");
+    }
+
+    [Theory]
+    [InlineData("th-TH")] // Buddhist calendar: year 2567
+    [InlineData("ar-SA")] // Umm al-Qura calendar: year, month and day differ
+    public void BuildReportName_NonGregorianOsCulture_UsesGregorianIsoDate(string culture)
+    {
+        // The name is part of the (ImporterId, ReportName) dedup key, so it must not depend on the OS culture.
+        using var _ = new CultureScope(culture);
+
+        var result = ImapMailboxSyncService.BuildReportName(new DateOnly(2024, 3, 15), "Subject", "file.csv");
+
+        result.Should().Be("2024-03-15_Subject_file.csv");
     }
 }
