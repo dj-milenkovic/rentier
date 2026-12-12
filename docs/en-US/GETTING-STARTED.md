@@ -91,9 +91,11 @@ An **Importer** links a statement source to your taxpayer profile. Go to **Impor
 
 | Field | How it works | Example |
 |---|---|---|
-| From filter | Substring match on sender address | `interactivebrokers.com` |
+| From filter | The sender's domain (any address at it) or one exact address. Required when a mailbox is linked. Look-alike domains and subdomains don't match | `interactivebrokers.com` |
 | Subject filter | Substring match on email subject | `Activity Statement` |
 | Attachment regex | Regular expression matched against the attachment filename | `.*\.csv` |
+
+> **Sender check.** Rentier imports an email only when its sender address is exactly the From filter's domain or address, **and** your mail provider confirmed (with DKIM or DMARC) that it really came from that domain. Gmail, Outlook/Microsoft 365, Yahoo, iCloud and Fastmail all record this check in an `Authentication-Results` header. Emails that fail the check are skipped, and the sync log says why. If your provider doesn't record the check, the email is not imported and is retried on every sync. Import the statement file manually instead (see [Step 4](#step-4--import-a-statement-manually)).
 
 > **Important:** If you enable email automation, the **Attachment regex** field must not be empty. Without it, no attachments will be imported. A safe default is `.*\.csv` to accept any CSV file.
 

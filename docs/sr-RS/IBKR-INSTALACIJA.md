@@ -80,7 +80,7 @@ Uređujte vaš Importer i postavite sledeća polja filtera da se poklapaju sa e-
 
 | Polje filtera | Preporučena vrednost | Napomene |
 |---|---|---|
-| Filter pošiljaoca | `interactivebrokers.com` | Podudaranje podstringa na pošiljaocu; suzuje rezultate na IBKR e-poruke |
+| Filter pošiljaoca | `interactivebrokers.com` | Domen ili adresa pošiljaoca, poredi se tačno; poruka mora proći i DKIM/DMARC proveru vašeg dobavljača |
 | Filter predmeta | `Flex Statement` ili `Activity Statement` | Podudaranje podstringa na predmetu; prilagodite ako vaša Flex Query koristi prilagođeni predmet |
 | Regex za prilog | `.*\.csv` | Regex upoređen sa nazivom priloga; **ne sme biti prazan** |
 
@@ -178,9 +178,10 @@ Za jednu isplatu stornirano je više poreza po odbitku nego što je zadržano (n
 ### Prazan uvoz nakon sinhronizacije e-pošte
 Proverite sledeće redom:
 1. **Regex za prilog** nije prazan na Uvozniku
-2. **Filter pošiljaoca** i **Filter predmeta** se poklapaju sa stvarnom e-poštom koju IBKR šalje
-3. Pristupni podaci za sandučića su ispravni (prvo pokušajte da se povežete sa standardnim IMAP klijentom)
-4. IBKR je zaista poslao izjavu — proverite direktno inbox
+2. **Filter pošiljaoca** i **Filter predmeta** se poklapaju sa stvarnom e-poštom koju IBKR šalje. Filter pošiljaoca je domen pošiljaoca (`interactivebrokers.com`), a ne deo prikazanog imena
+3. Dnevnik sinhronizacije nema upozorenja "skipped" ili "not imported". Ona znače da poruka nije prošla proveru pošiljaoca (videti [Prvi koraci — Polja filtera e-pošte](PRVI-KORACI.md#polja-filtera-e-pošte-opciono--potrebna-samo-za-automatsku-obradu))
+4. Pristupni podaci za sandučića su ispravni (prvo pokušajte da se povežete sa standardnim IMAP klijentom)
+5. IBKR je zaista poslao izjavu — proverite direktno inbox
 
 ---
 

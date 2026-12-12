@@ -96,6 +96,7 @@ public static class Strings
     public static string Importers_TaxpayerProfile_Label => "Taxpayer Profile";
     public static string Importers_Mailbox_Label => "Mailbox";
     public static string Importers_FromFilter_Label => "From Filter";
+    public static string Importers_FromFilter_Hint => "Sender domain or address, e.g. interactivebrokers.com";
     public static string Importers_SubjectFilter_Label => "Subject Filter";
     public static string Importers_AttachmentRegex_Label => "Attachment Regex";
     public static string Importers_PaymentNotes_Label => "Payment Notes";
