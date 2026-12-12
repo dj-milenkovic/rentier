@@ -1,6 +1,7 @@
 using System.Globalization;
 using FluentAssertions;
 using Rentier.Desktop.Converters;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -47,17 +48,10 @@ public class NullableDateOnlyConverterTests
     [Fact]
     public void ConvertBack_IsoStringUnderNonIsoCurrentCulture_ReturnsDateOnly()
     {
-        var original = CultureInfo.CurrentCulture;
-        try
-        {
-            // A culture whose default date pattern is not yyyy-MM-dd must not affect parsing
-            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
-            _converter.ConvertBack("2025-03-15", typeof(DateOnly?), null, CultureInfo.CurrentCulture)
-                .Should().Be(new DateOnly(2025, 3, 15));
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = original;
-        }
+        // A culture whose default date pattern is not yyyy-MM-dd must not affect parsing
+        using var _ = new CultureScope("de-DE");
+
+        _converter.ConvertBack("2025-03-15", typeof(DateOnly?), null, CultureInfo.CurrentCulture)
+            .Should().Be(new DateOnly(2025, 3, 15));
     }
 }
