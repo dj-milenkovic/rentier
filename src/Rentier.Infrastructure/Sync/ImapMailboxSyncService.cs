@@ -313,7 +313,7 @@ public class ImapMailboxSyncService(
 
         // Mail is imported only from the sender the From filter names, so without one there is
         // nothing to search for. Failing the importer as a whole leaves its cursor where it was.
-        var sender = SenderFilter.TryParse(importer.FromFilter);
+        var sender = SenderFilter.FromText(importer.FromFilter);
         if (sender is null)
         {
             _logger.ImporterSenderFilterInvalid(importer.Id);
@@ -439,7 +439,8 @@ public class ImapMailboxSyncService(
 
     /// <summary>
     /// The size of each message, fetched before any is downloaded. A message the server reports no
-    /// size for is missing from the result, and is downloaded as usual.
+    /// size for is missing from the result, and is downloaded as usual: <c>RFC822.SIZE</c> is a
+    /// mandatory fetch item in IMAP4rev1, so only a non-compliant server leaves it out.
     /// </summary>
     private static async Task<IReadOnlyDictionary<UniqueId, long>> FetchSizesAsync(
         IMailFolder inbox, IList<UniqueId> uids, CancellationToken ct)

@@ -29,7 +29,7 @@ public sealed class SenderPolicyTests
         " header.d=interactivebrokers.com;dmarc=pass action=none\r\n" +
         " header.from=interactivebrokers.com;compauth=pass reason=100\r\n";
 
-    private static readonly SenderFilter IbkrDomain = SenderFilter.TryParse("interactivebrokers.com")!;
+    private static readonly SenderFilter IbkrDomain = SenderFilter.FromText("interactivebrokers.com")!;
 
     private static MimeMessage Message(string from, params string[] headerLines)
     {
@@ -70,6 +70,8 @@ public sealed class SenderPolicyTests
     [InlineData("mx.example.net; dmarc=pass header.from=interactivebrokers.com")]
     [InlineData("mx.example.net; dkim=fail header.d=interactivebrokers.com; dkim=pass header.d=interactivebrokers.com")]
     [InlineData("mx.example.net; dkim=pass header.d=esp.example; dmarc=pass header.from=interactivebrokers.com")]
+    [InlineData("mx.example.net; dkim=pass header.d=interactivebrokers.com; dmarc=temperror header.from=interactivebrokers.com")]
+    [InlineData("mx.example.net; dkim=pass header.d=interactivebrokers.com; dmarc=none header.from=interactivebrokers.com")]
     public void Evaluate_AlignedPass_Authenticated(string authResults)
     {
         var verdict = SenderPolicy.Evaluate(IbkrDomain, Message(IBKR, AuthResults(authResults)));
@@ -85,8 +87,8 @@ public sealed class SenderPolicyTests
     [InlineData("mx.example.net; dkim=pass header.d=interactivebrokers.com.example.net")]   // look-alike signer
     [InlineData("mx.example.net; dkim=pass header.d=com")]                                  // a parent is not aligned
     [InlineData("mx.example.net; dmarc=pass header.from=example.net")]
-    [InlineData("mx.example.net; spf=pass smtp.mailfrom=interactivebrokers.com")]          // SPF alone is not enough
     [InlineData("mx.example.net; dkim=pass")]                                               // no signing domain
+    [InlineData("mx.example.net; dkim=pass header.d=interactivebrokers.com; dmarc=fail header.from=interactivebrokers.com")] // DMARC overrules DKIM
     public void Evaluate_NoAlignedPass_AuthenticationFailed(string authResults)
     {
         var verdict = SenderPolicy.Evaluate(IbkrDomain, Message(IBKR, AuthResults(authResults)));
@@ -120,6 +122,17 @@ public sealed class SenderPolicyTests
         SenderPolicy.Evaluate(IbkrDomain, Message(IBKR)).Should().Be(SenderVerdict.NotVerifiedByServer);
     }
 
+    [Theory]
+    [InlineData("mx.example.net; spf=pass smtp.mailfrom=interactivebrokers.com")]
+    [InlineData("mx.example.net; spf=fail smtp.mailfrom=interactivebrokers.com")]
+    public void Evaluate_ServerCheckedOnlySpf_NotVerifiedByServer(string authResults)
+    {
+        // SPF says nothing about the From domain, so the sender was never verified: retried, not skipped.
+        var verdict = SenderPolicy.Evaluate(IbkrDomain, Message(IBKR, AuthResults(authResults)));
+
+        verdict.Should().Be(SenderVerdict.NotVerifiedByServer);
+    }
+
     [Fact]
     public void Evaluate_ServerReportsNone_NotVerifiedByServer()
     {
@@ -151,7 +164,7 @@ public sealed class SenderPolicyTests
     [Fact]
     public void Evaluate_AddressFilterAndOtherAddressAtSameDomain_SenderMismatch()
     {
-        var filter = SenderFilter.TryParse("donotreply@interactivebrokers.com")!;
+        var filter = SenderFilter.FromText("donotreply@interactivebrokers.com")!;
 
         var verdict = SenderPolicy.Evaluate(filter, Message("support@interactivebrokers.com", GMAIL_PASS));
 

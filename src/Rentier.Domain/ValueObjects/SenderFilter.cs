@@ -24,6 +24,8 @@ public abstract record SenderFilter
     public string Domain { get; }
 
     /// <summary>Text for a server-side search that narrows the candidate messages (not a check).</summary>
+    /// <remarks>ASCII (punycode): a From header that spells an internationalised domain in Unicode
+    /// may be missed by the IMAP search. Irrelevant for ASCII domains such as IBKR's.</remarks>
     public abstract string SearchText { get; }
 
     /// <summary>Accepts every address at <see cref="SenderFilter.Domain"/>.</summary>
@@ -49,7 +51,7 @@ public abstract record SenderFilter
     /// or <c>name@example.com</c> (that address). Returns null for anything else, e.g. an empty
     /// filter, a display name, or a single label such as <c>com</c>.
     /// </summary>
-    public static SenderFilter? TryParse(string? text)
+    public static SenderFilter? FromText(string? text)
     {
         var trimmed = text?.Trim();
         if (string.IsNullOrEmpty(trimmed))

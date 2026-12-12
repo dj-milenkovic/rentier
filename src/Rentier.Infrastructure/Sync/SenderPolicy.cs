@@ -23,7 +23,7 @@ public enum SenderVerdict
 
     // The receiving server gave no usable verdict: a setup problem, so the message is retried.
 
-    /// <summary>No <c>Authentication-Results</c> header, or one that reports no checks (<c>none</c>).</summary>
+    /// <summary>No <c>Authentication-Results</c> header, or one with no DKIM or DMARC result (<c>none</c>, SPF only).</summary>
     NotVerifiedByServer,
 
     /// <summary>The topmost <c>Authentication-Results</c> header cannot be parsed.</summary>
@@ -44,10 +44,12 @@ public enum SenderVerdict
 /// leaves a forged one on top; pinning the provider's <c>authserv-id</c> per mailbox would close it.
 /// </para>
 /// <para>
-/// Accepted: <c>dmarc=pass</c> with <c>header.from</c> equal to the From domain, or <c>dkim=pass</c>
-/// with a signing domain (<c>header.d</c>, or the domain of <c>header.i</c> as Gmail writes it)
-/// equal to the From domain or a subdomain of it. SPF alone is not enough: it authenticates the
-/// envelope sender, not the From the user sees.
+/// Accepted: <c>dmarc=pass</c> with <c>header.from</c> equal to the From domain. When the server
+/// reached no DMARC decision (no result, <c>none</c>, a temporary or permanent error),
+/// <c>dkim=pass</c> with a signing domain (<c>header.d</c>, or the domain of <c>header.i</c> as Gmail
+/// writes it) equal to the From domain or a subdomain of it. A <c>dmarc=fail</c> is never overruled.
+/// SPF alone is not enough: it authenticates the envelope sender, not the From the user sees, so a
+/// server that checked only SPF counts as not having verified the sender.
 /// </para>
 /// </remarks>
 public static class SenderPolicy
@@ -73,12 +75,22 @@ public static class SenderPolicy
         if (!AuthenticationResults.TryParse(header.RawValue, out var results))
             return SenderVerdict.UnreadableAuthenticationResults;
 
-        if (results.Results.Count == 0)
+        // Only DKIM and DMARC speak about the From domain. A server that ran neither (none, or SPF
+        // only) gave no verdict on it: a setup problem, not evidence against the message.
+        if (!results.Results.Any(r => IsMethod(r, "dkim") || IsMethod(r, "dmarc")))
             return SenderVerdict.NotVerifiedByServer;
 
-        return results.Results.Any(r => IsAlignedPass(r, filter.Domain))
-            ? SenderVerdict.Authenticated
-            : SenderVerdict.AuthenticationFailed;
+        // DMARC is the server's own verdict on the From domain, so when it decided (pass or fail)
+        // it overrules DKIM; that also covers a server reading the From differently than MimeKit.
+        // Without a decision (none, temperror, permerror) an aligned DKIM signature decides.
+        var dmarcDecisions = results.Results
+            .Where(r => IsMethod(r, "dmarc") && (IsResult(r, "pass") || IsResult(r, "fail")))
+            .ToList();
+        var authenticated = dmarcDecisions.Count > 0
+            ? dmarcDecisions.Any(r => IsAlignedDmarcPass(r, filter.Domain))
+            : results.Results.Any(r => IsAlignedDkimPass(r, filter.Domain));
+
+        return authenticated ? SenderVerdict.Authenticated : SenderVerdict.AuthenticationFailed;
     }
 
     /// <summary>
@@ -98,29 +110,32 @@ public static class SenderPolicy
         SenderVerdict.AuthenticationFailed =>
             "skipped: your mail provider could not confirm (DKIM/DMARC) that it was sent by the From filter's domain.",
         SenderVerdict.NotVerifiedByServer =>
-            "not imported: your mail provider did not verify the sender (no Authentication-Results header). It will be retried on the next sync.",
+            "not imported: your mail provider did not check the sender with DKIM or DMARC (Authentication-Results header). " +
+            "It will be retried on the next sync; if this keeps happening, import the statement file manually.",
         SenderVerdict.UnreadableAuthenticationResults =>
-            "not imported: the sender verification (Authentication-Results header) could not be read. It will be retried on the next sync.",
+            "not imported: the sender verification (Authentication-Results header) could not be read. " +
+            "It will be retried on the next sync; if this keeps happening, import the statement file manually.",
         _ => "imported.",
     };
 
     // The From address already matched the filter, so the filter's domain is the From domain.
-    private static bool IsAlignedPass(AuthenticationMethodResult result, string fromDomain)
+    private static bool IsAlignedDmarcPass(AuthenticationMethodResult result, string fromDomain) =>
+        IsResult(result, "pass") && Normalize(HeaderProperty(result, "from")) == fromDomain;
+
+    private static bool IsAlignedDkimPass(AuthenticationMethodResult result, string fromDomain)
     {
-        if (!string.Equals(result.Result, "pass", StringComparison.OrdinalIgnoreCase))
+        if (!IsMethod(result, "dkim") || !IsResult(result, "pass"))
             return false;
 
-        if (string.Equals(result.Method, "dmarc", StringComparison.OrdinalIgnoreCase))
-            return Normalize(HeaderProperty(result, "from")) is { } dmarcDomain && dmarcDomain == fromDomain;
-
-        if (string.Equals(result.Method, "dkim", StringComparison.OrdinalIgnoreCase))
-        {
-            var signer = Normalize(HeaderProperty(result, "d") ?? DomainOf(HeaderProperty(result, "i")));
-            return signer is not null && (signer == fromDomain || signer.EndsWith("." + fromDomain, StringComparison.Ordinal));
-        }
-
-        return false;
+        var signer = Normalize(HeaderProperty(result, "d") ?? DomainOf(HeaderProperty(result, "i")));
+        return signer is not null && (signer == fromDomain || signer.EndsWith("." + fromDomain, StringComparison.Ordinal));
     }
+
+    private static bool IsMethod(AuthenticationMethodResult result, string method) =>
+        string.Equals(result.Method, method, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsResult(AuthenticationMethodResult result, string value) =>
+        string.Equals(result.Result, value, StringComparison.OrdinalIgnoreCase);
 
     private static string? HeaderProperty(AuthenticationMethodResult result, string property) =>
         result.Properties.FirstOrDefault(p =>

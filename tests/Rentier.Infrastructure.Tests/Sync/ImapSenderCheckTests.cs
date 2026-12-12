@@ -74,6 +74,8 @@ public sealed class ImapSenderCheckTests
             GMAIL_PASS),
         "no Authentication-Results" => Statement("donotreply@interactivebrokers.com"),
         "provider checked nothing" => Statement("donotreply@interactivebrokers.com", "mx.example.net; none"),
+        "provider checked only SPF" => Statement("donotreply@interactivebrokers.com",
+            "mx.example.net; spf=pass smtp.mailfrom=bounce@interactivebrokers.com"),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
@@ -211,6 +213,7 @@ public sealed class ImapSenderCheckTests
     [Theory]
     [InlineData("no Authentication-Results")]
     [InlineData("provider checked nothing")]
+    [InlineData("provider checked only SPF")]
     public async Task SyncAsync_SenderNotVerifiedByProvider_CreatesNoReport(string kind)
     {
         var run = await SyncAsync(Message(kind));
@@ -221,6 +224,7 @@ public sealed class ImapSenderCheckTests
     [Theory]
     [InlineData("no Authentication-Results")]
     [InlineData("provider checked nothing")]
+    [InlineData("provider checked only SPF")]
     public async Task SyncAsync_SenderNotVerifiedByProvider_HoldsCursorBelowIt(string kind)
     {
         // A missed statement would be a missed filing, so it is retried once the setup is fixed.

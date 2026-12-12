@@ -65,7 +65,7 @@ public sealed class Importer
         var fromFilter = string.IsNullOrWhiteSpace(details.FromFilter) ? string.Empty : details.FromFilter.Trim();
         // Mail is imported only from the sender this filter names (#215), so a mailbox importer
         // needs a domain or address here; free text would match no one (or, before, anyone).
-        if (details.MailboxId is not null && SenderFilter.TryParse(fromFilter) is null)
+        if (details.MailboxId is not null && SenderFilter.FromText(fromFilter) is null)
             throw new DomainException(
                 "From filter must be the sender's domain (e.g. interactivebrokers.com) or address when a mailbox is linked");
         var subjectFilter = details.SubjectFilter ?? string.Empty;

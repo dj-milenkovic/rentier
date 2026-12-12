@@ -12,9 +12,9 @@ public sealed class SenderFilterTests
     [InlineData("  InteractiveBrokers.COM.  ", "interactivebrokers.com")]
     [InlineData("mail.example.co.uk", "mail.example.co.uk")]
     [InlineData("bücher.example", "xn--bcher-kva.example")]
-    public void TryParse_Domain_ReturnsNormalisedDomainFilter(string text, string expectedDomain)
+    public void FromText_Domain_ReturnsNormalisedDomainFilter(string text, string expectedDomain)
     {
-        var filter = SenderFilter.TryParse(text);
+        var filter = SenderFilter.FromText(text);
 
         filter.Should().Be(new SenderFilter.AnyAddressAt(expectedDomain));
     }
@@ -22,9 +22,9 @@ public sealed class SenderFilterTests
     [Theory]
     [InlineData("donotreply@interactivebrokers.com", "donotreply", "interactivebrokers.com")]
     [InlineData(" DoNotReply@InteractiveBrokers.com ", "donotreply", "interactivebrokers.com")]
-    public void TryParse_Address_ReturnsNormalisedAddressFilter(string text, string expectedLocalPart, string expectedDomain)
+    public void FromText_Address_ReturnsNormalisedAddressFilter(string text, string expectedLocalPart, string expectedDomain)
     {
-        var filter = SenderFilter.TryParse(text);
+        var filter = SenderFilter.FromText(text);
 
         filter.Should().Be(new SenderFilter.SingleAddress(expectedLocalPart, expectedDomain));
     }
@@ -45,9 +45,9 @@ public sealed class SenderFilterTests
     [InlineData("@user@example.com")]
     [InlineData("first last@example.com")]
     [InlineData("\"IBKR\" <donotreply@interactivebrokers.com>")]
-    public void TryParse_NotADomainOrAddress_ReturnsNull(string? text)
+    public void FromText_NotADomainOrAddress_ReturnsNull(string? text)
     {
-        SenderFilter.TryParse(text).Should().BeNull();
+        SenderFilter.FromText(text).Should().BeNull();
     }
 
     [Theory]
@@ -56,7 +56,7 @@ public sealed class SenderFilterTests
     [InlineData("anyone", "interactivebrokers.com.")]
     public void Matches_DomainFilterAndSameDomain_ReturnsTrue(string localPart, string domain)
     {
-        var filter = SenderFilter.TryParse("interactivebrokers.com")!;
+        var filter = SenderFilter.FromText("interactivebrokers.com")!;
 
         filter.Matches(localPart, domain).Should().BeTrue();
     }
@@ -69,7 +69,7 @@ public sealed class SenderFilterTests
     [InlineData("")]
     public void Matches_DomainFilterAndOtherDomain_ReturnsFalse(string domain)
     {
-        var filter = SenderFilter.TryParse("interactivebrokers.com")!;
+        var filter = SenderFilter.FromText("interactivebrokers.com")!;
 
         filter.Matches("donotreply", domain).Should().BeFalse();
     }
@@ -77,7 +77,7 @@ public sealed class SenderFilterTests
     [Fact]
     public void Matches_IdnFilterAndUnicodeSenderDomain_ReturnsTrue()
     {
-        var filter = SenderFilter.TryParse("xn--bcher-kva.example")!;
+        var filter = SenderFilter.FromText("xn--bcher-kva.example")!;
 
         filter.Matches("info", "bücher.example").Should().BeTrue();
     }
@@ -89,7 +89,7 @@ public sealed class SenderFilterTests
     [InlineData("donotreply", "interactivebrokers.com.example.net", false)]
     public void Matches_AddressFilter_MatchesOnlyThatAddress(string localPart, string domain, bool expected)
     {
-        var filter = SenderFilter.TryParse("donotreply@interactivebrokers.com")!;
+        var filter = SenderFilter.FromText("donotreply@interactivebrokers.com")!;
 
         filter.Matches(localPart, domain).Should().Be(expected);
     }
@@ -99,7 +99,7 @@ public sealed class SenderFilterTests
     [InlineData("donotreply@interactivebrokers.com", "donotreply@interactivebrokers.com")]
     public void SearchText_ReturnsDomainOrAddress(string text, string expected)
     {
-        SenderFilter.TryParse(text)!.SearchText.Should().Be(expected);
+        SenderFilter.FromText(text)!.SearchText.Should().Be(expected);
     }
 
     [Theory]
