@@ -243,6 +243,49 @@ public class ReportTests
     }
 
     [Fact]
+    public void RecordPostponement_ManyTimes_KeepsReportInit()
+    {
+        var report = NewReport();
+
+        for (var i = 0; i < MAX_ATTEMPTS + 1; i++)
+            report.RecordPostponement("holidays unavailable");
+
+        report.Status.Should().Be(ReportStatus.Init);
+    }
+
+    [Fact]
+    public void RecordPostponement_AfterAFailedAttempt_KeepsTheAttemptCount()
+    {
+        var report = NewReport();
+        report.RecordFailedAttempt("NBS unreachable", MAX_ATTEMPTS);
+
+        report.RecordPostponement("holidays unavailable");
+
+        report.ProcessingAttempts.Should().Be(1);
+    }
+
+    [Fact]
+    public void RecordPostponement_RecordsTheReason()
+    {
+        var report = NewReport();
+
+        report.RecordPostponement("holidays unavailable");
+
+        report.LastProcessingError.Should().Be("holidays unavailable");
+    }
+
+    [Fact]
+    public void RecordPostponement_ReportNotInit_ThrowsDomainException()
+    {
+        var report = NewReport();
+        report.SetStatus(ReportStatus.Error);
+
+        var act = () => report.RecordPostponement("holidays unavailable");
+
+        act.Should().Throw<DomainException>().WithMessage("*pending (Init)*");
+    }
+
+    [Fact]
     public void RecordFailedAttempt_MaxAttemptsBelowOne_ThrowsDomainException()
     {
         var report = NewReport();

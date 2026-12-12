@@ -14,18 +14,18 @@ public sealed class CreateManualFilingCommandHandler
     : ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>
 {
     private readonly IncomeEventFiler _filer;
-    private readonly IHolidayRepository _holidayRepository;
+    private readonly IHolidayCalendarProvider _holidayCalendar;
     private readonly TimeProvider _timeProvider;
     private readonly IFilingRepository _filingRepository;
 
     public CreateManualFilingCommandHandler(
         IExchangeRateResolver exchangeRateResolver,
-        IHolidayRepository holidayRepository,
+        IHolidayCalendarProvider holidayCalendar,
         IFilingRepository filingRepository,
         TimeProvider timeProvider)
     {
         _filer = new IncomeEventFiler(exchangeRateResolver);
-        _holidayRepository = holidayRepository;
+        _holidayCalendar = holidayCalendar;
         _timeProvider = timeProvider;
         _filingRepository = filingRepository;
     }
@@ -39,8 +39,11 @@ public sealed class CreateManualFilingCommandHandler
         if (!incomeEvent.IsSuccess)
             return Result<Guid, Error>.Failure(incomeEvent.Error);
 
-        var holidays = await _holidayRepository.GetHolidayCalendarAsync(ct);
-        var context = new FilingContext(command.TaxpayerProfileId, holidays, PaymentNotes: command.PaymentNotes);
+        var holidays = await _holidayCalendar.GetCalendarForAsync([incomeEvent.Value.Date], ct);
+        if (!holidays.IsSuccess)
+            return Result<Guid, Error>.Failure(holidays.Error);
+
+        var context = new FilingContext(command.TaxpayerProfileId, holidays.Value, PaymentNotes: command.PaymentNotes);
 
         var outcome = await _filer.FileAsync(incomeEvent.Value, context, _filingRepository, ct);
 

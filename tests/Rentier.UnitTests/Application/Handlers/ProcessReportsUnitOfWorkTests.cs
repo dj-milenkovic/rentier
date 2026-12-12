@@ -45,16 +45,13 @@ public class ProcessReportsUnitOfWorkTests
         _rateFetcher.FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TEST_DATE, "USD", USD_RATE)));
 
-        var holidayRepo = Substitute.For<IHolidayRepository>();
-        holidayRepo.GetHolidayConfAsync(Arg.Any<CancellationToken>())
-            .Returns(new HolidayConfDto([], 2024, 2024));
 
         _sut = new ProcessReportsCommandHandler(
             _reportRepo,
             _importerRepo,
             _unitOfWorkFactory,
             new ExchangeRateResolver(_rateFetcher, TestClock.Provider(), NullLogger<ExchangeRateResolver>.Instance),
-            holidayRepo,
+            new FakeHolidayCalendarProvider(),
             _parser,
             NullLogger<ProcessReportsCommandHandler>.Instance,
             TestClock.Provider());

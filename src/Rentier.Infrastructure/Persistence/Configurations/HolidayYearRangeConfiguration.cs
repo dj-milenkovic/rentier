@@ -5,7 +5,8 @@ using Rentier.Domain.Entities;
 namespace Rentier.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// No HasData seeding here — seeding is handled by Application layer (GetHolidayConfQueryHandler) on first run.
+/// The year range the Holidays settings page shows. No HasData seeding: holidays are imported from
+/// the web (see HolidayImportedYear).
 /// </summary>
 internal sealed class HolidayYearRangeConfiguration : IEntityTypeConfiguration<HolidayYearRange>
 {

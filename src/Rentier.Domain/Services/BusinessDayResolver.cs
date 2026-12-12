@@ -9,6 +9,9 @@ namespace Rentier.Domain.Services;
 /// </summary>
 public static class BusinessDayResolver
 {
+    /// <summary>Calendar days the exchange-rate walk-back searches before giving up.</summary>
+    public const int DefaultMaxLookbackDays = 10;
+
     /// <summary>Returns true if date is a weekday not in the holiday list.</summary>
     public static bool IsBusinessDay(DateOnly date, HolidayConf holidays)
     {
@@ -21,7 +24,7 @@ public static class BusinessDayResolver
     /// for at most maxLookbackDays calendar days.
     /// </summary>
     public static IEnumerable<DateOnly> WalkBackward(
-        DateOnly fromDate, HolidayConf holidays, int maxLookbackDays = 10)
+        DateOnly fromDate, HolidayConf holidays, int maxLookbackDays = DefaultMaxLookbackDays)
     {
         if (holidays is null) throw new DomainException("HolidayConf must not be null");
         if (maxLookbackDays < 1) throw new DomainException("maxLookbackDays must be at least 1");
@@ -39,7 +42,7 @@ public static class BusinessDayResolver
 
     /// <summary>
     /// Returns date if it is already a business day; otherwise returns the first
-    /// business day found by WalkBackward. Throws <see cref="DomainException"/> if none found within 10 days.
+    /// business day found by WalkBackward. Throws <see cref="DomainException"/> if none found within <see cref="DefaultMaxLookbackDays"/> days.
     /// </summary>
     public static DateOnly FindPreviousBusinessDay(DateOnly date, HolidayConf holidays)
     {
@@ -47,6 +50,6 @@ public static class BusinessDayResolver
         var found = WalkBackward(date.AddDays(1), holidays)
             .Select(d => (DateOnly?)d)
             .FirstOrDefault();
-        return found ?? throw new DomainException($"No business day found within 10 calendar days before {date}");
+        return found ?? throw new DomainException($"No business day found within {DefaultMaxLookbackDays} calendar days before {date}");
     }
 }

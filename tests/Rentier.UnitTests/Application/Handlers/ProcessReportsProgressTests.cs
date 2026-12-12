@@ -30,8 +30,6 @@ public class ProcessReportsProgressTests
 
     // ── Factory helpers ───────────────────────────────────────────────────────
 
-    private static HolidayConfDto MakeHolidayDto()
-        => new HolidayConfDto([], 2024, 2024);
 
     private Importer MakeImporter()
     {
@@ -59,17 +57,11 @@ public class ProcessReportsProgressTests
         IImporterRepository? importerRepo = null,
         IFilingRepository? filingRepo = null,
         IExchangeRateFetcher? rateFetcher = null,
-        IHolidayRepository? holidayRepo = null,
+        IHolidayCalendarProvider? holidayCalendar = null,
         IStatementParser? parser = null,
         IUnitOfWorkFactory? unitOfWorkFactory = null)
     {
         reportRepo ??= Substitute.For<IReportRepository>();
-        if (holidayRepo == null)
-        {
-            var hr = Substitute.For<IHolidayRepository>();
-            hr.GetHolidayConfAsync(Arg.Any<CancellationToken>()).Returns(MakeHolidayDto());
-            holidayRepo = hr;
-        }
         if (parser == null)
         {
             var p = Substitute.For<IStatementParser>();
@@ -84,7 +76,7 @@ public class ProcessReportsProgressTests
             importerRepo ?? Substitute.For<IImporterRepository>(),
             unitOfWorkFactory ?? new FakeUnitOfWorkFactory(reportRepo, filingRepo ?? Substitute.For<IFilingRepository>()),
             MakeResolver(rateFetcher ?? Substitute.For<IExchangeRateFetcher>()),
-            holidayRepo,
+            holidayCalendar ?? new FakeHolidayCalendarProvider(),
             parser,
             NullLogger<ProcessReportsCommandHandler>.Instance,
             TestClock.Provider());

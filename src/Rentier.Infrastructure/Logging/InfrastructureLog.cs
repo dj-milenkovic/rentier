@@ -67,6 +67,12 @@ internal static partial class InfrastructureLog
     [LoggerMessage(3005, LogLevel.Warning, "Failed to parse the holiday page for {Year}")]
     public static partial void HolidayParseFailed(this ILogger logger, Exception exception, int year);
 
+    [LoggerMessage(3006, LogLevel.Warning, "Holiday page for {Year}: row {RowNumber} could not be read; the whole year was rejected")]
+    public static partial void HolidayRowUnreadable(this ILogger logger, int year, int rowNumber);
+
+    [LoggerMessage(3007, LogLevel.Information, "Holiday save refused: the stored holidays changed since the page loaded them")]
+    public static partial void HolidaySaveStale(this ILogger logger);
+
     // ── Mailbox sync (4xxx) ──────────────────────────────────────────────────
 
     [LoggerMessage(4001, LogLevel.Information, "Syncing mailbox {MailboxId} with {ImporterCount} importers")]
@@ -92,6 +98,18 @@ internal static partial class InfrastructureLog
 
     [LoggerMessage(4008, LogLevel.Warning, "Importer {ImporterId} failed")]
     public static partial void ImporterFailed(this ILogger logger, Exception exception, Guid importerId);
+
+    [LoggerMessage(4009, LogLevel.Warning, "Mailbox {MailboxId}: UIDVALIDITY changed from {StoredUidValidity} to {CurrentUidValidity}; importers catch up by date")]
+    public static partial void MailboxUidValidityChanged(this ILogger logger, Guid mailboxId, long storedUidValidity, long currentUidValidity);
+
+    [LoggerMessage(4010, LogLevel.Information, "Importer {ImporterId}: changed or deleted during sync; its cursor was not saved")]
+    public static partial void ImporterCursorNotSaved(this ILogger logger, Guid importerId);
+
+    [LoggerMessage(4011, LogLevel.Information, "Mailbox {MailboxId}: connection changed or mailbox deleted during sync; its cursor was not saved")]
+    public static partial void MailboxCursorNotSaved(this ILogger logger, Guid mailboxId);
+
+    [LoggerMessage(4012, LogLevel.Information, "Mailbox {MailboxId}: UIDVALIDITY not recorded yet; importer UID cursors are checked by a date catch-up")]
+    public static partial void MailboxUidValidityNotRecorded(this ILogger logger, Guid mailboxId);
 
     // ── Startup (5xxx) ───────────────────────────────────────────────────────
 

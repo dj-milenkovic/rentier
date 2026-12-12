@@ -99,7 +99,7 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
             await migrator.MigrateAsync(targetMigration);
         }
 
-        // Seed stable entities via EF (their schema is the same at both baselines).
+        // Seed stable entities via EF (their schema is the same at both baselines and today).
         Guid importerId;
         await using (var ctx = new AppDbContext(options))
         {
@@ -107,19 +107,21 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
             var secondary = SeedDataBuilder.SecondaryProfile();
             await ctx.TaxpayerProfiles.AddRangeAsync(primary, secondary);
 
-            await ctx.PublicHolidays.AddRangeAsync(SeedDataBuilder.SerbianHolidays2024());
             await ctx.HolidayYearRange.AddAsync(SeedDataBuilder.HolidayYearRange2024To2026());
-
-            var mailbox = SeedDataBuilder.Mailbox();
-            await ctx.Mailboxes.AddAsync(mailbox);
-
-            var linked = SeedDataBuilder.LinkedImporter(primary.Id, mailbox.Id);
-            var standalone = SeedDataBuilder.StandaloneImporter();
-            await ctx.Importers.AddRangeAsync(linked, standalone);
-            importerId = linked.Id;
 
             await ctx.ExchangeRateCache.AddRangeAsync(SeedDataBuilder.ExchangeRates());
             await ctx.SaveChangesAsync();
+
+            // Mailboxes and Importers gained columns in 0019, so they are seeded with raw SQL
+            // matching the baseline schema rather than through the latest model.
+            var mailbox = SeedDataBuilder.Mailbox();
+            await PreImporterCursorRows.InsertMailboxAsync(conn, mailbox);
+
+            var linked = SeedDataBuilder.LinkedImporter(primary.Id, mailbox.Id);
+            var standalone = SeedDataBuilder.StandaloneImporter();
+            await PreImporterCursorRows.InsertImporterAsync(conn, linked);
+            await PreImporterCursorRows.InsertImporterAsync(conn, standalone);
+            importerId = linked.Id;
 
             // Seed schema-evolving entities using raw SQL matching the baseline column set.
             // FK enforcement is temporarily disabled so the raw inserts succeed even though
@@ -128,6 +130,7 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
             await ctx.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF");
             await InsertReportsRawAsync(conn, importerId, includeEmailDate: is0014);
             await InsertFilingsRawAsync(conn, includeTicker: is0014);
+            await InsertHolidaysRawAsync(conn);
             if (is0014)
                 await InsertUserPreferencesRawAsync(conn);
             await ctx.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = ON");
@@ -178,6 +181,23 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
                 cmd.Parameters.AddWithValue("@emailDate",
                     emailDate.HasValue ? emailDate.Value.ToString("yyyy-MM-dd") : (object)DBNull.Value);
 
+            await cmd.ExecuteNonQueryAsync();
+        }
+    }
+
+    /// <summary>
+    /// PublicHolidays gains a Source column in 0019, so the baseline rows (no Source) go in as raw SQL.
+    /// </summary>
+    private static async Task InsertHolidaysRawAsync(SqliteConnection conn)
+    {
+        foreach (var holiday in SeedDataBuilder.SerbianHolidays2024())
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "INSERT INTO PublicHolidays (Id, Date, Name, Year) VALUES (@id, @date, @name, @year)";
+            cmd.Parameters.AddWithValue("@id", holiday.Id.ToString().ToUpperInvariant());
+            cmd.Parameters.AddWithValue("@date", holiday.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            cmd.Parameters.AddWithValue("@name", holiday.Name);
+            cmd.Parameters.AddWithValue("@year", holiday.Year);
             await cmd.ExecuteNonQueryAsync();
         }
     }

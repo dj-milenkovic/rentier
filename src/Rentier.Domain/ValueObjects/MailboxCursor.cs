@@ -21,5 +21,16 @@ public abstract record MailboxCursor
     }
 
     /// <summary>Sync has occurred up to the given date, and optionally up to the given UID.</summary>
-    public sealed record SyncedTo(DateOnly Date, long? Uid) : MailboxCursor;
+    /// <param name="Date">UTC calendar date of the last successful sync.</param>
+    /// <param name="Uid">
+    /// The highest UID any of the mailbox's importers has synced to. Informational only: each
+    /// importer searches from its own <c>Importer.LastSyncedUid</c>.
+    /// </param>
+    /// <param name="UidValidity">
+    /// The folder's IMAP <c>UIDVALIDITY</c> that the UIDs of this mailbox and its importers belong
+    /// to, or null when unknown (recorded before it was tracked, or not reported by the server).
+    /// When the server reports a different value, every stored UID is meaningless and the sync
+    /// falls back to a date-based search.
+    /// </param>
+    public sealed record SyncedTo(DateOnly Date, long? Uid, long? UidValidity = null) : MailboxCursor;
 }

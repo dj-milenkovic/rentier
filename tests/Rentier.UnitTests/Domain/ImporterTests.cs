@@ -166,4 +166,102 @@ public sealed class ImporterTests
         var act = () => importer.UpdateDetails(new ImporterDetails("Test", ReportType.IbkrCsv, null, null, "", "", "", longNotes));
         act.Should().Throw<DomainException>().WithMessage("*PaymentNotes*4000*");
     }
+
+    // ── LastSyncedUid (issue #200) ──────────────────────────────────────────
+
+    private static readonly Guid MAILBOX_ID = Guid.NewGuid();
+
+    private static ImporterDetails SyncDetails(
+        Guid? mailboxId = null, string from = "ibkr@example.com", string subject = "Activity Statement",
+        string regex = @".*\.csv", string name = "IBKR", string notes = "") =>
+        new(name, ReportType.IbkrCsv, null, mailboxId ?? MAILBOX_ID, from, subject, regex, notes);
+
+    private static Importer SyncedImporter()
+    {
+        var importer = Importer.Create("IBKR");
+        importer.UpdateDetails(SyncDetails());
+        importer.RecordSyncedUid(5_000);
+        return importer;
+    }
+
+    [Fact]
+    public void Create_NewImporter_HasNoSyncedUid()
+    {
+        Importer.Create("IBKR").LastSyncedUid.Should().BeNull();
+    }
+
+    [Fact]
+    public void RecordSyncedUid_Value_StoresIt()
+    {
+        SyncedImporter().LastSyncedUid.Should().Be(5_000);
+    }
+
+    [Fact]
+    public void RecordSyncedUid_Negative_ThrowsDomainException()
+    {
+        var act = () => Importer.Create("IBKR").RecordSyncedUid(-1);
+
+        act.Should().Throw<DomainException>().WithMessage("*LastSyncedUid*");
+    }
+
+    [Fact]
+    public void UpdateDetails_FromFilterChanged_ClearsSyncedUid()
+    {
+        var importer = SyncedImporter();
+
+        importer.UpdateDetails(SyncDetails(from: "other@example.com"));
+
+        importer.LastSyncedUid.Should().BeNull();
+    }
+
+    [Fact]
+    public void UpdateDetails_SubjectFilterChanged_ClearsSyncedUid()
+    {
+        var importer = SyncedImporter();
+
+        importer.UpdateDetails(SyncDetails(subject: "Daily Statement"));
+
+        importer.LastSyncedUid.Should().BeNull();
+    }
+
+    [Fact]
+    public void UpdateDetails_AttachmentRegexChanged_ClearsSyncedUid()
+    {
+        var importer = SyncedImporter();
+
+        importer.UpdateDetails(SyncDetails(regex: @".*\.zip"));
+
+        importer.LastSyncedUid.Should().BeNull();
+    }
+
+    [Fact]
+    public void UpdateDetails_MailboxChanged_ClearsSyncedUid()
+    {
+        var importer = SyncedImporter();
+
+        importer.UpdateDetails(SyncDetails(mailboxId: Guid.NewGuid()));
+
+        importer.LastSyncedUid.Should().BeNull();
+    }
+
+    [Fact]
+    public void UpdateDetails_OnlyNameAndNotesChanged_KeepsSyncedUid()
+    {
+        var importer = SyncedImporter();
+
+        importer.UpdateDetails(SyncDetails(name: "IBKR renamed", notes: "New notes"));
+
+        importer.LastSyncedUid.Should().Be(5_000);
+    }
+
+    [Fact]
+    public void UpdateDetails_FromFilterOnlyReWhitespaced_KeepsSyncedUid()
+    {
+        // FromFilter is stored trimmed, so surrounding whitespace is not a change in matching.
+        var importer = SyncedImporter();
+
+        importer.UpdateDetails(SyncDetails(from: "  ibkr@example.com "));
+
+        importer.LastSyncedUid.Should().Be(5_000);
+    }
 }

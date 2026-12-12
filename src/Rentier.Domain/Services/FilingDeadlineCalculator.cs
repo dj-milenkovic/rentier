@@ -10,7 +10,16 @@ namespace Rentier.Domain.Services;
 /// </summary>
 public static class FilingDeadlineCalculator
 {
+    /// <summary>Calendar days from the income date to the unshifted deadline.</summary>
+    public const int FilingPeriodDays = 30;
+
     private const int MaxIterations = 14;
+
+    /// <summary>
+    /// The most calendar days the deadline can move past <see cref="FilingPeriodDays"/> before the
+    /// calculator gives up (each step moves one day, or two from a Saturday).
+    /// </summary>
+    public const int MaxShiftDays = 2 * MaxIterations;
 
     /// <summary>
     /// Returns the filing deadline: the first working day on or after incomeDate + 30 days.
@@ -21,7 +30,7 @@ public static class FilingDeadlineCalculator
         if (holidays is null)
             throw new DomainException("HolidayConf must not be null");
 
-        var candidate = incomeDate.AddDays(30);
+        var candidate = incomeDate.AddDays(FilingPeriodDays);
 
         for (int i = 0; i < MaxIterations; i++)
         {

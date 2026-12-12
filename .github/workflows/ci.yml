@@ -372,7 +372,9 @@ jobs:
   # ──────────────────────────────────────────────
   sonar:
     name: SonarCloud Analysis
-    needs: build
+    # Waits for integration-tests too: it uploads coverage-integration, and starting before that
+    # upload made Sonar count integration-tested code (repositories, IMAP sync) as uncovered.
+    needs: [build, integration-tests]
     if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
 
