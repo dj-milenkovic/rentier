@@ -28,6 +28,23 @@ Download Rentier from the project's [GitHub Releases](https://github.com/dj-mile
 
 If you prefer not to run an installer, use the Windows ZIP, the macOS DMG or the Linux AppImage: none of them runs a setup program, and they update themselves just like the installer.
 
+### Verify your download (optional)
+
+Each release lists SHA256 checksums. They show that a download is complete, but they are published next to the files, so they cannot show who built them. For that, every file of a release also has a signed **build provenance attestation**: proof that it was built from this repository's `main` branch by its release workflow. To check it, install the [GitHub CLI](https://cli.github.com/), sign in once with `gh auth login`, and run this in the folder you downloaded to (with your file's name):
+
+```
+gh attestation verify Rentier-<version>-win-x64-setup.exe --repo dj-milenkovic/rentier --signer-workflow dj-milenkovic/rentier/.github/workflows/auto-release.yml --source-ref refs/heads/main
+```
+
+`Verification succeeded!` means the file is exactly what the release workflow built. Any other result means: do not run the file. Download it again from the Releases page, and if the check fails again, report it as described in [SECURITY.md](../../SECURITY.md#reporting-a-vulnerability).
+
+The Windows and macOS packages are not code-signed yet (see [SECURITY.md](../../SECURITY.md#code-signing)), so your system warns you the first time you open them:
+
+- **Windows:** SmartScreen shows "Windows protected your PC" when you run the installer or `Rentier.exe` from the ZIP. Choose **More info**, then **Run anyway**.
+- **macOS:** a message says Apple could not verify that Rentier is free of malware. Choose **Done**, open **System Settings → Privacy & Security**, and under **Security** choose **Open Anyway** next to the message about Rentier.
+
+Only allow a file you downloaded from the Releases page yourself, ideally one that passed the check above.
+
 ### Updates
 
 The packages above update themselves. Packages of **v1.3.0 and earlier**, and the **v1.3.1** packages without `-velopack` in their name, **do not**: see [Switching from a package that does not update itself](#switching-from-a-package-that-does-not-update-itself) below.

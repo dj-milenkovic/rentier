@@ -28,6 +28,23 @@ Rentier preuzmite sa [GitHub Releases](https://github.com/dj-milenkovic/rentier/
 
 Ako ne želite da pokrećete instaler, koristite Windows ZIP, macOS DMG ili Linux AppImage: nijedan od njih ne pokreće instalacioni program, a ažuriraju se sami, isto kao instalirana verzija.
 
+### Provera preuzetog fajla (opciono)
+
+Uz svako izdanje objavljene su SHA256 kontrolne sume. One pokazuju da je fajl preuzet u celosti, ali su objavljene pored samih fajlova, pa ne mogu da pokažu ko je fajl napravio. Za to svaki fajl izdanja ima i potpisanu **potvrdu porekla build-a** (build provenance attestation): dokaz da ga je napravio release workflow ovog repozitorijuma iz grane `main`. Da biste to proverili, instalirajte [GitHub CLI](https://cli.github.com/), jednom se prijavite komandom `gh auth login` i u fascikli u koju ste preuzeli fajl pokrenite (sa imenom svog fajla):
+
+```
+gh attestation verify Rentier-<verzija>-win-x64-setup.exe --repo dj-milenkovic/rentier --signer-workflow dj-milenkovic/rentier/.github/workflows/auto-release.yml --source-ref refs/heads/main
+```
+
+`Verification succeeded!` znači da je fajl tačno ono što je release workflow napravio. Svaki drugi rezultat znači: ne pokrećite fajl. Preuzmite ga ponovo sa Releases stranice, a ako provera ponovo ne uspe, prijavite to kako je opisano u [SECURITY.md](../../SECURITY.md#reporting-a-vulnerability).
+
+Windows i macOS paketi još nisu potpisani sertifikatom za potpisivanje koda (pogledajte [SECURITY.md](../../SECURITY.md#code-signing)), pa vas sistem upozorava kada ih prvi put otvorite:
+
+- **Windows:** SmartScreen prikazuje „Windows protected your PC” kada pokrenete instaler ili `Rentier.exe` iz ZIP-a. Izaberite **More info**, pa **Run anyway**.
+- **macOS:** poruka kaže da Apple ne može da proveri da Rentier ne sadrži zlonamerni softver. Izaberite **Done**, otvorite **System Settings → Privacy & Security** i u odeljku **Security** izaberite **Open Anyway** pored poruke o Rentier-u.
+
+Dozvolite samo fajl koji ste sami preuzeli sa Releases stranice, najbolje onaj koji je prošao gornju proveru.
+
 ### Ažuriranja
 
 Gore navedeni paketi se sami ažuriraju. Paketi **v1.3.0 i stariji**, kao i **v1.3.1** paketi bez `-velopack` u nazivu, **to ne mogu**: pogledajte [Prelazak sa paketa koji se ne ažurira sam](#prelazak-sa-paketa-koji-se-ne-ažurira-sam) ispod.
