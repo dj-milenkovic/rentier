@@ -264,4 +264,45 @@ public sealed class ImporterTests
 
         importer.LastSyncedUid.Should().Be(5_000);
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("IBKR")]
+    [InlineData("Interactive Brokers")]
+    [InlineData("com")]
+    public void UpdateDetails_MailboxLinkedAndFromFilterNotADomainOrAddress_ThrowsDomainException(string fromFilter)
+    {
+        var importer = Importer.Create("Test");
+
+        var act = () => importer.UpdateDetails(new ImporterDetails(
+            "Test", ReportType.IbkrCsv, null, Guid.NewGuid(), fromFilter, "", @".*\.csv", ""));
+
+        act.Should().Throw<DomainException>().WithMessage("*From filter*");
+    }
+
+    [Theory]
+    [InlineData("interactivebrokers.com")]
+    [InlineData("@interactivebrokers.com")]
+    [InlineData("donotreply@interactivebrokers.com")]
+    public void UpdateDetails_MailboxLinkedAndFromFilterIsDomainOrAddress_Succeeds(string fromFilter)
+    {
+        var importer = Importer.Create("Test");
+
+        var act = () => importer.UpdateDetails(new ImporterDetails(
+            "Test", ReportType.IbkrCsv, null, Guid.NewGuid(), fromFilter, "", @".*\.csv", ""));
+
+        act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void UpdateDetails_NoMailboxAndFreeTextFromFilter_Succeeds()
+    {
+        // Without a mailbox the filter is never used, so it is not checked.
+        var importer = Importer.Create("Test");
+
+        var act = () => importer.UpdateDetails(new ImporterDetails(
+            "Test", ReportType.IbkrCsv, null, null, "IBKR", "", "", ""));
+
+        act.Should().NotThrow();
+    }
 }
