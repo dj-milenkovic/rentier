@@ -102,11 +102,11 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
     }
 
     /// <summary>
-    /// The number format amounts are typed in: the one given to the constructor, else the
-    /// current culture (the OS regional format, or the app's Number format setting).
-    /// Read when parsing, so the form always agrees with what the rest of the app displays.
+    /// The number format amounts are typed in: the one given to the constructor, else the current
+    /// culture when the page opens (the OS regional format, or the app's Number format setting).
+    /// Captured once so the parser, the placeholder and the error example always agree.
     /// </summary>
-    private CultureInfo AmountCulture => _amountCulture ?? CultureInfo.CurrentCulture;
+    private CultureInfo AmountCulture => _amountCulture;
 
     /// <summary>Shown under the gross field when its text is not an amount in <see cref="AmountCulture"/>; null otherwise.</summary>
     public string? GrossAmountError => FormatError(AmountInput.Parse(GrossAmountText, AmountCulture));
@@ -209,7 +209,7 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
     // ── Constructor ──────────────────────────────────────────────────────────
 
     private readonly ILocalizationService _loc;
-    private readonly CultureInfo? _amountCulture;
+    private readonly CultureInfo _amountCulture;
 
     /// <summary>Resolves UI text in the user's language (neutral English without DI).</summary>
     private string T(string key) => _loc[key];
@@ -224,7 +224,7 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         CultureInfo? culture = null)
     {
         _loc = localization ?? LocalizationService.CreateEnglish();
-        _amountCulture = culture;
+        _amountCulture = culture ?? CultureInfo.CurrentCulture;
         var today = (timeProvider ?? TimeProvider.System).GetLocalToday();
         IncomeDateMaxYear = new DateTimeOffset(today.Year, 12, 31, 0, 0, 0, TimeSpan.Zero);
         _calculateHandler = handlers.Calculate;
