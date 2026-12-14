@@ -15,6 +15,7 @@ using Rentier.Desktop.Services;
 using Rentier.Desktop.ViewModels;
 using Rentier.Desktop.Views;
 using Rentier.Domain.Enums;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -179,6 +180,32 @@ public class DashboardViewHeadlessTests
         overduePanels.Should().NotBeEmpty();
 
         window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]  // overdue list (ItemsControl)
+    [InlineData(false)] // upcoming deadlines (DataGrid)
+    public void DashboardView_NonGregorianOsCulture_ShowsGregorianDeadline(bool overdue)
+    {
+        // th-TH formats with the Buddhist calendar: a binding StringFormat would show 2568-03-31 (#225).
+        using var _ = new CultureScope("th-TH");
+        var dto = overdue
+            ? new DashboardDto([], [MakeOverdueFiling()], 0, 0, 0, 0m, null)
+            : new DashboardDto([MakeUpcomingDeadline() with { FilingDeadline = new DateOnly(2025, 3, 31) }], [], 1, 0, 0, 0m, null);
+        var handler = Substitute.For<IQueryHandler<GetDashboardQuery, Result<DashboardDto, Error>>>();
+        handler.HandleAsync(Arg.Any<GetDashboardQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result<DashboardDto, Error>.Success(dto));
+        var vm = CreateDashboardViewModelWith(handler);
+        var window = new Window { Content = new DashboardView { DataContext = vm }, Width = 800, Height = 600 };
+        window.Show();
+        using var activation = vm.ActivateAndPump();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+
+        var shown = window.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        window.Close();
+
+        shown.Should().Contain("2025-03-31").And.NotContain(t => t != null && t.Contains("2568"));
     }
 
     // -------------------------------------------------------------------------
