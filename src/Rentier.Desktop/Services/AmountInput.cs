@@ -1,0 +1,92 @@
+using System.Globalization;
+
+namespace Rentier.Desktop.Services;
+
+/// <summary>Outcome of reading a typed amount: nothing typed, a value, or text that is not an amount.</summary>
+internal readonly record struct AmountParse(AmountParseState State, decimal Value)
+{
+    public static AmountParse Empty { get; } = new(AmountParseState.Empty, 0m);
+    public static AmountParse Invalid { get; } = new(AmountParseState.Invalid, 0m);
+    public static AmountParse Valid(decimal value) => new(AmountParseState.Valid, value);
+
+    public bool IsEmpty => State == AmountParseState.Empty;
+    public bool IsValid => State == AmountParseState.Valid;
+    public bool IsInvalid => State == AmountParseState.Invalid;
+}
+
+internal enum AmountParseState { Empty, Valid, Invalid }
+
+/// <summary>
+/// Reads an amount the user typed in their own number format (the OS region, <see cref="CultureInfo.CurrentCulture"/>)
+/// and refuses anything it would have to guess (#262). Amounts are kept as <see cref="decimal"/> from here
+/// on; storage and the PP-OPO XML use the invariant culture.
+/// </summary>
+/// <remarks>
+/// <see cref="decimal.TryParse(string, NumberStyles, IFormatProvider, out decimal)"/> with
+/// <see cref="NumberStyles.Number"/> accepts group separators anywhere, so on a Serbian system "1234.56"
+/// became 123456 without an error. Here a group separator is accepted only where the culture itself would
+/// print one, so "1.234,56" is read and "1234.56" or "12.34.56" is rejected.
+/// </remarks>
+internal static class AmountInput
+{
+    // decimal holds 28-29 significant digits; past that decimal.Parse rounds instead of failing.
+    private const int MAX_SIGNIFICANT_DIGITS = 28;
+
+    // More fraction digits than any currency or per-share figure needs; beyond this a typo is likelier.
+    private const int MAX_FRACTION_DIGITS = 10;
+
+    private const decimal EXAMPLE_AMOUNT = 1234.56m;
+
+    public static AmountParse Parse(string? text, CultureInfo culture)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return AmountParse.Empty;
+
+        var format = culture.NumberFormat;
+        var input = Normalize(text.Trim());
+        var decimalSeparator = Normalize(format.NumberDecimalSeparator);
+        var groupSeparator = Normalize(format.NumberGroupSeparator);
+
+        var decimalAt = input.IndexOf(decimalSeparator, StringComparison.Ordinal);
+        if (decimalAt >= 0 && input.IndexOf(decimalSeparator, decimalAt + decimalSeparator.Length, StringComparison.Ordinal) >= 0)
+            return AmountParse.Invalid;
+
+        var integerPart = decimalAt < 0 ? input : input[..decimalAt];
+        var fraction = decimalAt < 0 ? string.Empty : input[(decimalAt + decimalSeparator.Length)..];
+
+        if (integerPart.Length == 0 || (decimalAt >= 0 && fraction.Length == 0))
+            return AmountParse.Invalid;
+        if (fraction.Length > MAX_FRACTION_DIGITS || !fraction.All(char.IsAsciiDigit))
+            return AmountParse.Invalid;
+
+        // When both separators are the same string, grouping cannot be told apart: accept none.
+        var grouping = groupSeparator.Length > 0 && groupSeparator != decimalSeparator;
+        var digits = grouping ? integerPart.Replace(groupSeparator, string.Empty, StringComparison.Ordinal) : integerPart;
+        if (digits.Length == 0 || !digits.All(char.IsAsciiDigit))
+            return AmountParse.Invalid;
+        if (digits.TrimStart('0').Length + fraction.Length > MAX_SIGNIFICANT_DIGITS)
+            return AmountParse.Invalid;
+
+        var canonical = fraction.Length == 0 ? digits : digits + "." + fraction;
+        if (!decimal.TryParse(canonical, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value))
+            return AmountParse.Invalid;
+
+        // Grouped input must be grouped exactly as the culture prints it (any group sizes, e.g. hi-IN 3;2).
+        if (digits.Length != integerPart.Length && Normalize(decimal.Truncate(value).ToString("N0", culture)) != integerPart)
+            return AmountParse.Invalid;
+
+        return AmountParse.Valid(value);
+    }
+
+    /// <summary>A sample amount in <paramref name="culture"/>'s format, for placeholders and error text.</summary>
+    public static string Example(CultureInfo culture) => EXAMPLE_AMOUNT.ToString("N2", culture);
+
+    /// <summary>
+    /// Treats look-alike characters as one: normal, no-break and narrow no-break spaces (fr-FR prints U+202F,
+    /// Excel pastes U+00A0, people type U+0020), and the straight and typographic apostrophes (de-CH).
+    /// </summary>
+    private static string Normalize(string s) => s
+        .Replace(' ', ' ')
+        .Replace(' ', ' ')
+        .Replace('’', '\'');
+}
