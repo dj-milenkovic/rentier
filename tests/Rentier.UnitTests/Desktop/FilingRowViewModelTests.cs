@@ -1,6 +1,7 @@
 using Rentier.Desktop.Resources;
 using Rentier.Desktop.Services;
 using FluentAssertions;
+using Rentier.Tests.Common.Globalization;
 using Rentier.Application.DTOs;
 using Rentier.Desktop.ViewModels;
 using Rentier.Domain.Enums;
@@ -40,13 +41,16 @@ public class FilingRowViewModelTests
         vm.DeadlineDisplay.Should().Be("2025-04-30");
     }
 
-    [Fact]
-    public void TaxPayableDisplay_FormatsWithInvariantCultureAndRsdSuffix()
+    [Theory]
+    [InlineData("en-US", "1,234.50 RSD")]
+    [InlineData("sr-Latn-RS", "1.234,50 RSD")]
+    public void TaxPayableDisplay_UserNumberFormat_FormatsInThatFormatWithRsdSuffix(string culture, string expected)
     {
         var dto = MakeDto(taxPayable: 1234.50m);
         var vm = FilingRowViewModel.From(dto, delegate { }, _ => { }, _ => { });
+        using var _ = new CultureScope(culture);
 
-        vm.TaxPayableDisplay.Should().Be("1,234.50 RSD");
+        vm.TaxPayableDisplay.Should().Be(expected);
     }
 
     [Theory]
