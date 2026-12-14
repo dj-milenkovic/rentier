@@ -163,16 +163,21 @@ public void NavigateToFilingsCommand_Executed_CallsDelegate()
 
 ### Derived and Formatted Properties
 
-Test computed/display properties explicitly:
+Test computed/display properties explicitly. Amounts on screen follow the user's number format
+(OS region or Settings → Appearance → Number format), so pin the culture with `CultureScope`
+(`Rentier.Tests.Common.Globalization`) whenever a test asserts separators:
 
 ```csharp
-[Fact]
-public void TotalUnpaidDisplay_WithAmount_FormatsAsRsd()
+[Theory]
+[InlineData("en-US", "1,234.56 RSD")]
+[InlineData("sr-Latn-RS", "1.234,56 RSD")]
+public void TotalUnpaidDisplay_WithAmount_FormatsInUserNumberFormat(string culture, string expected)
 {
+    using var scope = new CultureScope(culture);
     var vm = CreateVm(handler: MakeHandler(dto: new DashboardDto(totalUnpaid: 1234.56m)));
     using var _ = vm.Activator.Activate();
 
-    vm.TotalUnpaidDisplay.Should().Be("1,234.56 RSD");
+    vm.TotalUnpaidDisplay.Should().Be(expected);
 }
 
 [Fact]
