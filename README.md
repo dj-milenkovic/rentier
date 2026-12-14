@@ -102,6 +102,8 @@ Download the package for your system from [GitHub Releases](../../releases):
 
 Every package updates itself: when Rentier starts and finds a newer version, a bar at the top of the window offers to download and install it. Packages of v1.3.0 and earlier, and the v1.3.1 packages without `-velopack` in their name, cannot update themselves; switch once as described in [Getting Started](docs/en-US/GETTING-STARTED.md#switching-from-a-package-that-does-not-update-itself). Your data stays in your user profile and is not affected.
 
+Every release file has a signed build provenance attestation that you can check with the GitHub CLI; see [Verify your download](docs/en-US/GETTING-STARTED.md#verify-your-download-optional). The Windows and macOS packages are not code-signed yet, and [SECURITY.md](SECURITY.md) explains what that means and how to report a vulnerability.
+
 ---
 
 ## Quick Start
@@ -147,6 +149,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the architecture deep-dive, build/tes
 - **Bug reports** — Open an [issue](../../issues) with reproduction steps and the relevant CSV section
 - **Feature requests** — Use [discussions](../../discussions) or file an issue with the `enhancement` label
 - **Questions** — Check existing issues and discussions first
+- **Security vulnerabilities** — Report them privately, as described in [SECURITY.md](SECURITY.md); never in a public issue
 
 ---
 
