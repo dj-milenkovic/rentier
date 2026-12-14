@@ -88,7 +88,7 @@ When implementing a feature, create:
 - xUnit + FluentAssertions + NSubstitute.
 - Domain tests: no mocks — test pure logic.
 - Application tests: mock repositories with NSubstitute.
-- Infrastructure tests: EF Core InMemory or SQLite in-memory.
+- Infrastructure tests: SQLite `:memory:` with a kept-open connection — never EF Core InMemory.
 - Naming: `MethodName_StateUnderTest_ExpectedBehavior`.
 - See `.claude/skills/rentier-unit-tests`, `rentier-ui-tests`, `rentier-integration-tests` for detailed playbooks.
 

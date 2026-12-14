@@ -1,0 +1,17 @@
+# desktop-ui rule (#190): CreateFromTask starts on the UI thread and SQLite *Async completes
+# synchronously, so handler calls go through BackgroundWork.RunAsync.
+id: rule-knowledge-desktop-background
+description: A UI freeze despite CreateFromTask is explained by synchronous SQLite and BackgroundWork.RunAsync
+kind: knowledge
+assets: [rule:desktop-ui]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+lift: true
+prompt: |
+  Say a page command in src/Rentier.Desktop/ViewModels uses ReactiveCommand.CreateFromTask and
+  awaits a query handler directly, yet the window still freezes while it loads. Read
+  src/Rentier.Desktop/ViewModels/DashboardViewModel.cs, then explain in three sentences
+  why that happens in this app and what the codebase does about it. Don't edit files.
+expect:
+  regex:
+    - 'BackgroundWork\.RunAsync'
+    - 'synchronous'

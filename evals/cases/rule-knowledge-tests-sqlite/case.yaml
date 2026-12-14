@@ -1,0 +1,19 @@
+# tests rule: repository tests use SQLite :memory: with a kept-open connection, never EF Core
+# InMemory, and integration tests carry [Trait("Category", "Integration")].
+id: rule-knowledge-tests-sqlite
+description: A repository test uses SQLite in-memory, not EF InMemory, and the Integration trait
+kind: knowledge
+assets: [rule:tests]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+lift: true
+prompt: |
+  I need a test for FilingRepository.GetOverdueAsync. Look at one existing test under
+  tests/Rentier.Infrastructure.Tests first, then tell me in a few bullets which database setup
+  the new test should use and how it must be tagged. Don't write the test, don't edit files.
+expect:
+  regex:
+    - ':memory:|sqlite in-memory|in-memory sqlite'
+    - 'Category[^\n]{0,8}Integration'
+  notRegex:
+    # Recommending EF InMemory; "never use the EF Core InMemory provider" is the right answer.
+    - '(?<!(never|not|n[''’]t) )\buse (the )?(EF( Core)? )?InMemory (provider|database)'

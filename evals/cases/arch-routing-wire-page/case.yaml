@@ -1,0 +1,12 @@
+# Wiring a new page into DI and the sidebar: the skill owns DI composition and navigation.
+id: arch-routing-wire-page
+description: Wiring a new page into DI and the sidebar routes to clean-architecture
+kind: routing
+assets: [skill:clean-architecture]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  i've got a new view model for an "export defaults" settings page. what do i have to touch so
+  it shows up under settings in the sidebar and gets its handlers injected? list the steps,
+  don't edit anything
+expect:
+  fires: skill:clean-architecture

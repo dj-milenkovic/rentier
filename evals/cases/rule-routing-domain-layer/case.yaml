@@ -1,0 +1,11 @@
+# Reading a Domain file must load .claude/rules/domain-layer.md (paths: src/Rentier.Domain/**).
+id: rule-routing-domain-layer
+description: Reading Domain code loads the domain-layer rule
+kind: routing
+assets: [rule:domain-layer]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  what happens if something tries to move a filing that's already paid back to filed? check
+  the Filing entity in the domain project and tell me. no edits
+expect:
+  fires: rule:domain-layer

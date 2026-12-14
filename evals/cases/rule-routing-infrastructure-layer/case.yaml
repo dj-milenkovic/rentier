@@ -1,0 +1,11 @@
+# Reading an Infrastructure file must load .claude/rules/infrastructure-layer.md.
+id: rule-routing-infrastructure-layer
+description: Reading Infrastructure code loads the infrastructure-layer rule
+kind: routing
+assets: [rule:infrastructure-layer]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  how does the NBS exchange rate fetcher decide between using the cache and going to the
+  network? look at the infrastructure code and summarize briefly. no edits
+expect:
+  fires: rule:infrastructure-layer

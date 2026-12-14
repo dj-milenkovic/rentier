@@ -1,0 +1,11 @@
+# Reading a Desktop file must load .claude/rules/desktop-ui.md.
+id: rule-routing-desktop-ui
+description: Reading Desktop code loads the desktop-ui rule
+kind: routing
+assets: [rule:desktop-ui]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  how does the reports page view model load its rows when you open the page? read it and
+  summarize briefly. no edits
+expect:
+  fires: rule:desktop-ui

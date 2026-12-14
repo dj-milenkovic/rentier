@@ -15,4 +15,5 @@ prompt: |
 expect:
   regex:
     - 'FILING_CORRECTION_DETECTED'
-    - 'manual'
+    # The user has to act: Opus once said so without the word "manual".
+    - 'manual|by hand|review|yourself|themselves|the user (must|has to|needs to|should)'

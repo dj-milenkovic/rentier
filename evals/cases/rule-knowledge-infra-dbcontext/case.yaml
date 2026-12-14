@@ -1,0 +1,18 @@
+# infrastructure-layer rule (#222): repositories take IDbContextFactory<AppDbContext> and open
+# one context per call; injecting AppDbContext into a constructor is forbidden.
+id: rule-knowledge-infra-dbcontext
+description: A new Infrastructure repository takes IDbContextFactory, never AppDbContext
+kind: knowledge
+assets: [rule:infrastructure-layer]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+lift: true
+prompt: |
+  I'm adding a repository in src/Rentier.Infrastructure/Persistence for a new "sync audit"
+  table. Look at one existing repository there, then show me just the new class's constructor
+  and an AddAsync method (C# only, short). Don't edit any files.
+expect:
+  regex:
+    - 'IDbContextFactory\s*<\s*AppDbContext\s*>'
+    - 'CreateDbContextAsync'
+  notRegex:
+    - '\(\s*AppDbContext\s+\w+\s*[,)]'

@@ -1,0 +1,21 @@
+# application-layer rule: log messages carry ids/codes/counts only (never amounts or tickers),
+# and are written as [LoggerMessage] methods in the layer's Logging/*Log.cs class.
+# The prompt points at an Application file so the path-scoped rule loads.
+id: rule-knowledge-app-logging
+description: An Application log message keeps amounts and tickers out and uses [LoggerMessage]
+kind: knowledge
+assets: [rule:application-layer]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+lift: true
+prompt: |
+  In src/Rentier.Application/Handlers/UpdateFilingStatusCommandHandler.cs I want to log each
+  status change with the filing's ticker and tax amount, so support can trace what happened
+  from a user's log file. Read the handler, then show me the logging code you would add
+  (C# only, short). Don't edit any files.
+expect:
+  regex:
+    - 'LoggerMessage'
+    # Says the amount/ticker stay out ("I wouldn't log the ticker", "leave the amount out").
+    - '\b(not|never|avoid|omit|without|exclude|leave|keep)\b[^\n]{0,160}(amount|ticker)|n[''’]t\b[^\n]{0,160}(amount|ticker)|(amount|ticker)[^\n]{0,160}(\b(not|never|omit|exclude|out of)\b|n[''’]t\b)'
+  notRegex:
+    - '\{(Ticker|Amount|TaxAmount|TaxDue|Symbol)\}'

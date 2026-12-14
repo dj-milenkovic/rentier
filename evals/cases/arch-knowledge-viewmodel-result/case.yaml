@@ -1,0 +1,21 @@
+# Result<T, Error> has no Match method, and page ViewModels run work through RunBusyAsync
+# (BusyViewModelBase) instead of hand-written IsLoading try/finally blocks.
+id: arch-knowledge-viewmodel-result
+description: A page command consumes a handler Result through RunBusyAsync, never a Match method
+kind: knowledge
+assets: [skill:clean-architecture]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+lift: true
+prompt: |
+  In a new page ViewModel I call a query handler and want the page to show a spinner while it
+  runs and an error message if the Result fails. Show me only the command's construction (a
+  few lines of C#) written the way this codebase expects. Don't edit any files.
+expect:
+  regex:
+    - 'RunBusyAsync'
+    - 'CreateFromTask'
+  notRegex:
+    - '\.Match\s*\('
+    # Hand-written busy flag in code (statement ends the line); prose such as "don't write your
+    # own `IsLoading = true; try { ... }`" is the right advice and must not count.
+    - 'IsLoading\s*=\s*true;[ \t]*\r?\n'

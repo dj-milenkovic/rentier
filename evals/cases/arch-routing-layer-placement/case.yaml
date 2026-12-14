@@ -1,0 +1,12 @@
+# "Which project/folder does this go in" is the skill's core trigger, asked without architecture words.
+id: arch-routing-layer-placement
+description: Asking where a new piece of code belongs routes to clean-architecture
+kind: routing
+assets: [skill:clean-architecture]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  i want a small piece of code that turns a filing into the line of text we show in a tooltip
+  (ticker, payment date, tax due). which project and folder should that live in so it can be
+  reused by more than one page? don't write it yet, just tell me where and why
+expect:
+  fires: skill:clean-architecture
