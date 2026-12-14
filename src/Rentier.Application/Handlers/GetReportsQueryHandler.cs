@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
@@ -66,7 +67,7 @@ public sealed class GetReportsQueryHandler
                 {
                     var (count, earliest) = aggregates.GetValueOrDefault(r.Id);
                     var importerName = importerNames.GetValueOrDefault(r.ImporterId, "Unknown");
-                    var datePart = (r.EmailDate ?? earliest ?? r.ImportDate).ToString("yyyy-MM-dd");
+                    var datePart = (r.EmailDate ?? earliest ?? r.ImportDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                     var displayName = $"{importerName} \u2013 {datePart}";
                     dtos.Add(new ReportRowDto(r.Id, r.ReportName, r.ImportDate, r.EmailDate, importerName, r.Status, count, displayName, earliest));
                 }

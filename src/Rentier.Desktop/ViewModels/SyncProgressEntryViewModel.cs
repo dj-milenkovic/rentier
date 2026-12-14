@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Application.DTOs;
 
 namespace Rentier.Desktop.ViewModels;
@@ -18,7 +19,7 @@ public sealed class SyncProgressEntryViewModel
             _ => "•"
         };
         Message = entry.Message;
-        Timestamp = entry.Timestamp.ToString("HH:mm:ss");
+        Timestamp = entry.Timestamp.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
         Severity = entry.Severity;
     }
 }
