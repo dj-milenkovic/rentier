@@ -126,9 +126,11 @@ public class NumberFormatServiceTests
     }
 
     [Theory]
-    [InlineData(NumberFormatPreference.System, "de-CH", "1’234.56")]
-    [InlineData(NumberFormatPreference.Serbian, "de-CH", "1.234,56")]
-    [InlineData(NumberFormatPreference.English, "de-CH", "1,234.56")]
+    // Each system culture differs from the expected format, and its data is the same on every ICU
+    // version (de-CH grouping, for one, is ' on some and ’ on others).
+    [InlineData(NumberFormatPreference.System, "de-DE", "1.234,56")]
+    [InlineData(NumberFormatPreference.Serbian, "en-US", "1.234,56")]
+    [InlineData(NumberFormatPreference.English, "de-DE", "1,234.56")]
     public void Example_Preference_ShowsAmountInThatFormat(NumberFormatPreference preference, string system, string expected)
     {
         var (service, _) = Build(system);
