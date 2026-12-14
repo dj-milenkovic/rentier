@@ -701,7 +701,7 @@
     <value>Gross amount must be greater than zero</value>
   </data>
   <data name="ManualFiling_Error_AmountFormat" xml:space="preserve">
-    <value>Enter the amount in the format {0}</value>
+    <value>Enter the amount in the format {0}. You can change the number format in Settings → Appearance.</value>
   </data>
   <data name="ManualFiling_Amount_Placeholder" xml:space="preserve">
     <value>e.g. {0}</value>

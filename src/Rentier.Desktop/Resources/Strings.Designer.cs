@@ -226,7 +226,7 @@ public static class Strings
     public static string ManualFiling_Preview_RateSource => "Rate Source";
     public static string ManualFiling_Error_TickerRequired => "Ticker is required";
     public static string ManualFiling_Error_GrossRequired => "Gross amount must be greater than zero";
-    public static string ManualFiling_Error_AmountFormat => "Enter the amount in the format {0}";
+    public static string ManualFiling_Error_AmountFormat => "Enter the amount in the format {0}. You can change the number format in Settings → Appearance.";
     public static string ManualFiling_Amount_Placeholder => "e.g. {0}";
     public static string ManualFiling_Error_DateRequired => "Income date is required";
     public static string ManualFiling_Error_NetExceedsGross => "Net received cannot exceed gross amount";
