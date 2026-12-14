@@ -1,6 +1,7 @@
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Signals;
+using System.Globalization;
 using FluentAssertions;
 using NSubstitute;
 using ReactiveUI;
@@ -74,7 +75,9 @@ public class ManualFilingViewModelTests
         ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>? createHandler = null,
         IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>? profileQueryHandler = null,
         INavigationService? navigation = null,
-        IConfirmationService? confirmation = null)
+        IConfirmationService? confirmation = null,
+        CultureInfo? culture = null,
+        ILocalizationService? localization = null)
         => new ManualFilingViewModel(
             new ManualFilingHandlers(
                 calcHandler ?? MockCalculateHandler(),
@@ -82,16 +85,20 @@ public class ManualFilingViewModelTests
                 profileQueryHandler ?? MockProfileQueryHandler()),
             confirmation ?? DesktopTestDoubles.Confirmation(),
             navigation ?? Substitute.For<INavigationService>(),
-            ImmediateSequencer.Instance);
+            ImmediateSequencer.Instance,
+            localization,
+            // Pinned so amounts typed as "100.00" mean the same on every test machine (#262).
+            culture: culture ?? CultureInfo.GetCultureInfo("en-US"));
 
     private static ManualFilingViewModel CreateFilledVm(
         ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>? calcHandler = null,
         ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>? createHandler = null,
         IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>? profileQueryHandler = null,
         INavigationService? navigation = null,
-        IConfirmationService? confirmation = null)
+        IConfirmationService? confirmation = null,
+        CultureInfo? culture = null)
     {
-        var vm = CreateVm(calcHandler, createHandler, profileQueryHandler, navigation, confirmation);
+        var vm = CreateVm(calcHandler, createHandler, profileQueryHandler, navigation, confirmation, culture);
         vm.Ticker = "AAPL";
         vm.IncomeDate = new DateTimeOffset(TestDate.ToDateTime(TimeOnly.MinValue));
         vm.GrossAmountText = "100.00";
@@ -587,5 +594,176 @@ public class ManualFilingViewModelTests
 
         capturedCmd.Should().NotBeNull();
         capturedCmd!.NetReceived.Should().BeNull();
+    }
+
+    // ── Amounts in the user's number format (#262) ──────────────────────────
+
+    private static readonly CultureInfo Serbian = CultureInfo.GetCultureInfo("sr-Latn-RS");
+
+    private static (ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>> Handler,
+        Func<CalculateManualFilingCommand?> Captured) CapturingCalculateHandler()
+    {
+        CalculateManualFilingCommand? captured = null;
+        var handler = Substitute.For<ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>>();
+        handler.HandleAsync(Arg.Do<CalculateManualFilingCommand>(c => captured = c), Arg.Any<CancellationToken>())
+            .Returns(Result<ManualFilingPreviewDto, Error>.Success(MakePreviewDto()));
+        return (handler, () => captured);
+    }
+
+    private static bool CanCalculate(ManualFilingViewModel vm)
+    {
+        var canCalculate = false;
+        using var _ = vm.CalculateCommand.CanExecute.Subscribe(x => canCalculate = x);
+        return canCalculate;
+    }
+
+    [Fact]
+    public void CalculateCommand_SerbianFormatWithEnglishStyleGross_CannotExecute()
+    {
+        var vm = CreateFilledVm(culture: Serbian);
+        vm.NetReceivedText = "";
+
+        vm.GrossAmountText = "1234.56";
+
+        CanCalculate(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public void GrossAmountError_SerbianFormatWithEnglishStyleGross_NamesSerbianExample()
+    {
+        var vm = CreateFilledVm(culture: Serbian);
+
+        vm.GrossAmountText = "1234.56";
+
+        vm.GrossAmountError.Should().Be(string.Format(Strings.ManualFiling_Error_AmountFormat, "1.234,56"));
+    }
+
+    [Fact]
+    public async Task CalculateCommand_SerbianFormatGroupedGross_SendsParsedGrossToHandler()
+    {
+        var (handler, captured) = CapturingCalculateHandler();
+        var vm = CreateFilledVm(calcHandler: handler, culture: Serbian);
+        vm.NetReceivedText = "";
+        vm.GrossAmountText = "1.234,56";
+
+        await vm.CalculateCommand.Execute();
+
+        captured()!.GrossAmount.Should().Be(1234.56m);
+    }
+
+    [Fact]
+    public async Task CalculateCommand_SerbianFormatNetWithDecimalComma_SendsParsedNetToHandler()
+    {
+        var (handler, captured) = CapturingCalculateHandler();
+        var vm = CreateFilledVm(calcHandler: handler, culture: Serbian);
+        vm.GrossAmountText = "100,00";
+        vm.NetReceivedText = "85,00";
+
+        await vm.CalculateCommand.Execute();
+
+        captured()!.NetReceived.Should().Be(85.00m);
+    }
+
+    [Fact]
+    public async Task SaveCommand_SerbianFormatNetWithDecimalComma_SendsParsedNetToCreateHandler()
+    {
+        CreateManualFilingCommand? captured = null;
+        var createHandler = Substitute.For<ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>>();
+        createHandler.HandleAsync(Arg.Do<CreateManualFilingCommand>(c => captured = c), Arg.Any<CancellationToken>())
+            .Returns(Result<Guid, Error>.Success(Guid.NewGuid()));
+        var vm = CreateFilledVm(createHandler: createHandler, culture: Serbian);
+        vm.GrossAmountText = "100,00";
+        vm.NetReceivedText = "85,00";
+        await vm.CalculateCommand.Execute();
+
+        await vm.SaveCommand.Execute();
+
+        captured!.NetReceived.Should().Be(85.00m);
+    }
+
+    [Fact]
+    public void CalculateCommand_UnreadableNetReceived_CannotExecute()
+    {
+        var vm = CreateFilledVm();
+
+        vm.NetReceivedText = "85.00.1";
+
+        CanCalculate(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CalculateCommand_UnreadableNetReceived_DoesNotCallHandler()
+    {
+        var (handler, _) = CapturingCalculateHandler();
+        var vm = CreateFilledVm(calcHandler: handler);
+        vm.NetReceivedText = "85.00.1";
+
+        try { await vm.CalculateCommand.Execute(); }
+        catch (InvalidOperationException) { /* a disabled command may refuse to run; either way no call */ }
+
+        await handler.DidNotReceive().HandleAsync(Arg.Any<CalculateManualFilingCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void NetReceivedError_UnreadableNetReceived_NamesEnglishExample()
+    {
+        var vm = CreateFilledVm();
+
+        vm.NetReceivedText = "85.00.1";
+
+        vm.NetReceivedError.Should().Be(string.Format(Strings.ManualFiling_Error_AmountFormat, "1,234.56"));
+    }
+
+    [Fact]
+    public void GrossAmountError_EmptyGross_IsNull()
+    {
+        var vm = CreateFilledVm();
+
+        vm.GrossAmountText = "";
+
+        vm.GrossAmountError.Should().BeNull();
+    }
+
+    [Fact]
+    public void GrossAmountError_ValidGross_IsNull()
+    {
+        var vm = CreateFilledVm();
+
+        vm.GrossAmountText = "1,234.56";
+
+        vm.GrossAmountError.Should().BeNull();
+    }
+
+    [Fact]
+    public void AmountPlaceholder_SerbianFormat_ShowsSerbianExample()
+    {
+        var vm = CreateVm(culture: Serbian);
+
+        vm.AmountPlaceholder.Should().Be(string.Format(Strings.ManualFiling_Amount_Placeholder, "1.234,56"));
+    }
+
+    [Fact]
+    public void GrossAmountError_LanguageSwitchedToSerbian_ShowsSerbianText()
+    {
+        var localization = new LocalizationService();
+        localization.SetCulture("en");
+        var vm = CreateVm(culture: Serbian, localization: localization);
+        vm.GrossAmountText = "1234.56";
+
+        localization.SetCulture("sr-Latn");
+
+        vm.GrossAmountError.Should().Be(string.Format(localization[nameof(Strings.ManualFiling_Error_AmountFormat)], "1.234,56"));
+    }
+
+    [Fact]
+    public void AmountPlaceholder_LanguageSwitchedToSerbian_ShowsSerbianText()
+    {
+        var localization = new LocalizationService();
+        localization.SetCulture("en");
+        var vm = CreateVm(culture: Serbian, localization: localization);
+
+        localization.SetCulture("sr-Latn");
+
+        vm.AmountPlaceholder.Should().Be(string.Format(localization[nameof(Strings.ManualFiling_Amount_Placeholder)], "1.234,56"));
     }
 }

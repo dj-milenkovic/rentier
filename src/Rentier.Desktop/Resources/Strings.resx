@@ -700,6 +700,12 @@
   <data name="ManualFiling_Error_GrossRequired" xml:space="preserve">
     <value>Gross amount must be greater than zero</value>
   </data>
+  <data name="ManualFiling_Error_AmountFormat" xml:space="preserve">
+    <value>Enter the amount in the format {0}</value>
+  </data>
+  <data name="ManualFiling_Amount_Placeholder" xml:space="preserve">
+    <value>e.g. {0}</value>
+  </data>
   <data name="ManualFiling_Error_DateRequired" xml:space="preserve">
     <value>Income date is required</value>
   </data>

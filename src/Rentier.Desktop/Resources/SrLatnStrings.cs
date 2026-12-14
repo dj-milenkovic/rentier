@@ -223,6 +223,8 @@ public static class SrLatnStrings
         ["ManualFiling_Preview_RateSource"] = "Izvor kursa",
         ["ManualFiling_Error_TickerRequired"] = "Ticker je obavezan",
         ["ManualFiling_Error_GrossRequired"] = "Bruto iznos mora biti veći od nule",
+        ["ManualFiling_Error_AmountFormat"] = "Unesite iznos u formatu {0}",
+        ["ManualFiling_Amount_Placeholder"] = "npr. {0}",
         ["ManualFiling_Error_DateRequired"] = "Datum prihoda je obavezan",
         ["ManualFiling_Error_NetExceedsGross"] = "Neto primljeno ne može biti veće od bruto iznosa",
         ["ManualFiling_Error_RateNotFound"] = "Kursna lista nije dostupna za {0} na {1}",
