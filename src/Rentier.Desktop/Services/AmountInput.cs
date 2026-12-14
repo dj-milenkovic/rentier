@@ -47,24 +47,11 @@ internal static class AmountInput
         var decimalSeparator = Normalize(format.NumberDecimalSeparator);
         var groupSeparator = Normalize(format.NumberGroupSeparator);
 
-        var decimalAt = input.IndexOf(decimalSeparator, StringComparison.Ordinal);
-        if (decimalAt >= 0 && input.IndexOf(decimalSeparator, decimalAt + decimalSeparator.Length, StringComparison.Ordinal) >= 0)
+        if (!TrySplitAtDecimal(input, decimalSeparator, out var integerPart, out var fraction))
             return AmountParse.Invalid;
 
-        var integerPart = decimalAt < 0 ? input : input[..decimalAt];
-        var fraction = decimalAt < 0 ? string.Empty : input[(decimalAt + decimalSeparator.Length)..];
-
-        if (integerPart.Length == 0 || (decimalAt >= 0 && fraction.Length == 0))
-            return AmountParse.Invalid;
-        if (fraction.Length > MAX_FRACTION_DIGITS || !fraction.All(char.IsAsciiDigit))
-            return AmountParse.Invalid;
-
-        // When both separators are the same string, grouping cannot be told apart: accept none.
-        var grouping = groupSeparator.Length > 0 && groupSeparator != decimalSeparator;
-        var digits = grouping ? integerPart.Replace(groupSeparator, string.Empty, StringComparison.Ordinal) : integerPart;
-        if (digits.Length == 0 || !digits.All(char.IsAsciiDigit))
-            return AmountParse.Invalid;
-        if (digits.TrimStart('0').Length + fraction.Length > MAX_SIGNIFICANT_DIGITS)
+        var digits = UngroupedDigits(integerPart, groupSeparator, decimalSeparator);
+        if (digits is null || digits.TrimStart('0').Length + fraction.Length > MAX_SIGNIFICANT_DIGITS)
             return AmountParse.Invalid;
 
         var canonical = fraction.Length == 0 ? digits : digits + "." + fraction;
@@ -72,10 +59,43 @@ internal static class AmountInput
             return AmountParse.Invalid;
 
         // Grouped input must be grouped exactly as the culture prints it (any group sizes, e.g. hi-IN 3;2).
-        if (digits.Length != integerPart.Length && Normalize(decimal.Truncate(value).ToString("N0", culture)) != integerPart)
+        var grouped = digits.Length != integerPart.Length;
+        if (grouped && Normalize(decimal.Truncate(value).ToString("N0", culture)) != integerPart)
             return AmountParse.Invalid;
 
         return AmountParse.Valid(value);
+    }
+
+    /// <summary>
+    /// Splits <paramref name="input"/> at its decimal separator. False when the integer part is empty, or a
+    /// fraction is present but empty, too long or not all ASCII digits (which also rejects a second separator).
+    /// </summary>
+    private static bool TrySplitAtDecimal(string input, string decimalSeparator, out string integerPart, out string fraction)
+    {
+        var decimalAt = input.IndexOf(decimalSeparator, StringComparison.Ordinal);
+        if (decimalAt < 0)
+        {
+            integerPart = input;
+            fraction = string.Empty;
+            return integerPart.Length > 0;
+        }
+
+        integerPart = input[..decimalAt];
+        fraction = input[(decimalAt + decimalSeparator.Length)..];
+        return integerPart.Length > 0
+            && fraction.Length is > 0 and <= MAX_FRACTION_DIGITS
+            && fraction.All(char.IsAsciiDigit);
+    }
+
+    /// <summary>
+    /// The integer part with its group separators removed, or null when what remains is not ASCII digits.
+    /// When both separators are the same string, grouping cannot be told apart, so none is accepted.
+    /// </summary>
+    private static string? UngroupedDigits(string integerPart, string groupSeparator, string decimalSeparator)
+    {
+        var grouping = groupSeparator.Length > 0 && groupSeparator != decimalSeparator;
+        var digits = grouping ? integerPart.Replace(groupSeparator, string.Empty, StringComparison.Ordinal) : integerPart;
+        return digits.Length > 0 && digits.All(char.IsAsciiDigit) ? digits : null;
     }
 
     /// <summary>A sample amount in <paramref name="culture"/>'s format, for placeholders and error text.</summary>
