@@ -173,6 +173,8 @@ public class ImapMailboxSyncService(
 
     private static long? HigherUid(long? a, long? b) => a is null || b > a ? b : a;
 
+    private static long? LowerUid(long? a, long b) => a is null || b < a ? b : a;
+
     /// <summary>
     /// Records and persists the importer's new cursor when it changed. Not saved (and logged) when
     /// the importer or its mailbox connection was edited, or the importer deleted, during the
@@ -326,9 +328,10 @@ public class ImapMailboxSyncService(
         {
             // Built once per importer rather than on every filename check. The match timeout
             // turns a pathological user pattern into a per-message error instead of a hang.
-            Regex? attachmentRegex = string.IsNullOrEmpty(importer.AttachmentRegex)
-                ? null
-                : AttachmentPattern.Create(importer.AttachmentRegex);
+            var match = new ImporterMatch(
+                importer,
+                sender,
+                string.IsNullOrEmpty(importer.AttachmentRegex) ? null : AttachmentPattern.Create(importer.AttachmentRegex));
 
             var importerQuery = ComposeImporterQuery(baseQuery, sender, importer.SubjectFilter);
             var uids = await inbox.SearchAsync(importerQuery, ct);
@@ -340,28 +343,17 @@ public class ImapMailboxSyncService(
             foreach (var uid in uids)
             {
                 ct.ThrowIfCancellationRequested();
-                MessageOutcome outcome;
-                try
-                {
-                    processed++;
-                    var candidate = new Candidate(uid, sizes.TryGetValue(uid, out var size) ? size : null, $"{processed}/{total}");
-                    (outcome, var problem) = await ProcessMessageAsync(
-                        inbox, importer, sender, candidate, attachmentRegex, progress, () => reportsCreated++, ct);
-                    if (problem is not null)
-                        errors.Add($"Importer {importer.Id} UID {uid.Id}: {problem}");
-                }
-                // Per-message isolation: one bad message is recorded and the rest continue.
-                catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-                {
-                    _logger.ImporterMessageFailed(ex, importer.Id, uid.Id);
-                    errors.Add($"Importer {importer.Id} UID {uid.Id}: {ex.Message}");
-                    outcome = MessageOutcome.HeldBack;
-                }
+                processed++;
+                var candidate = new Candidate(uid, sizes.TryGetValue(uid, out var size) ? size : null, $"{processed}/{total}");
+                var (outcome, problem) = await TryProcessMessageAsync(
+                    inbox, match, candidate, progress, () => reportsCreated++, ct);
 
+                if (problem is not null)
+                    errors.Add($"Importer {importer.Id} UID {uid.Id}: {problem}");
                 if (outcome == MessageOutcome.Handled)
                     maxUid = HigherUid(maxUid, uid.Id);
-                else if (lowestFailedUid == null || uid.Id < lowestFailedUid.Value)
-                    lowestFailedUid = uid.Id;
+                else
+                    lowestFailedUid = LowerUid(lowestFailedUid, uid.Id);
             }
         }
         // Per-importer isolation (invalid regex, failed search): recorded, other importers continue.
@@ -398,19 +390,48 @@ public class ImapMailboxSyncService(
     private readonly record struct Candidate(UniqueId Uid, long? Size, string Position);
 
     /// <summary>
+    /// What one importer accepts: its sender and its attachment pattern (null: no attachment is
+    /// imported). The pattern is built once per importer; its match timeout turns a pathological
+    /// user pattern into a per-message error instead of a hang.
+    /// </summary>
+    private sealed record ImporterMatch(Importer Importer, SenderFilter Sender, Regex? AttachmentRegex);
+
+    /// <summary>
+    /// <see cref="ProcessMessageAsync"/> with per-message isolation: a failure is logged and
+    /// returned as a held-back outcome, so one bad message never stops the rest.
+    /// </summary>
+    private async Task<(MessageOutcome Outcome, string? Problem)> TryProcessMessageAsync(
+        IMailFolder inbox,
+        ImporterMatch match,
+        Candidate candidate,
+        IProgress<SyncProgressEntry>? progress,
+        Action onReportCreated,
+        CancellationToken ct)
+    {
+        try
+        {
+            return await ProcessMessageAsync(inbox, match, candidate, progress, onReportCreated, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _logger.ImporterMessageFailed(ex, match.Importer.Id, candidate.Uid.Id);
+            return (MessageOutcome.HeldBack, ex.Message);
+        }
+    }
+
+    /// <summary>
     /// Downloads one message, checks its sender (<see cref="SenderPolicy"/>) and imports its matching
     /// attachments. Returns the outcome and, when it was not imported, why (for the sync log).
     /// </summary>
     private async Task<(MessageOutcome Outcome, string? Problem)> ProcessMessageAsync(
         IMailFolder inbox,
-        Importer importer,
-        SenderFilter sender,
+        ImporterMatch match,
         Candidate candidate,
-        Regex? attachmentRegex,
         IProgress<SyncProgressEntry>? progress,
         Action onReportCreated,
         CancellationToken ct)
     {
+        var (importer, sender, attachmentRegex) = match;
         var uid = candidate.Uid;
         if (candidate.Size > MAX_MESSAGE_BYTES)
         {
@@ -569,7 +590,7 @@ public class ImapMailboxSyncService(
     /// The server-side search for one importer. The From part only narrows the candidates (it is a
     /// substring match on the header); <see cref="SenderPolicy"/> decides on each downloaded message.
     /// </summary>
-    private static SearchQuery ComposeImporterQuery(SearchQuery baseQuery, SenderFilter sender, string subjectFilter)
+    private static BinarySearchQuery ComposeImporterQuery(SearchQuery baseQuery, SenderFilter sender, string subjectFilter)
     {
         var query = SearchQuery.And(baseQuery, SearchQuery.FromContains(sender.SearchText));
 

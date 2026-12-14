@@ -28,12 +28,17 @@ public abstract record SenderFilter
     /// may be missed by the IMAP search. Irrelevant for ASCII domains such as IBKR's.</remarks>
     public abstract string SearchText { get; }
 
+    /// <summary>Whether this filter accepts the local part of an address at <see cref="Domain"/>.</summary>
+    protected abstract bool AcceptsLocalPart(string localPart);
+
     /// <summary>Accepts every address at <see cref="SenderFilter.Domain"/>.</summary>
     public sealed record AnyAddressAt : SenderFilter
     {
         public AnyAddressAt(string domain) : base(domain) { }
 
         public override string SearchText => Domain;
+
+        protected override bool AcceptsLocalPart(string localPart) => true;
     }
 
     /// <summary>Accepts one address only. The local part is compared case-insensitively.</summary>
@@ -44,6 +49,9 @@ public abstract record SenderFilter
         public string LocalPart { get; }
 
         public override string SearchText => $"{LocalPart}@{Domain}";
+
+        protected override bool AcceptsLocalPart(string localPart) =>
+            string.Equals(LocalPart, localPart, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -75,11 +83,8 @@ public abstract record SenderFilter
     public bool Matches(string localPart, string domain)
     {
         ArgumentNullException.ThrowIfNull(localPart);
-        if (!string.Equals(NormalizeDomain(domain ?? string.Empty), Domain, StringComparison.Ordinal))
-            return false;
-
-        return this is not SingleAddress single
-            || string.Equals(single.LocalPart, localPart, StringComparison.OrdinalIgnoreCase);
+        return string.Equals(NormalizeDomain(domain ?? string.Empty), Domain, StringComparison.Ordinal)
+            && AcceptsLocalPart(localPart);
     }
 
     /// <summary>
