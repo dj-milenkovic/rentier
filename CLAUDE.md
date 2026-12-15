@@ -128,8 +128,10 @@ incremental refresh, and says so if the graph is still stale. For codebase quest
 - **`.claude/skills/`** — deep-dive playbooks (architecture, EF Core, async, xUnit,
   UI design/tests, package upgrades). Claude loads these on demand — invoke by name
   or let auto-matching trigger them.
-- **`.claude/agents/`** — specialized subagents (C# expert, .NET janitor, .NET upgrade,
-  accessibility review, Avalonia UX design) for isolated side-tasks via the Agent tool.
+- **`.claude/agents/`** — the agentic workflow: `orchestrator` → `planner` → `developer` →
+  `qa` → `code-reviewer`, plus on-demand helpers `dotnet-janitor` and `dotnet-upgrade`. Start
+  governed work with `claude --agent orchestrator`. Rules, gates and the tax-critical safety
+  gate are in `docs/AGENTIC-WORKFLOW.md`; read it before changing an agent.
 - **`README.md`, `docs/en-US/GETTING-STARTED.md`, `docs/en-US/IBKR-SETUP.md`,
   `docs/en-US/TAX-OVERVIEW.md`** — product and domain documentation (Serbian
   translations live in parallel under `docs/sr-RS/`).

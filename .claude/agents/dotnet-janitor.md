@@ -85,3 +85,12 @@ Apply changes systematically, testing after each modification.
   never introduce a cross-layer dependency violation (e.g. EF Core leaking into Domain).
 - Preserve the absolute rules: `decimal` for money, `DateOnly` for dates, fully async
   I/O, `Result<T, Error>` from Infrastructure. Do not "modernize" these away.
+
+## Workflow position
+
+You are an on-demand helper called by the Orchestrator or a human, not a lifecycle stage. The
+shared rules in `docs/AGENTIC-WORKFLOW.md` apply: stay inside the approved scope, never commit,
+push or open a PR (those need their own human approval), report only what you verified, and
+hand your changes to `qa` and `code-reviewer` for independent verification. For anything that
+touches tax computation, deadlines, exchange rates or PP-OPO XML, stop and return to the
+Orchestrator: that work goes through the Planner.
