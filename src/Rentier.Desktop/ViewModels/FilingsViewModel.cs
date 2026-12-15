@@ -212,13 +212,14 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
         // searches the stored ISO text (#269).
         var deadlineText = DeadlineFilter.GetCommittedValue();
         var deadline = DateInput.Parse(deadlineText, CultureInfo.CurrentCulture);
+        var deadlineSearch = deadline is null ? deadlineText : null;
         var columnFilter = _reportIdFilter.HasValue ? null : new FilingColumnFilter(
             PayingEntity: PayingEntityFilter.GetCommittedValue(),
             FilingDeadline: deadline,
             PaymentReference: PaymentReferenceFilter.GetCommittedValue(),
             Statuses: StatusFilter.GetCommittedValues(),
             IncomeTypes: IncomeTypeFilter.GetCommittedValues(),
-            FilingDeadlineText: deadline is null ? deadlineText : null);
+            FilingDeadlineText: deadlineSearch);
 
         // UI state is read above, on the UI thread; only the handler runs on the pool (#190).
         var query = new GetFilingsQuery(filter, page, pageSize, _reportIdFilter, sortColumn, _sort.Descending, columnFilter);
