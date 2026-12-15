@@ -7,6 +7,7 @@ using NSubstitute;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.Interfaces;
+using Rentier.Desktop.Resources;
 using Rentier.Desktop.Services;
 using Rentier.Desktop.ViewModels;
 using Xunit;
@@ -34,9 +35,9 @@ public class AppearanceSettingsViewModelTests
             .Returns(saveResult ?? Result<VoidResult, Error>.Success(VoidResult.Value));
         locService[Arg.Any<string>()].Returns(c => c.Arg<string>() switch
         {
-            "RegionFormat_System" => "System ({0})",
-            "RegionFormat_Serbian" => "Serbian ({0})",
-            "RegionFormat_English" => "English ({0})",
+            nameof(Strings.RegionFormat_System) => Strings.RegionFormat_System,
+            nameof(Strings.RegionFormat_Serbian) => Strings.RegionFormat_Serbian,
+            nameof(Strings.RegionFormat_English) => Strings.RegionFormat_English,
             var key => key,
         });
 
@@ -231,11 +232,27 @@ public class AppearanceSettingsViewModelTests
     }
 
     [Fact]
-    public void RegionFormatSystemLabel_SerbianSystem_ShowsSystemExample()
+    public void RegionFormatSystemLabel_SerbianSystem_ShowsSystemExamples()
     {
         var (vm, _, _) = Build(regionFormat: DesktopTestDoubles.RegionFormat("sr-Latn-RS"));
 
-        vm.RegionFormatSystemLabel.Should().Be("System (1.234,56)");
+        vm.RegionFormatSystemLabel.Should().Be("System (1.234,56 · 15.3.2026.)");
+    }
+
+    [Fact]
+    public void RegionFormatSystemLabel_ThaiSystem_ShowsGregorianYear()
+    {
+        var (vm, _, _) = Build(regionFormat: DesktopTestDoubles.RegionFormat("th-TH"));
+
+        vm.RegionFormatSystemLabel.Should().Contain("2026");
+    }
+
+    [Fact]
+    public void RegionFormatSerbianLabel_EnglishSystem_ShowsSerbianExamples()
+    {
+        var (vm, _, _) = Build(regionFormat: DesktopTestDoubles.RegionFormat("en-US"));
+
+        vm.RegionFormatSerbianLabel.Should().Be("Serbian (1.234,56 · 15.03.2026.)");
     }
 
     [Fact]
@@ -246,14 +263,14 @@ public class AppearanceSettingsViewModelTests
 
         var (vm, _, _) = Build(regionFormat: regionFormat);
 
-        vm.RegionFormatSystemLabel.Should().Be("System (1.234,56)");
+        vm.RegionFormatSystemLabel.Should().Be("System (1.234,56 · 15.3.2026.)");
     }
 
     [Fact]
-    public void RegionFormatEnglishLabel_SerbianSystem_ShowsEnglishExample()
+    public void RegionFormatEnglishLabel_SerbianSystem_ShowsEnglishExamples()
     {
         var (vm, _, _) = Build(regionFormat: DesktopTestDoubles.RegionFormat("sr-Latn-RS"));
 
-        vm.RegionFormatEnglishLabel.Should().Be("English (1,234.56)");
+        vm.RegionFormatEnglishLabel.Should().Be("English (1,234.56 · 2026-03-15)");
     }
 }

@@ -258,10 +258,10 @@ public static class Strings
     public static string ManualFiling_Cancel_Discard_Keep => "Keep Editing";
     public static string Settings_Language => "Language";
     public static string Settings_RegionFormat => "Region format";
-    public static string RegionFormat_System => "System ({0})";
-    public static string RegionFormat_Serbian => "Serbian ({0})";
-    public static string RegionFormat_English => "English ({0})";
-    public static string RegionFormat_Note => "How amounts are shown and typed. Applies to pages you open from now on. The PP-OPO file for ePorezi always uses 1234.56.";
+    public static string RegionFormat_System => "System ({0} · {1})";
+    public static string RegionFormat_Serbian => "Serbian ({0} · {1})";
+    public static string RegionFormat_English => "English ({0} · {1})";
+    public static string RegionFormat_Note => "How amounts and dates are shown and typed. Applies to pages you open from now on. The PP-OPO file for ePorezi always uses 1234.56 and 2026-03-15.";
     public static string RegionFormat_SaveFailed => "The region format could not be saved. It applies until you close Rentier.";
     public static string Settings_Appearance_TabHeader => "Appearance";
     public static string Appearance_Header => "Appearance";

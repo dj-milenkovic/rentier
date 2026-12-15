@@ -710,16 +710,16 @@
     <value>Region format</value>
   </data>
   <data name="RegionFormat_System" xml:space="preserve">
-    <value>System ({0})</value>
+    <value>System ({0} · {1})</value>
   </data>
   <data name="RegionFormat_Serbian" xml:space="preserve">
-    <value>Serbian ({0})</value>
+    <value>Serbian ({0} · {1})</value>
   </data>
   <data name="RegionFormat_English" xml:space="preserve">
-    <value>English ({0})</value>
+    <value>English ({0} · {1})</value>
   </data>
   <data name="RegionFormat_Note" xml:space="preserve">
-    <value>How amounts are shown and typed. Applies to pages you open from now on. The PP-OPO file for ePorezi always uses 1234.56.</value>
+    <value>How amounts and dates are shown and typed. Applies to pages you open from now on. The PP-OPO file for ePorezi always uses 1234.56 and 2026-03-15.</value>
   </data>
   <data name="RegionFormat_SaveFailed" xml:space="preserve">
     <value>The region format could not be saved. It applies until you close Rentier.</value>
