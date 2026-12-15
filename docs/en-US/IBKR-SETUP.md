@@ -80,7 +80,7 @@ Edit your Importer and set the following filter fields to match the emails IBKR 
 
 | Filter field | Recommended value | Notes |
 |---|---|---|
-| From filter | `interactivebrokers.com` | Substring match on sender; narrows results to IBKR emails |
+| From filter | `interactivebrokers.com` | The sender's domain or address, matched exactly; the email must also pass your provider's DKIM/DMARC check |
 | Subject filter | `Flex Statement` or `Activity Statement` | Substring match on subject; adjust if your Flex Query uses a custom subject |
 | Attachment regex | `.*\.csv` | Regex matched against attachment filename; **must not be empty** |
 
@@ -178,9 +178,10 @@ More withholding tax was reversed than was withheld for one payment (e.g. a refu
 ### Empty import after email sync
 Check the following in order:
 1. The **Attachment regex** is not empty on the Importer
-2. The **From filter** and **Subject filter** match the actual emails IBKR sends
-3. The mailbox credentials are correct (try connecting with a standard IMAP client first)
-4. IBKR has actually sent a statement — check the email inbox directly
+2. The **From filter** and **Subject filter** match the actual emails IBKR sends. The From filter is the sender's domain (`interactivebrokers.com`), not part of the display name
+3. The sync log has no "skipped" or "not imported" warnings. These mean the email failed the sender check (see [Getting Started — Email filter fields](GETTING-STARTED.md#email-filter-fields-optional--required-only-for-email-automation))
+4. The mailbox credentials are correct (try connecting with a standard IMAP client first)
+5. IBKR has actually sent a statement — check the email inbox directly
 
 ---
 

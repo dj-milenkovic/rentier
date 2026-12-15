@@ -17,6 +17,7 @@ using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Sync;
+using Rentier.Infrastructure.Tests.Sync;
 using Xunit;
 using Rentier.Tests.Common.Fakes;
 using Rentier.Tests.Common.Globalization;
@@ -66,7 +67,7 @@ public class ImapMailboxSyncServiceTests
     private static Importer MakeImporter(string attachmentRegex = @".*\.csv")
     {
         var importer = Importer.Create("Importer");
-        importer.UpdateDetails(new ImporterDetails("Importer", ReportType.IbkrCsv, null, null, string.Empty, string.Empty, attachmentRegex, string.Empty));
+        importer.UpdateDetails(new ImporterDetails("Importer", ReportType.IbkrCsv, null, null, "example.com", string.Empty, attachmentRegex, string.Empty));
         return importer;
     }
 
@@ -80,13 +81,14 @@ public class ImapMailboxSyncServiceTests
         var bodyBuilder = new BodyBuilder { TextBody = "body" };
         bodyBuilder.Attachments.Add(filename, Encoding.UTF8.GetBytes(content));
         message.Body = bodyBuilder.ToMessageBody();
+        message.FromAuthenticatedSender();
         return message;
     }
 
     private static MimeMessage LoadRawMessage(string rawMime)
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(rawMime));
-        return MimeMessage.Load(stream);
+        return MimeMessage.Load(stream).FromAuthenticatedSender();
     }
 
     private static ICredentialStore MakeCredentialStore(string password = "secret")
@@ -195,7 +197,7 @@ public class ImapMailboxSyncServiceTests
     {
         var mailbox = MakeMailbox();
         var importer = Importer.Create("Importer");
-        importer.UpdateDetails(new ImporterDetails("Importer", ReportType.IbkrCsv, null, mailbox.Id, string.Empty, string.Empty, @".*\.csv", string.Empty));
+        importer.UpdateDetails(new ImporterDetails("Importer", ReportType.IbkrCsv, null, mailbox.Id, "example.com", string.Empty, @".*\.csv", string.Empty));
 
         var reportRepository = Substitute.For<IReportRepository>();
         reportRepository.ExistsByImporterAndNameAsync(importer.Id, Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -219,6 +221,7 @@ public class ImapMailboxSyncServiceTests
         var bodyBuilder = new BodyBuilder { TextBody = "body" };
         bodyBuilder.Attachments.Add("statement.csv", Encoding.UTF8.GetBytes("a,b\n1,2"));
         message.Body = bodyBuilder.ToMessageBody();
+        message.FromAuthenticatedSender();
 
         client.ConnectAsync(mailbox.Host, mailbox.Port, SecureSocketOptions.SslOnConnect, Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
@@ -398,6 +401,7 @@ public class ImapMailboxSyncServiceTests
         bodyBuilder.Attachments.Add("a.csv", Encoding.UTF8.GetBytes("a,b\n1,2"));
         bodyBuilder.Attachments.Add("b.csv", Encoding.UTF8.GetBytes("c,d\n3,4"));
         message.Body = bodyBuilder.ToMessageBody();
+        message.FromAuthenticatedSender();
 
         inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IList<UniqueId>>(new[] { uid }));
@@ -533,6 +537,7 @@ public class ImapMailboxSyncServiceTests
         };
         var multipart = new Multipart("mixed") { namelessPart };
         message.Body = multipart;
+        message.FromAuthenticatedSender();
 
         inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IList<UniqueId>>(new[] { uid }));
@@ -768,6 +773,12 @@ public class ImapMailboxSyncServiceTests
 
     private static readonly DateOnly LAST_SYNC = TestClock.TODAY.AddDays(-1);
 
+    // The importer search is And(base, From[, Subject]); the cursor tests are about the base part.
+    private static SearchQuery BaseOf(SearchQuery query) =>
+        query is BinarySearchQuery { Term: SearchTerm.And } and ? BaseOf(and.Left) : query;
+
+    private static bool IsOr(SearchQuery query) => query is BinarySearchQuery { Term: SearchTerm.Or };
+
     private static Importer MakeSyncedImporter(long uid)
     {
         var importer = MakeImporter();
@@ -802,7 +813,7 @@ public class ImapMailboxSyncServiceTests
 
         var (inbox, _, _) = await SyncWithNoNewMailAsync(mailbox, serverUidValidity: 8, MakeSyncedImporter(48_000));
 
-        await inbox.Received(1).SearchAsync(Arg.Is<SearchQuery>(q => q is DateSearchQuery), Arg.Any<CancellationToken>());
+        await inbox.Received(1).SearchAsync(Arg.Is<SearchQuery>(q => BaseOf(q) is DateSearchQuery), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -826,7 +837,7 @@ public class ImapMailboxSyncServiceTests
 
         var (inbox, _, _) = await SyncWithNoNewMailAsync(mailbox, serverUidValidity: 7, MakeSyncedImporter(48_000));
 
-        await inbox.Received(1).SearchAsync(Arg.Is<SearchQuery>(q => q is UidSearchQuery), Arg.Any<CancellationToken>());
+        await inbox.Received(1).SearchAsync(Arg.Is<SearchQuery>(q => BaseOf(q) is UidSearchQuery), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -840,7 +851,7 @@ public class ImapMailboxSyncServiceTests
         var (inbox, _, _) = await SyncWithNoNewMailAsync(mailbox, serverUidValidity: 8, MakeSyncedImporter(48_000));
 
         await inbox.Received(1).SearchAsync(
-            Arg.Is<SearchQuery>(q => q is BinarySearchQuery && ((BinarySearchQuery)q).Term == SearchTerm.Or),
+            Arg.Is<SearchQuery>(q => IsOr(BaseOf(q))),
             Arg.Any<CancellationToken>());
     }
 
@@ -904,7 +915,7 @@ public class ImapMailboxSyncServiceTests
         var (inbox, _, _) = await SyncWithNoNewMailAsync(
             mailbox, serverUidValidity: 7, MakeSyncedImporter(5_000), MakeImporter());
 
-        await inbox.Received(1).SearchAsync(Arg.Is<SearchQuery>(q => q is DateSearchQuery), Arg.Any<CancellationToken>());
+        await inbox.Received(1).SearchAsync(Arg.Is<SearchQuery>(q => BaseOf(q) is DateSearchQuery), Arg.Any<CancellationToken>());
     }
 
     [Fact]

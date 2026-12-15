@@ -48,6 +48,8 @@ public sealed class Importer
     /// Updates the importer's settings. Changing what the importer matches (mailbox, From,
     /// Subject or attachment filter) clears <see cref="LastSyncedUid"/>: messages below the old
     /// cursor were only checked against the old filters, so the next sync catches up by date.
+    /// An importer linked to a mailbox must have a From filter that parses as a
+    /// <see cref="SenderFilter"/> (a domain or an address).
     /// </summary>
     public void UpdateDetails(ImporterDetails details)
     {
@@ -61,6 +63,11 @@ public sealed class Importer
             throw new DomainException("PaymentNotes must not exceed 4000 characters");
 
         var fromFilter = string.IsNullOrWhiteSpace(details.FromFilter) ? string.Empty : details.FromFilter.Trim();
+        // Mail is imported only from the sender this filter names (#215), so a mailbox importer
+        // needs a domain or address here; free text would match no one (or, before, anyone).
+        if (details.MailboxId is not null && SenderFilter.FromText(fromFilter) is null)
+            throw new DomainException(
+                "From filter must be the sender's domain (e.g. interactivebrokers.com) or address when a mailbox is linked");
         var subjectFilter = details.SubjectFilter ?? string.Empty;
         var attachmentRegex = details.AttachmentRegex ?? string.Empty;
         var matchingChanged = MailboxId != details.MailboxId
