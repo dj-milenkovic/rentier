@@ -7,8 +7,8 @@ namespace Rentier.UnitTests.Desktop.Views;
 /// <summary>
 /// A binding <c>StringFormat</c> formats with the OS culture, and with it the OS calendar: on a
 /// Thai, Saudi or Iranian locale <c>{0:yyyy-MM-dd}</c> shows 2569-03-15, 1447-09-26 or 1404-12-24
-/// instead of 2026-03-15 (#225). Views show dates through <c>DateOnlyToStringConverter</c> or
-/// <c>NullableDateOnlyConverter</c>, which format with the invariant culture. Analyzer rules do not
+/// instead of 2026-03-15 (#225). Views show dates through <c>DateOnlyToStringConverter</c>, which
+/// uses the Region format setting, always on the Gregorian calendar (#269). Analyzer rules do not
 /// read AXAML, so this test is the guard.
 /// </summary>
 public class XamlDateFormatContractTests
@@ -42,7 +42,7 @@ public class XamlDateFormatContractTests
             .Select(l => $"{relativePath}:{l.number}: {l.line.Trim()}");
 
         offenders.Should().BeEmpty(
-            "dates in views go through DateOnlyToStringConverter / NullableDateOnlyConverter (invariant culture), "
+            "dates in views go through DateOnlyToStringConverter (Region format, Gregorian calendar), "
             + "not a binding StringFormat, which uses the OS calendar");
     }
 

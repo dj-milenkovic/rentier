@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Data;
 using FluentAssertions;
 using Rentier.Desktop.Converters;
+using Rentier.Desktop.Services;
 using Rentier.Tests.Common.Globalization;
 using Xunit;
 
@@ -11,11 +12,43 @@ public class DateOnlyToStringConverterTests
 {
     private readonly DateOnlyToStringConverter _converter = DateOnlyToStringConverter.Instance;
 
+    private static CultureInfo Serbian => DesktopTestDoubles.RegionFormat().CultureFor(RegionFormatPreference.Serbian);
+
     [Fact]
-    public void Convert_ValidDateOnly_ReturnsIsoString()
+    public void Convert_SerbianRegionFormat_ReturnsSerbianDate()
     {
-        _converter.Convert(new DateOnly(2025, 1, 1), typeof(string), null, CultureInfo.InvariantCulture)
-            .Should().Be("2025-01-01");
+        _converter.Convert(new DateOnly(2026, 3, 5), typeof(string), null, Serbian)
+            .Should().Be("05.03.2026.");
+    }
+
+    [Fact]
+    public void Convert_EnglishUsCulture_ReturnsUsDate()
+    {
+        _converter.Convert(new DateOnly(2026, 3, 5), typeof(string), null, CultureInfo.GetCultureInfo("en-US"))
+            .Should().Be("3/5/2026");
+    }
+
+    [Fact]
+    public void ConvertBack_SerbianDate_ReturnsDateOnly()
+    {
+        _converter.ConvertBack("05.03.2026.", typeof(DateOnly), null, Serbian)
+            .Should().Be(new DateOnly(2026, 3, 5));
+    }
+
+    [Fact]
+    public void ConvertBack_InvalidSerbianDate_NamesSerbianExampleAndIso()
+    {
+        _converter.ConvertBack("31.02.2026.", typeof(DateOnly), null, Serbian)
+            .Should().BeOfType<BindingNotification>()
+            .Which.Error!.Message.Should().Be("Invalid date. Use 15.03.2026. or 2026-03-15.");
+    }
+
+    [Fact]
+    public void ConvertBack_InvalidDateUnderNonGregorianCulture_NamesIsoOnce()
+    {
+        _converter.ConvertBack("abc", typeof(DateOnly), null, CultureInfo.GetCultureInfo("th-TH"))
+            .Should().BeOfType<BindingNotification>()
+            .Which.Error!.Message.Should().Be("Invalid date. Use 2026-03-15.");
     }
 
     [Theory]
