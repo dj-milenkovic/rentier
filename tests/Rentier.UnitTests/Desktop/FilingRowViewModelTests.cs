@@ -32,13 +32,26 @@ public class FilingRowViewModelTests
         return FilingRowViewModel.From(dto, delegate { }, _ => { }, _ => { });
     }
 
-    [Fact]
-    public void DeadlineDisplay_FormatsAsYyyyMmDd()
+    [Theory]
+    [InlineData("en-US", "4/30/2025")]
+    [InlineData("sr-Latn-RS", "30.4.2025.")]
+    public void DeadlineDisplay_UserRegionFormat_ShowsDateInThatFormat(string culture, string expected)
     {
+        using var _ = new CultureScope(culture);
         var dto = MakeDto(deadline: new DateOnly(2025, 4, 30));
         var vm = FilingRowViewModel.From(dto, delegate { }, _ => { }, _ => { });
 
-        vm.DeadlineDisplay.Should().Be("2025-04-30");
+        vm.DeadlineDisplay.Should().Be(expected);
+    }
+
+    [Fact]
+    public void DeadlineDisplay_SerbianRegionFormat_ShowsTwoDigitDayAndMonth()
+    {
+        using var _ = new CultureScope(DesktopTestDoubles.RegionFormat().CultureFor(RegionFormatPreference.Serbian));
+        var dto = MakeDto(deadline: new DateOnly(2025, 4, 3));
+        var vm = FilingRowViewModel.From(dto, delegate { }, _ => { }, _ => { });
+
+        vm.DeadlineDisplay.Should().Be("03.04.2025.");
     }
 
     [Fact]

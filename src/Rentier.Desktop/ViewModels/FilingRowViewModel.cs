@@ -31,8 +31,8 @@ public sealed class FilingRowViewModel : ReactiveObject, ISelectableRow
         set => this.RaiseAndSetIfChanged(ref _isSelected, value);
     }
 
-    /// <summary>Filing deadline formatted as yyyy-MM-dd.</summary>
-    public string DeadlineDisplay => FilingDeadline.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    /// <summary>Filing deadline in the user's region format.</summary>
+    public string DeadlineDisplay => DateDisplay.Format(FilingDeadline);
 
     /// <summary>
     /// Tax payable in the user's number format (1.234,50 RSD on a Serbian system), read on every

@@ -10,16 +10,11 @@ public class RegionFormatServiceTests
     private sealed class RecordingSetter
     {
         public CultureInfo? Current { get; private set; }
-        public CultureInfo? ThreadDefault { get; private set; }
-        public int Calls { get; private set; }
 
-        public void Set(CultureInfo current, CultureInfo? threadDefault)
-        {
-            Current = current;
-            ThreadDefault = threadDefault;
-            Calls++;
-        }
+        public void Set(CultureInfo current) => Current = current;
     }
+
+    private static readonly DateOnly March15 = new(2026, 3, 15);
 
     private static (RegionFormatService Service, RecordingSetter Setter) Build(string systemCulture = "en-US")
     {
@@ -56,16 +51,6 @@ public class RegionFormatServiceTests
     }
 
     [Fact]
-    public void Apply_Serbian_MakesItTheDefaultForNewThreads()
-    {
-        var (service, setter) = Build();
-
-        service.Apply(RegionFormatPreference.Serbian);
-
-        setter.ThreadDefault.Should().BeSameAs(setter.Current);
-    }
-
-    [Fact]
     public void Apply_Serbian_KeepsSystemCultureName()
     {
         var (service, setter) = Build("de-DE");
@@ -76,13 +61,54 @@ public class RegionFormatServiceTests
     }
 
     [Fact]
-    public void Apply_SerbianOnThaiSystem_KeepsThaiCalendar()
+    public void Apply_SerbianOnThaiSystem_FormatsDatesWithGregorianCalendar()
     {
         var (service, setter) = Build("th-TH");
 
         service.Apply(RegionFormatPreference.Serbian);
 
-        setter.Current!.Calendar.Should().BeOfType<ThaiBuddhistCalendar>();
+        setter.Current!.DateTimeFormat.Calendar.Should().BeOfType<GregorianCalendar>();
+    }
+
+    [Theory]
+    [InlineData("th-TH")]
+    [InlineData("ar-SA")]
+    [InlineData("fa-IR")]
+    public void CultureFor_SystemWithNonGregorianCalendar_FormatsDatesWithGregorianCalendar(string system)
+    {
+        var (service, _) = Build(system);
+
+        service.CultureFor(RegionFormatPreference.System).DateTimeFormat.Calendar.Should().BeOfType<GregorianCalendar>();
+    }
+
+    [Theory]
+    [InlineData("th-TH")]
+    [InlineData("ar-SA")]
+    [InlineData("fa-IR")]
+    public void CultureFor_SystemWithNonGregorianCalendar_KeepsSystemCultureName(string system)
+    {
+        var (service, _) = Build(system);
+
+        service.CultureFor(RegionFormatPreference.System).Name.Should().Be(system);
+    }
+
+    [Fact]
+    public void CultureFor_SystemWithGregorianCalendar_IsSystemCulture()
+    {
+        var (service, _) = Build("de-DE");
+
+        service.CultureFor(RegionFormatPreference.System).Should().BeSameAs(service.SystemCulture);
+    }
+
+    [Fact]
+    public void CultureFor_SystemWithCustomShortDatePattern_KeepsThatPattern()
+    {
+        // A user-customised Windows region keeps its own pattern.
+        var system = (CultureInfo)CultureInfo.GetCultureInfo("en-US").Clone();
+        system.DateTimeFormat.ShortDatePattern = "dd/MM/yy";
+        var service = new RegionFormatService(CultureInfo.ReadOnly(system), _ => { });
+
+        March15.ToString("d", service.CultureFor(RegionFormatPreference.System)).Should().Be("15/03/26");
     }
 
     [Fact]
@@ -97,14 +123,13 @@ public class RegionFormatServiceTests
     }
 
     [Fact]
-    public void Apply_System_ClearsTheDefaultForNewThreads()
+    public void Apply_SystemWithNonGregorianCalendar_SetsGregorianClone()
     {
-        var (service, setter) = Build();
-        service.Apply(RegionFormatPreference.Serbian);
+        var (service, setter) = Build("th-TH");
 
         service.Apply(RegionFormatPreference.System);
 
-        setter.ThreadDefault.Should().BeNull();
+        setter.Current!.DateTimeFormat.Calendar.Should().BeOfType<GregorianCalendar>();
     }
 
     [Fact]
@@ -125,17 +150,59 @@ public class RegionFormatServiceTests
         service.CultureFor(RegionFormatPreference.Serbian).NumberFormat.IsReadOnly.Should().BeTrue();
     }
 
+    [Fact]
+    public void CultureFor_Serbian_DateFormatIsReadOnly()
+    {
+        var (service, _) = Build();
+
+        service.CultureFor(RegionFormatPreference.Serbian).DateTimeFormat.IsReadOnly.Should().BeTrue();
+    }
+
+    [Fact]
+    public void CultureFor_SystemWithNonGregorianCalendar_IsReadOnly()
+    {
+        var (service, _) = Build("th-TH");
+
+        service.CultureFor(RegionFormatPreference.System).DateTimeFormat.IsReadOnly.Should().BeTrue();
+    }
+
     [Theory]
     // Each system culture differs from the expected format, and its data is the same on every ICU
     // version (de-CH grouping, for one, is ' on some and ’ on others).
     [InlineData(RegionFormatPreference.System, "de-DE", "1.234,56")]
     [InlineData(RegionFormatPreference.Serbian, "en-US", "1.234,56")]
     [InlineData(RegionFormatPreference.English, "de-DE", "1,234.56")]
-    public void Example_Preference_ShowsAmountInThatFormat(RegionFormatPreference preference, string system, string expected)
+    public void NumberExample_Preference_ShowsAmountInThatFormat(RegionFormatPreference preference, string system, string expected)
     {
         var (service, _) = Build(system);
 
-        service.Example(preference).Should().Be(expected);
+        service.NumberExample(preference).Should().Be(expected);
+    }
+
+    [Theory]
+    // Short-date patterns of en-US and sr-Latn-RS are the same on every ICU version CI uses.
+    [InlineData(RegionFormatPreference.System, "en-US", "3/15/2026")]
+    [InlineData(RegionFormatPreference.System, "sr-Latn-RS", "15.3.2026.")]
+    [InlineData(RegionFormatPreference.Serbian, "en-US", "15.03.2026.")]
+    [InlineData(RegionFormatPreference.Serbian, "th-TH", "15.03.2026.")]
+    [InlineData(RegionFormatPreference.English, "sr-Latn-RS", "2026-03-15")]
+    [InlineData(RegionFormatPreference.English, "ar-SA", "2026-03-15")]
+    public void DateExample_Preference_ShowsDateInThatFormat(RegionFormatPreference preference, string system, string expected)
+    {
+        var (service, _) = Build(system);
+
+        service.DateExample(preference).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("th-TH")]
+    [InlineData("ar-SA")]
+    [InlineData("fa-IR")]
+    public void DateExample_SystemWithNonGregorianCalendar_ShowsGregorianYear(string system)
+    {
+        var (service, _) = Build(system);
+
+        service.DateExample(RegionFormatPreference.System).Should().Contain("2026");
     }
 
     [Theory]

@@ -1,4 +1,5 @@
 using Rentier.Tests.Common.Async;
+using Rentier.Tests.Common.Globalization;
 using Rentier.Desktop.Services;
 using Rentier.Desktop.Resources;
 using ReactiveUI.Primitives.Concurrency;
@@ -460,12 +461,13 @@ public class SyncViewModelTests
     [Fact]
     public void BuildImpactSummary_ReplayFromDate_FormatsDateIntoTranslatedText()
     {
+        using var _ = new CultureScope("sr-Latn-RS");
         var text = SyncViewModel.BuildImpactSummary(
             SyncMode.ReplayFromDate,
             new DateTimeOffset(2024, 3, 15, 0, 0, 0, TimeSpan.Zero),
             key => SrLatnStrings.All[key]);
 
-        text.Should().Be("Ponovo preuzima emailove od 2024-03-15. Duplikati se preskaču.");
+        text.Should().Be("Ponovo preuzima emailove od 15.3.2024. Duplikati se preskaču.");
     }
 
     [Fact]
@@ -520,11 +522,12 @@ public class SyncViewModelTests
     [Fact]
     public void ImpactSummary_ReplayFromDateWithDate_IncludesFormattedDate()
     {
+        using var _ = new CultureScope("en-US");
         var vm = CreateVm();
         vm.SelectedSyncMode = SyncMode.ReplayFromDate;
         vm.ReplayFromDateOffset = new DateTimeOffset(2024, 3, 15, 0, 0, 0, TimeSpan.Zero);
 
-        vm.ImpactSummary.Should().Contain("2024-03-15");
+        vm.ImpactSummary.Should().Contain("3/15/2024");
     }
 
     // ── ValidationError tests ────────────────────────────────────────────────

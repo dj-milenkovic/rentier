@@ -173,7 +173,7 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
     private string T(string key) => _localizationService[key];
 
     private string Label(string key, RegionFormatPreference preference) =>
-        string.Format(CultureInfo.InvariantCulture, T(key), _regionFormat.Example(preference));
+        string.Format(CultureInfo.InvariantCulture, T(key), _regionFormat.NumberExample(preference));
 
     private async Task SetRegionFormatAsync(RegionFormatPreference preference, CancellationToken ct)
     {

@@ -31,7 +31,7 @@ internal static class DesktopTestDoubles
     /// parallel, so applying a format must never touch the process culture.
     /// </summary>
     public static RegionFormatService RegionFormat(string systemCulture = "en-US") =>
-        new(CultureInfo.GetCultureInfo(systemCulture), (_, _) => { });
+        new(CultureInfo.GetCultureInfo(systemCulture), _ => { });
 
     /// <summary>A file save service where the user always picks a destination.</summary>
     public static IFileSaveService FileSave()
