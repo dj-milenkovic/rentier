@@ -3,8 +3,8 @@ using Avalonia.Threading;
 
 namespace Rentier.Desktop.Services;
 
-/// <summary>The user's choice in Settings → Appearance → Number format.</summary>
-public enum NumberFormatPreference
+/// <summary>The user's choice in Settings → Appearance → Region format.</summary>
+public enum RegionFormatPreference
 {
     /// <summary>The operating system's regional format.</summary>
     System,
@@ -17,7 +17,7 @@ public enum NumberFormatPreference
 }
 
 /// <summary>
-/// Applies the Number format setting: how amounts are shown and typed everywhere in the UI (#262).
+/// Applies the Region format setting: how amounts are shown and typed everywhere in the UI (#262).
 /// Only the number format changes; the language, the calendar and sorting stay the system's.
 /// Exported files never use it: PP-OPO XML always writes 1234.56.
 /// </summary>
@@ -25,7 +25,7 @@ public enum NumberFormatPreference
 /// A singleton, created on first resolve: startup resolves it before anything changes the
 /// culture, so <see cref="SystemCulture"/> is the operating system's format.
 /// </remarks>
-public sealed class NumberFormatService
+public sealed class RegionFormatService
 {
     private const string SYSTEM_CODE = "system";
     private const string SERBIAN_CODE = "sr";
@@ -34,7 +34,7 @@ public sealed class NumberFormatService
     private readonly Action<CultureInfo, CultureInfo?> _setCulture;
 
     /// <summary>Captures the current (system) culture and applies choices to the UI thread.</summary>
-    public NumberFormatService() : this(CultureInfo.CurrentCulture, SetUiCulture)
+    public RegionFormatService() : this(CultureInfo.CurrentCulture, SetUiCulture)
     {
     }
 
@@ -42,7 +42,7 @@ public sealed class NumberFormatService
     /// <param name="setCulture">
     /// Receives the culture to use now and the process-wide default for new threads (null for "System").
     /// </param>
-    public NumberFormatService(CultureInfo systemCulture, Action<CultureInfo, CultureInfo?> setCulture)
+    public RegionFormatService(CultureInfo systemCulture, Action<CultureInfo, CultureInfo?> setCulture)
     {
         SystemCulture = systemCulture;
         _setCulture = setCulture;
@@ -52,44 +52,44 @@ public sealed class NumberFormatService
     public CultureInfo SystemCulture { get; }
 
     /// <summary>The choice last applied; "System" until <see cref="Apply"/> is called.</summary>
-    public NumberFormatPreference Preference { get; private set; } = NumberFormatPreference.System;
+    public RegionFormatPreference Preference { get; private set; } = RegionFormatPreference.System;
 
     /// <summary>Makes <paramref name="preference"/> the format of every page opened from now on.</summary>
-    public void Apply(NumberFormatPreference preference)
+    public void Apply(RegionFormatPreference preference)
     {
         Preference = preference;
         var culture = CultureFor(preference);
-        _setCulture(culture, preference == NumberFormatPreference.System ? null : culture);
+        _setCulture(culture, preference == RegionFormatPreference.System ? null : culture);
     }
 
     /// <summary>
     /// The system culture with only its number format replaced by the chosen one; the system
     /// culture itself for "System".
     /// </summary>
-    public CultureInfo CultureFor(NumberFormatPreference preference) => preference switch
+    public CultureInfo CultureFor(RegionFormatPreference preference) => preference switch
     {
-        NumberFormatPreference.Serbian => WithNumbersOf(SystemCulture, "sr-Latn-RS"),
-        NumberFormatPreference.English => WithNumbersOf(SystemCulture, "en-US"),
+        RegionFormatPreference.Serbian => WithNumbersOf(SystemCulture, "sr-Latn-RS"),
+        RegionFormatPreference.English => WithNumbersOf(SystemCulture, "en-US"),
         _ => SystemCulture,
     };
 
     /// <summary>1234.56 as <paramref name="preference"/> shows it, for the setting's labels.</summary>
-    public string Example(NumberFormatPreference preference) => AmountInput.Example(CultureFor(preference));
+    public string Example(RegionFormatPreference preference) => AmountInput.Example(CultureFor(preference));
 
-    /// <summary>The value stored under <c>UserPreferenceKeys.NUMBER_FORMAT</c>.</summary>
-    public static string ToCode(NumberFormatPreference preference) => preference switch
+    /// <summary>The value stored under <c>UserPreferenceKeys.REGION_FORMAT</c>.</summary>
+    public static string ToCode(RegionFormatPreference preference) => preference switch
     {
-        NumberFormatPreference.Serbian => SERBIAN_CODE,
-        NumberFormatPreference.English => ENGLISH_CODE,
+        RegionFormatPreference.Serbian => SERBIAN_CODE,
+        RegionFormatPreference.English => ENGLISH_CODE,
         _ => SYSTEM_CODE,
     };
 
     /// <summary>Reads a stored value; anything unknown or missing means "System".</summary>
-    public static NumberFormatPreference FromCode(string? code) => code switch
+    public static RegionFormatPreference FromCode(string? code) => code switch
     {
-        SERBIAN_CODE => NumberFormatPreference.Serbian,
-        ENGLISH_CODE => NumberFormatPreference.English,
-        _ => NumberFormatPreference.System,
+        SERBIAN_CODE => RegionFormatPreference.Serbian,
+        ENGLISH_CODE => RegionFormatPreference.English,
+        _ => RegionFormatPreference.System,
     };
 
     private static CultureInfo WithNumbersOf(CultureInfo culture, string numbersFrom)

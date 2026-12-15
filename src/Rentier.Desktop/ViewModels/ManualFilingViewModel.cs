@@ -103,7 +103,7 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
 
     /// <summary>
     /// The number format amounts are typed in: the one given to the constructor, else the current
-    /// culture when the page opens (the OS regional format, or the app's Number format setting).
+    /// culture when the page opens (the OS regional format, or the app's Region format setting).
     /// Captured once so the parser, the placeholder and the error example always agree.
     /// </summary>
     private CultureInfo AmountCulture => _amountCulture;

@@ -27,10 +27,10 @@ internal static class DesktopTestDoubles
     }
 
     /// <summary>
-    /// A Number format service for an en-US system whose choices change nothing: tests run in
+    /// A Region format service for an en-US system whose choices change nothing: tests run in
     /// parallel, so applying a format must never touch the process culture.
     /// </summary>
-    public static NumberFormatService NumberFormat(string systemCulture = "en-US") =>
+    public static RegionFormatService RegionFormat(string systemCulture = "en-US") =>
         new(CultureInfo.GetCultureInfo(systemCulture), (_, _) => { });
 
     /// <summary>A file save service where the user always picks a destination.</summary>

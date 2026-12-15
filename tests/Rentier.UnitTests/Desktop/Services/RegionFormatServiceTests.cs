@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Rentier.UnitTests.Desktop.Services;
 
-public class NumberFormatServiceTests
+public class RegionFormatServiceTests
 {
     private sealed class RecordingSetter
     {
@@ -21,10 +21,10 @@ public class NumberFormatServiceTests
         }
     }
 
-    private static (NumberFormatService Service, RecordingSetter Setter) Build(string systemCulture = "en-US")
+    private static (RegionFormatService Service, RecordingSetter Setter) Build(string systemCulture = "en-US")
     {
         var setter = new RecordingSetter();
-        return (new NumberFormatService(CultureInfo.GetCultureInfo(systemCulture), setter.Set), setter);
+        return (new RegionFormatService(CultureInfo.GetCultureInfo(systemCulture), setter.Set), setter);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public class NumberFormatServiceTests
     {
         var (service, _) = Build();
 
-        service.Preference.Should().Be(NumberFormatPreference.System);
+        service.Preference.Should().Be(RegionFormatPreference.System);
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public class NumberFormatServiceTests
     {
         var (service, setter) = Build("en-US");
 
-        service.Apply(NumberFormatPreference.Serbian);
+        service.Apply(RegionFormatPreference.Serbian);
 
         1234.56m.ToString("N2", setter.Current).Should().Be("1.234,56");
     }
@@ -50,7 +50,7 @@ public class NumberFormatServiceTests
     {
         var (service, setter) = Build("sr-Latn-RS");
 
-        service.Apply(NumberFormatPreference.English);
+        service.Apply(RegionFormatPreference.English);
 
         1234.56m.ToString("N2", setter.Current).Should().Be("1,234.56");
     }
@@ -60,7 +60,7 @@ public class NumberFormatServiceTests
     {
         var (service, setter) = Build();
 
-        service.Apply(NumberFormatPreference.Serbian);
+        service.Apply(RegionFormatPreference.Serbian);
 
         setter.ThreadDefault.Should().BeSameAs(setter.Current);
     }
@@ -70,7 +70,7 @@ public class NumberFormatServiceTests
     {
         var (service, setter) = Build("de-DE");
 
-        service.Apply(NumberFormatPreference.Serbian);
+        service.Apply(RegionFormatPreference.Serbian);
 
         setter.Current!.Name.Should().Be("de-DE");
     }
@@ -80,7 +80,7 @@ public class NumberFormatServiceTests
     {
         var (service, setter) = Build("th-TH");
 
-        service.Apply(NumberFormatPreference.Serbian);
+        service.Apply(RegionFormatPreference.Serbian);
 
         setter.Current!.Calendar.Should().BeOfType<ThaiBuddhistCalendar>();
     }
@@ -89,9 +89,9 @@ public class NumberFormatServiceTests
     public void Apply_SystemAfterSerbian_RestoresSystemCulture()
     {
         var (service, setter) = Build("de-CH");
-        service.Apply(NumberFormatPreference.Serbian);
+        service.Apply(RegionFormatPreference.Serbian);
 
-        service.Apply(NumberFormatPreference.System);
+        service.Apply(RegionFormatPreference.System);
 
         setter.Current.Should().BeSameAs(service.SystemCulture);
     }
@@ -100,9 +100,9 @@ public class NumberFormatServiceTests
     public void Apply_System_ClearsTheDefaultForNewThreads()
     {
         var (service, setter) = Build();
-        service.Apply(NumberFormatPreference.Serbian);
+        service.Apply(RegionFormatPreference.Serbian);
 
-        service.Apply(NumberFormatPreference.System);
+        service.Apply(RegionFormatPreference.System);
 
         setter.ThreadDefault.Should().BeNull();
     }
@@ -112,9 +112,9 @@ public class NumberFormatServiceTests
     {
         var (service, _) = Build();
 
-        service.Apply(NumberFormatPreference.English);
+        service.Apply(RegionFormatPreference.English);
 
-        service.Preference.Should().Be(NumberFormatPreference.English);
+        service.Preference.Should().Be(RegionFormatPreference.English);
     }
 
     [Fact]
@@ -122,16 +122,16 @@ public class NumberFormatServiceTests
     {
         var (service, _) = Build();
 
-        service.CultureFor(NumberFormatPreference.Serbian).NumberFormat.IsReadOnly.Should().BeTrue();
+        service.CultureFor(RegionFormatPreference.Serbian).NumberFormat.IsReadOnly.Should().BeTrue();
     }
 
     [Theory]
     // Each system culture differs from the expected format, and its data is the same on every ICU
     // version (de-CH grouping, for one, is ' on some and ’ on others).
-    [InlineData(NumberFormatPreference.System, "de-DE", "1.234,56")]
-    [InlineData(NumberFormatPreference.Serbian, "en-US", "1.234,56")]
-    [InlineData(NumberFormatPreference.English, "de-DE", "1,234.56")]
-    public void Example_Preference_ShowsAmountInThatFormat(NumberFormatPreference preference, string system, string expected)
+    [InlineData(RegionFormatPreference.System, "de-DE", "1.234,56")]
+    [InlineData(RegionFormatPreference.Serbian, "en-US", "1.234,56")]
+    [InlineData(RegionFormatPreference.English, "de-DE", "1,234.56")]
+    public void Example_Preference_ShowsAmountInThatFormat(RegionFormatPreference preference, string system, string expected)
     {
         var (service, _) = Build(system);
 
@@ -139,21 +139,21 @@ public class NumberFormatServiceTests
     }
 
     [Theory]
-    [InlineData(NumberFormatPreference.System, "system")]
-    [InlineData(NumberFormatPreference.Serbian, "sr")]
-    [InlineData(NumberFormatPreference.English, "en")]
-    public void ToCode_Preference_ReturnsStoredCode(NumberFormatPreference preference, string code)
+    [InlineData(RegionFormatPreference.System, "system")]
+    [InlineData(RegionFormatPreference.Serbian, "sr")]
+    [InlineData(RegionFormatPreference.English, "en")]
+    public void ToCode_Preference_ReturnsStoredCode(RegionFormatPreference preference, string code)
     {
-        NumberFormatService.ToCode(preference).Should().Be(code);
+        RegionFormatService.ToCode(preference).Should().Be(code);
     }
 
     [Theory]
-    [InlineData("system", NumberFormatPreference.System)]
-    [InlineData("sr", NumberFormatPreference.Serbian)]
-    [InlineData("en", NumberFormatPreference.English)]
-    public void FromCode_StoredCode_ReturnsPreference(string code, NumberFormatPreference preference)
+    [InlineData("system", RegionFormatPreference.System)]
+    [InlineData("sr", RegionFormatPreference.Serbian)]
+    [InlineData("en", RegionFormatPreference.English)]
+    public void FromCode_StoredCode_ReturnsPreference(string code, RegionFormatPreference preference)
     {
-        NumberFormatService.FromCode(code).Should().Be(preference);
+        RegionFormatService.FromCode(code).Should().Be(preference);
     }
 
     [Theory]
@@ -162,6 +162,6 @@ public class NumberFormatServiceTests
     [InlineData("fr")]
     public void FromCode_MissingOrUnknown_IsSystem(string? code)
     {
-        NumberFormatService.FromCode(code).Should().Be(NumberFormatPreference.System);
+        RegionFormatService.FromCode(code).Should().Be(RegionFormatPreference.System);
     }
 }

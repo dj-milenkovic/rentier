@@ -226,7 +226,7 @@ public static class Strings
     public static string ManualFiling_Preview_RateSource => "Rate Source";
     public static string ManualFiling_Error_TickerRequired => "Ticker is required";
     public static string ManualFiling_Error_GrossRequired => "Gross amount must be greater than zero";
-    public static string ManualFiling_Error_AmountFormat => "Enter the amount in the format {0}. You can change the number format in Settings → Appearance.";
+    public static string ManualFiling_Error_AmountFormat => "Enter the amount in the format {0}. You can change the region format in Settings → Appearance.";
     public static string ManualFiling_Amount_Placeholder => "e.g. {0}";
     public static string ManualFiling_Error_DateRequired => "Income date is required";
     public static string ManualFiling_Error_NetExceedsGross => "Net received cannot exceed gross amount";
@@ -257,12 +257,12 @@ public static class Strings
     public static string ManualFiling_Cancel_Discard_Confirm => "Discard";
     public static string ManualFiling_Cancel_Discard_Keep => "Keep Editing";
     public static string Settings_Language => "Language";
-    public static string Settings_NumberFormat => "Number format";
-    public static string NumberFormat_System => "System ({0})";
-    public static string NumberFormat_Serbian => "Serbian ({0})";
-    public static string NumberFormat_English => "English ({0})";
-    public static string NumberFormat_Note => "How amounts are shown and typed. Applies to pages you open from now on. The PP-OPO file for ePorezi always uses 1234.56.";
-    public static string NumberFormat_SaveFailed => "The number format could not be saved. It applies until you close Rentier.";
+    public static string Settings_RegionFormat => "Region format";
+    public static string RegionFormat_System => "System ({0})";
+    public static string RegionFormat_Serbian => "Serbian ({0})";
+    public static string RegionFormat_English => "English ({0})";
+    public static string RegionFormat_Note => "How amounts are shown and typed. Applies to pages you open from now on. The PP-OPO file for ePorezi always uses 1234.56.";
+    public static string RegionFormat_SaveFailed => "The region format could not be saved. It applies until you close Rentier.";
     public static string Settings_Appearance_TabHeader => "Appearance";
     public static string Appearance_Header => "Appearance";
     public static string Appearance_Subheader => "Customize the visual theme of Rentier.";

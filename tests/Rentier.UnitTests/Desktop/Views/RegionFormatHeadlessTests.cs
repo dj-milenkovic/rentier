@@ -19,31 +19,31 @@ using Xunit;
 namespace Rentier.UnitTests;
 
 /// <summary>
-/// The real <see cref="NumberFormatService"/> sets the process-wide default culture, so these
+/// The real <see cref="RegionFormatService"/> sets the process-wide default culture, so these
 /// tests must not run alongside others.
 /// </summary>
 [CollectionDefinition(nameof(ProcessCultureCollection), DisableParallelization = true)]
 public sealed class ProcessCultureCollection;
 
 /// <summary>
-/// Headless tests for the Number format setting (#262) on Avalonia's real UI thread, whose
+/// Headless tests for the Region format setting (#262) on Avalonia's real UI thread, whose
 /// dispatcher writes the thread's culture back after every operation.
 /// </summary>
 [Trait("Category", "UI")]
 [Collection(nameof(ProcessCultureCollection))]
-public class NumberFormatHeadlessTests
+public class RegionFormatHeadlessTests
 {
     [AvaloniaFact]
     public void Apply_AfterAwaitInStartup_LaterUiOperationsUseChosenFormat()
     {
         using var restore = new UiCultureRestore();
-        var service = new NumberFormatService();
+        var service = new RegionFormatService();
 
         // Startup applies the setting in an async continuation, as App.InitializeAsync does.
         Dispatcher.UIThread.Post(async () =>
         {
             await Task.Yield();
-            service.Apply(NumberFormatPreference.Serbian);
+            service.Apply(RegionFormatPreference.Serbian);
         });
         Pump();
 
@@ -54,12 +54,12 @@ public class NumberFormatHeadlessTests
     public void Apply_SystemAfterSerbian_LaterUiOperationsUseSystemFormatAgain()
     {
         using var restore = new UiCultureRestore();
-        var service = new NumberFormatService();
+        var service = new RegionFormatService();
         var systemExample = 1234.56m.ToString("N2", service.SystemCulture);
-        service.Apply(NumberFormatPreference.Serbian);
+        service.Apply(RegionFormatPreference.Serbian);
         Pump();
 
-        service.Apply(NumberFormatPreference.System);
+        service.Apply(RegionFormatPreference.System);
         Pump();
 
         FormatInNextUiOperation(1234.56m).Should().Be(systemExample);
@@ -69,7 +69,7 @@ public class NumberFormatHeadlessTests
     public void Apply_Serbian_NewDashboardViewShowsSerbianTotal()
     {
         using var restore = new UiCultureRestore();
-        new NumberFormatService().Apply(NumberFormatPreference.Serbian);
+        new RegionFormatService().Apply(RegionFormatPreference.Serbian);
         Pump();
         var vm = LoadedDashboard(totalUnpaid: 1234.56m);
 

@@ -18,7 +18,7 @@ public class AppearanceSettingsViewModelTests
     private static (AppearanceSettingsViewModel vm, ILocalizationService loc, ICommandHandler<SetUserPreferenceCommand, Result<VoidResult, Error>> handler)
         Build(
             string initialCulture = "sr-Latn",
-            NumberFormatService? numberFormat = null,
+            RegionFormatService? regionFormat = null,
             Result<VoidResult, Error>? saveResult = null)
     {
         var themeService = Substitute.For<IThemeService>();
@@ -34,14 +34,14 @@ public class AppearanceSettingsViewModelTests
             .Returns(saveResult ?? Result<VoidResult, Error>.Success(VoidResult.Value));
         locService[Arg.Any<string>()].Returns(c => c.Arg<string>() switch
         {
-            "NumberFormat_System" => "System ({0})",
-            "NumberFormat_Serbian" => "Serbian ({0})",
-            "NumberFormat_English" => "English ({0})",
+            "RegionFormat_System" => "System ({0})",
+            "RegionFormat_Serbian" => "Serbian ({0})",
+            "RegionFormat_English" => "English ({0})",
             var key => key,
         });
 
         var vm = new AppearanceSettingsViewModel(
-            themeService, locService, setHandler, numberFormat ?? DesktopTestDoubles.NumberFormat(), ImmediateSequencer.Instance);
+            themeService, locService, setHandler, regionFormat ?? DesktopTestDoubles.RegionFormat(), ImmediateSequencer.Instance);
         return (vm, locService, setHandler);
     }
 
@@ -138,122 +138,122 @@ public class AppearanceSettingsViewModelTests
         serbianOption.DisplayName.Should().Be("Srpski");
     }
 
-    // ── Number format (#262) ────────────────────────────────────────────────
+    // ── Region format (#262, #269) ────────────────────────────────────────────────
 
     [Fact]
-    public void Constructor_NumberFormatAlreadyApplied_SelectsIt()
+    public void Constructor_RegionFormatAlreadyApplied_SelectsIt()
     {
-        var numberFormat = DesktopTestDoubles.NumberFormat();
-        numberFormat.Apply(NumberFormatPreference.English);
+        var regionFormat = DesktopTestDoubles.RegionFormat();
+        regionFormat.Apply(RegionFormatPreference.English);
 
-        var (vm, _, _) = Build(numberFormat: numberFormat);
+        var (vm, _, _) = Build(regionFormat: regionFormat);
 
-        vm.SelectedNumberFormat.Should().Be(NumberFormatPreference.English);
+        vm.SelectedRegionFormat.Should().Be(RegionFormatPreference.English);
     }
 
     [Fact]
-    public void IsNumberFormatSerbian_SetTrue_SelectsSerbian()
+    public void IsRegionFormatSerbian_SetTrue_SelectsSerbian()
     {
         var (vm, _, _) = Build();
 
-        vm.IsNumberFormatSerbian = true;
+        vm.IsRegionFormatSerbian = true;
 
-        vm.SelectedNumberFormat.Should().Be(NumberFormatPreference.Serbian);
+        vm.SelectedRegionFormat.Should().Be(RegionFormatPreference.Serbian);
     }
 
     [Fact]
-    public void SelectedNumberFormat_Serbian_UnchecksSystemRadio()
+    public void SelectedRegionFormat_Serbian_UnchecksSystemRadio()
     {
         var (vm, _, _) = Build();
 
-        vm.SelectedNumberFormat = NumberFormatPreference.Serbian;
+        vm.SelectedRegionFormat = RegionFormatPreference.Serbian;
 
-        vm.IsNumberFormatSystem.Should().BeFalse();
+        vm.IsRegionFormatSystem.Should().BeFalse();
     }
 
     [Fact]
-    public async Task SelectedNumberFormat_Serbian_AppliesAndSavesSerbian()
+    public async Task SelectedRegionFormat_Serbian_AppliesAndSavesSerbian()
     {
-        var numberFormat = DesktopTestDoubles.NumberFormat();
-        var (vm, _, handler) = Build(numberFormat: numberFormat);
+        var regionFormat = DesktopTestDoubles.RegionFormat();
+        var (vm, _, handler) = Build(regionFormat: regionFormat);
 
-        vm.SelectedNumberFormat = NumberFormatPreference.Serbian;
+        vm.SelectedRegionFormat = RegionFormatPreference.Serbian;
 
         await Eventually.UntilAsync(
-            () => handler.ReceivedCalls().Any(c => c.GetArguments()[0] is SetUserPreferenceCommand { Key: "NumberFormat", Value: "sr" }),
-            "the number format preference 'sr' to be saved",
+            () => handler.ReceivedCalls().Any(c => c.GetArguments()[0] is SetUserPreferenceCommand { Key: "RegionFormat", Value: "sr" }),
+            "the region format preference 'sr' to be saved",
             cancellationToken: TestContext.Current.CancellationToken);
-        numberFormat.Preference.Should().Be(NumberFormatPreference.Serbian);
+        regionFormat.Preference.Should().Be(RegionFormatPreference.Serbian);
     }
 
     [Fact]
-    public async Task SetNumberFormatCommand_English_AppliesEnglish()
+    public async Task SetRegionFormatCommand_English_AppliesEnglish()
     {
-        var numberFormat = DesktopTestDoubles.NumberFormat();
-        var (vm, _, _) = Build(numberFormat: numberFormat);
+        var regionFormat = DesktopTestDoubles.RegionFormat();
+        var (vm, _, _) = Build(regionFormat: regionFormat);
 
-        await vm.SetNumberFormatCommand.Execute(NumberFormatPreference.English);
+        await vm.SetRegionFormatCommand.Execute(RegionFormatPreference.English);
 
-        numberFormat.Preference.Should().Be(NumberFormatPreference.English);
+        regionFormat.Preference.Should().Be(RegionFormatPreference.English);
     }
 
     [Fact]
-    public async Task SetNumberFormatCommand_English_SavesEnCode()
+    public async Task SetRegionFormatCommand_English_SavesEnCode()
     {
         var (vm, _, handler) = Build();
 
-        await vm.SetNumberFormatCommand.Execute(NumberFormatPreference.English);
+        await vm.SetRegionFormatCommand.Execute(RegionFormatPreference.English);
 
         await handler.Received(1).HandleAsync(
-            Arg.Is<SetUserPreferenceCommand>(c => c!.Key == UserPreferenceKeys.NUMBER_FORMAT && c.Value == "en"),
+            Arg.Is<SetUserPreferenceCommand>(c => c!.Key == UserPreferenceKeys.REGION_FORMAT && c.Value == "en"),
             Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task SetNumberFormatCommand_SaveFails_ShowsSaveFailedMessage()
+    public async Task SetRegionFormatCommand_SaveFails_ShowsSaveFailedMessage()
     {
         var (vm, _, _) = Build(saveResult: Result<VoidResult, Error>.Failure(new Error("DB", "locked")));
 
-        await vm.SetNumberFormatCommand.Execute(NumberFormatPreference.English);
+        await vm.SetRegionFormatCommand.Execute(RegionFormatPreference.English);
 
-        vm.NumberFormatError.Should().Be("NumberFormat_SaveFailed");
+        vm.RegionFormatError.Should().Be("RegionFormat_SaveFailed");
     }
 
     [Fact]
-    public async Task SetNumberFormatCommand_SaveFails_StillApplies()
+    public async Task SetRegionFormatCommand_SaveFails_StillApplies()
     {
-        var numberFormat = DesktopTestDoubles.NumberFormat();
-        var (vm, _, _) = Build(numberFormat: numberFormat, saveResult: Result<VoidResult, Error>.Failure(new Error("DB", "locked")));
+        var regionFormat = DesktopTestDoubles.RegionFormat();
+        var (vm, _, _) = Build(regionFormat: regionFormat, saveResult: Result<VoidResult, Error>.Failure(new Error("DB", "locked")));
 
-        await vm.SetNumberFormatCommand.Execute(NumberFormatPreference.English);
+        await vm.SetRegionFormatCommand.Execute(RegionFormatPreference.English);
 
-        numberFormat.Preference.Should().Be(NumberFormatPreference.English);
+        regionFormat.Preference.Should().Be(RegionFormatPreference.English);
     }
 
     [Fact]
-    public void NumberFormatSystemLabel_SerbianSystem_ShowsSystemExample()
+    public void RegionFormatSystemLabel_SerbianSystem_ShowsSystemExample()
     {
-        var (vm, _, _) = Build(numberFormat: DesktopTestDoubles.NumberFormat("sr-Latn-RS"));
+        var (vm, _, _) = Build(regionFormat: DesktopTestDoubles.RegionFormat("sr-Latn-RS"));
 
-        vm.NumberFormatSystemLabel.Should().Be("System (1.234,56)");
+        vm.RegionFormatSystemLabel.Should().Be("System (1.234,56)");
     }
 
     [Fact]
-    public void NumberFormatSystemLabel_EnglishApplied_StillShowsSystemExample()
+    public void RegionFormatSystemLabel_EnglishApplied_StillShowsSystemExample()
     {
-        var numberFormat = DesktopTestDoubles.NumberFormat("sr-Latn-RS");
-        numberFormat.Apply(NumberFormatPreference.English);
+        var regionFormat = DesktopTestDoubles.RegionFormat("sr-Latn-RS");
+        regionFormat.Apply(RegionFormatPreference.English);
 
-        var (vm, _, _) = Build(numberFormat: numberFormat);
+        var (vm, _, _) = Build(regionFormat: regionFormat);
 
-        vm.NumberFormatSystemLabel.Should().Be("System (1.234,56)");
+        vm.RegionFormatSystemLabel.Should().Be("System (1.234,56)");
     }
 
     [Fact]
-    public void NumberFormatEnglishLabel_SerbianSystem_ShowsEnglishExample()
+    public void RegionFormatEnglishLabel_SerbianSystem_ShowsEnglishExample()
     {
-        var (vm, _, _) = Build(numberFormat: DesktopTestDoubles.NumberFormat("sr-Latn-RS"));
+        var (vm, _, _) = Build(regionFormat: DesktopTestDoubles.RegionFormat("sr-Latn-RS"));
 
-        vm.NumberFormatEnglishLabel.Should().Be("English (1,234.56)");
+        vm.RegionFormatEnglishLabel.Should().Be("English (1,234.56)");
     }
 }

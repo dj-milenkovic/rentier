@@ -701,28 +701,28 @@
     <value>Gross amount must be greater than zero</value>
   </data>
   <data name="ManualFiling_Error_AmountFormat" xml:space="preserve">
-    <value>Enter the amount in the format {0}. You can change the number format in Settings → Appearance.</value>
+    <value>Enter the amount in the format {0}. You can change the region format in Settings → Appearance.</value>
   </data>
   <data name="ManualFiling_Amount_Placeholder" xml:space="preserve">
     <value>e.g. {0}</value>
   </data>
-  <data name="Settings_NumberFormat" xml:space="preserve">
-    <value>Number format</value>
+  <data name="Settings_RegionFormat" xml:space="preserve">
+    <value>Region format</value>
   </data>
-  <data name="NumberFormat_System" xml:space="preserve">
+  <data name="RegionFormat_System" xml:space="preserve">
     <value>System ({0})</value>
   </data>
-  <data name="NumberFormat_Serbian" xml:space="preserve">
+  <data name="RegionFormat_Serbian" xml:space="preserve">
     <value>Serbian ({0})</value>
   </data>
-  <data name="NumberFormat_English" xml:space="preserve">
+  <data name="RegionFormat_English" xml:space="preserve">
     <value>English ({0})</value>
   </data>
-  <data name="NumberFormat_Note" xml:space="preserve">
+  <data name="RegionFormat_Note" xml:space="preserve">
     <value>How amounts are shown and typed. Applies to pages you open from now on. The PP-OPO file for ePorezi always uses 1234.56.</value>
   </data>
-  <data name="NumberFormat_SaveFailed" xml:space="preserve">
-    <value>The number format could not be saved. It applies until you close Rentier.</value>
+  <data name="RegionFormat_SaveFailed" xml:space="preserve">
+    <value>The region format could not be saved. It applies until you close Rentier.</value>
   </data>
   <data name="ManualFiling_Error_DateRequired" xml:space="preserve">
     <value>Income date is required</value>
