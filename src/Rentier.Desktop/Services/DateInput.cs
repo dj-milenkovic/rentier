@@ -35,6 +35,15 @@ public static partial class DateInput
     }
 
     /// <summary>
+    /// A search term for dates stored as ISO text: a whole date typed in <paramref name="culture"/>'s
+    /// format becomes its ISO text; anything else (2026, 2026-03) is kept as typed.
+    /// </summary>
+    public static string? ToIsoSearchTerm(string? text, CultureInfo culture) =>
+        Parse(text, culture) is { } date
+            ? date.ToString(DateDisplay.ISO_PATTERN, CultureInfo.InvariantCulture)
+            : text;
+
+    /// <summary>
     /// The short-date pattern relaxed for typing: "d" and "M" (which read one or two digits) for
     /// "dd" and "MM", with and without a final period and the era (ar-SA shows "م").
     /// </summary>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Disposables;
@@ -141,8 +142,9 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
     {
         var nameContains = NameFilter.GetCommittedValue();
         var importerContains = ImporterFilter.GetCommittedValue();
-        var importDateContains = ImportDateFilter.GetCommittedValue();
-        var emailDateContains = EmailDateFilter.GetCommittedValue();
+        // Dates are stored as ISO text: a whole date in the user's region format is searched as ISO (#269).
+        var importDateContains = DateInput.ToIsoSearchTerm(ImportDateFilter.GetCommittedValue(), CultureInfo.CurrentCulture);
+        var emailDateContains = DateInput.ToIsoSearchTerm(EmailDateFilter.GetCommittedValue(), CultureInfo.CurrentCulture);
         var filingCountText = FilingCountFilter.GetCommittedValue();
         var statusFilters = StatusFilter.GetCommittedValues();
 
