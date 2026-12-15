@@ -106,7 +106,9 @@ When implementing a feature, create:
 
 `.claude/hooks/*.ps1` are cross-platform (Windows/Linux/macOS) and run with `pwsh` (PowerShell 7+) — never `powershell`.
 Hooks fail open (exit 0) but must never fail silently: print a warning when a required tool is missing.
-The one deliberate block is `format-gate.ps1`: it stops a `git commit` while
+`planner-write-guard.ps1` is scoped to the `planner` agent (its frontmatter) and blocks any
+write outside `.handoff/`; unlike the others it fails closed.
+The one deliberate commit block is `format-gate.ps1`: it stops a `git commit` while
 `dotnet format Rentier.slnx --verify-no-changes` (CI's format gate) fails; fix with
 `dotnet format Rentier.slnx --no-restore`, re-stage, and commit again.
 `eval-gate.ps1` likewise blocks a `git commit` that changes an eval-covered asset (a skill,

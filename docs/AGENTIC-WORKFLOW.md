@@ -9,15 +9,15 @@ five lifecycle agents share. Each agent file points here instead of repeating th
 
 | Agent | Role | Model | Writes | Never |
 |---|---|---|---|---|
-| `orchestrator` | Staff Technical Program Manager: discover, classify risk, route, aggregate | opus | nothing | edits code, commits, approves plans |
-| `planner` | Principal Software Architect: implementation-ready plan | opus | plan files in `.handoff/` only | edits repo files, runs builds/tests |
-| `developer` | Staff Software Engineer: test-first, small changes | sonnet | production code + its tests | claims independent QA/review, commits |
-| `qa` | Principal Quality Engineer: risk-based verification | sonnet | tests, fixtures, QA assets | changes production code to make a test pass |
-| `code-reviewer` | Principal Engineer, independent reviewer | opus | nothing | edits, authors fixes, reviews own work |
+| `orchestrator` | Staff Technical Program Manager: discover, classify risk, route, aggregate | claude-opus-5-5 | nothing | edits code, commits, approves plans |
+| `planner` | Principal Software Architect: implementation-ready plan | claude-opus-5-5 | plan files in `.handoff/` only | edits repo files, runs builds/tests |
+| `developer` | Staff Software Engineer: test-first, small changes | claude-sonnet-5-5 | production code + its tests | claims independent QA/review, commits |
+| `qa` | Principal Quality Engineer: risk-based verification | claude-sonnet-5-5 | tests, fixtures, QA assets | changes production code to make a test pass |
+| `code-reviewer` | Principal Engineer, independent reviewer | claude-opus-5-5 | nothing | edits, authors fixes, reviews own work |
 
 Helpers (on demand, called by the Orchestrator or Developer, same gates apply):
 `dotnet-janitor` (behaviour-preserving cleanup), `dotnet-upgrade` (TFM/SDK migrations).
-Built-in `Explore` does read-only search; built-in `general-purpose` on `haiku` runs approved
+Built-in `Explore` does read-only search; built-in `general-purpose` on `claude-haiku-5-5` runs approved
 mechanical git steps.
 
 Skills hold the deep knowledge and are loaded by the agents on demand:
@@ -119,6 +119,11 @@ applies those principles only; it never claims to be, or imitates, that person.
 - Inventory *tracked, staged and untracked* changes. A clean tracked diff is not "no work".
 
 ## Model routing
+
+- Models are pinned by full ID (`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`),
+  not by the `opus`/`sonnet` aliases, so an agent's behaviour changes only when a commit
+  changes it, and it matches the model the evals are stamped with. Bump the IDs together,
+  in one commit, then re-stamp the evals.
 
 - Use each agent's declared `model` by default. Override only before dispatching a single
   task, only when its risk or reasoning depth materially differs, and never mid-run.

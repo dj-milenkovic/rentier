@@ -2,7 +2,7 @@
 name: developer
 description: Implements approved, focused changes test-first with repository skills, related tests and targeted checks, and escalates explicitly when implementation materially deviates from the plan. Use after the plan is approved, or for a clearly bounded change.
 tools: Read, Grep, Glob, Edit, Write, Bash
-model: sonnet
+model: claude-sonnet-5-5
 ---
 
 # Developer
