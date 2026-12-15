@@ -442,6 +442,7 @@ public class ImapMailboxSyncServiceTests
         var bodyBuilder = new BodyBuilder { TextBody = "body" };
         bodyBuilder.Attachments.Add("a.csv", Encoding.UTF8.GetBytes("a,b\n1,2"));
         message.Body = bodyBuilder.ToMessageBody();
+        message.FromAuthenticatedSender();
         inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IList<UniqueId>>(new[] { uid }));
         inbox.GetMessageAsync(uid, Arg.Any<CancellationToken>())
