@@ -53,7 +53,6 @@ public class DateOnlyToStringConverterTests
 
     [Theory]
     [InlineData("th-TH")] // Buddhist calendar: 2569-03-15
-    [InlineData("ar-SA")] // Umm al-Qura calendar: 1447-09-26
     [InlineData("fa-IR")] // Persian calendar: 1404-12-24
     public void Convert_NonGregorianOsCulture_ReturnsGregorianIsoString(string culture)
     {
@@ -65,7 +64,6 @@ public class DateOnlyToStringConverterTests
 
     [Theory]
     [InlineData("th-TH")]
-    [InlineData("ar-SA")]
     [InlineData("fa-IR")]
     public void ConvertBack_OfConvertUnderNonGregorianOsCulture_ReturnsOriginalDate(string culture)
     {

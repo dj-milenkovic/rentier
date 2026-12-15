@@ -33,32 +33,23 @@ public class FilingRowViewModelTests
     }
 
     [Theory]
-    [InlineData("en-US", "4/30/2025")]
-    [InlineData("sr-Latn-RS", "30.4.2025.")]
-    public void DeadlineDisplay_UserRegionFormat_ShowsDateInThatFormat(string culture, string expected)
+    [InlineData(RegionFormatPreference.System, "4/3/2025")]
+    [InlineData(RegionFormatPreference.Serbian, "03.04.2025.")]
+    [InlineData(RegionFormatPreference.English, "2025-04-03")]
+    public void DeadlineDisplay_RegionFormat_ShowsDateInThatFormat(RegionFormatPreference preference, string expected)
     {
-        using var _ = new CultureScope(culture);
-        var dto = MakeDto(deadline: new DateOnly(2025, 4, 30));
+        using var _ = new CultureScope(DesktopTestDoubles.RegionCulture(preference));
+        var dto = MakeDto(deadline: new DateOnly(2025, 4, 3));
         var vm = FilingRowViewModel.From(dto, delegate { }, _ => { }, _ => { });
 
         vm.DeadlineDisplay.Should().Be(expected);
     }
 
     [Fact]
-    public void DeadlineDisplay_SerbianRegionFormat_ShowsTwoDigitDayAndMonth()
-    {
-        using var _ = new CultureScope(DesktopTestDoubles.RegionFormat().CultureFor(RegionFormatPreference.Serbian));
-        var dto = MakeDto(deadline: new DateOnly(2025, 4, 3));
-        var vm = FilingRowViewModel.From(dto, delegate { }, _ => { }, _ => { });
-
-        vm.DeadlineDisplay.Should().Be("03.04.2025.");
-    }
-
-    [Fact]
     public void DeadlineDisplay_NonGregorianOsCulture_ShowsGregorianIsoDate()
     {
-        // Under ar-SA (Umm al-Qura calendar) year, month and day would all differ from the real deadline.
-        using var _ = new CultureScope("ar-SA");
+        // Under th-TH (Buddhist calendar) the year would be 2569, not the real deadline's.
+        using var _ = new CultureScope("th-TH");
         var dto = MakeDto(deadline: new DateOnly(2026, 4, 14));
         var vm = FilingRowViewModel.From(dto, delegate { }, _ => { }, _ => { });
 

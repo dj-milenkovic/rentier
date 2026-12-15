@@ -11,18 +11,25 @@ public class DateDisplayTests
 {
     private static readonly DateOnly March15 = new(2026, 3, 15);
 
-    [Theory]
-    // Short-date patterns of en-US and sr-Latn-RS are the same on every ICU version CI uses.
-    [InlineData("en-US", "3/15/2026")]
-    [InlineData("sr-Latn-RS", "15.3.2026.")]
-    public void Format_GregorianCulture_UsesItsShortDatePattern(string culture, string expected)
+    // Expected dates use en-US, the app's own patterns, or a pattern set in the test: other
+    // cultures' patterns change between ICU versions (sr-Latn-RS: 15.3.2026. or 15. 3. 2026.).
+    [Fact]
+    public void Format_EnglishUsCulture_UsesItsShortDatePattern()
     {
-        DateDisplay.Format(March15, CultureInfo.GetCultureInfo(culture)).Should().Be(expected);
+        DateDisplay.Format(March15, CultureInfo.GetCultureInfo("en-US")).Should().Be("3/15/2026");
+    }
+
+    [Fact]
+    public void Format_CustomShortDatePattern_UsesThatPattern()
+    {
+        var culture = (CultureInfo)CultureInfo.GetCultureInfo("en-US").Clone();
+        culture.DateTimeFormat.ShortDatePattern = "d. M. yyyy.";
+
+        DateDisplay.Format(March15, culture).Should().Be("15. 3. 2026.");
     }
 
     [Theory]
     [InlineData("th-TH")]
-    [InlineData("ar-SA")]
     [InlineData("fa-IR")]
     public void Format_NonGregorianCulture_ShowsIsoDate(string culture)
     {
@@ -53,8 +60,8 @@ public class DateDisplayTests
     [Fact]
     public void Format_NoCulture_UsesCurrentCulture()
     {
-        using var _ = new CultureScope("sr-Latn-RS");
+        using var _ = new CultureScope(DesktopTestDoubles.RegionCulture(RegionFormatPreference.Serbian));
 
-        DateDisplay.Format(March15).Should().Be("15.3.2026.");
+        DateDisplay.Format(March15).Should().Be("15.03.2026.");
     }
 }

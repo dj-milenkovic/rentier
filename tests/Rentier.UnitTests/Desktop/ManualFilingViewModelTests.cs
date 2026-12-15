@@ -571,11 +571,13 @@ public class ManualFilingViewModelTests
     public async Task RateSourceDisplay_SerbianPageCulture_ShowsDateInSerbianFormat()
     {
         var dto = MakePreviewDto();
-        var vm = CreateFilledVm(calcHandler: MockCalculateHandler(dto), culture: CultureInfo.GetCultureInfo("sr-Latn-RS"));
+        var vm = CreateFilledVm(
+            calcHandler: MockCalculateHandler(dto),
+            culture: DesktopTestDoubles.RegionCulture(RegionFormatPreference.Serbian));
 
         await vm.CalculateCommand.Execute();
 
-        vm.RateSourceDisplay.Should().Be(string.Format(Strings.ManualFiling_RateSource_Exact, "17.6.2024."));
+        vm.RateSourceDisplay.Should().Be(string.Format(Strings.ManualFiling_RateSource_Exact, "17.06.2024."));
     }
 
     [Fact]
@@ -593,7 +595,7 @@ public class ManualFilingViewModelTests
     public async Task RateSourceDisplay_NonGregorianOsCulture_ShowsGregorianIsoDate()
     {
         var dto = MakePreviewDto();
-        var vm = CreateFilledVm(calcHandler: MockCalculateHandler(dto), culture: CultureInfo.GetCultureInfo("ar-SA"));
+        var vm = CreateFilledVm(calcHandler: MockCalculateHandler(dto), culture: CultureInfo.GetCultureInfo("th-TH"));
 
         await vm.CalculateCommand.Execute();
 

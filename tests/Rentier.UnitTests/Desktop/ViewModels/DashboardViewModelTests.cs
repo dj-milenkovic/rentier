@@ -137,11 +137,12 @@ public class DashboardViewModelTests
     }
 
     [Theory]
-    [InlineData("en-US", "7/15/2024")]
-    [InlineData("sr-Latn-RS", "15.7.2024.")]
-    public async Task LoadCommand_OnSuccess_ShowsLastSyncInUserRegionFormat(string culture, string expected)
+    [InlineData(RegionFormatPreference.System, "7/15/2024")]
+    [InlineData(RegionFormatPreference.Serbian, "15.07.2024.")]
+    [InlineData(RegionFormatPreference.English, "2024-07-15")]
+    public async Task LoadCommand_OnSuccess_ShowsLastSyncInRegionFormat(RegionFormatPreference preference, string expected)
     {
-        using var scope = new CultureScope(culture);
+        using var scope = new CultureScope(DesktopTestDoubles.RegionCulture(preference));
         var dto = new DashboardDto([], [], 0, 0, 0, 0m, new DateOnly(2024, 7, 15));
         var vm = CreateVm(handler: MakeHandler(dto));
 

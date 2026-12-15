@@ -232,11 +232,12 @@ public class AppearanceSettingsViewModelTests
     }
 
     [Fact]
-    public void RegionFormatSystemLabel_SerbianSystem_ShowsSystemExamples()
+    public void RegionFormatSystemLabel_EnglishUsSystem_ShowsSystemExamples()
     {
-        var (vm, _, _) = Build(regionFormat: DesktopTestDoubles.RegionFormat("sr-Latn-RS"));
+        // en-US: the one OS culture whose formats are the same on every ICU version.
+        var (vm, _, _) = Build(regionFormat: DesktopTestDoubles.RegionFormat("en-US"));
 
-        vm.RegionFormatSystemLabel.Should().Be("System (1.234,56 · 15.3.2026.)");
+        vm.RegionFormatSystemLabel.Should().Be("System (1,234.56 · 3/15/2026)");
     }
 
     [Fact]
@@ -256,14 +257,14 @@ public class AppearanceSettingsViewModelTests
     }
 
     [Fact]
-    public void RegionFormatSystemLabel_EnglishApplied_StillShowsSystemExample()
+    public void RegionFormatSystemLabel_SerbianApplied_StillShowsSystemExamples()
     {
-        var regionFormat = DesktopTestDoubles.RegionFormat("sr-Latn-RS");
-        regionFormat.Apply(RegionFormatPreference.English);
+        var regionFormat = DesktopTestDoubles.RegionFormat("en-US");
+        regionFormat.Apply(RegionFormatPreference.Serbian);
 
         var (vm, _, _) = Build(regionFormat: regionFormat);
 
-        vm.RegionFormatSystemLabel.Should().Be("System (1.234,56 · 15.3.2026.)");
+        vm.RegionFormatSystemLabel.Should().Be("System (1,234.56 · 3/15/2026)");
     }
 
     [Fact]

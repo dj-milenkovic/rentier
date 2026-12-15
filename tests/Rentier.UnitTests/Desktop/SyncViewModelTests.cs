@@ -461,13 +461,13 @@ public class SyncViewModelTests
     [Fact]
     public void BuildImpactSummary_ReplayFromDate_FormatsDateIntoTranslatedText()
     {
-        using var _ = new CultureScope("sr-Latn-RS");
+        using var _ = new CultureScope(DesktopTestDoubles.RegionCulture(RegionFormatPreference.Serbian));
         var text = SyncViewModel.BuildImpactSummary(
             SyncMode.ReplayFromDate,
             new DateTimeOffset(2024, 3, 15, 0, 0, 0, TimeSpan.Zero),
             key => SrLatnStrings.All[key]);
 
-        text.Should().Be("Ponovo preuzima emailove od 15.3.2024. Duplikati se preskaču.");
+        text.Should().Be("Ponovo preuzima emailove od 15.03.2024. Duplikati se preskaču.");
     }
 
     [Fact]

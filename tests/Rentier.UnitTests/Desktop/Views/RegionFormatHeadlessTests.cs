@@ -103,11 +103,11 @@ public class RegionFormatHeadlessTests
     }
 
     [AvaloniaFact]
-    public void Apply_SystemOnArabicSystem_DatePickerShowsGregorianYear()
+    public void Apply_SystemOnThaiSystem_DatePickerShowsGregorianYear()
     {
-        // Avalonia's DatePicker formats with the current culture: ar-SA's own calendar would show 1447.
+        // Avalonia's DatePicker formats with the current culture: th-TH's Buddhist calendar would show 2569.
         using var restore = new UiCultureRestore();
-        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("ar-SA");
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("th-TH");
         new RegionFormatService().Apply(RegionFormatPreference.System);
         Pump();
         var picker = new DatePicker { SelectedDate = new DateTimeOffset(2026, 3, 15, 0, 0, 0, TimeSpan.Zero) };

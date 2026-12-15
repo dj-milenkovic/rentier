@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Rentier.Application.DTOs;
+using Rentier.Desktop.Services;
 using Rentier.Desktop.ViewModels;
 using Rentier.Domain.Enums;
 using Rentier.Tests.Common.Globalization;
@@ -25,22 +26,24 @@ public class ReportRowViewModelTests
             EarliestIncomeDate: new DateOnly(2024, 1, 1));
 
     [Theory]
-    [InlineData("en-US", "3/1/2025")]
-    [InlineData("sr-Latn-RS", "1.3.2025.")]
-    public void ImportDateDisplay_UserRegionFormat_ShowsDateInThatFormat(string culture, string expected)
+    [InlineData(RegionFormatPreference.System, "3/1/2025")]
+    [InlineData(RegionFormatPreference.Serbian, "01.03.2025.")]
+    [InlineData(RegionFormatPreference.English, "2025-03-01")]
+    public void ImportDateDisplay_RegionFormat_ShowsDateInThatFormat(RegionFormatPreference preference, string expected)
     {
-        using var _ = new CultureScope(culture);
+        using var _ = new CultureScope(DesktopTestDoubles.RegionCulture(preference));
         var vm = ReportRowViewModel.From(MakeDto(importDate: new DateOnly(2025, 3, 1)));
 
         vm.ImportDateDisplay.Should().Be(expected);
     }
 
     [Theory]
-    [InlineData("en-US", "2/28/2025")]
-    [InlineData("sr-Latn-RS", "28.2.2025.")]
-    public void EmailDateDisplay_UserRegionFormat_ShowsDateInThatFormat(string culture, string expected)
+    [InlineData(RegionFormatPreference.System, "2/28/2025")]
+    [InlineData(RegionFormatPreference.Serbian, "28.02.2025.")]
+    [InlineData(RegionFormatPreference.English, "2025-02-28")]
+    public void EmailDateDisplay_RegionFormat_ShowsDateInThatFormat(RegionFormatPreference preference, string expected)
     {
-        using var _ = new CultureScope(culture);
+        using var _ = new CultureScope(DesktopTestDoubles.RegionCulture(preference));
         var vm = ReportRowViewModel.From(MakeDto(emailDate: new DateOnly(2025, 2, 28)));
 
         vm.EmailDateDisplay.Should().Be(expected);
@@ -58,7 +61,7 @@ public class ReportRowViewModelTests
     [Fact]
     public void ImportDateDisplay_NonGregorianOsCulture_ShowsGregorianIsoDate()
     {
-        using var _ = new CultureScope("ar-SA");
+        using var _ = new CultureScope("th-TH");
         var vm = ReportRowViewModel.From(MakeDto(importDate: new DateOnly(2026, 3, 15)));
 
         vm.ImportDateDisplay.Should().Be("2026-03-15");
@@ -67,7 +70,7 @@ public class ReportRowViewModelTests
     [Fact]
     public void EmailDateDisplay_NonGregorianOsCulture_ShowsGregorianIsoDate()
     {
-        using var _ = new CultureScope("ar-SA");
+        using var _ = new CultureScope("fa-IR");
         var vm = ReportRowViewModel.From(MakeDto(emailDate: new DateOnly(2026, 3, 15)));
 
         vm.EmailDateDisplay.Should().Be("2026-03-15");
