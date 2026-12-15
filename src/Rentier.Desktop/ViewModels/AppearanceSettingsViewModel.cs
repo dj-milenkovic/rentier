@@ -49,10 +49,15 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
             .Subscribe(_ => RegionFormatError = T(nameof(Strings.RegionFormat_SaveFailed)));
 
         // Applies and saves the Region format choice (#262); pages opened from now on follow it.
+        // Execute + Concat queues every choice and runs them in order: InvokeCommand would drop one
+        // made while the previous save still runs, leaving the radio, the format in use and the saved
+        // preference out of step. A failed save is shown by ThrownExceptions and must not end the queue.
         this.WhenAnyValue(x => x.SelectedRegionFormat)
             .Skip(1)
             .DistinctUntilChanged()
-            .InvokeCommand(SetRegionFormatCommand);
+            .Select(preference => SetRegionFormatCommand.Execute(preference).OnErrorResumeNext(Signal.Empty<RxVoid>()))
+            .Concat()
+            .Subscribe();
 
         // The labels are localized; the examples in them are not (they show the format itself).
         _localizationService.CultureChanged.Subscribe(_ =>

@@ -2,19 +2,27 @@ using System.Globalization;
 
 namespace Rentier.Desktop.Services;
 
-/// <summary>Outcome of reading a typed amount: nothing typed, a value, or text that is not an amount.</summary>
+/// <summary>
+/// Outcome of reading a typed amount: nothing typed, a value, text that is not an amount, or text that
+/// reads as two amounts (<see cref="AmountParseState.Ambiguous"/>; <see cref="Value"/> is the whole-number reading).
+/// </summary>
 internal readonly record struct AmountParse(AmountParseState State, decimal Value)
 {
     public static AmountParse Empty { get; } = new(AmountParseState.Empty, 0m);
     public static AmountParse Invalid { get; } = new(AmountParseState.Invalid, 0m);
     public static AmountParse Valid(decimal value) => new(AmountParseState.Valid, value);
+    public static AmountParse Ambiguous(decimal wholeNumber) => new(AmountParseState.Ambiguous, wholeNumber);
 
     public bool IsEmpty => State == AmountParseState.Empty;
     public bool IsValid => State == AmountParseState.Valid;
-    public bool IsInvalid => State == AmountParseState.Invalid;
+
+    /// <summary>True when the text cannot be used as typed: not an amount, or <see cref="IsAmbiguous"/>.</summary>
+    public bool IsInvalid => State is AmountParseState.Invalid or AmountParseState.Ambiguous;
+
+    public bool IsAmbiguous => State == AmountParseState.Ambiguous;
 }
 
-internal enum AmountParseState { Empty, Valid, Invalid }
+internal enum AmountParseState { Empty, Valid, Invalid, Ambiguous }
 
 /// <summary>
 /// Reads an amount the user typed in their own number format (the OS region, <see cref="CultureInfo.CurrentCulture"/>)
@@ -26,6 +34,11 @@ internal enum AmountParseState { Empty, Valid, Invalid }
 /// <see cref="NumberStyles.Number"/> accepts group separators anywhere, so on a Serbian system "1234.56"
 /// became 123456 without an error. Here a group separator is accepted only where the culture itself would
 /// print one, so "1.234,56" is read and "1234.56" or "12.34.56" is rejected.
+/// <para>
+/// A single '.' or ',' group separator followed by three digits and nothing else ("1.234" in Serbian,
+/// "1,234" in English) is refused as ambiguous: the same text copied from a page in the other format
+/// means 1.234, a thousand times less. "1234", "1.234,00" and "1.234.567" are not ambiguous.
+/// </para>
 /// </remarks>
 internal static class AmountInput
 {
@@ -63,8 +76,26 @@ internal static class AmountInput
         if (grouped && Normalize(decimal.Truncate(value).ToString("N0", culture)) != integerPart)
             return AmountParse.Invalid;
 
+        if (fraction.Length == 0 && IsSingleDotOrCommaGroup(integerPart, groupSeparator))
+            return AmountParse.Ambiguous(value);
+
         return AmountParse.Valid(value);
     }
+
+    /// <summary>The whole number written without grouping, e.g. "1234": an unambiguous way to type it.</summary>
+    public static string WholeNumberText(decimal wholeNumber, CultureInfo culture) => wholeNumber.ToString("0", culture);
+
+    /// <summary>The decimal reading of an ambiguous amount, e.g. "1,234" for Serbian "1.234".</summary>
+    public static string DecimalReadingText(decimal wholeNumber, CultureInfo culture) => (wholeNumber / 1000m).ToString("0.000", culture);
+
+    /// <summary>
+    /// True when <paramref name="integerPart"/> holds exactly one group separator and it is '.' or ',',
+    /// which another format reads as a decimal point.
+    /// </summary>
+    private static bool IsSingleDotOrCommaGroup(string integerPart, string groupSeparator) =>
+        groupSeparator is "." or ","
+        && integerPart.IndexOf(groupSeparator, StringComparison.Ordinal) is var at and >= 0
+        && integerPart.IndexOf(groupSeparator, at + 1, StringComparison.Ordinal) < 0;
 
     /// <summary>
     /// Splits <paramref name="input"/> at its decimal separator. False when the integer part is empty, or a

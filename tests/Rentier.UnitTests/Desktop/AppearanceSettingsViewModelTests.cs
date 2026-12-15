@@ -187,6 +187,68 @@ public class AppearanceSettingsViewModelTests
         regionFormat.Preference.Should().Be(RegionFormatPreference.Serbian);
     }
 
+    /// <summary>
+    /// Picks Serbian, then English while the Serbian save is still running, then lets that save finish.
+    /// Returns the service and the preference codes sent to the handler, in order.
+    /// </summary>
+    private static async Task<(RegionFormatService Service, List<string> Saved)> PickTwiceDuringPendingSaveAsync()
+    {
+        var regionFormat = DesktopTestDoubles.RegionFormat();
+        var (vm, _, handler) = Build(regionFormat: regionFormat);
+        var firstSave = new TaskCompletionSource<Result<VoidResult, Error>>();
+        var saved = new List<string>();
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => firstSave.Task,
+                _ => Task.FromResult(Result<VoidResult, Error>.Success(VoidResult.Value)));
+        handler.When(x => x.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>()))
+            .Do(ci => saved.Add(ci.Arg<SetUserPreferenceCommand>().Value));
+
+        vm.SelectedRegionFormat = RegionFormatPreference.Serbian;  // first save is now in flight
+        vm.SelectedRegionFormat = RegionFormatPreference.English;  // must be queued, not dropped
+        firstSave.SetResult(Result<VoidResult, Error>.Success(VoidResult.Value));
+
+        await Eventually.UntilAsync(() => saved.Count >= 2, "both preference saves to be sent",
+            cancellationToken: TestContext.Current.CancellationToken);
+        return (regionFormat, saved);
+    }
+
+    [Fact]
+    public async Task SelectedRegionFormat_PickedWhilePreviousSaveRuns_SavesEveryChoiceInOrder()
+    {
+        var (_, saved) = await PickTwiceDuringPendingSaveAsync();
+
+        saved.Should().Equal("sr", "en");
+    }
+
+    [Fact]
+    public async Task SelectedRegionFormat_PickedWhilePreviousSaveRuns_AppliesLatestChoice()
+    {
+        var (regionFormat, _) = await PickTwiceDuringPendingSaveAsync();
+
+        regionFormat.Preference.Should().Be(RegionFormatPreference.English);
+    }
+
+    [Fact]
+    public async Task SelectedRegionFormat_PreviousSaveThrows_StillSavesNextChoice()
+    {
+        var regionFormat = DesktopTestDoubles.RegionFormat();
+        var (vm, _, handler) = Build(regionFormat: regionFormat);
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => Task.FromException<Result<VoidResult, Error>>(new InvalidOperationException("disk full")),
+                _ => Task.FromResult(Result<VoidResult, Error>.Success(VoidResult.Value)));
+
+        vm.SelectedRegionFormat = RegionFormatPreference.Serbian;
+        vm.SelectedRegionFormat = RegionFormatPreference.English;
+
+        await Eventually.UntilAsync(
+            () => handler.ReceivedCalls().Any(c => c.GetArguments()[0] is SetUserPreferenceCommand { Value: "en" }),
+            "the second choice to be saved after the first save threw",
+            cancellationToken: TestContext.Current.CancellationToken);
+        regionFormat.Preference.Should().Be(RegionFormatPreference.English);
+    }
+
     [Fact]
     public async Task SetRegionFormatCommand_English_AppliesEnglish()
     {

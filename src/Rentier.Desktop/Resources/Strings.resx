@@ -703,6 +703,9 @@
   <data name="ManualFiling_Error_AmountFormat" xml:space="preserve">
     <value>Enter the amount in the format {0}. You can change the region format in Settings → Appearance.</value>
   </data>
+  <data name="ManualFiling_Error_AmountAmbiguous" xml:space="preserve">
+    <value>This amount can be read two ways. Type {0} for the whole number or {1} for the decimal.</value>
+  </data>
   <data name="ManualFiling_Amount_Placeholder" xml:space="preserve">
     <value>e.g. {0}</value>
   </data>
