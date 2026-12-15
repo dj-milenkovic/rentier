@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Globalization;
 using System.Text;
 using FluentAssertions;
 using MailKit;
@@ -415,6 +416,43 @@ public class ImapMailboxSyncServiceTests
         result.Value.ReportsCreated.Should().Be(1);
         result.Value.Errors.Should().ContainSingle(e => e.StartsWith($"Importer {importer.Id} UID {uid.Id}:"));
         await reportRepository.Received(1).AddAsync(Arg.Any<Report>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("2567-03-15_Old statement_a.csv", 0)] // saved before #225 under the Thai calendar
+    [InlineData("2024-03-15_Old statement_a.csv", 0)] // saved under the invariant name
+    [InlineData("nothing saved", 1)]
+    public async Task SyncAsync_ThaiOsCulture_SkipsReportSavedUnderEitherName(string savedName, int expectedAdds)
+    {
+        using var _ = new CultureScope("th-TH");
+        var mailbox = MakeMailbox();
+        var importer = MakeImporter();
+
+        var reportRepository = Substitute.For<IReportRepository>();
+        reportRepository.ExistsByImporterAndNameAsync(importer.Id, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.ArgAt<string>(1) == savedName);
+
+        var (client, inbox) = MakeConnectedClient(mailbox);
+        var uid = new UniqueId(1);
+        var message = new MimeMessage
+        {
+            Subject = "Old statement",
+            Date = new DateTimeOffset(2024, 3, 15, 10, 0, 0, TimeSpan.Zero)
+        };
+        var bodyBuilder = new BodyBuilder { TextBody = "body" };
+        bodyBuilder.Attachments.Add("a.csv", Encoding.UTF8.GetBytes("a,b\n1,2"));
+        message.Body = bodyBuilder.ToMessageBody();
+        inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IList<UniqueId>>(new[] { uid }));
+        inbox.GetMessageAsync(uid, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(message));
+
+        var svc = new TestableImapMailboxSyncService(
+            reportRepository, Substitute.For<IMailboxRepository>(), MakeCredentialStore(), client);
+
+        await svc.SyncAsync(mailbox, new[] { importer }, SyncParameters.Default, null, CancellationToken.None);
+
+        await reportRepository.Received(expectedAdds).AddAsync(Arg.Any<Report>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -1081,5 +1119,48 @@ public class ImapMailboxSyncServiceTests
         var result = ImapMailboxSyncService.BuildReportName(new DateOnly(2024, 3, 15), "Subject", "file.csv");
 
         result.Should().Be("2024-03-15_Subject_file.csv");
+    }
+
+    [Fact]
+    public void BuildLegacyReportName_ThaiCulture_UsesBuddhistYear()
+    {
+        var result = ImapMailboxSyncService.BuildLegacyReportName(
+            new DateOnly(2024, 3, 15), "Subject", "file.csv", CultureInfo.GetCultureInfo("th-TH"));
+
+        result.Should().Be("2567-03-15_Subject_file.csv");
+    }
+
+    [Fact]
+    public void BuildLegacyReportName_GregorianCopyOfThaiCulture_StillUsesBuddhistYear()
+    {
+        // The desktop app runs with a Gregorian copy of the OS culture (#269); the old name used the OS calendar.
+        var gregorianCopy = (CultureInfo)CultureInfo.GetCultureInfo("th-TH").Clone();
+        gregorianCopy.DateTimeFormat.Calendar = new GregorianCalendar();
+
+        var result = ImapMailboxSyncService.BuildLegacyReportName(
+            new DateOnly(2024, 3, 15), "Subject", "file.csv", gregorianCopy);
+
+        result.Should().Be("2567-03-15_Subject_file.csv");
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("sr-Latn-RS")]
+    [InlineData("")]
+    public void BuildLegacyReportName_GregorianCulture_ReturnsNull(string culture)
+    {
+        var result = ImapMailboxSyncService.BuildLegacyReportName(
+            new DateOnly(2024, 3, 15), "Subject", "file.csv", CultureInfo.GetCultureInfo(culture));
+
+        result.Should().BeNull();
+    }
+
+    [Fact]
+    public void BuildLegacyReportName_LongName_TruncatesTo500()
+    {
+        var result = ImapMailboxSyncService.BuildLegacyReportName(
+            new DateOnly(2024, 3, 15), new string('S', 300), new string('F', 300), CultureInfo.GetCultureInfo("th-TH"));
+
+        result.Should().HaveLength(500);
     }
 }

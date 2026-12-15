@@ -520,9 +520,13 @@ public class ImapMailboxSyncService(
                 : DateOnly.FromDateTime(rawDate.UtcDateTime);
             var reportName = BuildReportName(emailDate, subject, filename);
 
-            var exists = await reportRepository.ExistsByImporterAndNameAsync(
-                importer.Id, reportName, ct);
-            if (exists)
+            if (await reportRepository.ExistsByImporterAndNameAsync(importer.Id, reportName, ct))
+                continue;
+
+            // A version before #225 may have saved it under a non-Gregorian year (e.g. Thai 2569).
+            var legacyName = BuildLegacyReportName(emailDate, subject, filename, CultureInfo.CurrentCulture);
+            if (legacyName is not null
+                && await reportRepository.ExistsByImporterAndNameAsync(importer.Id, legacyName, ct))
                 continue;
 
             using var ms = new MemoryStream();
@@ -609,6 +613,25 @@ public class ImapMailboxSyncService(
     {
         // Part of the (ImporterId, ReportName) dedup key: it must not change with the OS culture (#225).
         var raw = string.Create(CultureInfo.InvariantCulture, $"{emailDate:yyyy-MM-dd}_{subject}_{filename}");
+        return raw.Length > 500 ? raw[..500] : raw;
+    }
+
+    /// <summary>
+    /// The name a version before #225 gave this report: it formatted the date with the OS culture,
+    /// so a non-Gregorian default calendar (Thai, Persian) wrote another year. Null when that
+    /// calendar is Gregorian (the name was the same). Checked so an upgrade does not import a report twice.
+    /// </summary>
+    /// <remarks>
+    /// Uses the default calendar of <paramref name="culture"/>'s name, not the culture itself: the
+    /// app may run with a Gregorian copy of the OS culture, which keeps its name.
+    /// </remarks>
+    internal static string? BuildLegacyReportName(DateOnly emailDate, string subject, string filename, CultureInfo culture)
+    {
+        var osDefault = CultureInfo.GetCultureInfo(culture.Name);
+        if (osDefault.DateTimeFormat.Calendar is GregorianCalendar)
+            return null;
+
+        var raw = string.Create(osDefault, $"{emailDate:yyyy-MM-dd}_{subject}_{filename}");
         return raw.Length > 500 ? raw[..500] : raw;
     }
 }
