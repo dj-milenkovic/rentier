@@ -102,24 +102,25 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
     }
 
     /// <summary>
-    /// The number format amounts are typed in: the one given to the constructor, else the current
-    /// culture when the page opens (the OS regional format, or the app's Region format setting).
-    /// Captured once so the parser, the placeholder and the error example always agree.
+    /// The format amounts and dates are shown and typed in on this page: the one given to the
+    /// constructor, else the current culture when the page opens (the OS regional format, or the
+    /// app's Region format setting). Captured once so the parser, the placeholder and the error
+    /// example always agree.
     /// </summary>
-    private CultureInfo AmountCulture => _amountCulture;
+    private CultureInfo PageCulture => _pageCulture;
 
-    /// <summary>Shown under the gross field when its text is not an amount in <see cref="AmountCulture"/>; null otherwise.</summary>
-    public string? GrossAmountError => FormatError(AmountInput.Parse(GrossAmountText, AmountCulture));
+    /// <summary>Shown under the gross field when its text is not an amount in <see cref="PageCulture"/>; null otherwise.</summary>
+    public string? GrossAmountError => FormatError(AmountInput.Parse(GrossAmountText, PageCulture));
 
-    /// <summary>Shown under the net field when its text is not an amount in <see cref="AmountCulture"/>; null otherwise.</summary>
-    public string? NetReceivedError => FormatError(AmountInput.Parse(NetReceivedText, AmountCulture));
+    /// <summary>Shown under the net field when its text is not an amount in <see cref="PageCulture"/>; null otherwise.</summary>
+    public string? NetReceivedError => FormatError(AmountInput.Parse(NetReceivedText, PageCulture));
 
     /// <summary>Placeholder for both amount fields, showing an example in the user's number format.</summary>
     public string AmountPlaceholder =>
-        string.Format(CultureInfo.InvariantCulture, T(nameof(Strings.ManualFiling_Amount_Placeholder)), AmountInput.Example(AmountCulture));
+        string.Format(CultureInfo.InvariantCulture, T(nameof(Strings.ManualFiling_Amount_Placeholder)), AmountInput.Example(PageCulture));
 
     private string? FormatError(AmountParse parse) => parse.IsInvalid
-        ? string.Format(CultureInfo.InvariantCulture, T(nameof(Strings.ManualFiling_Error_AmountFormat)), AmountInput.Example(AmountCulture))
+        ? string.Format(CultureInfo.InvariantCulture, T(nameof(Strings.ManualFiling_Error_AmountFormat)), AmountInput.Example(PageCulture))
         : null;
 
     /// <summary>
@@ -209,7 +210,7 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
     // ── Constructor ──────────────────────────────────────────────────────────
 
     private readonly ILocalizationService _loc;
-    private readonly CultureInfo _amountCulture;
+    private readonly CultureInfo _pageCulture;
 
     /// <summary>Resolves UI text in the user's language (neutral English without DI).</summary>
     private string T(string key) => _loc[key];
@@ -224,7 +225,7 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         CultureInfo? culture = null)
     {
         _loc = localization ?? LocalizationService.CreateEnglish();
-        _amountCulture = culture ?? CultureInfo.CurrentCulture;
+        _pageCulture = culture ?? CultureInfo.CurrentCulture;
         var today = (timeProvider ?? TimeProvider.System).GetLocalToday();
         IncomeDateMaxYear = new DateTimeOffset(today.Year, 12, 31, 0, 0, 0, TimeSpan.Zero);
         _calculateHandler = handlers.Calculate;
@@ -244,8 +245,8 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
             x => x.IsLoading,
             (ticker, grossText, netText, date, loading) =>
                 !string.IsNullOrWhiteSpace(ticker) &&
-                AmountInput.Parse(grossText, AmountCulture) is { IsValid: true, Value: > 0 } &&
-                !AmountInput.Parse(netText, AmountCulture).IsInvalid &&
+                AmountInput.Parse(grossText, PageCulture) is { IsValid: true, Value: > 0 } &&
+                !AmountInput.Parse(netText, PageCulture).IsInvalid &&
                 date != null &&
                 !loading);
 
@@ -357,8 +358,8 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
             ? DateOnly.FromDateTime(IncomeDate.Value.Date)
             : default;
 
-        var gross = AmountInput.Parse(GrossAmountText, AmountCulture);
-        var net = AmountInput.Parse(NetReceivedText, AmountCulture);
+        var gross = AmountInput.Parse(GrossAmountText, PageCulture);
+        var net = AmountInput.Parse(NetReceivedText, PageCulture);
         // canCalculate keeps unreadable amounts away from here; never guess one into a tax return.
         if (gross.IsInvalid || net.IsInvalid)
             throw new InvalidOperationException(GrossAmountError ?? NetReceivedError);
