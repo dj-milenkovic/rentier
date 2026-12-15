@@ -8,6 +8,11 @@ namespace Rentier.Desktop.Services;
 /// the Gregorian calendar, or as ISO 8601 (2026-03-15), which is always accepted. Day and month may
 /// drop the leading zero, a final period may be left out (15.03.2026), and spaces are allowed.
 /// </summary>
+/// <remarks>
+/// The year must have four digits, even when the pattern shows two (dd/MM/yy): "75" would be read as
+/// 1975. The Region format's pattern is tried before ISO, so a custom pattern such as yyyy-dd-MM
+/// reads 2026-05-03 as 5 March, as the field shows it, not as ISO's 3 May.
+/// </remarks>
 public static partial class DateInput
 {
     /// <summary>
@@ -22,17 +27,20 @@ public static partial class DateInput
             return null;
 
         var input = WithoutDirectionMarks(text).Replace(' ', ' ').Replace(' ', ' ').Trim();
-        if (DateOnly.TryParseExact(input, DateDisplay.ISO_PATTERN, CultureInfo.InvariantCulture, DateTimeStyles.None, out var iso))
-            return iso;
 
         var dates = culture.DateTimeFormat;
-        if (dates.Calendar is not GregorianCalendar)
-            return null;
+        if (dates.Calendar is GregorianCalendar
+            && DateOnly.TryParseExact(input, Patterns(dates.ShortDatePattern), dates, DateTimeStyles.AllowWhiteSpaces, out var date))
+            return date;
 
-        return DateOnly.TryParseExact(input, Patterns(dates.ShortDatePattern), dates, DateTimeStyles.AllowWhiteSpaces, out var date)
+        return ParseIso(input);
+    }
+
+    /// <summary>The date in <paramref name="text"/> when it is exactly ISO 8601 (2026-03-15); null otherwise.</summary>
+    public static DateOnly? ParseIso(string? text) =>
+        DateOnly.TryParseExact(text, DateDisplay.ISO_PATTERN, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
             ? date
             : null;
-    }
 
     /// <summary>
     /// A search term for dates stored as ISO text: a whole date typed in <paramref name="culture"/>'s
@@ -45,11 +53,12 @@ public static partial class DateInput
 
     /// <summary>
     /// The short-date pattern relaxed for typing: "d" and "M" (which read one or two digits) for
-    /// "dd" and "MM", with and without a final period and the era (ar-SA shows "م").
+    /// "dd" and "MM", a four-digit year, with and without a final period and the era (ar-SA shows "م").
     /// </summary>
     private static string[] Patterns(string shortDatePattern)
     {
-        var relaxed = DoubledDayOrMonth().Replace(WithoutDirectionMarks(shortDatePattern), m => m.Value[..1]);
+        var fullYear = DateDisplay.WithFullYear(WithoutDirectionMarks(shortDatePattern));
+        var relaxed = DoubledDayOrMonth().Replace(fullYear, m => m.Value[..1]);
         var withoutEra = Era().Replace(relaxed, string.Empty).Trim();
         return new[] { relaxed, relaxed.TrimEnd('.'), withoutEra, withoutEra.TrimEnd('.') }
             .Where(p => p.Length > 0)

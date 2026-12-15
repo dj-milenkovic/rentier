@@ -43,6 +43,35 @@ public class DateOnlyToStringConverterTests
             .Which.Error!.Message.Should().Be("Invalid date. Use 15.03.2026. or 2026-03-15.");
     }
 
+    private static CultureInfo TwoDigitYear()
+    {
+        var culture = (CultureInfo)CultureInfo.GetCultureInfo("en-US").Clone();
+        culture.DateTimeFormat.ShortDatePattern = "dd/MM/yy";
+        return culture;
+    }
+
+    [Fact]
+    public void Convert_ForEditingUnderTwoDigitYearPattern_ShowsFourDigitYear()
+    {
+        var editing = new DateOnlyToStringConverter { ForEditing = true };
+
+        editing.Convert(new DateOnly(2075, 3, 15), typeof(string), null, TwoDigitYear()).Should().Be("15/03/2075");
+    }
+
+    [Fact]
+    public void Convert_DisplayUnderTwoDigitYearPattern_KeepsRegionPattern()
+    {
+        _converter.Convert(new DateOnly(2075, 3, 15), typeof(string), null, TwoDigitYear()).Should().Be("15/03/75");
+    }
+
+    [Fact]
+    public void ConvertBack_TwoDigitYear_NamesFourDigitExample()
+    {
+        _converter.ConvertBack("15/03/75", typeof(DateOnly), null, TwoDigitYear())
+            .Should().BeOfType<BindingNotification>()
+            .Which.Error!.Message.Should().Be("Invalid date. Use 15/03/2026 or 2026-03-15.");
+    }
+
     [Fact]
     public void ConvertBack_InvalidDateUnderNonGregorianCulture_NamesIsoOnce()
     {

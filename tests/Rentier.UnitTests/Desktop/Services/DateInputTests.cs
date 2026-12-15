@@ -107,6 +107,53 @@ public class DateInputTests
         DateInput.Parse(text, Region(RegionFormatPreference.Serbian)).Should().BeNull();
     }
 
+    /// <summary>en-US with a custom short-date pattern, as Windows lets a user set one.</summary>
+    private static CultureInfo WithPattern(string shortDatePattern)
+    {
+        var culture = (CultureInfo)CultureInfo.GetCultureInfo("en-US").Clone();
+        culture.DateTimeFormat.ShortDatePattern = shortDatePattern;
+        return culture;
+    }
+
+    [Fact]
+    public void Parse_FourDigitYearUnderTwoDigitYearPattern_ReadsThatYear()
+    {
+        DateInput.Parse("15/03/2075", WithPattern("dd/MM/yy")).Should().Be(new DateOnly(2075, 3, 15));
+    }
+
+    [Fact]
+    public void Parse_TwoDigitYearUnderTwoDigitYearPattern_IsRejected()
+    {
+        // "75" would be read as 1975 (two-digit years map to 1950-2049): a holiday in 2075 would move 100 years.
+        DateInput.Parse("15/03/75", WithPattern("dd/MM/yy")).Should().BeNull();
+    }
+
+    [Fact]
+    public void Parse_IsoLookingTextUnderYearDayMonthPattern_ReadsRegionOrder()
+    {
+        // The field shows 5 March as 2026-05-03 under yyyy-dd-MM; reading it as ISO would save 3 May.
+        DateInput.Parse("2026-05-03", WithPattern("yyyy-dd-MM")).Should().Be(new DateOnly(2026, 3, 5));
+    }
+
+    [Fact]
+    public void Parse_IsoDateInvalidInYearDayMonthPattern_FallsBackToIso()
+    {
+        DateInput.Parse("2026-03-15", WithPattern("yyyy-dd-MM")).Should().Be(March15);
+    }
+
+    [Theory]
+    [InlineData("dd/MM/yy")]
+    [InlineData("d/M/y")]
+    [InlineData("yyyy-dd-MM")]
+    [InlineData("M/d/yyyy")]
+    public void Parse_OfEditingText_ReturnsSameDate(string shortDatePattern)
+    {
+        var culture = WithPattern(shortDatePattern);
+        var date = new DateOnly(2075, 3, 5);
+
+        DateInput.Parse(DateDisplay.FormatForEditing(date, culture), culture).Should().Be(date);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

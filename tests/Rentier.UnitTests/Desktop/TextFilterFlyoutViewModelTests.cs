@@ -1,6 +1,9 @@
+using System.Globalization;
 using ReactiveUI.Primitives;
 using FluentAssertions;
+using Rentier.Desktop.Services;
 using Rentier.Desktop.ViewModels;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests.Desktop;
@@ -168,5 +171,64 @@ public class TextFilterFlyoutViewModelTests
 
         vm.ToggleOpenCommand.Execute().Subscribe();
         vm.IsOpen.Should().BeFalse();
+    }
+
+    // ── ISO date filter (#269) ───────────────────────────────────────────────
+
+    private static TextFilterFlyoutViewModel AppliedDateFilter(string text, RegionFormatPreference preference)
+    {
+        using var _ = new CultureScope(DesktopTestDoubles.RegionCulture(preference));
+        var vm = TextFilterFlyoutViewModel.ForIsoDates();
+        vm.WorkingText = text;
+        vm.ApplyCommand.Execute().Subscribe();
+        return vm;
+    }
+
+    [Fact]
+    public void ForIsoDates_ApplyWholeDateInRegionFormat_CommitsIsoDate()
+    {
+        var vm = AppliedDateFilter("05.03.2026.", RegionFormatPreference.Serbian);
+
+        vm.GetCommittedValue().Should().Be("2026-03-05");
+    }
+
+    [Fact]
+    public void ForIsoDates_ApplyPartOfDate_CommitsTextAsTyped()
+    {
+        var vm = AppliedDateFilter("2026-03", RegionFormatPreference.Serbian);
+
+        vm.GetCommittedValue().Should().Be("2026-03");
+    }
+
+    [Fact]
+    public void ForIsoDates_ReopenedAfterRegionFormatChange_ShowsDateInNewFormat()
+    {
+        var vm = AppliedDateFilter("05.03.2026.", RegionFormatPreference.Serbian);
+        using var _ = new CultureScope(CultureInfo.GetCultureInfo("en-US"));
+
+        vm.IsOpen = true;
+
+        vm.WorkingText.Should().Be("3/5/2026");
+    }
+
+    [Fact]
+    public void ForIsoDates_ReopenedWithPartOfDate_ShowsTextAsTyped()
+    {
+        var vm = AppliedDateFilter("2026-03", RegionFormatPreference.Serbian);
+
+        vm.IsOpen = true;
+
+        vm.WorkingText.Should().Be("2026-03");
+    }
+
+    [Fact]
+    public void Apply_DefaultFilterWithDateText_CommitsTextAsTyped()
+    {
+        using var _ = new CultureScope(DesktopTestDoubles.RegionCulture(RegionFormatPreference.Serbian));
+        var vm = new TextFilterFlyoutViewModel { WorkingText = "05.03.2026." };
+
+        vm.ApplyCommand.Execute().Subscribe();
+
+        vm.GetCommittedValue().Should().Be("05.03.2026.");
     }
 }

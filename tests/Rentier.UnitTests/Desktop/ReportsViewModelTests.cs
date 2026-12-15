@@ -1,3 +1,4 @@
+using System.Globalization;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives;
 using FluentAssertions;
@@ -776,6 +777,29 @@ public class ReportsViewModelTests
         var filter = await FilterSent(vm => vm.EmailDateFilter, "28.2.2024");
 
         filter!.EmailDateContains.Should().Be("2024-02-28");
+    }
+
+    [Fact]
+    public async Task ImportDateFilter_RegionFormatChangedAfterApply_StillSearchesAppliedDate()
+    {
+        GetReportsQuery? captured = null;
+        var getReports = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
+        getReports.HandleAsync(Arg.Do<GetReportsQuery>(q => captured = q), Arg.Any<CancellationToken>())
+            .Returns(Result<ReportsPageResult, Error>.Success(new ReportsPageResult([], 0, 1)));
+        var vm = CreateVm(getReports: getReports);
+        using var _ = await vm.ActivateAsync();
+        using (new CultureScope(DesktopTestDoubles.RegionCulture(RegionFormatPreference.Serbian)))
+        {
+            vm.ImportDateFilter.WorkingText = "01.03.2024.";
+            await vm.ImportDateFilter.ApplyCommand.RunAsync();
+            await vm.LoadPageCommand.SettleAsync();
+        }
+
+        // Under en-US "01.03.2024." is not a date; the page must not read the applied text again.
+        using var english = new CultureScope(CultureInfo.GetCultureInfo("en-US"));
+        await vm.LoadPageCommand.RunAsync();
+
+        captured!.Filter!.ImportDateContains.Should().Be("2024-03-01");
     }
 
     [Fact]

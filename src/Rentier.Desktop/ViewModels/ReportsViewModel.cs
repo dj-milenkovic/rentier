@@ -75,8 +75,8 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
 
         NameFilter = new TextFilterFlyoutViewModel();
         ImporterFilter = new TextFilterFlyoutViewModel();
-        ImportDateFilter = new TextFilterFlyoutViewModel();
-        EmailDateFilter = new TextFilterFlyoutViewModel();
+        ImportDateFilter = TextFilterFlyoutViewModel.ForIsoDates();
+        EmailDateFilter = TextFilterFlyoutViewModel.ForIsoDates();
         FilingCountFilter = new TextFilterFlyoutViewModel();
         StatusFilter = new EnumFilterFlyoutViewModel<ReportStatus>(new[]
         {
@@ -142,9 +142,9 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
     {
         var nameContains = NameFilter.GetCommittedValue();
         var importerContains = ImporterFilter.GetCommittedValue();
-        // Dates are stored as ISO text: a whole date in the user's region format is searched as ISO (#269).
-        var importDateContains = DateInput.ToIsoSearchTerm(ImportDateFilter.GetCommittedValue(), CultureInfo.CurrentCulture);
-        var emailDateContains = DateInput.ToIsoSearchTerm(EmailDateFilter.GetCommittedValue(), CultureInfo.CurrentCulture);
+        // Dates are stored as ISO text; the date filters commit a whole date as ISO on Apply (#269).
+        var importDateContains = ImportDateFilter.GetCommittedValue();
+        var emailDateContains = EmailDateFilter.GetCommittedValue();
         var filingCountText = FilingCountFilter.GetCommittedValue();
         var statusFilters = StatusFilter.GetCommittedValues();
 

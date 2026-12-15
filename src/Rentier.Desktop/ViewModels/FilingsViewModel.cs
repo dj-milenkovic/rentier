@@ -135,7 +135,7 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
         });
         PayingEntityFilter = new TextFilterFlyoutViewModel();
         PaymentReferenceFilter = new TextFilterFlyoutViewModel();
-        DeadlineFilter = new TextFilterFlyoutViewModel();
+        DeadlineFilter = TextFilterFlyoutViewModel.ForIsoDates();
         RegisterFilters(
             StatusFilter, IncomeTypeFilter, PayingEntityFilter, PaymentReferenceFilter, DeadlineFilter);
 
@@ -208,10 +208,10 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
     {
         var filter = _showAll ? FilingFilterMode.All : FilingFilterMode.Unpaid;
         var sortColumn = _sort.Column ?? FilingSortColumn.FilingDeadline;
-        // A whole date in the user's region format filters on that date; other text (2026, 2026-03)
+        // A whole date (committed as ISO on Apply) filters on that date; other text (2026, 2026-03)
         // searches the stored ISO text (#269).
         var deadlineText = DeadlineFilter.GetCommittedValue();
-        var deadline = DateInput.Parse(deadlineText, CultureInfo.CurrentCulture);
+        var deadline = DateInput.ParseIso(deadlineText);
         var deadlineSearch = deadline is null ? deadlineText : null;
         var columnFilter = _reportIdFilter.HasValue ? null : new FilingColumnFilter(
             PayingEntity: PayingEntityFilter.GetCommittedValue(),

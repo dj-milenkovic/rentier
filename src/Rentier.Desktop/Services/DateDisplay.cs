@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Rentier.Desktop.Services;
 
@@ -6,7 +7,7 @@ namespace Rentier.Desktop.Services;
 /// How the UI shows a date (#269): the short-date pattern of the Region format setting, always on
 /// the Gregorian calendar. Exported files and stored text never use it; they stay ISO 8601.
 /// </summary>
-public static class DateDisplay
+public static partial class DateDisplay
 {
     /// <summary>The ISO 8601 date pattern exports, stored text and filters use.</summary>
     public const string ISO_PATTERN = "yyyy-MM-dd";
@@ -23,6 +24,22 @@ public static class DateDisplay
         culture.DateTimeFormat.Calendar is GregorianCalendar
             ? date.ToString("d", culture)
             : date.ToString(ISO_PATTERN, CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// <paramref name="date"/> for a field the user edits: <paramref name="culture"/>'s short-date
+    /// pattern with a four-digit year, or ISO 8601 when that calendar is not Gregorian. A pattern such
+    /// as dd/MM/yy shows 2075 as 75, which reads back as 1975 (two-digit years map to 1950-2049).
+    /// </summary>
+    public static string FormatForEditing(DateOnly date, CultureInfo culture) =>
+        culture.DateTimeFormat.Calendar is GregorianCalendar
+            ? date.ToString(WithFullYear(culture.DateTimeFormat.ShortDatePattern), culture)
+            : date.ToString(ISO_PATTERN, CultureInfo.InvariantCulture);
+
+    /// <summary><paramref name="pattern"/> with every year specifier (y, yy, yyy) written as yyyy.</summary>
+    public static string WithFullYear(string pattern) => YearSpecifier().Replace(pattern, "yyyy");
+
+    [GeneratedRegex("y+")]
+    private static partial Regex YearSpecifier();
 
     /// <summary>
     /// Puts <paramref name="text"/> (a formatted date) into <paramref name="template"/>'s {0}. A
