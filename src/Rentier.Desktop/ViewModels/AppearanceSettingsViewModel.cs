@@ -49,10 +49,15 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
             .Subscribe(_ => NumberFormatError = T(nameof(Strings.NumberFormat_SaveFailed)));
 
         // Applies and saves the Number format choice (#262); pages opened from now on follow it.
+        // Execute + Concat queues every choice and runs them in order: InvokeCommand would drop one
+        // made while the previous save still runs, leaving the radio, the format in use and the saved
+        // preference out of step. A failed save is shown by ThrownExceptions and must not end the queue.
         this.WhenAnyValue(x => x.SelectedNumberFormat)
             .Skip(1)
             .DistinctUntilChanged()
-            .InvokeCommand(SetNumberFormatCommand);
+            .Select(preference => SetNumberFormatCommand.Execute(preference).OnErrorResumeNext(Signal.Empty<RxVoid>()))
+            .Concat()
+            .Subscribe();
 
         // The labels are localized; the examples in them are not (they show the format itself).
         _localizationService.CultureChanged.Subscribe(_ =>

@@ -639,6 +639,36 @@ public class ManualFilingViewModelTests
     }
 
     [Fact]
+    public void GrossAmountError_SerbianFormatSingleDotGroup_OffersBothReadings()
+    {
+        var vm = CreateFilledVm(culture: Serbian);
+
+        vm.GrossAmountText = "1.234";
+
+        vm.GrossAmountError.Should().Be(string.Format(Strings.ManualFiling_Error_AmountAmbiguous, "1234", "1,234"));
+    }
+
+    [Fact]
+    public void NetReceivedError_EnglishFormatSingleCommaGroup_OffersBothReadings()
+    {
+        var vm = CreateFilledVm(culture: CultureInfo.GetCultureInfo("en-US"));
+
+        vm.NetReceivedText = "1,234";
+
+        vm.NetReceivedError.Should().Be(string.Format(Strings.ManualFiling_Error_AmountAmbiguous, "1234", "1.234"));
+    }
+
+    [Fact]
+    public void CanCalculate_SerbianFormatAmbiguousGross_IsFalse()
+    {
+        var vm = CreateFilledVm(culture: Serbian);
+
+        vm.GrossAmountText = "1.234";
+
+        CanCalculate(vm).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task CalculateCommand_SerbianFormatGroupedGross_SendsParsedGrossToHandler()
     {
         var (handler, captured) = CapturingCalculateHandler();

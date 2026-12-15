@@ -20,14 +20,16 @@ public class AmountInputTests
     [InlineData("sr-Latn-RS", "1234,56", "1234.56")]
     [InlineData("sr-Latn-RS", "1.234,56", "1234.56")]
     [InlineData("sr-Latn-RS", "1.234.567,89", "1234567.89")]
-    [InlineData("sr-Latn-RS", "1.234", "1234")]
+    [InlineData("sr-Latn-RS", "1.234.567", "1234567")]
+    [InlineData("sr-Latn-RS", "1.234,00", "1234.00")]
     [InlineData("sr-Latn-RS", "1234", "1234")]
     [InlineData("sr-Latn-RS", "0,5", "0.5")]
     [InlineData("sr-Latn-RS", "  1.234,56  ", "1234.56")]
     // English: '.' decimal, ',' group
     [InlineData("en-US", "1234.56", "1234.56")]
     [InlineData("en-US", "1,234.56", "1234.56")]
-    [InlineData("en-US", "1,234", "1234")]
+    [InlineData("en-US", "1,234,567", "1234567")]
+    [InlineData("de-CH", "1'234", "1234")]
     [InlineData("en-US", "0.5", "0.5")]
     [InlineData("de-DE", "1.234,56", "1234.56")]
     // Indian grouping 3;2 — the app itself displays 12,34,567.89 there
@@ -67,6 +69,40 @@ public class AmountInputTests
     public void Parse_MalformedOrAmbiguousAmount_ReturnsInvalid(string culture, string text)
     {
         AmountInput.Parse(text, CultureInfo.GetCultureInfo(culture)).Should().Be(AmountParse.Invalid);
+    }
+
+    [Theory]
+    [InlineData("sr-Latn-RS", "1.234", "1234")]   // pasted from an English page it means 1.234
+    [InlineData("sr-Latn-RS", "123.456", "123456")]
+    [InlineData("en-US", "1,234", "1234")]        // pasted from a Serbian page it means 1.234
+    [InlineData("en-US", "12,345", "12345")]
+    public void Parse_SingleDotOrCommaGroup_ReturnsAmbiguousWholeNumber(string culture, string text, string wholeNumber)
+    {
+        AmountInput.Parse(text, CultureInfo.GetCultureInfo(culture))
+            .Should().Be(AmountParse.Ambiguous(decimal.Parse(wholeNumber, CultureInfo.InvariantCulture)));
+    }
+
+    [Fact]
+    public void Parse_Ambiguous_IsInvalid()
+    {
+        AmountInput.Parse("1.234", CultureInfo.GetCultureInfo("sr-Latn-RS")).IsInvalid.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("sr-Latn-RS", 1234, "1234")]
+    [InlineData("en-US", 123456, "123456")]
+    public void WholeNumberText_AmbiguousValue_HasNoGrouping(string culture, int wholeNumber, string expected)
+    {
+        AmountInput.WholeNumberText(wholeNumber, CultureInfo.GetCultureInfo(culture)).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("sr-Latn-RS", 1234, "1,234")]
+    [InlineData("en-US", 1234, "1.234")]
+    [InlineData("en-US", 123456, "123.456")]
+    public void DecimalReadingText_AmbiguousValue_ShowsThousandthsInCultureFormat(string culture, int wholeNumber, string expected)
+    {
+        AmountInput.DecimalReadingText(wholeNumber, CultureInfo.GetCultureInfo(culture)).Should().Be(expected);
     }
 
     [Theory]

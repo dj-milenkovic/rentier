@@ -224,6 +224,7 @@ public static class SrLatnStrings
         ["ManualFiling_Error_TickerRequired"] = "Ticker je obavezan",
         ["ManualFiling_Error_GrossRequired"] = "Bruto iznos mora biti veći od nule",
         ["ManualFiling_Error_AmountFormat"] = "Unesite iznos u formatu {0}. Format brojeva možete promeniti u Podešavanja → Izgled.",
+        ["ManualFiling_Error_AmountAmbiguous"] = "Ovaj iznos može da se pročita na dva načina. Unesite {0} za ceo broj ili {1} za decimalni.",
         ["ManualFiling_Amount_Placeholder"] = "npr. {0}",
         ["ManualFiling_Error_DateRequired"] = "Datum prihoda je obavezan",
         ["ManualFiling_Error_NetExceedsGross"] = "Neto primljeno ne može biti veće od bruto iznosa",

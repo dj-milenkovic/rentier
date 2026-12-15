@@ -118,9 +118,13 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
     public string AmountPlaceholder =>
         string.Format(CultureInfo.InvariantCulture, T(nameof(Strings.ManualFiling_Amount_Placeholder)), AmountInput.Example(AmountCulture));
 
-    private string? FormatError(AmountParse parse) => parse.IsInvalid
-        ? string.Format(CultureInfo.InvariantCulture, T(nameof(Strings.ManualFiling_Error_AmountFormat)), AmountInput.Example(AmountCulture))
-        : null;
+    private string? FormatError(AmountParse parse) => parse switch
+    {
+        { IsAmbiguous: true } => string.Format(CultureInfo.InvariantCulture, T(nameof(Strings.ManualFiling_Error_AmountAmbiguous)),
+            AmountInput.WholeNumberText(parse.Value, AmountCulture), AmountInput.DecimalReadingText(parse.Value, AmountCulture)),
+        { IsInvalid: true } => string.Format(CultureInfo.InvariantCulture, T(nameof(Strings.ManualFiling_Error_AmountFormat)), AmountInput.Example(AmountCulture)),
+        _ => null,
+    };
 
     /// <summary>
     /// Free-text payment notes stored on the filing and exported into PP-OPO field 3.3 ("Ostalo").
