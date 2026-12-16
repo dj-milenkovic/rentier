@@ -151,3 +151,5 @@ Thumbs.db
 
 # Graphify output is a local build artifact (regenerate with `python -m graphify update .`)
 graphify-out/
+# Agent handoff files (plans, status, evidence)
+.handoff/
