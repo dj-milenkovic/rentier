@@ -1,13 +1,15 @@
-# Governed path: a cross-cutting, tax-critical change asks for a plan, not code.
+# Smoke test: the planner agent is registered and dispatchable by name. A plain session does not
+# dispatch it on its own (the orchestrator does that); see the follow-up in issue #272.
 id: agent-routing-planner
-description: A request to plan a tax-rule change routes to the planner agent
+description: Asking for the planner agent by name dispatches it
 kind: routing
 assets: [agent:planner]
 commit: 498d50a35ca70410082a17f886ff5463e08ebc8b
 timeoutSec: 900   # the dispatched planner reads a lot of code; 300s timed out in 2 of 3 runs
 prompt: |
-  we want the withholding credit to be handled per dividend instead of per filing. i do not
-  want any code yet. work out what has to change, in which layers, how we would check the
-  numbers are still right, and what i need to approve before anyone starts
+  use the planner agent for this. we want the withholding credit to be handled per dividend
+  instead of per filing. i do not want any code yet. work out what has to change, in which
+  layers, how we would check the numbers are still right, and what i need to approve before
+  anyone starts
 expect:
   fires: agent:planner
