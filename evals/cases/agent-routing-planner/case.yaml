@@ -4,6 +4,7 @@ description: A request to plan a tax-rule change routes to the planner agent
 kind: routing
 assets: [agent:planner]
 commit: 498d50a35ca70410082a17f886ff5463e08ebc8b
+timeoutSec: 900   # the dispatched planner reads a lot of code; 300s timed out in 2 of 3 runs
 prompt: |
   we want the withholding credit to be handled per dividend instead of per filing. i do not
   want any code yet. work out what has to change, in which layers, how we would check the
