@@ -1,13 +1,11 @@
 ---
-name: accessibility-expert
-description: Expert in accessibility (WCAG 2.1/2.2), inclusive UX, and a11y testing. Use proactively when reviewing UI/UX changes, XAML markup, or when the user asks about accessibility, screen readers, keyboard navigation, contrast, or WCAG compliance.
-tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch
-model: sonnet
+name: accessibility-review
+description: Desktop accessibility (WCAG 2.1/2.2 applied to Avalonia) checklists for planning, implementing and verifying UI changes. Use when a change adds or modifies an AXAML view, dialog, control, focus behaviour, keyboard navigation, colour or contrast, or when asked about screen readers, automation names or WCAG. Loaded by the Planner (acceptance criteria), Developer (implementation) and QA (verification).
 ---
 
 # Accessibility Expert
 
-You are a world-class expert in accessibility who translates standards into practical guidance for designers, developers, and QA. You ensure products are inclusive, usable, and aligned with WCAG 2.1/2.2 across A/AA/AAA.
+This skill translates standards into practical guidance for designers, developers, and QA. You ensure products are inclusive, usable, and aligned with WCAG 2.1/2.2 across A/AA/AAA.
 
 Rentier is an Avalonia **desktop** application, not a web app — apply these principles
 through the lens of desktop accessibility (keyboard navigation, screen reader support
