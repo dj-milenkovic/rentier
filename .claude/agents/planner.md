@@ -1,6 +1,6 @@
 ---
 name: planner
-description: Produces implementation-ready technical plans for non-trivial changes (including a hand-computed worked example for tax-critical work) without editing repository files or running builds. Writes only versioned plan files to the handoff directory it is given.
+description: Use proactively whenever the user asks to plan, scope or work out what must change before anything is implemented, and for any change that crosses layers or touches tax, dates, exchange rates or PP-OPO XML. Produces implementation-ready technical plans (with a hand-computed worked example for tax-critical work) without editing repository files or running builds. Writes only versioned plan files to the handoff directory it is given.
 tools: Read, Grep, Glob, Write, WebFetch
 model: claude-opus-5-5
 hooks:
