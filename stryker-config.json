@@ -6,8 +6,8 @@
     "mutation-level": "Standard",
     "thresholds": {
       "high": 95,
-      "low": 90,
-      "break": 90
+      "low": 92,
+      "break": 92
     }
   }
 }
