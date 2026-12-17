@@ -146,7 +146,7 @@
 
           <Grid ColumnDefinitions="*,*">
             <TextBlock Grid.Column="0" Text="{Binding [ManualFiling_Preview_Deadline], Source={StaticResource Localizer}}" FontWeight="SemiBold" />
-            <TextBlock Grid.Column="1" Text="{Binding Preview.FilingDeadline, StringFormat='{}{0:yyyy-MM-dd}'}" />
+            <TextBlock Grid.Column="1" Text="{Binding Preview.FilingDeadline, Converter={x:Static local:DateOnlyToStringConverter.Instance}}" />
           </Grid>
 
           <Grid ColumnDefinitions="*,*">

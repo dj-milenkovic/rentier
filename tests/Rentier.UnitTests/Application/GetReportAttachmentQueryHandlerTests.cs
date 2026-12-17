@@ -7,6 +7,7 @@ using Rentier.Application.Handlers;
 using Rentier.Application.Queries;
 using Rentier.Application.Repositories;
 using Rentier.Domain.Entities;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests.Application;
@@ -94,6 +95,19 @@ public class GetReportAttachmentQueryHandlerTests
         var result = await _sut.HandleAsync(new GetReportAttachmentQuery(_id), TestContext.Current.CancellationToken);
 
         result.Value.SuggestedFileName.Should().Be("IBKR_2026-11-20.csv");
+    }
+
+    [Theory]
+    [InlineData("th-TH")] // Buddhist calendar: year 2569
+    [InlineData("ar-SA")] // Umm al-Qura calendar: year, month and day differ
+    public async Task HandleAsync_NonGregorianOsCulture_FileNameUsesGregorianIsoDate(string culture)
+    {
+        using var _ = new CultureScope(culture);
+        StoreAttachment([1], EmailDate);
+
+        var result = await _sut.HandleAsync(new GetReportAttachmentQuery(_id), TestContext.Current.CancellationToken);
+
+        result.Value.SuggestedFileName.Should().Be("IBKR_2026-11-19.csv");
     }
 
     [Theory]

@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Rentier.Application.DTOs;
 using Rentier.Desktop.ViewModels;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -72,6 +73,17 @@ public class SyncProgressEntryViewModelTests
     [Fact]
     public void Timestamp_FromEntry_IsFormattedAsHHmmss()
     {
+        var ts = new DateTimeOffset(2025, 6, 15, 14, 30, 45, TimeSpan.Zero);
+        var vm = Make(SyncProgressSeverity.Info, timestamp: ts);
+
+        vm.Timestamp.Should().Be("14:30:45");
+    }
+
+    [Fact]
+    public void Timestamp_OsCultureWithDotTimeSeparator_KeepsColons()
+    {
+        // da-DK maps the ':' in a custom format to its own time separator ('.'), giving 14.30.45.
+        using var _ = new CultureScope("da-DK");
         var ts = new DateTimeOffset(2025, 6, 15, 14, 30, 45, TimeSpan.Zero);
         var vm = Make(SyncProgressSeverity.Info, timestamp: ts);
 

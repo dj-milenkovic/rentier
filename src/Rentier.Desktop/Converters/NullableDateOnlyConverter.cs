@@ -11,7 +11,7 @@ public sealed class NullableDateOnlyConverter : IValueConverter
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         if (value is DateOnly d)
-            return d.ToString("yyyy-MM-dd");
+            return d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); // must match ConvertBack (#225)
         return string.Empty;
     }
 

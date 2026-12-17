@@ -5,6 +5,7 @@ using Rentier.Application.DTOs;
 using Rentier.Desktop.ViewModels;
 using Rentier.Domain.Enums;
 using ReactiveUI.Primitives;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -38,6 +39,17 @@ public class FilingRowViewModelTests
         var vm = FilingRowViewModel.From(dto, delegate { }, _ => { }, _ => { });
 
         vm.DeadlineDisplay.Should().Be("2025-04-30");
+    }
+
+    [Fact]
+    public void DeadlineDisplay_NonGregorianOsCulture_ShowsGregorianIsoDate()
+    {
+        // Under ar-SA (Umm al-Qura calendar) year, month and day would all differ from the real deadline.
+        using var _ = new CultureScope("ar-SA");
+        var dto = MakeDto(deadline: new DateOnly(2026, 4, 14));
+        var vm = FilingRowViewModel.From(dto, delegate { }, _ => { }, _ => { });
+
+        vm.DeadlineDisplay.Should().Be("2026-04-14");
     }
 
     [Fact]

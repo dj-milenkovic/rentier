@@ -32,7 +32,7 @@ public sealed class FilingRowViewModel : ReactiveObject, ISelectableRow
     }
 
     /// <summary>Filing deadline formatted as yyyy-MM-dd.</summary>
-    public string DeadlineDisplay => FilingDeadline.ToString("yyyy-MM-dd");
+    public string DeadlineDisplay => FilingDeadline.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Tax payable formatted using InvariantCulture to avoid locale-dependent separators.

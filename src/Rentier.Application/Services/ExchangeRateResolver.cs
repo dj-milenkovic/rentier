@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
@@ -93,11 +94,11 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
         {
             _logger.CrossRateDateMismatch(currency, date, pivotCurrency, legDate);
             var available = string.Join(", ", candidates
-                .Select(r => r.Date).Distinct().Order().Select(d => d.ToString("yyyy-MM-dd")));
+                .Select(r => r.Date).Distinct().Order().Select(Iso));
             return Result<RateResolution, Error>.Failure(new Error(ErrorCodes.CROSS_RATE_DATE_MISMATCH,
                 $"NBS does not publish {currency}, and the statement has no {currency}→{pivotCurrency} rate " +
-                $"for {legDate:yyyy-MM-dd} (the date of the NBS {pivotCurrency} rate that applies to the income " +
-                $"date {date:yyyy-MM-dd}). The statement only has {currency} rates for: {available}. " +
+                $"for {Iso(legDate)} (the date of the NBS {pivotCurrency} rate that applies to the income " +
+                $"date {Iso(date)}). The statement only has {currency} rates for: {available}. " +
                 "A rate from another date would misstate the tax base, so this income must be filed manually."));
         }
 
@@ -106,7 +107,7 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
         {
             return Result<RateResolution, Error>.Failure(
                 new Error(ErrorCodes.INVALID_EXCHANGE_RATE,
-                    $"Synthetic cross-rate for '{currency}' on {date:yyyy-MM-dd} is not positive ({syntheticValue})."));
+                    $"Synthetic cross-rate for '{currency}' on {Iso(date)} is not positive ({syntheticValue.ToString(CultureInfo.InvariantCulture)})."));
         }
 
         _logger.RateResolvedByCrossRate(
@@ -148,15 +149,15 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
         {
             _logger.RateDateInFuture(currency, date, today);
             return Result<RateResolution, Error>.Failure(new Error(ErrorCodes.RATE_NOT_FOUND,
-                $"No rate for {currency} on {date:yyyy-MM-dd}: the date is in the future (today is " +
-                $"{today:yyyy-MM-dd}). Check the income date."));
+                $"No rate for {currency} on {Iso(date)}: the date is in the future (today is " +
+                $"{Iso(today)}). Check the income date."));
         }
 
         if (date == today && holidays.IsWorkingDay(date))
         {
             _logger.RateNotYetPublished(currency, date);
             return Result<RateResolution, Error>.Failure(new Error(ErrorCodes.RATE_SOURCE_UNAVAILABLE,
-                $"NBS has not published today's ({date:yyyy-MM-dd}) exchange rates for {currency} yet. " +
+                $"NBS has not published today's ({Iso(date)}) exchange rates for {currency} yet. " +
                 "Try again later."));
         }
 
@@ -185,12 +186,16 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
         }
 
         // Step 3: Exhausted
-        var triedList = string.Join(", ", triedDates.Select(d => d.ToString("yyyy-MM-dd")));
-        var message = $"No rate found for {currency} on {date:yyyy-MM-dd}. Tried: {triedList}. " +
+        var triedList = string.Join(", ", triedDates.Select(Iso));
+        var message = $"No rate found for {currency} on {Iso(date)}. Tried: {triedList}. " +
                       "Manually import rate or check NBS availability.";
         _logger.RateResolutionExhausted(currency, date, triedList);
         return Result<RateResolution, Error>.Failure(new Error(ErrorCodes.RATE_NOT_FOUND, message));
     }
+
+    // Error text quotes dates in ISO form; the OS culture's calendar (Thai, Hijri, Persian) would
+    // show another year than the one the user entered (#225).
+    private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private static bool IsNoRatePublished(Error error)
         => string.Equals(error.Code, ErrorCodes.RATE_NOT_FOUND, StringComparison.OrdinalIgnoreCase);
@@ -203,7 +208,7 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
     private static Error Classify(Error error, string currency, DateOnly date)
         => TRANSIENT_SOURCE_ERRORS.Contains(error.Code)
             ? new Error(ErrorCodes.RATE_SOURCE_UNAVAILABLE,
-                $"The NBS exchange-rate service could not be reached for {currency} on {date:yyyy-MM-dd} " +
+                $"The NBS exchange-rate service could not be reached for {currency} on {Iso(date)} " +
                 $"({error.Code}: {error.Message}). Try again later.")
             : error;
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Rentier.Application.Common;
@@ -64,7 +65,7 @@ public sealed class GetReportAttachmentQueryHandler
         var prefix = ToSafeSegment(importerName);
         if (prefix.Length == 0)
             prefix = FALLBACK_NAME;
-        return $"{prefix}_{reportDate:yyyy-MM-dd}{CSV_EXTENSION}";
+        return string.Create(CultureInfo.InvariantCulture, $"{prefix}_{reportDate:yyyy-MM-dd}{CSV_EXTENSION}");
     }
 
     private static string ToSafeSegment(string? value)
