@@ -780,6 +780,29 @@ public class FilingsViewHeadlessTests
         window.Close();
     }
 
+    /// <summary>Issue #266 — the table must reach the pagination footer, like the Reports table.</summary>
+    [AvaloniaFact]
+    public void FilingsView_Empty_GridFillsHeightDownToPaginationBar()
+    {
+        var vm = CreateMinimalFilingsViewModel();
+        var view = new FilingsView { DataContext = vm };
+        var window = new Window { Content = view, Width = 1200, Height = 600 };
+        window.Show();
+
+        using var activation = vm.ActivateAndPump();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+
+        var grid = window.GetVisualDescendants().OfType<DataGrid>().Single(g => g.Name == "FilingsGrid");
+        var pager = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == vm.PageIndicator);
+        var gridBottom = Avalonia.VisualExtensions.TranslatePoint(grid, new Avalonia.Point(0, grid.Bounds.Height), window)!.Value.Y;
+        var pagerTop = Avalonia.VisualExtensions.TranslatePoint(pager, new Avalonia.Point(0, 0), window)!.Value.Y;
+
+        // Grid bottom margin (4) + pager margin (8) is all that may separate them.
+        (pagerTop - gridBottom).Should().BeLessThan(24, "the table must stretch down to the pagination footer");
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void FilingsView_LoadReturnsMorePages_EnablesNextPageButton()
     {
