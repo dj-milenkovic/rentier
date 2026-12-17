@@ -208,6 +208,56 @@ public class FilingRepositoryDashboardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetUpcomingAsync_DeadlineIsToday_IsIncludedAndNotOverdue()
+    {
+        var profile = await AddProfileAsync();
+        var today = new DateOnly(2024, 6, 1);
+        var dueToday = MakeFiling(profile.Id, today, FilingStatus.Init);
+        await _repository.AddAsync(dueToday, TestContext.Current.CancellationToken);
+
+        var upcoming = await _repository.GetUpcomingAsync(today, 30, TestContext.Current.CancellationToken);
+        var overdue = await _repository.GetOverdueAsync(today, TestContext.Current.CancellationToken);
+
+        upcoming.Should().ContainSingle().Which.Id.Should().Be(dueToday.Id);
+        overdue.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(2024, 6, 1, 30, 30, true)]
+    [InlineData(2024, 6, 1, 30, 31, false)]
+    [InlineData(2026, 12, 20, 30, 30, true)]   // 2027-01-19
+    [InlineData(2026, 12, 20, 30, 31, false)]  // 2027-01-20
+    [InlineData(2024, 2, 1, 29, 29, true)]     // 2024-03-01, leap year
+    [InlineData(2024, 2, 1, 29, 30, false)]    // 2024-03-02
+    public async Task GetUpcomingAsync_WindowEnd_IsInclusive(int y, int m, int d, int days, int offset, bool expected)
+    {
+        var profile = await AddProfileAsync();
+        var today = new DateOnly(y, m, d);
+        var filing = MakeFiling(profile.Id, today.AddDays(offset), FilingStatus.Init);
+        await _repository.AddAsync(filing, TestContext.Current.CancellationToken);
+
+        var result = await _repository.GetUpcomingAsync(today, days, TestContext.Current.CancellationToken);
+
+        (result.Count == 1).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task GetFilingStatsAsync_FractionalAmounts_SumsExactlyExcludingPaid()
+    {
+        var profile = await AddProfileAsync();
+        var deadline = new DateOnly(2024, 6, 30);
+        await _repository.AddAsync(MakeFiling(profile.Id, deadline, FilingStatus.Init, taxPayable: 0.10m), TestContext.Current.CancellationToken);
+        await _repository.AddAsync(MakeFiling(profile.Id, deadline.AddDays(1), FilingStatus.Init, taxPayable: 0.20m), TestContext.Current.CancellationToken);
+        await _repository.AddAsync(MakeFiling(profile.Id, deadline.AddDays(2), FilingStatus.Filed, taxPayable: 1234.56m), TestContext.Current.CancellationToken);
+        await _repository.AddAsync(MakeFiling(profile.Id, deadline.AddDays(3), FilingStatus.Filed, taxPayable: 999999999.99m), TestContext.Current.CancellationToken);
+        await _repository.AddAsync(MakeFiling(profile.Id, deadline.AddDays(4), FilingStatus.Paid, taxPayable: 5.55m), TestContext.Current.CancellationToken);
+
+        var (_, _, _, totalUnpaid) = await _repository.GetFilingStatsAsync(TestContext.Current.CancellationToken);
+
+        totalUnpaid.Should().Be(1000001234.85m);
+    }
+
+    [Fact]
     public async Task GetFilingStatsAsync_EmptyDatabase_ReturnsZeros()
     {
         var (initCount, filedCount, paidCount, totalUnpaid) = await _repository.GetFilingStatsAsync(TestContext.Current.CancellationToken);
