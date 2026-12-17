@@ -1,8 +1,8 @@
 name: Release Tools
 
-# Checks the release tooling in .github/tools (Rentier.ReleaseNotes) and its contract with the
-# workflows and the PR template. The tool and its tests are not in Rentier.slnx, so the main CI
-# neither formats, scans nor tests them; this workflow does, whenever a file they cover changes.
+# Checks the tools in .github/tools: Rentier.ReleaseNotes (and its contract with the workflows and
+# the PR template) and Rentier.CommentLint. The tools and their tests are not in Rentier.slnx, so the
+# main CI neither formats, scans nor tests them; this workflow does, whenever a file they cover changes.
 
 on:
   pull_request:

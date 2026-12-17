@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text;
 
 namespace Rentier.CommentLint;
 
@@ -41,6 +42,17 @@ internal static class Git
             await process.WaitForExitAsync(cancellationToken);
             return new GitResult(process.ExitCode, output.ToArray(), await error);
         }
+    }
+
+    public static async Task<string> ShowTopLevelAsync(string directory, CancellationToken cancellationToken)
+    {
+        var result = await RunAsync(directory, ["rev-parse", "--show-toplevel"], cancellationToken);
+        if (result.ExitCode != 0)
+        {
+            throw new GitException($"{directory} is not inside a git work tree.");
+        }
+
+        return Encoding.UTF8.GetString(result.Output).Trim();
     }
 
     public static async Task<byte[]> OutputAsync(string workingDirectory, IEnumerable<string> arguments, CancellationToken cancellationToken)

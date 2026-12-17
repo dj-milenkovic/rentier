@@ -47,6 +47,49 @@ public class BaselineTests
         Baseline.FromScan(scan).Should().BeEquivalentTo(Counts(("dirty.cs", 2)));
     }
 
+    [Fact]
+    public async Task Baseline_LoadThenSave_IsByteIdentical()
+    {
+        using var repo = await TempRepo.CreateAsync();
+        const string json = "{\n  \"B/x.cs\": 2,\n  \"a/y.cs\": 1\n}\n";
+        repo.Write("in.json", json);
+
+        var loaded = await Baseline.LoadAsync(Path.Combine(repo.Root, "in.json"), TestContext.Current.CancellationToken);
+        await Baseline.SaveAsync(Path.Combine(repo.Root, "out.json"), loaded, TestContext.Current.CancellationToken);
+
+        repo.ReadBytes("out.json").Should().Equal(repo.ReadBytes("in.json"));
+    }
+
+    [Fact]
+    public async Task Baseline_Load_UsesOrdinalOrder()
+    {
+        using var repo = await TempRepo.CreateAsync();
+        repo.Write("in.json", "{\n  \"B.cs\": 1,\n  \"a.cs\": 1\n}\n");
+
+        var loaded = await Baseline.LoadAsync(Path.Combine(repo.Root, "in.json"), TestContext.Current.CancellationToken);
+
+        loaded.Keys.Should().Equal("B.cs", "a.cs");
+        loaded.Comparer.Should().Be(StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("{ \"a\\\\b.cs\": 1 }")]
+    [InlineData("{ \"./a.cs\": 1 }")]
+    [InlineData("{ \"a.cs\": 0 }")]
+    [InlineData("{ \"a.cs\": -2 }")]
+    [InlineData("{ not json")]
+    [InlineData("null")]
+    [InlineData("{ \"a.cs\": 2, \"a.cs\": 1 }")]
+    public async Task Baseline_KeyWithBackslashOrNonPositiveCount_IsMalformed(string json)
+    {
+        using var repo = await TempRepo.CreateAsync();
+        repo.Write("in.json", json);
+
+        var act = () => Baseline.LoadAsync(Path.Combine(repo.Root, "in.json"), TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<InvalidBaselineException>();
+    }
+
     private static SortedDictionary<string, int> Counts(params (string Path, int Count)[] entries)
     {
         var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);

@@ -4,6 +4,10 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace Rentier.CommentLint;
 
+internal sealed record RemovedComment(int Line, CommentPlacement Placement, string Text);
+
+internal sealed record StripResult(string Text, IReadOnlyList<RemovedComment> Removed);
+
 /// <summary>
 /// Removes comments from C# source without touching code or string literals. A comment on a
 /// line of its own takes the whole line with it; a comment after code is cut back to the code.
@@ -12,34 +16,27 @@ namespace Rentier.CommentLint;
 internal static class CommentStripper
 {
     /// <summary>
-    /// Removes every inline comment, plus the comment starting on each line in <paramref name="lines"/>
-    /// (for a block of <c>//</c> lines, the whole block).
+    /// Removes every inline comment, plus exactly the comment starting on each line in <paramref name="lines"/>.
+    /// A <c>//</c> block is removed line by line: every line of it has to be listed.
     /// </summary>
-    public static string Strip(string source, bool allInline, IReadOnlySet<int> lines)
+    public static StripResult Strip(string source, bool allInline, IReadOnlySet<int> lines)
     {
         var text = SourceText.From(source);
         var root = CSharpSyntaxTree.ParseText(text).GetRoot();
         var targets = new List<TextSpan>();
-        var inBlock = false;
-        var previousLine = -1;
+        var removed = new List<RemovedComment>();
 
-        foreach (var trivia in root.DescendantTrivia())
+        foreach (var trivia in CommentScanner.CommentTrivia(root))
         {
-            if (!IsComment(trivia))
+            var line = text.Lines.GetLineFromPosition(trivia.SpanStart).LineNumber + 1;
+            var placement = CommentScanner.Classify(trivia);
+            if (!((allInline && placement == CommentPlacement.Inline) || lines.Contains(line)))
             {
                 continue;
             }
 
-            var line = text.Lines.GetLineFromPosition(trivia.SpanStart).LineNumber + 1;
-            var continuesBlock = inBlock && trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) && line == previousLine + 1;
-            var inline = CommentScanner.Classify(trivia) == CommentPlacement.Inline;
-            var selected = (allInline && inline) || lines.Contains(line) || continuesBlock;
-            inBlock = selected && trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) && !inline;
-            previousLine = line;
-            if (selected)
-            {
-                targets.Add(trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia) ? trivia.FullSpan : trivia.Span);
-            }
+            removed.Add(new RemovedComment(line, placement, trivia.ToFullString().TrimEnd()));
+            targets.Add(trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia) ? trivia.FullSpan : trivia.Span);
         }
 
         var lineArray = text.Lines.Select(l => text.ToString(l.SpanIncludingLineBreak)).ToList();
@@ -70,7 +67,7 @@ internal static class CommentStripper
         }
 
         TidyBlankLines(lineArray, removeLine);
-        return string.Concat(lineArray.Where((_, i) => !removeLine[i]));
+        return new StripResult(string.Concat(lineArray.Where((_, i) => !removeLine[i])), removed);
     }
 
     private static void TidyBlankLines(List<string> lines, bool[] removed)
@@ -123,10 +120,4 @@ internal static class CommentStripper
 
     private static string LineBreak(string line) =>
         line.EndsWith("\r\n", StringComparison.Ordinal) ? "\r\n" : line.EndsWith('\n') ? "\n" : "";
-
-    private static bool IsComment(SyntaxTrivia trivia) =>
-        trivia.Kind() is SyntaxKind.SingleLineCommentTrivia
-            or SyntaxKind.MultiLineCommentTrivia
-            or SyntaxKind.SingleLineDocumentationCommentTrivia
-            or SyntaxKind.MultiLineDocumentationCommentTrivia;
 }

@@ -4,26 +4,56 @@ namespace Rentier.CommentLint;
 
 internal sealed record BaselineDiff(string Path, int Allowed, int Current);
 
+internal sealed class InvalidBaselineException(string message) : Exception(message);
+
 /// <summary>
 /// Per-file count of inline comments the repository still tolerates, stored as
 /// <c>{ "path": count }</c>. Only counts above zero are recorded.
 /// </summary>
 internal static class Baseline
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, NewLine = "\n" };
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, NewLine = "\n", AllowDuplicateProperties = false };
 
-    public static bool HasContent(string path) =>
-        File.Exists(path) && !string.IsNullOrWhiteSpace(File.ReadAllText(path));
+    public static async Task<bool> HasContentAsync(string path, CancellationToken cancellationToken) =>
+        File.Exists(path) && !string.IsNullOrWhiteSpace(await File.ReadAllTextAsync(path, cancellationToken));
 
-    public static SortedDictionary<string, int> Load(string path) =>
-        HasContent(path)
-            ? JsonSerializer.Deserialize<SortedDictionary<string, int>>(File.ReadAllText(path), Json) ?? new(StringComparer.Ordinal)
-            : new(StringComparer.Ordinal);
+    public static async Task<SortedDictionary<string, int>> LoadAsync(string path, CancellationToken cancellationToken)
+    {
+        if (!await HasContentAsync(path, cancellationToken))
+        {
+            return new(StringComparer.Ordinal);
+        }
 
-    public static void Save(string path, SortedDictionary<string, int> baseline)
+        Dictionary<string, int>? entries;
+        try
+        {
+            entries = JsonSerializer.Deserialize<Dictionary<string, int>>(await File.ReadAllTextAsync(path, cancellationToken), Json);
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidBaselineException($"{path} is not a valid baseline: {e.Message}");
+        }
+
+        if (entries is null)
+        {
+            throw new InvalidBaselineException($"{path} is not a valid baseline: expected an object of path to count.");
+        }
+
+        foreach (var (key, count) in entries)
+        {
+            if (key.Contains('\\') || key.StartsWith("./", StringComparison.Ordinal) || count < 1)
+            {
+                throw new InvalidBaselineException($"{path} is not a valid baseline: entry '{key}': {count} (paths use '/', without a leading './', counts are at least 1).");
+            }
+        }
+
+        return new SortedDictionary<string, int>(entries, StringComparer.Ordinal);
+    }
+
+    public static async Task SaveAsync(string path, SortedDictionary<string, int> baseline, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(baseline, Json) + "\n");
+        await File.WriteAllTextAsync(path, JsonSerializer.Serialize(baseline, Json) + "\n", cancellationToken);
     }
 
     public static SortedDictionary<string, int> FromScan(IReadOnlyDictionary<string, IReadOnlyList<Comment>> scan)
