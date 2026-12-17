@@ -106,7 +106,9 @@ When implementing a feature, create:
 
 `.claude/hooks/*.ps1` are cross-platform (Windows/Linux/macOS) and run with `pwsh` (PowerShell 7+) — never `powershell`.
 Hooks fail open (exit 0) but must never fail silently: print a warning when a required tool is missing.
-The one deliberate block is `format-gate.ps1`: it stops a `git commit` while
+`planner-write-guard.ps1` is scoped to the `planner` agent (its frontmatter) and blocks any
+write outside `.handoff/`; unlike the others it fails closed.
+The one deliberate commit block is `format-gate.ps1`: it stops a `git commit` while
 `dotnet format Rentier.slnx --verify-no-changes` (CI's format gate) fails; fix with
 `dotnet format Rentier.slnx --no-restore`, re-stage, and commit again.
 `eval-gate.ps1` likewise blocks a `git commit` that changes an eval-covered asset (a skill,
@@ -128,8 +130,10 @@ incremental refresh, and says so if the graph is still stale. For codebase quest
 - **`.claude/skills/`** — deep-dive playbooks (architecture, EF Core, async, xUnit,
   UI design/tests, package upgrades). Claude loads these on demand — invoke by name
   or let auto-matching trigger them.
-- **`.claude/agents/`** — specialized subagents (C# expert, .NET janitor, .NET upgrade,
-  accessibility review, Avalonia UX design) for isolated side-tasks via the Agent tool.
+- **`.claude/agents/`** — the agentic workflow: `orchestrator` → `planner` → `developer` →
+  `qa` → `code-reviewer`, plus on-demand helpers `dotnet-janitor` and `dotnet-upgrade`. Start
+  governed work with `claude --agent orchestrator`. Rules, gates and the tax-critical safety
+  gate are in `docs/AGENTIC-WORKFLOW.md`; read it before changing an agent.
 - **`README.md`, `docs/en-US/GETTING-STARTED.md`, `docs/en-US/IBKR-SETUP.md`,
   `docs/en-US/TAX-OVERVIEW.md`** — product and domain documentation (Serbian
   translations live in parallel under `docs/sr-RS/`).
