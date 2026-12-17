@@ -15,6 +15,7 @@ using Rentier.Desktop.Services;
 using Rentier.Desktop.ViewModels;
 using Rentier.Domain.Enums;
 using Rentier.Tests.Common.Fakes;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -562,7 +563,7 @@ public class ManualFilingViewModelTests
         await vm.CalculateCommand.Execute();
 
         vm.RateSourceDisplay.Should().Be(
-            string.Format(Strings.ManualFiling_RateSource_Exact, TestDate.ToString("yyyy-MM-dd")));
+            string.Format(Strings.ManualFiling_RateSource_Exact, TestDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
     }
 
     [Fact]
@@ -574,7 +575,20 @@ public class ManualFilingViewModelTests
         await vm.CalculateCommand.Execute();
 
         vm.RateSourceDisplay.Should().Be(
-            string.Format(Strings.ManualFiling_RateSource_Fallback, TestDate.ToString("yyyy-MM-dd")));
+            string.Format(Strings.ManualFiling_RateSource_Fallback, TestDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+    }
+
+    [Fact]
+    public async Task RateSourceDisplay_NonGregorianOsCulture_ShowsGregorianIsoDate()
+    {
+        var dto = MakePreviewDto();
+        var vm = CreateFilledVm(calcHandler: MockCalculateHandler(dto));
+        await vm.CalculateCommand.Execute();
+
+        using var _ = new CultureScope("ar-SA");
+
+        vm.RateSourceDisplay.Should().Be(
+            string.Format(Strings.ManualFiling_RateSource_Exact, TestDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
     }
 
     // ── No-WHT path through ViewModel (US2) ──────────────────────────────────

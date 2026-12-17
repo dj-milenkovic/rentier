@@ -43,10 +43,10 @@ public sealed class PpOpoXmlSerializer : IXmlFilingSerializer
                 new XAttribute(XNamespace.Xmlns + "ns1", Ns1),
                 new XElement(Ns1 + "PodaciOPrijavi",
                     new XElement(Ns1 + "VrstaPrijave", "1"),
-                    new XElement(Ns1 + "ObracunskiPeriod", filing.IncomeDate.ToString("yyyy-MM")),
-                    new XElement(Ns1 + "DatumOstvarivanjaPrihoda", filing.IncomeDate.ToString("yyyy-MM-dd")),
+                    new XElement(Ns1 + "ObracunskiPeriod", Fmt(filing.IncomeDate, "yyyy-MM")),
+                    new XElement(Ns1 + "DatumOstvarivanjaPrihoda", Fmt(filing.IncomeDate, "yyyy-MM-dd")),
                     new XElement(Ns1 + "Rok", "1"),
-                    new XElement(Ns1 + "DatumDospelostiObaveze", filing.FilingDeadline.ToString("yyyy-MM-dd"))),
+                    new XElement(Ns1 + "DatumDospelostiObaveze", Fmt(filing.FilingDeadline, "yyyy-MM-dd"))),
                 new XElement(Ns1 + "PodaciOPoreskomObvezniku",
                     new XElement(Ns1 + "PoreskiIdentifikacioniBroj", profile.Jmbg),
                     new XElement(Ns1 + "ImePrezimeObveznika", new XCData(" " + profile.FullName + " ")),
@@ -100,8 +100,14 @@ public sealed class PpOpoXmlSerializer : IXmlFilingSerializer
         return Result<byte[], Error>.Success(ms.ToArray());
     }
 
+    // The XML is read by the tax authority, not shown to the user: every value is formatted with the
+    // invariant culture. Formatting a date with the OS culture uses that culture's calendar, so on a
+    // Thai, Saudi or Iranian locale the filing would carry a Buddhist, Hijri or Persian date (#225).
     private static string Fmt(decimal d) =>
         d.ToString("F2", CultureInfo.InvariantCulture);
+
+    private static string Fmt(DateOnly d, string format) =>
+        d.ToString(format, CultureInfo.InvariantCulture);
 
     private static string? MapIncomeType(IncomeType t) => t switch
     {

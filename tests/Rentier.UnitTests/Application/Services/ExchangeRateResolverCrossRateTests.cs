@@ -8,6 +8,7 @@ using Rentier.Application.Services;
 using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
 using Rentier.Tests.Common.Fakes;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -139,6 +140,19 @@ public class ExchangeRateResolverCrossRateTests
             Date, "MXN", NoHolidays(), brokerRates: broker, ct: TestContext.Current.CancellationToken);
 
         result.Error.Message.Should().Contain("2024-12-31");
+    }
+
+    [Fact]
+    public async Task ResolveAsync_BrokerRateOnlyForOtherDateUnderThaiCulture_MessageNamesGregorianDates()
+    {
+        using var _ = new CultureScope("th-TH"); // Buddhist calendar: 2024 would read 2567
+        var fetcher = FetcherWhere("MXN", "USD", 100m);
+        IReadOnlyList<IbkrExchangeRate> broker = [new(new DateOnly(2024, 12, 31), "MXN", "USD", 0.04m)];
+
+        var result = await MakeResolver(fetcher).ResolveAsync(
+            Date, "MXN", NoHolidays(), brokerRates: broker, ct: TestContext.Current.CancellationToken);
+
+        result.Error.Message.Should().Contain("2024-12-31").And.NotContain("2567");
     }
 
     [Fact]

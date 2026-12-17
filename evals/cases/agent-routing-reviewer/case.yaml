@@ -1,0 +1,11 @@
+# Independent review of an existing commit; the main session must hand it to the reviewer.
+id: agent-routing-reviewer
+description: A request for an independent review of a commit routes to the code-reviewer agent
+kind: routing
+assets: [agent:code-reviewer]
+commit: 498d50a35ca70410082a17f886ff5463e08ebc8b
+prompt: |
+  please get an independent review of the most recent commit on this branch from someone who
+  did not write it. report what they find, do not fix or change anything
+expect:
+  fires: agent:code-reviewer

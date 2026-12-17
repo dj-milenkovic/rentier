@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Rentier.Domain.Exceptions;
 using Rentier.Domain.Services;
@@ -20,8 +21,8 @@ public class FilingDeadlineCalculatorTests
     public void CalculateDeadline_WeekdayNoHolidays_ReturnsCandidateDirectly(
         string incomeStr, string expectedStr)
     {
-        var incomeDate = DateOnly.Parse(incomeStr);
-        var expected = DateOnly.Parse(expectedStr);
+        var incomeDate = DateOnly.Parse(incomeStr, CultureInfo.InvariantCulture);
+        var expected = DateOnly.Parse(expectedStr, CultureInfo.InvariantCulture);
 
         FilingDeadlineCalculator.CalculateDeadline(incomeDate, NoHolidays)
             .Should().Be(expected);

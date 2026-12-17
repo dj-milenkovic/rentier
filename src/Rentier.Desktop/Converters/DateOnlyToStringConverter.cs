@@ -11,7 +11,9 @@ public sealed class DateOnlyToStringConverter : IValueConverter
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        if (value is DateOnly d) return d.ToString("yyyy-MM-dd");
+        // Invariant, like ConvertBack: the OS culture's calendar (Thai, Hijri, Persian) would show
+        // another year, and editing the cell would save that year as a Gregorian date (#225).
+        if (value is DateOnly d) return d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         return string.Empty;
     }
 

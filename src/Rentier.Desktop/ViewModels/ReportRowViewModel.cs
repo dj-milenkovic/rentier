@@ -1,3 +1,4 @@
+using System.Globalization;
 using ReactiveUI;
 using Rentier.Application.DTOs;
 using Rentier.Domain.Enums;
@@ -28,10 +29,10 @@ public sealed class ReportRowViewModel : ReactiveObject, ISelectableRow
     }
 
     /// <summary>Import date formatted as yyyy-MM-dd.</summary>
-    public string ImportDateDisplay => ImportDate.ToString("yyyy-MM-dd");
+    public string ImportDateDisplay => ImportDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>Email date formatted as yyyy-MM-dd, or empty string when absent.</summary>
-    public string EmailDateDisplay => EmailDate?.ToString("yyyy-MM-dd") ?? string.Empty;
+    public string EmailDateDisplay => EmailDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
 
     private ReportRowViewModel(ReportRowDto dto)
     {

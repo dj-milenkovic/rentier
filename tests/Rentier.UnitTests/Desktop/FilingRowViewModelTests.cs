@@ -41,6 +41,17 @@ public class FilingRowViewModelTests
         vm.DeadlineDisplay.Should().Be("2025-04-30");
     }
 
+    [Fact]
+    public void DeadlineDisplay_NonGregorianOsCulture_ShowsGregorianIsoDate()
+    {
+        // Under ar-SA (Umm al-Qura calendar) year, month and day would all differ from the real deadline.
+        using var _ = new CultureScope("ar-SA");
+        var dto = MakeDto(deadline: new DateOnly(2026, 4, 14));
+        var vm = FilingRowViewModel.From(dto, delegate { }, _ => { }, _ => { });
+
+        vm.DeadlineDisplay.Should().Be("2026-04-14");
+    }
+
     [Theory]
     [InlineData("en-US", "1,234.50 RSD")]
     [InlineData("sr-Latn-RS", "1.234,50 RSD")]
