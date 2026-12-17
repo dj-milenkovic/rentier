@@ -6,19 +6,15 @@ public sealed record Error(string Code, string Message)
     public static Error NotFound(string message) => new(ErrorCodes.NOT_FOUND, message);
     public static Error Infrastructure(string message) => new(ErrorCodes.INFRASTRUCTURE_ERROR, message);
 
-    /// <summary>Credential key was not found in the OS credential store.</summary>
     public static Error CredentialNotFound(string key) =>
         new(ErrorCodes.CREDENTIAL_NOT_FOUND, $"Credential '{key}' was not found in the OS credential store.");
 
-    /// <summary>A write operation to the OS credential store failed.</summary>
     public static Error CredentialWriteFailed(string message) =>
         new(ErrorCodes.CREDENTIAL_WRITE_FAILED, message);
 
-    /// <summary>A read operation from the OS credential store failed.</summary>
     public static Error CredentialReadFailed(string message) =>
         new(ErrorCodes.CREDENTIAL_READ_FAILED, message);
 
-    /// <summary>A delete operation on the OS credential store failed.</summary>
     public static Error CredentialDeleteFailed(string message) =>
         new(ErrorCodes.CREDENTIAL_DELETE_FAILED, message);
 

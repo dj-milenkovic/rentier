@@ -31,10 +31,8 @@ public sealed class DeleteReportCommandHandler
             {
                 await using var unitOfWork = _unitOfWorkFactory.Create();
 
-                // Step 1: delete linked filings first (prevents FK violations)
                 await unitOfWork.Filings.DeleteByReportIdAsync(command.ReportId, ct);
 
-                // Step 2: delete the report
                 await unitOfWork.Reports.DeleteAsync(command.ReportId, ct);
 
                 await unitOfWork.SaveChangesAsync(ct);

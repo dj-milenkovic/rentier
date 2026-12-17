@@ -23,8 +23,6 @@ public sealed class GetHolidayConfQueryHandler
     {
         var dto = await _repository.GetHolidayConfAsync(ct);
 
-        // No range saved yet (the Holidays page was never saved): show the current and next year,
-        // the years imported at startup.
         if (dto.StartYear == 0 && dto.EndYear == 0)
         {
             var currentYear = _timeProvider.GetLocalToday().Year;

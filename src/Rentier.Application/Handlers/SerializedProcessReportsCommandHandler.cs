@@ -44,7 +44,6 @@ public sealed class SerializedProcessReportsCommandHandler
                 SyncProgressSeverity.Info));
             _logger.ReportProcessingQueued();
 
-            // If this throws (cancelled), the gate was never entered, so it is not exited.
             await _gate.EnterAsync(ct);
         }
 

@@ -79,7 +79,6 @@ public sealed class GetReportAttachmentQueryHandler
             var mapped = char.IsWhiteSpace(c) || char.IsControl(c) || Array.IndexOf(ReservedFileNameChars, c) >= 0
                 ? '_'
                 : c;
-            // Collapse runs ("IBKR - Dividends" → "IBKR_-_Dividends", never "IBKR___Dividends").
             if (mapped == '_' && sb.Length > 0 && sb[^1] == '_')
                 continue;
             sb.Append(mapped);

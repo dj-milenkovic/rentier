@@ -24,11 +24,9 @@ public sealed class AddImporterCommandHandler
     public async Task<Result<Guid, Error>> HandleAsync(
         AddImporterCommand command, CancellationToken ct = default)
     {
-        // (1) Validate AttachmentRegex (empty = no attachment filter)
         if (AttachmentPattern.Validate(command.AttachmentRegex) is { } invalidPattern)
             return Result<Guid, Error>.Failure(invalidPattern);
 
-        // (2) Create importer and update details via HandlerHelper
         return await HandlerHelper.ExecuteAsync<Guid>(
             async () =>
             {

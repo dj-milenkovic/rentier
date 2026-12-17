@@ -29,7 +29,6 @@ public sealed class SyncAllCommandHandler : ISyncAllCommandHandler
         var errors = new List<string>();
         int mailboxesSynced = 0, attachmentsDownloaded = 0, reportsProcessed = 0, filingsCreated = 0;
 
-        // Phase 1: Mailbox sync
         progress.Report(new SyncProgressEntry(_timeProvider.GetLocalNow(), "Starting mailbox sync...", SyncProgressSeverity.Info));
 
         var syncResult = await _syncMailboxHandler.HandleAsync(
@@ -53,7 +52,6 @@ public sealed class SyncAllCommandHandler : ISyncAllCommandHandler
             progress.Report(new SyncProgressEntry(_timeProvider.GetLocalNow(), syncResult.Error.Message, SyncProgressSeverity.Error));
         }
 
-        // Phase 2: Process reports (always runs)
         progress.Report(new SyncProgressEntry(_timeProvider.GetLocalNow(), "Processing reports...", SyncProgressSeverity.Info));
 
         var processResult = await _processReportsHandler.HandleAsync(new ProcessReportsCommand(Progress: progress), ct);
@@ -69,9 +67,6 @@ public sealed class SyncAllCommandHandler : ISyncAllCommandHandler
                 progress.Report(new SyncProgressEntry(_timeProvider.GetLocalNow(), eventMsg, SyncProgressSeverity.Warning));
             }
 
-            // Failed attempts persisted nothing; they must reach the result (not just the live
-            // log) so they stay visible after the sync screen is closed. The live log already
-            // received each message from the processing handler.
             foreach (var attempt in processResult.Value.FailedAttempts ?? [])
                 errors.Add(attempt.ToLogMessage());
 

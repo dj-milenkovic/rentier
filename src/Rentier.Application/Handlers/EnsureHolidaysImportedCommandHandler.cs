@@ -23,7 +23,6 @@ public sealed class EnsureHolidaysImportedCommandHandler
     public Task<Result<VoidResult, Error>> HandleAsync(
         EnsureHolidaysImportedCommand command, CancellationToken ct = default)
     {
-        // Local calendar year: the holiday calendar feeds deadline math, which is local-date based.
         var currentYear = _timeProvider.GetLocalToday().Year;
         return _calendar.EnsureYearsImportedAsync([currentYear, currentYear + 1], ct);
     }

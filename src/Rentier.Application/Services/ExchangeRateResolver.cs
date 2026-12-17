@@ -41,9 +41,6 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
     {
         var nbs = await ResolveNbsAsync(date, currency, holidays, maxLookbackDays, ct);
 
-        // Broker statement rates are a fallback ONLY for currencies NBS does not publish. Any other
-        // failure (NBS unreachable, no rate within the look-back) must surface: NBS's own rate for
-        // the currency is authoritative and may exist.
         if (nbs.IsSuccess || brokerRates is null || nbs.Error.Code != ErrorCodes.UNSUPPORTED_CURRENCY)
             return nbs;
 
@@ -75,8 +72,6 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
         if (candidates.Count == 0)
             return Result<RateResolution, Error>.Failure(original);
 
-        // A statement quotes every rate against its base currency, so the pivot is the same for
-        // all rows; the income-date row (when present) decides it should a statement ever mix.
         var pivotCurrency = (candidates.Find(r => r.Date == date) ?? candidates[0]).ToCurrency;
 
         var pivot = await ResolveNbsAsync(date, pivotCurrency, holidays, maxLookbackDays, ct);
@@ -126,7 +121,6 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
         int maxLookbackDays,
         CancellationToken ct)
     {
-        // Step 1: Try exact date
         var exactResult = await _fetcher.FetchRateAsync(date, currency, ct);
         if (exactResult.IsSuccess)
         {
@@ -134,16 +128,9 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
                 new RateResolution(exactResult.Value, date, ExchangeRateSourceType.Exact));
         }
 
-        // Only a confirmed "no rate published for this date" (weekend/holiday) may fall back to
-        // an earlier business day. Any other failure — notably NBS being unreachable — means the
-        // exact-date rate may well exist, so falling back would apply the wrong rate.
         if (!IsNoRatePublished(exactResult.Error))
             return Result<RateResolution, Error>.Failure(Classify(exactResult.Error, currency, date));
 
-        // "No list for this date" only means "use the previous business day's rate" for a past
-        // date, or for today when NBS never publishes on it (weekend/holiday). A future date cannot
-        // have income yet, and today's list may simply not be out yet: walking back would apply
-        // an earlier day's rate to a date that will get (or never had) its own.
         var today = _timeProvider.GetLocalToday();
         if (date > today)
         {
@@ -161,7 +148,6 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
                 "Try again later."));
         }
 
-        // Step 2: Walk backward through business days
         var triedDates = new List<DateOnly> { date };
         foreach (var candidate in BusinessDayResolver.WalkBackward(date, holidays, maxLookbackDays))
         {
@@ -179,13 +165,10 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
             if (IsNoRatePublished(fallbackResult.Error))
                 continue;
 
-            // Skipping a candidate whose rate could not be determined would silently apply an
-            // even older rate, so stop here.
             _logger.RateLookupStopped(currency, candidate, fallbackResult.Error.Code);
             return Result<RateResolution, Error>.Failure(Classify(fallbackResult.Error, currency, candidate));
         }
 
-        // Step 3: Exhausted
         var triedList = string.Join(", ", triedDates.Select(Iso));
         var message = $"No rate found for {currency} on {Iso(date)}. Tried: {triedList}. " +
                       "Manually import rate or check NBS availability.";
