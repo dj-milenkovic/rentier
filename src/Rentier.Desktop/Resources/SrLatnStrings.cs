@@ -283,12 +283,10 @@ public static class SrLatnStrings
         ["Filter_StatusPaid"] = "Plaćen",
         ["Filter_IncomeDividend"] = "Dividenda",
         ["Filter_IncomeInterest"] = "Kamata",
-        // Feature 050: column header flyout filter labels
         ["Filter_Search"] = "Pretraži...",
         ["Filter_Apply"] = "Primeni",
         ["Filter_SelectAll"] = "Sve",
         ["Filter_Clear"] = "Nijedna",
-        // Issue #68: diagnostic log settings page
         ["Diagnostics_Header"] = "Dijagnostika",
         ["Diagnostics_Subheader"] = "Dnevnici koji pomažu pri otklanjanju problema.",
         ["Diagnostics_DebugLogging_Label"] = "Detaljno (debug) beleženje",
@@ -303,7 +301,6 @@ public static class SrLatnStrings
         ["Filings_FilterChip_Dismiss"] = "Ukloni filter izveštaja",
         ["Holidays_Empty_Text"] = "Nema praznika u izabranom opsegu godina.",
 
-        // ── Update notification bar ──────────────────────────────────────────
         ["Update_Available_Message"] = "Dostupna je nova verzija v{0}",
         ["Update_Now_Button"] = "Ažuriraj sada",
         ["Update_Later_Button"] = "Kasnije",
@@ -334,7 +331,6 @@ public static class SrLatnStrings
         ["Importers_Form_NewHint"] = "Popunite polja i kliknite Sačuvaj da dodate uvoznika.",
         ["Sync_Log_Empty"] = "Ovde se prikazuje dnevnik sinhronizacije. Kliknite „Pokreni sinhronizaciju“ da preuzmete nove izveštaje iz sandučića.",
 
-        // ── Release notes ────────────────────────────────────────────────────
         ["Nav_Settings_WhatsNew"] = STA_JE_NOVO,
         ["Update_WhatsNew_Button"] = STA_JE_NOVO,
         ["WhatsNew_Header"] = STA_JE_NOVO,

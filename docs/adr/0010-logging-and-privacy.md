@@ -27,6 +27,12 @@ personal and financial data that must never reach a log.
 - One file per day, kept for `RETENTION_DAYS` (age is the real limit, count a backstop);
   never roll on size, and share the file, so a second instance (or one still exiting)
   appends to the same day file instead of creating `_001` files.
+- On Linux and macOS the data root (database and logs) is owner-only (0700): `Program`
+  creates it before logging starts, because creating the log folder inside it first would
+  leave the root at the umask default (world-readable). `AppPaths.EnsurePrivateDirectory`
+  creates it owner-only, so a new install has no world-readable window, and tightens a folder
+  that already exists (installs that predate this); a failure to tighten is logged and never
+  blocks startup. On Windows the per-user LocalAppData ACLs already restrict access.
 - The startup banner (`Program.LogStartupBanner`) logs environment facts but deliberately no
   machine or user name.
 

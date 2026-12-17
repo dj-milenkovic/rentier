@@ -25,6 +25,10 @@ steps, and keep UI state consistent under ReactiveUI's threading and command sem
 - Logging starts in `Program`, not `App`: headless tests run `App` too and must not write
   into the developer's real logs folder. No `catch` around the app: a crash escaping
   `Main` is logged and flushed by the `AppDomain.UnhandledException` hook.
+- `--smoke-test` makes the same logging and registration calls as `App`, so it exercises the
+  real wiring, with a disabled logging session (no file). That includes the Desktop
+  registrations (`AddDesktopServices`): the container is validated on build, and
+  Infrastructure alone does not register what it needs from them (`TimeProvider`, for one).
 
 **Composition root**
 - Infrastructure is wired by an explicit, compiled call (`AddInfrastructureServices`),
@@ -35,11 +39,18 @@ steps, and keep UI state consistent under ReactiveUI's threading and command sem
   after DI and the database. The DI singleton is the AXAML `Localizer` resource, not a new
   instance.
 - Logging is configured first, so every `ILogger<T>` resolves to the file logger. The Debug
-  toggle lives in the database, so startup logs at Information until it is read.
+  toggle lives in the database, so startup logs at Information until it is read. The theme
+  lives in a settings file (`ThemeService`), not the database, so `App` applies it before the
+  database is ready.
 - Settings sub-ViewModels are singletons so in-session form state survives navigation.
+- Every page is registered by type, so `ValidateOnBuild` fails at startup when one of its
+  dependencies is missing (#193). The top-level pages live for the session like the shell;
+  Manual Filing is transient: the shell asks for a fresh form on every request
+  (`ShellNavigation` holds a factory) and shows it as a hidden sub-page, not a sidebar entry.
 - `NavigationService` is one instance behind two interfaces: pages raise requests, the
   shell performs them. Shell and service live for the whole session, so the handler is
-  never detached.
+  never detached. `MainWindowViewModel.OnNavigationRequested` runs synchronously inside the
+  requesting page's command, so it must never throw.
 - `MainWindowStartup.Open` assigns the main window synchronously, in its loading state, and
   finishes startup behind it (#192): the desktop lifetime shows the window once and ignores one
   assigned later, so waiting on I/O before assigning it would leave the app running with no
@@ -59,7 +70,19 @@ steps, and keep UI state consistent under ReactiveUI's threading and command sem
   toggles with `Execute` + `Concat`: `InvokeCommand` would drop a toggle that arrives
   while the previous write runs (`CanExecute` is false), leaving switch, level and saved
   preference out of step. The level is applied first; it takes effect even if it cannot be
-  saved.
+  saved. The Region format choice on the Appearance page (#262) works the same way
+  (`SetRegionFormatCommand`): choices are queued with `Execute` + `Concat`, each is applied
+  (on the UI thread) before it is saved, so pages opened afterwards follow it even if it
+  cannot be remembered, and a failed save is shown through `ThrownExceptions` without ending
+  the queue.
+- Application use cases run on the thread pool through `BackgroundWork.RunAsync` (#190):
+  `ReactiveCommand.CreateFromTask` starts its body on the UI thread and the
+  Microsoft.Data.Sqlite async methods complete synchronously, so awaiting a handler directly
+  would freeze the window and its progress bar (startup's database work in `App` runs the
+  same way). UI state (filters, sort, selection, parameters) is read on the UI thread before
+  the call, and the work touches no ViewModel state or control (`SyncViewModel` copies its
+  token into a local, because its `finally` clears `_cts`). UI work that needs the UI thread,
+  such as a native save dialog, runs after the `await`.
 - Subscribe to `ThrownExceptions` before the first `Execute`, so an exception from the
   initial load is shown.
 - Use `InvokeCommand` from property pipelines instead of `Subscribe` in setters (no
@@ -78,6 +101,8 @@ steps, and keep UI state consistent under ReactiveUI's threading and command sem
   usable. Velopack applies a downloaded update on next launch by default
   (`WaitExitThenApplyUpdates` would kill a still-running app after 60 s).
 - Text built from resources is re-raised after a language switch, without a reload.
+- When the built-in release notes cannot be read, What's new shows a localized message, not
+  the technical error (`WhatsNewSettingsViewModel`): the notes ship with the app.
 
 **Views**
 - `SyncView` code-behind auto-scrolls the log (accepted: Avalonia has no built-in

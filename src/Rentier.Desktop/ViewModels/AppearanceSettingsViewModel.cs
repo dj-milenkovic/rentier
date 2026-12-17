@@ -48,10 +48,6 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
         SetRegionFormatCommand.ThrownExceptions
             .Subscribe(_ => RegionFormatError = T(nameof(Strings.RegionFormat_SaveFailed)));
 
-        // Applies and saves the Region format choice (#262); pages opened from now on follow it.
-        // Execute + Concat queues every choice and runs them in order: InvokeCommand would drop one
-        // made while the previous save still runs, leaving the radio, the format in use and the saved
-        // preference out of step. A failed save is shown by ThrownExceptions and must not end the queue.
         this.WhenAnyValue(x => x.SelectedRegionFormat)
             .Skip(1)
             .DistinctUntilChanged()
@@ -59,7 +55,6 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
             .Concat()
             .Subscribe();
 
-        // The labels are localized; the examples in them are not (they show the format itself).
         _localizationService.CultureChanged.Subscribe(_ =>
         {
             this.RaisePropertyChanged(nameof(RegionFormatSystemLabel));
@@ -67,19 +62,16 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
             this.RaisePropertyChanged(nameof(RegionFormatEnglishLabel));
         });
 
-        // Auto-apply theme whenever the selection changes (no separate Save button needed).
         this.WhenAnyValue(x => x.SelectedTheme)
             .Skip(1)
             .Subscribe(p => _themeService.SetPreference(p));
 
-        // T031: When language changes, call SetCulture and persist to DB
         this.WhenAnyValue(x => x.SelectedLanguage)
             .Skip(1)
             .DistinctUntilChanged()
             .Subscribe(code =>
             {
                 _localizationService.SetCulture(code);
-                // Fire-and-forget persistence
                 _ = setPreferenceHandler.HandleAsync(new SetUserPreferenceCommand(UserPreferenceKeys.LANGUAGE, code));
             });
     }
@@ -125,8 +117,6 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
         get => SelectedLanguage == "sr-Latn";
         set { if (value) SelectedLanguage = "sr-Latn"; }
     }
-
-    // ── Region format (#262, #269) ────────────────────────────────────────────────
 
     /// <summary>Applies and saves a Region format choice; set by <see cref="SelectedRegionFormat"/>.</summary>
     public ReactiveCommand<RegionFormatPreference, RxVoid> SetRegionFormatCommand { get; }
@@ -184,7 +174,6 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
     {
         RegionFormatError = null;
 
-        // Apply first (on the UI thread): the choice takes effect even if it cannot be remembered.
         _regionFormat.Apply(preference);
 
         var command = new SetUserPreferenceCommand(UserPreferenceKeys.REGION_FORMAT, RegionFormatService.ToCode(preference));

@@ -23,16 +23,13 @@ public sealed class TextFilterFlyoutViewModel : ReactiveObject, IColumnFilter
     private string? _committed;
     private string? _workingText;
 
-    /// <summary>Fires each time the user clicks Apply.</summary>
     public IObservable<RxVoid> Applied => _applied.AsObservable();
 
-    /// <summary>Whether the flyout popup is currently open.</summary>
     public bool IsOpen
     {
         get => _isOpen;
         set
         {
-            // Sync working text from committed state when the flyout is opened.
             if (value && !_isOpen)
                 WorkingText = _committed is null ? null : _toWorking(_committed);
             this.RaiseAndSetIfChanged(ref _isOpen, value);

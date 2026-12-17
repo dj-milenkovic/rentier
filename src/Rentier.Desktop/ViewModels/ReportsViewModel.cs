@@ -25,7 +25,6 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
 
     private bool _sortDescending = true;
 
-    // Filter flyout ViewModels
     public TextFilterFlyoutViewModel NameFilter { get; }
     public TextFilterFlyoutViewModel ImporterFilter { get; }
     public TextFilterFlyoutViewModel ImportDateFilter { get; }
@@ -57,7 +56,6 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
     public ReactiveCommand<RxVoid, RxVoid> BulkDeleteCommand { get; }
     public ReactiveCommand<Guid, RxVoid> DownloadCommand { get; }
 
-    // Keep LoadReportsCommand as an alias for backward compat with existing AXAML / tests
     public ReactiveCommand<RxVoid, RxVoid> LoadReportsCommand => LoadPageCommand;
 
     public ReportsViewModel(
@@ -108,7 +106,6 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
 
     protected override void OnActivated(MultipleDisposable disposables)
     {
-        // Sort descending change triggers reload
         this.WhenAnyValue(x => x.SortDescending)
             .Skip(1)
             .Select(_ => RxVoid.Default)
@@ -126,7 +123,6 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
     protected override async Task<Result<PageOf<ReportRowViewModel>, Error>> QueryPageAsync(
         int page, int pageSize, CancellationToken ct)
     {
-        // UI state is read here, on the UI thread; only the handler runs on the pool (#190).
         var query = new GetReportsQuery(page, pageSize, _sortDescending, BuildFilter());
         var result = await BackgroundWork.RunAsync(() => _handlers.GetReports.HandleAsync(query, ct), ct);
 
@@ -142,7 +138,6 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
     {
         var nameContains = NameFilter.GetCommittedValue();
         var importerContains = ImporterFilter.GetCommittedValue();
-        // Dates are stored as ISO text; the date filters commit a whole date as ISO on Apply (#269).
         var importDateContains = ImportDateFilter.GetCommittedValue();
         var emailDateContains = EmailDateFilter.GetCommittedValue();
         var filingCountText = FilingCountFilter.GetCommittedValue();
@@ -175,8 +170,6 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         {
             var command = new ImportReportCommand(selection.ImporterId, selection.FileName, selection.Content);
             var result = await BackgroundWork.RunAsync(() => _handlers.ImportReport.HandleAsync(command, ct), ct);
-            // Reload even after a failed import (it may have stored part of the report), then
-            // restore the import error, which the reload cleared.
             var errorToPreserve = result.IsSuccess ? null : result.Error.Message;
             await LoadPageAsync(ct);
             if (errorToPreserve is not null)
@@ -229,7 +222,6 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
     /// <summary>Loads one report's CSV on demand (the grid never holds it, #191) and offers it as a download.</summary>
     private async Task DownloadAsync(Guid reportId, CancellationToken ct)
     {
-        // A previous download's error must not stay visible after this one succeeds.
         ErrorMessage = null;
         var result = await BackgroundWork.RunAsync(
             () => _handlers.GetAttachment.HandleAsync(new GetReportAttachmentQuery(reportId), ct), ct);
@@ -245,8 +237,6 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
             return;
         }
 
-        // After the await, so on the UI thread, which the native save dialog needs. A cancelled
-        // dialog (false) is not an error.
         await _fileSave.SaveAsync(new FileSaveRequest(
             T(nameof(Strings.Reports_Download_SaveDialog_Title)),
             result.Value.SuggestedFileName,

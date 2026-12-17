@@ -50,7 +50,13 @@ moves deadlines and loses or repeats emails around midnight.
   `DateDisplay` formats with the chosen culture's short-date pattern and falls back to ISO
   8601 when that calendar is not Gregorian; `DateInput` parses what the user typed with the
   same culture; `RegionFormatService` applies the setting. A date field the user edits is
-  shown with a four-digit year so it reads back as the same date.
+  shown with a four-digit year so it reads back as the same date. Amounts follow the same
+  setting (#268): `AmountInput` accepts grouped input only when it is grouped exactly as the
+  culture prints it (any group sizes, e.g. hi-IN 3;2). Manual filing never guesses an amount
+  into a tax return (#262): Calculate stays disabled until gross reads as a positive amount
+  and net is empty or an amount in the page's format, and `ManualFilingViewModel.ReadInput`
+  refuses an unreadable one rather than send it. What the amounts feed:
+  [The computation](../../.claude/skills/rentier-tax-rules/SKILL.md#the-computation-order-and-rounding-are-load-bearing).
 - **Stored text and exports stay ISO and invariant.** Filters, stored text and exported files
   use `yyyy-MM-dd` and invariant numbers (`PpOpoXmlSerializer` writes with
   `CultureInfo.InvariantCulture`; #255), and error text quotes ISO dates, so a Thai or Hijri

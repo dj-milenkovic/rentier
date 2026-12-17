@@ -28,8 +28,6 @@ internal sealed class FolderLauncher(ILogger<FolderLauncher> logger) : IFolderLa
 
             return await topLevel.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(directoryPath));
         }
-        // Shell launch failures (no file manager, blocked by policy) vary by platform; the caller
-        // shows the path so the user can open it by hand.
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
                                        or System.ComponentModel.Win32Exception or NotSupportedException)
         {

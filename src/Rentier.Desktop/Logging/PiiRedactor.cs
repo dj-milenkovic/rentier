@@ -64,7 +64,6 @@ internal static partial class PiiRedactor
             if (!string.IsNullOrWhiteSpace(homeFolder) && homeFolder.Length > 3)
             {
                 text = text.Replace(homeFolder, "~", StringComparison.OrdinalIgnoreCase);
-                // Exception messages sometimes carry the forward-slash form of the same path.
                 text = text.Replace(homeFolder.Replace('\\', '/'), "~", StringComparison.OrdinalIgnoreCase);
             }
 
@@ -79,7 +78,6 @@ internal static partial class PiiRedactor
         }
         catch (RegexMatchTimeoutException)
         {
-            // Fail closed: writing nothing is safer than writing unscrubbed text.
             return REDACTION_FAILED;
         }
     }

@@ -20,6 +20,9 @@ decisions.
   (`cancel-in-progress: false`) so concurrent runs never compute the same tag.
 - Dry run builds, smoke-tests and verifies everything, pushes no tag, creates no release,
   and uploads the would-be assets as one artifact.
+- The version the app shows (`AppVersionService`) drops the `+<commit-sha>` build metadata
+  that the SDK's built-in SourceLink support appends to `AssemblyInformationalVersion`; the
+  rest is what is shown and compared against the SDK default.
 
 **Release notes**
 - In-app notes (Settings > What's new, and `vpk --releaseNotes`) are built from each merged

@@ -20,11 +20,7 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
 {
     public ViewModelActivator Activator { get; } = new();
 
-    // ── Static lists ─────────────────────────────────────────────────────────
-
     public static IReadOnlyList<string> AvailableCurrencies => NbsCurrencies.All;
-
-    // ── Backing fields ───────────────────────────────────────────────────────
 
     private IncomeType _selectedIncomeType = IncomeType.Dividend;
     private string _ticker = "";
@@ -43,8 +39,6 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
     private readonly IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>> _profileQueryHandler;
     private readonly IConfirmationService _confirmation;
     private readonly INavigationService _navigation;
-
-    // ── Properties ───────────────────────────────────────────────────────────
 
     public IncomeType SelectedIncomeType
     {
@@ -191,7 +185,6 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         }
     }
 
-    // Helper properties for RadioButton binding
     public bool IsDividend
     {
         get => SelectedIncomeType == IncomeType.Dividend;
@@ -204,14 +197,10 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         set { if (value) SelectedIncomeType = IncomeType.Interest; }
     }
 
-    // ── Commands ─────────────────────────────────────────────────────────────
-
     public ReactiveCommand<RxVoid, RxVoid> CalculateCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> SaveCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> CancelCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> ClearErrorCommand { get; }
-
-    // ── Constructor ──────────────────────────────────────────────────────────
 
     private readonly ILocalizationService _loc;
     private readonly CultureInfo _pageCulture;
@@ -239,8 +228,6 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         _navigation = navigation;
         scheduler ??= RxSchedulers.MainThreadScheduler;
 
-        // CalculateCommand canExecute: ticker not blank, gross a positive amount, net empty or an
-        // amount (never silently dropped, #262), date set, not loading
         var canCalculate = this.WhenAnyValue(
             x => x.Ticker,
             x => x.GrossAmountText,
@@ -254,7 +241,6 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
                 date != null &&
                 !loading);
 
-        // SaveCommand canExecute: preview is set, not loading
         var canSave = this.WhenAnyValue(
             x => x.Preview,
             x => x.IsLoading,
@@ -278,7 +264,6 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
 
         this.WhenActivated((MultipleDisposable disposables) =>
         {
-            // C3: profile load moved out of constructor to avoid fire-and-forget task
             Signal.FromAsync(async ct => { await LoadProfileAsync(ct); return RxVoid.Default; })
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe()
@@ -292,7 +277,6 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
             CancelCommand.ThrownExceptions
                 .Subscribe(ex => ErrorMessage = ex.Message)
                 .DisposeWith(disposables);
-            // Language switch: rebuild the localized amount texts (the localizer outlives this page).
             _loc.CultureChanged
                 .Subscribe(_ =>
                 {
@@ -303,7 +287,6 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
                 .DisposeWith(disposables);
         });
 
-        // Clear preview and mark form dirty when any input changes (skip initial emission)
         this.WhenAnyValue(
                 x => x.Ticker,
                 x => x.IncomeDate,
@@ -315,8 +298,6 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
             .Subscribe(_ => { Preview = null; IsDirty = true; });
     }
 
-    // ── Command implementations ───────────────────────────────────────────────
-
     private async Task LoadProfileAsync(CancellationToken ct = default)
     {
         try
@@ -326,9 +307,8 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
                 ErrorMessage = result.Error.Message;
             else if (result.Value is null)
             {
-                // Show as an informational callout rather than a red error
                 HasNoProfile = true;
-                ErrorMessage = T(nameof(Strings.ManualFiling_Error_NoProfile)); // kept for test compatibility
+                ErrorMessage = T(nameof(Strings.ManualFiling_Error_NoProfile));
             }
             else
                 _taxpayerProfileId = result.Value.Id;
@@ -364,7 +344,6 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
 
         var gross = AmountInput.Parse(GrossAmountText, PageCulture);
         var net = AmountInput.Parse(NetReceivedText, PageCulture);
-        // canCalculate keeps unreadable amounts away from here; never guess one into a tax return.
         if (gross.IsInvalid || net.IsInvalid)
             throw new InvalidOperationException(GrossAmountError ?? NetReceivedError);
 

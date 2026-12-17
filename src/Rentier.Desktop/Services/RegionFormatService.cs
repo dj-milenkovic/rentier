@@ -121,7 +121,6 @@ public sealed class RegionFormatService
         if (dates.Calendar is GregorianCalendar)
             return dates;
 
-        // Every culture .NET ships offers the Gregorian calendar; ISO is a defensive fallback.
         if (!Array.Exists(optionalCalendars, c => c is GregorianCalendar))
         {
             var iso = (DateTimeFormatInfo)CultureInfo.InvariantCulture.DateTimeFormat.Clone();

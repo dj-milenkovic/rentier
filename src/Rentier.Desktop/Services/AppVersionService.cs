@@ -18,9 +18,6 @@ public sealed class AppVersionService : IAppVersionService
 
     internal AppVersionService(string? informationalVersion)
     {
-        // The SDK's built-in SourceLink support appends "+<commit-sha>" to
-        // AssemblyInformationalVersion; that build metadata is not part of the
-        // version we want to show or compare against the SDK default.
         var version = informationalVersion;
         var plusIndex = version?.IndexOf('+') ?? -1;
         if (plusIndex >= 0)

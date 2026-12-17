@@ -38,10 +38,6 @@ internal static class MainWindowStartup
     private static async Task CompleteAsync(
         MainWindow window, Func<Task<MainWindowViewModel>> initializeAsync)
     {
-        // Closing the window while startup runs would end the process mid-migration. On SQLite,
-        // EF Core's migration lock is a row in __EFMigrationsLock that only the migrating process
-        // removes, and the next launch waits for it forever. So hold the close (the window's X,
-        // Cmd+Q and an OS log-off all ask the window first) and close once startup has finished.
         var closeRequested = false;
         void HoldCloseUntilStarted(object? sender, WindowClosingEventArgs e)
         {
@@ -56,8 +52,6 @@ internal static class MainWindowStartup
             if (!closeRequested)
                 window.DataContext = viewModel;
         }
-        // Startup boundary: whatever failed, the user gets an explanation in the open window
-        // instead of a window stuck on its loading state.
         catch (Exception ex)
         {
             Serilog.Log.Fatal(ex, "Startup failed");

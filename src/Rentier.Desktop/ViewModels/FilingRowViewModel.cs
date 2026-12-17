@@ -99,7 +99,6 @@ public sealed class FilingRowViewModel : ReactiveObject, ISelectableRow
         DeleteCommand = ReactiveCommand.Create(() => delete(Id));
     }
 
-    /// <summary>Creates a FilingRowViewModel from a FilingRowDto with action delegates for row-level commands.</summary>
     public static FilingRowViewModel From(
         FilingRowDto dto,
         Action<(Guid Id, FilingStatus NewStatus)> advanceStatus,

@@ -50,10 +50,11 @@ section of the `rentier-tax-rules` skill; this ADR records the reasoning behind 
   none of which parses into a supported rate, is also returned as `RATE_NOT_FOUND`
   (`NbsExchangeRateFetcher`, `NbsWebScraper`). So are web app rows that all fail the
   scraper's six-cell test (a markup change) and a page with no rates table. The resolver
-  reads that as a confirmed "no rate published" and can walk back to an earlier business day's rate. This conflicts
-  with the Authority bullet above (only a confirmed no-rate may fall back), because an
-  unreadable list is not a confirmed no-rate. Do not read the behaviour as a decision.
-  The related parsing issue, a rate accepted with the wrong magnitude, is #273. The rule itself is in
+  reads that as a confirmed "no rate published" and can walk back to an earlier business
+  day's rate. This conflicts with the Authority bullet above (only a confirmed no-rate may
+  fall back), because an unreadable list is not a confirmed no-rate. Do not read the
+  behaviour as a decision. The related parsing issue, a rate accepted with the wrong
+  magnitude, is #273. The rule itself is in
   [Exchange rates](../../.claude/skills/rentier-tax-rules/SKILL.md#exchange-rates).
 - The NBS web app lists buying and selling rates, not the middle rate, so `NbsWebScraper`
   takes their arithmetic mean and deliberately does not round it: averaging two 4-decimal

@@ -46,6 +46,5 @@ public sealed class ReportRowViewModel : ReactiveObject, ISelectableRow
         DisplayName = dto.DisplayName;
     }
 
-    /// <summary>Creates a ReportRowViewModel from a ReportRowDto.</summary>
     public static ReportRowViewModel From(ReportRowDto dto) => new(dto);
 }

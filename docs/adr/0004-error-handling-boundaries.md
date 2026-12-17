@@ -42,6 +42,12 @@ unrelated hierarchies, and cancellation must stay distinguishable from failure.
   must not break switching) and `CredentialStoreFactory` (every D-Bus failure means "no
   Secret Service"; fall back to `NullCredentialStore`). `ThemeService`'s two catches are empty blocks, so their
   explanation stays as the only content of the block (see [0001](0001-code-comments.md)).
+  `App.ImportHolidaysAsync`, the startup holiday import, is not awaited and nothing observes
+  its task, so it catches broadly and logs an unexpected failure (a storage error, say)
+  instead of leaving an unobserved task exception.
+- **No partial exports.** After a failed write, `FileSaveService` deletes the file and rethrows
+  the write error. The stream is closed before the delete, because deleting a file that is
+  still open fails on Windows and would mask the original error.
 - **Narrow catches** by exception type where the failure set is known and must never stop the
   app: `GlobalExceptionLogging` (`NotSupportedException` or `ArgumentException` from a
   read-only `Data` dictionary: logging twice beats not logging), `LoggingSession` (`IOException`
