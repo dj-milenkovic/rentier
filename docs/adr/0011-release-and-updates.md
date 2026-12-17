@@ -29,6 +29,9 @@ decisions.
   anything is tagged unless explicitly allowed. A PR description that cannot be fetched
   stops the release rather than dropping that note.
 - `PrReleaseNote` treats any heading at the EN/SR level or above as the end of the note.
+- The app parses the notes with `'\n'` line ends on every platform (`ReleaseNotesDocument`
+  appends `'\n'`, not `AppendLine`, which writes `Environment.NewLine`), so the parsed
+  notes do not differ by OS.
 
 **Packages**
 - Every asset is a self-updating Velopack package, plus one feed per channel
@@ -44,7 +47,9 @@ decisions.
   portable layout ships inside an InnoSetup installer instead: per-user only, to
   `%LocalAppData%\Programs\Rentier`, same `AppId` as every earlier installer. An all-users
   install (HKLM) cannot be replaced per-user, so setup asks the user to uninstall it first.
-  The Apps entry name carries no version (the app rewrites `DisplayVersion` after updates);
+  The Apps entry name carries no version (the app rewrites `DisplayVersion` after updates;
+  installers up to v1.3.1 put the version into the name too, so `InstalledAppsEntrySync` also
+  resets the name);
   shortcuts start `Rentier.exe`, Velopack's launcher stub. Uninstall touches the install
   folder only, never user data.
 - macOS: Velopack's self-updating `Rentier.app` in a DMG; its `.pkg` is not published. Linux:

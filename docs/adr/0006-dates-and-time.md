@@ -36,6 +36,14 @@ moves deadlines and loses or repeats emails around midnight.
   Never compute a deadline on a calendar with a missing year: its holidays would count as
   working days. Rules and the `Web`/`Manual` source distinction:
   [Filing deadline](../../.claude/skills/rentier-tax-rules/SKILL.md#filing-deadline).
+  With no saved range (the Holidays page was never saved), `GetHolidayConfQueryHandler`
+  shows the current and next year, the years imported at startup.
+  `HolidayRepository.SaveImportedYearAsync` commits a year's rows and its `HolidayImportedYear`
+  marker in one transaction; should two imports of one year race past the "already imported"
+  check, the year's primary key fails the second one, which rolls back without adding
+  duplicate rows. `HolidayRepository.SaveHolidaysAsync` (the Holidays page save) compares the
+  stored rows' `HolidayRevision` in the same transaction as its delete, so an import cannot
+  commit in between.
 - **Missing `Date` header.** MimeKit returns `DateTimeOffset.MinValue`; the sync uses the
   Unix epoch as a stable sentinel so the report name is deterministic across replays.
 - **UI dates follow the Region format setting** (#262, #269), never the OS calendar.
@@ -46,7 +54,11 @@ moves deadlines and loses or repeats emails around midnight.
 - **Stored text and exports stay ISO and invariant.** Filters, stored text and exported files
   use `yyyy-MM-dd` and invariant numbers (`PpOpoXmlSerializer` writes with
   `CultureInfo.InvariantCulture`; #255), and error text quotes ISO dates, so a Thai or Hijri
-  calendar cannot shift the year (#225).
+  calendar cannot shift the year (#225). The suggested export file name's `yyyy-MM`
+  (`ExportFilingCommandHandler.BuildFileName`) is formatted with the invariant culture too,
+  so it matches the XML inside. A version before #225 may have saved a mailbox report's name
+  under a non-Gregorian year (Thai 2569), so `ImapMailboxSyncService` also checks the legacy
+  name (`BuildLegacyReportName`) before importing an attachment again.
 
 ## Consequences
 

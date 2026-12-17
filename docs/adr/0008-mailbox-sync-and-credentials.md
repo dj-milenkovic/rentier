@@ -20,7 +20,18 @@ liability. Passwords never go into SQLite (CLAUDE.md rule 3).
   is caught up by date. A cursor saved before `UIDVALIDITY` was tracked is "unbound": it still
   holds back the failures below it, but only a date catch-up beside it binds a new cursor. The
   importer cursor is saved before the mailbox `UIDVALIDITY`, so a run that stops in between
-  re-scans by date (safe) and never trusts an old cursor under a new `UIDVALIDITY`.
+  re-scans by date (safe) and never trusts an old cursor under a new `UIDVALIDITY`. The
+  mailbox cursor date is the floor of a date-based catch-up, so it is not advanced while an
+  importer that needs a catch-up has not had it.
+- Cursor writes never undo a concurrent edit, and an edit never writes back a stale cursor.
+  `ImporterRepository.UpdateAsync` is one `UPDATE` that clears `LastSyncedUid` when the search
+  settings changed, comparing against the stored row, not the loaded `Importer`: that copy may
+  predate a sync's cursor move or a `UIDVALIDITY` change, and writing its value back would make
+  the next sync trust a stale UID. `ImporterRepository.UpdateSyncedUidAsync` writes the cursor
+  only if the importer and its mailbox connection still match what was searched.
+  `MailboxRepository.UpdateAsync` clears the importers' cursors, then the mailbox's, both
+  compared against the stored connection and in one transaction; the importers go first
+  because the second statement changes the connection they are compared to.
 - The cursor never moves past a message that failed: an incremental sync only searches UIDs
   above the cursor, so a skipped message (and its income) would be lost for good. The
   cursor stops just below the lowest failed UID; succeeding UIDs above it are re-scanned and
@@ -31,7 +42,14 @@ liability. Passwords never go into SQLite (CLAUDE.md rule 3).
   enough). A message that is not from that sender, or is over `MAX_MESSAGE_BYTES`, is skipped
   with a warning and the cursor passes it. A message the server did not verify (no usable
   header) is a setup problem, so it is held back like a failed one and retried. An importer
-  without a valid From filter imports nothing.
+  without a valid From filter imports nothing. A mailbox-linked importer therefore cannot be
+  saved without one: `Importer.UpdateDetails` throws a `DomainException` when a mailbox is
+  linked and the From filter is not a sender domain or address (`SenderFilter.FromText`),
+  because free text would match no sender. The From count is taken on the raw headers,
+  because MimeKit merges several From headers into one list. A DMARC result that decided
+  (pass or fail) is the server's own verdict on the From domain and overrules DKIM, which also
+  covers a server reading the From differently than MimeKit; without one (none, temperror,
+  permerror) an aligned DKIM signature decides.
 - Isolation: one bad message is recorded and the rest continue; one importer's failure
   (invalid regex, failed search) is recorded and the other importers continue.
 - Search (`BuildBaseQuery`): a full replay with no date fetches everything; an incremental run
@@ -41,7 +59,7 @@ liability. Passwords never go into SQLite (CLAUDE.md rule 3).
   and matching) is built once per importer with a match timeout, so a catastrophically
   backtracking user pattern becomes a per-message error instead of a hang. An empty
   pattern means "no attachment filter" for validation and "skip all attachments" when
-  matching. (Whether those two readings should agree is not decided here.)
+  matching. Known gap, tracked in #288: whether those two readings should agree.
 - Nothing about message content (subject, attachment name) is put in exception or log
   messages.
 
@@ -54,7 +72,10 @@ liability. Passwords never go into SQLite (CLAUDE.md rule 3).
   to the Secret Service that can be slow or hang, and only mailbox features need it. The
   choice is made once per session (a keyring daemon that starts later is picked up after a
   restart), and a store that does not answer within `SelectionTimeout` becomes a
-  `NullCredentialStore` whose calls fail with `Error.ProviderUnavailable`.
+  `NullCredentialStore` whose calls fail with `Error.ProviderUnavailable`. The connect runs
+  under `Task.Run`, because it may do blocking work before its first await and the first
+  caller can be on the UI thread; a connect that misses `SelectionTimeout` is left to finish
+  or fail on its own, and its result is ignored.
 - macOS: the `security` CLI is called with `ArgumentList` (no shell, no injection) and the
   password is written to stdin, never passed as `-w <value>`, so it never appears in
   `ps`. stdout and stderr are read concurrently to avoid a full-buffer deadlock. Exit code

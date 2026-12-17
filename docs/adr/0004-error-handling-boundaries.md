@@ -26,6 +26,10 @@ unrelated hierarchies, and cancellation must stay distinguishable from failure.
     result type has no failure channel and "no update information" is the right outcome.
     Download cancellation, including while waiting on the semaphore, is a `Result` too:
     those methods never throw. A cancelled semaphore wait must not release the semaphore.
+    Velopack's `UpdateManager.CheckForUpdatesAsync` takes no token, so
+    `VelopackManagerAdapter` stops waiting on cancellation with `WaitAsync`, and runs the
+    check under `Task.Run` so any synchronous work before its first await stays off the
+    caller's (UI) thread.
   - `InstalledAppsEntrySync`: a locked or unreadable registry key never stops startup.
 - **Application boundary.** `HandlerHelper.ExecuteAsync` turns an unexpected
   infrastructure exception into an `Error` value the ViewModel can show, instead of

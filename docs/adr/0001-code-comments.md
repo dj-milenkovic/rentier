@@ -62,6 +62,9 @@ in six repositories).
   - Hand-computed expected-value derivations inside **tax test bodies** stay. They are the
     independent derivation of the expected figures (see the safety gate in
     `docs/AGENTIC-WORKFLOW.md`), so removing them would leave a bare number nobody can check.
+    In other test bodies the same holds for the date, time-zone, calendar and count arithmetic
+    that explains an expected literal (`// ceil(45/30) = 2`, a UTC-to-local conversion behind an
+    expected date). Narration of the setup or the assertion is not a derivation and goes.
 - The rule covers **C# only**. Comments in YAML, PowerShell, AXAML, project and props files
   are not checked by the tool and are not part of this decision. Functional ones stay in any
   case: the `# vX.Y.Z` comment after a pinned action SHA (Dependabot reads it) and third-party

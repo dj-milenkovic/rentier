@@ -25,6 +25,12 @@ all-or-nothing per report, keep going when one report fails, and never mark a re
   I/O for the outcome happens in `RecordOutcomeAsync`, which never throws.
 - Only the caller's cancellation stops the run. An `OperationCanceledException` the caller
   did not request (an internal timeout) is an unexpected failure of that report.
+- Reports are loaded one at a time (#191): the run lists the pending ids up front
+  (`GetPendingIdsAsync`) and loads each report (`GetPendingAsync`) just before processing
+  it, so only one statement is in memory. The load sits outside the per-report `try`: a
+  storage failure while loading fails the run, as a failure to list the ids does. A report
+  deleted or processed elsewhere since the ids were listed is skipped. The loop is not an
+  `IAsyncEnumerable`: an open reader would hold a read lock across the per-report commits.
 
 **Failed attempts**
 - When nothing was persisted, the attempt is recorded so the failure is visible and
@@ -38,6 +44,8 @@ all-or-nothing per report, keep going when one report fails, and never mark a re
   failure must not replace the original reason or stop the run.
 - Repositories do not return `Result`, so a failure to save a *rejection* is translated
   in the handler: the rejection, not the storage error, stays the recorded reason.
+- `SyncAllCommandHandler` processes pending reports even when the mailbox sync failed: a mailbox
+  outage must not hold back reports imported manually or by an earlier sync.
 - Failed attempts persisted nothing, so `SyncAllCommandHandler` puts them in its result,
   not only in the live log; they stay visible after the sync screen is closed.
 

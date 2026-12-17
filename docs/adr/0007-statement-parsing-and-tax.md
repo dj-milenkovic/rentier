@@ -25,7 +25,10 @@ implementation decisions around them.
 - Credit interest keeps its sign: a negative row is a reversal or adjustment that nets
   against the month's income. Debit interest is a cost, never filed, stored as a magnitude.
 - FX rate rows only feed the cross-rate fallback; a bad FX row loses no income (an event
-  that then lacks a rate fails visibly on its own), so it is a warning.
+  that then lacks a rate fails visibly on its own), so it is a warning. Custom statements use
+  a 4-column FX layout; `IbkrCsvParser.ParseExchangeRates` skips those short rows on purpose,
+  not as an error (`IbkrCsvParserTests` pin it): they carry no date and no to-currency, so they
+  could never meet the same-date rule for a cross-rate ([Exchange rates](../../.claude/skills/rentier-tax-rules/SKILL.md#exchange-rates)).
 - The ticker is the text before an ISIN (`AAPL(US0378331005) Cash Dividend`); the ISIN
   regex has a match timeout so a pathological description fails as `PARSE_EXCEPTION`
   instead of stalling the import.

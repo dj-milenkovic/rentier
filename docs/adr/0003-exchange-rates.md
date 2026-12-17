@@ -44,8 +44,23 @@ section of the `rentier-tax-rules` skill; this ADR records the reasoning behind 
   locales becomes `.` and NBS rejects the request. The web app uses `dd.MM.yyyy.` and
   Serbian number formatting (comma decimals).
 - XML is read by `LocalName` to avoid namespace-binding fragility. "No entries"
-  (weekend/holiday) and "no supported rate among the entries" both surface as
-  `RATE_NOT_FOUND`.
+  (weekend/holiday) surfaces as `RATE_NOT_FOUND`; so does a web app page whose table has no
+  rows (weekend or holiday; `NbsWebScraper`).
+- Known gap, tracked in #292: a response that does list entries (XML) or rows (web app), but
+  none of which parses into a supported rate, is also returned as `RATE_NOT_FOUND`
+  (`NbsExchangeRateFetcher`, `NbsWebScraper`). So are web app rows that all fail the
+  scraper's six-cell test (a markup change) and a page with no rates table. The resolver
+  reads that as a confirmed "no rate published" and can walk back to an earlier business day's rate. This conflicts
+  with the Authority bullet above (only a confirmed no-rate may fall back), because an
+  unreadable list is not a confirmed no-rate. Do not read the behaviour as a decision.
+  The related parsing issue, a rate accepted with the wrong magnitude, is #273. The rule itself is in
+  [Exchange rates](../../.claude/skills/rentier-tax-rules/SKILL.md#exchange-rates).
+- The NBS web app lists buying and selling rates, not the middle rate, so `NbsWebScraper`
+  takes their arithmetic mean and deliberately does not round it: averaging two 4-decimal
+  values can add a fifth decimal, and that exact mean is what gets stored. The XML path
+  stores NBS's published `Middle_Rate / Unit`, also unrounded. `NbsWebScraperTests` pin this
+  (#226). Which rate applies to a filing is in
+  [Exchange rates](../../.claude/skills/rentier-tax-rules/SKILL.md#exchange-rates).
 - Scraping third-party HTML fails in ways that cannot be enumerated (markup changes,
   number formats), so everything except cancellation becomes `NBS_SCRAPE_ERROR`, which the
   resolver treats as "source unavailable".
@@ -54,9 +69,10 @@ section of the `rentier-tax-rules` skill; this ADR records the reasoning behind 
 
 **Caching**
 - All rates for a date are cached in one batch (`SaveBatchAsync`). A cache write failure
-  (`DbUpdateException`, `InvalidOperationException`) is non-fatal: the fetched rates are
-  still returned, from the parsed batch, not re-queried. Any other exception, including
-  cancellation, propagates.
+  is non-fatal: the fetched rates are still returned, from the parsed batch, not re-queried.
+  `NbsExchangeRateFetcher` treats `DbUpdateException` and `InvalidOperationException` as such
+  a failure and lets any other exception, including cancellation, propagate; `NbsWebScraper`
+  treats every exception except cancellation as such a failure.
 - `SaveBatchAsync` loads all existing rows for the date in one query instead of N round
   trips.
 
