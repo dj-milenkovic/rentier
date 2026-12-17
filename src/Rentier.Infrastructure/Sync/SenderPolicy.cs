@@ -59,7 +59,6 @@ public static class SenderPolicy
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(message);
 
-        // Counted on the raw headers: MimeKit merges several From headers into one list.
         if (message.Headers.Count(h => h.Id == HeaderId.From) != 1
             || message.From.Count != 1
             || message.From[0] is not MailboxAddress sender)
@@ -75,14 +74,9 @@ public static class SenderPolicy
         if (!AuthenticationResults.TryParse(header.RawValue, out var results))
             return SenderVerdict.UnreadableAuthenticationResults;
 
-        // Only DKIM and DMARC speak about the From domain. A server that ran neither (none, or SPF
-        // only) gave no verdict on it: a setup problem, not evidence against the message.
         if (!results.Results.Any(r => IsMethod(r, "dkim") || IsMethod(r, "dmarc")))
             return SenderVerdict.NotVerifiedByServer;
 
-        // DMARC is the server's own verdict on the From domain, so when it decided (pass or fail)
-        // it overrules DKIM; that also covers a server reading the From differently than MimeKit.
-        // Without a decision (none, temperror, permerror) an aligned DKIM signature decides.
         var dmarcDecisions = results.Results
             .Where(r => IsMethod(r, "dmarc") && (IsResult(r, "pass") || IsResult(r, "fail")))
             .ToList();

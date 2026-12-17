@@ -6,9 +6,6 @@ using Rentier.Application.Interfaces;
 
 namespace Rentier.Infrastructure.Security;
 
-/// <summary>
-/// macOS Keychain implementation via the <c>security</c> CLI.
-/// </summary>
 [SupportedOSPlatform("osx")]
 [ExcludeFromCodeCoverage]
 public sealed class MacOsCredentialStore : ICredentialStore
@@ -23,8 +20,6 @@ public sealed class MacOsCredentialStore : ICredentialStore
     {
         return Task.Run<Result<VoidResult, Error>>(async () =>
         {
-            // ArgumentList prevents shell injection — each argument is passed verbatim.
-            // Password is piped via stdin (not passed as -w <value>) to keep it out of `ps aux`.
             var (exitCode, _, stderr) = await RunSecurityAsync(
                 ["add-generic-password", "-a", AccountName, "-s", key, "-U", "-w"],
                 stdinInput: secret);
@@ -65,7 +60,6 @@ public sealed class MacOsCredentialStore : ICredentialStore
             var (exitCode, _, stderr) = await RunSecurityAsync(
                 ["delete-generic-password", "-a", AccountName, "-s", key]);
 
-            // Idempotent: treat "not found" as success
             if (exitCode == 0 || exitCode == ExitCodeNotFound)
                 return Result<VoidResult, Error>.Success(VoidResult.Value);
 
@@ -93,14 +87,12 @@ public sealed class MacOsCredentialStore : ICredentialStore
         using var process = new Process { StartInfo = startInfo };
         process.Start();
 
-        // Write secret via stdin to avoid exposing it in process arguments
         if (stdinInput is not null)
         {
             await process.StandardInput.WriteLineAsync(stdinInput);
             process.StandardInput.Close();
         }
 
-        // Read stdout and stderr concurrently to prevent deadlock when either buffer fills
         var stdoutTask = process.StandardOutput.ReadToEndAsync();
         var stderrTask = process.StandardError.ReadToEndAsync();
         await Task.WhenAll(stdoutTask, stderrTask);

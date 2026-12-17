@@ -61,9 +61,6 @@ internal sealed class VelopackManagerAdapter : IVelopackManager
 
     public async Task<string?> CheckForUpdatesAsync(CancellationToken cancellationToken)
     {
-        // UpdateManager.CheckForUpdatesAsync takes no token; WaitAsync stops waiting on cancellation.
-        // Task.Run keeps any synchronous work it does before its first await off the caller's
-        // (UI) thread.
         var info = await Task.Run(() => _manager.CheckForUpdatesAsync(), cancellationToken)
                              .WaitAsync(cancellationToken)
                              .ConfigureAwait(false);

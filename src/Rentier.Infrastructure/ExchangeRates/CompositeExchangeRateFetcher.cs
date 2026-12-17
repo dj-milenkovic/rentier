@@ -26,7 +26,6 @@ public sealed class CompositeExchangeRateFetcher : IExchangeRateFetcher
         if (primaryResult.IsSuccess)
             return primaryResult;
 
-        // Only fall back on HTTP/parse errors, not on RATE_NOT_FOUND or UNSUPPORTED_CURRENCY
         if (!FallbackTriggers.Contains(primaryResult.Error.Code))
             return primaryResult;
 

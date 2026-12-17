@@ -44,9 +44,6 @@ public sealed class HolidayRepository(IDbContextFactory<AppDbContext> dbFactory,
         CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // One transaction: the rows and the year marker commit together. Should two imports of one
-        // year race past the check below, the year's primary key fails the second one, which then
-        // rolls back without adding duplicate rows.
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
 
         if (await db.HolidayImportedYears.AnyAsync(y => y.Year == year, cancellationToken))
@@ -57,7 +54,6 @@ public sealed class HolidayRepository(IDbContextFactory<AppDbContext> dbFactory,
             .Select(h => h.Date)
             .ToListAsync(cancellationToken)).ToHashSet();
 
-        // An existing row on the same date wins: it may be one the user entered or edited.
         db.PublicHolidays.AddRange(holidays.Where(h => storedDates.Add(h.Date)));
         db.HolidayImportedYears.Add(new HolidayImportedYear(year));
 
@@ -75,7 +71,6 @@ public sealed class HolidayRepository(IDbContextFactory<AppDbContext> dbFactory,
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
-            // Checked in the same transaction as the delete, so an import cannot commit in between.
             var stored = await db.PublicHolidays
                 .AsNoTracking()
                 .Select(h => new HolidayEntryDto(h.Date, h.Name, h.Source))
@@ -119,7 +114,6 @@ public sealed class HolidayRepository(IDbContextFactory<AppDbContext> dbFactory,
             }
             catch (Exception rollbackEx)
             {
-                // Rollback failure is logged but not rethrown — the original exception is the root cause.
                 logger.HolidayRollbackFailed(rollbackEx);
             }
             throw;

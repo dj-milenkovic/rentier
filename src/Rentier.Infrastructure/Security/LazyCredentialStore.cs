@@ -67,9 +67,6 @@ public sealed class LazyCredentialStore : ICredentialStore
         Result<(ICredentialStore Store, ProviderInfo Info), Error> result;
         try
         {
-            // Task.Run: the connect may do blocking work before its first await, and the first
-            // caller can be on the UI thread. A connect that misses the timeout is left to finish
-            // or fail on its own; its result is ignored.
             result = await Task.Run(createStore).WaitAsync(timeout).ConfigureAwait(false);
         }
         catch (TimeoutException)
@@ -85,7 +82,6 @@ public sealed class LazyCredentialStore : ICredentialStore
             return result.Value.Store;
         }
 
-        // Code only: the message can embed environment details from the platform exception.
         logger.CredentialStoreUnavailable(result.Error.Code);
         return new NullCredentialStore(result.Error);
     }
