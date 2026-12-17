@@ -1,0 +1,60 @@
+# 0007. Statement parsing and tax computation
+
+- Status: Accepted
+- Date: 2026-12-17
+
+## Context
+
+IBKR activity statements are ragged CSV (every section has its own column count), contain
+reversals and re-bookings, and are the only source of the user's income. The tax rules
+themselves are documented in the `rentier-tax-rules` skill; this ADR records the
+implementation decisions around them.
+
+## Decision
+
+**Parsing (`IbkrCsvParser`)** (scope, pairing, netting and diagnostics:
+[Income scope](../../.claude/skills/rentier-tax-rules/SKILL.md#income-scope))
+- The CSV reader options (`ReaderOptions`) are pinned explicitly (separator, no header
+  row, field-count mismatch allowed, invariant culture) because statements are ragged: a library default must never
+  silently reshape the statement. A reader that auto-detects the separator would split the file on `;`.
+- Withholding is paired onto the income events in the parser, in one place, so consumers
+  never re-match it. Unpaired withholding is an `Error` diagnostic, never dropped.
+- Net amounts are final only after pairing: a reversal row (negative dividend, positive
+  withholding) may cancel an earlier row of the same event. A reversal of a dividend paid in
+  an earlier statement is never a negative filing.
+- Credit interest keeps its sign: a negative row is a reversal or adjustment that nets
+  against the month's income. Debit interest is a cost, never filed, stored as a magnitude.
+- FX rate rows only feed the cross-rate fallback; a bad FX row loses no income (an event
+  that then lacks a rate fails visibly on its own), so it is a warning.
+- The ticker is the text before an ISIN (`AAPL(US0378331005) Cash Dividend`); the ISIN
+  regex has a match timeout so a pathological description fails as `PARSE_EXCEPTION`
+  instead of stalling the import.
+- Known gap, tracked in #280: Interest rows that are short or are neither credit nor debit are
+  skipped without a diagnostic, so lost income goes unreported. Do not read the
+  skip as a decision.
+- `IbkrExchangeRate` (FromCurrency → statement base currency) is deliberately separate from
+  the domain `ExchangeRate` (rate to RSD from NBS).
+
+**Tax (`Filing`, `TaxCalculationService`)** (the formula, rounding and cap:
+[The computation](../../.claude/skills/rentier-tax-rules/SKILL.md#the-computation-order-and-rounding-are-load-bearing))
+- Each step is rounded to two decimals, midpoints away from zero, before the next step uses
+  it (the gross tax is computed from the *rounded* gross income).
+- Foreign withholding can legitimately exceed the Serbian 15% (over-withholding). The
+  credit is capped at the gross tax, so the payable amount clamps to zero.
+- The withholding/income currency match is only enforced when withholding was withheld.
+- The non-negative guard in `TaxCalculationService.Calculate` runs on the raw input amounts,
+  before rounding, so a tiny negative amount that would round to `0.00` RSD is still
+  rejected; every downstream non-negative check would otherwise accept it.
+
+**Export (`PpOpoXmlSerializer`, `ExportFilingCommandHandler`)**
+- The XML declaration says `UTF-8` in upper case (custom encoding).
+- Field 3.3 "Ostalo" comes from the filing's own `PaymentNotes`, a snapshot taken when the
+  filing was created, so re-exporting a filed declaration never changes with the importer's
+  current notes or with the importer or report being deleted. Blank notes fall back to
+  `PpOpoDefaults.DEFAULT_PAYMENT_NOTES`, because `NacinIsplate` is always 3 ("other") and
+  3.3 must not be empty.
+
+## Consequences
+
+Any change here is safety-critical: consult `rentier-tax-rules` and keep
+`TaxCalculationServiceTests`, `IbkrCsvParserTests` and the PP-OPO snapshot tests green.
