@@ -15,12 +15,12 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
 {
     private readonly IThemeService _themeService;
     private readonly ILocalizationService _localizationService;
-    private readonly NumberFormatService _numberFormat;
+    private readonly RegionFormatService _regionFormat;
     private readonly ICommandHandler<SetUserPreferenceCommand, Result<VoidResult, Error>> _setPreferenceHandler;
     private ThemePreference _selectedTheme;
     private string _selectedLanguage;
-    private NumberFormatPreference _selectedNumberFormat;
-    private string? _numberFormatError;
+    private RegionFormatPreference _selectedRegionFormat;
+    private string? _regionFormatError;
 
     public static IReadOnlyList<(string Code, string DisplayName)> LanguageOptions { get; } =
     [
@@ -32,39 +32,39 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
         IThemeService themeService,
         ILocalizationService localizationService,
         ICommandHandler<SetUserPreferenceCommand, Result<VoidResult, Error>> setPreferenceHandler,
-        NumberFormatService numberFormat,
+        RegionFormatService regionFormat,
         ISequencer? scheduler = null)
     {
         _themeService = themeService;
         _localizationService = localizationService;
-        _numberFormat = numberFormat;
+        _regionFormat = regionFormat;
         _setPreferenceHandler = setPreferenceHandler;
         _selectedTheme = themeService.GetPreference();
         _selectedLanguage = localizationService.CurrentCultureCode;
-        _selectedNumberFormat = numberFormat.Preference;
+        _selectedRegionFormat = regionFormat.Preference;
 
-        SetNumberFormatCommand = ReactiveCommand.CreateFromTask<NumberFormatPreference>(
-            SetNumberFormatAsync, outputScheduler: scheduler ?? RxSchedulers.MainThreadScheduler);
-        SetNumberFormatCommand.ThrownExceptions
-            .Subscribe(_ => NumberFormatError = T(nameof(Strings.NumberFormat_SaveFailed)));
+        SetRegionFormatCommand = ReactiveCommand.CreateFromTask<RegionFormatPreference>(
+            SetRegionFormatAsync, outputScheduler: scheduler ?? RxSchedulers.MainThreadScheduler);
+        SetRegionFormatCommand.ThrownExceptions
+            .Subscribe(_ => RegionFormatError = T(nameof(Strings.RegionFormat_SaveFailed)));
 
-        // Applies and saves the Number format choice (#262); pages opened from now on follow it.
+        // Applies and saves the Region format choice (#262); pages opened from now on follow it.
         // Execute + Concat queues every choice and runs them in order: InvokeCommand would drop one
         // made while the previous save still runs, leaving the radio, the format in use and the saved
         // preference out of step. A failed save is shown by ThrownExceptions and must not end the queue.
-        this.WhenAnyValue(x => x.SelectedNumberFormat)
+        this.WhenAnyValue(x => x.SelectedRegionFormat)
             .Skip(1)
             .DistinctUntilChanged()
-            .Select(preference => SetNumberFormatCommand.Execute(preference).OnErrorResumeNext(Signal.Empty<RxVoid>()))
+            .Select(preference => SetRegionFormatCommand.Execute(preference).OnErrorResumeNext(Signal.Empty<RxVoid>()))
             .Concat()
             .Subscribe();
 
         // The labels are localized; the examples in them are not (they show the format itself).
         _localizationService.CultureChanged.Subscribe(_ =>
         {
-            this.RaisePropertyChanged(nameof(NumberFormatSystemLabel));
-            this.RaisePropertyChanged(nameof(NumberFormatSerbianLabel));
-            this.RaisePropertyChanged(nameof(NumberFormatEnglishLabel));
+            this.RaisePropertyChanged(nameof(RegionFormatSystemLabel));
+            this.RaisePropertyChanged(nameof(RegionFormatSerbianLabel));
+            this.RaisePropertyChanged(nameof(RegionFormatEnglishLabel));
         });
 
         // Auto-apply theme whenever the selection changes (no separate Save button needed).
@@ -126,71 +126,71 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
         set { if (value) SelectedLanguage = "sr-Latn"; }
     }
 
-    // ── Number format (#262) ────────────────────────────────────────────────
+    // ── Region format (#262, #269) ────────────────────────────────────────────────
 
-    /// <summary>Applies and saves a Number format choice; set by <see cref="SelectedNumberFormat"/>.</summary>
-    public ReactiveCommand<NumberFormatPreference, RxVoid> SetNumberFormatCommand { get; }
+    /// <summary>Applies and saves a Region format choice; set by <see cref="SelectedRegionFormat"/>.</summary>
+    public ReactiveCommand<RegionFormatPreference, RxVoid> SetRegionFormatCommand { get; }
 
-    public NumberFormatPreference SelectedNumberFormat
+    public RegionFormatPreference SelectedRegionFormat
     {
-        get => _selectedNumberFormat;
+        get => _selectedRegionFormat;
         set
         {
-            this.RaiseAndSetIfChanged(ref _selectedNumberFormat, value);
-            this.RaisePropertyChanged(nameof(IsNumberFormatSystem));
-            this.RaisePropertyChanged(nameof(IsNumberFormatSerbian));
-            this.RaisePropertyChanged(nameof(IsNumberFormatEnglish));
+            this.RaiseAndSetIfChanged(ref _selectedRegionFormat, value);
+            this.RaisePropertyChanged(nameof(IsRegionFormatSystem));
+            this.RaisePropertyChanged(nameof(IsRegionFormatSerbian));
+            this.RaisePropertyChanged(nameof(IsRegionFormatEnglish));
         }
     }
 
-    public bool IsNumberFormatSystem
+    public bool IsRegionFormatSystem
     {
-        get => SelectedNumberFormat == NumberFormatPreference.System;
-        set { if (value) SelectedNumberFormat = NumberFormatPreference.System; }
+        get => SelectedRegionFormat == RegionFormatPreference.System;
+        set { if (value) SelectedRegionFormat = RegionFormatPreference.System; }
     }
 
-    public bool IsNumberFormatSerbian
+    public bool IsRegionFormatSerbian
     {
-        get => SelectedNumberFormat == NumberFormatPreference.Serbian;
-        set { if (value) SelectedNumberFormat = NumberFormatPreference.Serbian; }
+        get => SelectedRegionFormat == RegionFormatPreference.Serbian;
+        set { if (value) SelectedRegionFormat = RegionFormatPreference.Serbian; }
     }
 
-    public bool IsNumberFormatEnglish
+    public bool IsRegionFormatEnglish
     {
-        get => SelectedNumberFormat == NumberFormatPreference.English;
-        set { if (value) SelectedNumberFormat = NumberFormatPreference.English; }
+        get => SelectedRegionFormat == RegionFormatPreference.English;
+        set { if (value) SelectedRegionFormat = RegionFormatPreference.English; }
     }
 
     /// <summary>"System (1.234,56)": the example is the operating system's format, whatever is applied.</summary>
-    public string NumberFormatSystemLabel => Label(nameof(Strings.NumberFormat_System), NumberFormatPreference.System);
+    public string RegionFormatSystemLabel => Label(nameof(Strings.RegionFormat_System), RegionFormatPreference.System);
 
-    public string NumberFormatSerbianLabel => Label(nameof(Strings.NumberFormat_Serbian), NumberFormatPreference.Serbian);
+    public string RegionFormatSerbianLabel => Label(nameof(Strings.RegionFormat_Serbian), RegionFormatPreference.Serbian);
 
-    public string NumberFormatEnglishLabel => Label(nameof(Strings.NumberFormat_English), NumberFormatPreference.English);
+    public string RegionFormatEnglishLabel => Label(nameof(Strings.RegionFormat_English), RegionFormatPreference.English);
 
     /// <summary>Set when the choice could not be saved: it still applies until the app closes.</summary>
-    public string? NumberFormatError
+    public string? RegionFormatError
     {
-        get => _numberFormatError;
-        private set => this.RaiseAndSetIfChanged(ref _numberFormatError, value);
+        get => _regionFormatError;
+        private set => this.RaiseAndSetIfChanged(ref _regionFormatError, value);
     }
 
     private string T(string key) => _localizationService[key];
 
-    private string Label(string key, NumberFormatPreference preference) =>
-        string.Format(CultureInfo.InvariantCulture, T(key), _numberFormat.Example(preference));
+    private string Label(string key, RegionFormatPreference preference) =>
+        string.Format(CultureInfo.InvariantCulture, T(key), _regionFormat.NumberExample(preference), _regionFormat.DateExample(preference));
 
-    private async Task SetNumberFormatAsync(NumberFormatPreference preference, CancellationToken ct)
+    private async Task SetRegionFormatAsync(RegionFormatPreference preference, CancellationToken ct)
     {
-        NumberFormatError = null;
+        RegionFormatError = null;
 
         // Apply first (on the UI thread): the choice takes effect even if it cannot be remembered.
-        _numberFormat.Apply(preference);
+        _regionFormat.Apply(preference);
 
-        var command = new SetUserPreferenceCommand(UserPreferenceKeys.NUMBER_FORMAT, NumberFormatService.ToCode(preference));
+        var command = new SetUserPreferenceCommand(UserPreferenceKeys.REGION_FORMAT, RegionFormatService.ToCode(preference));
         var result = await BackgroundWork.RunAsync(() => _setPreferenceHandler.HandleAsync(command, ct), ct);
 
         if (!result.IsSuccess)
-            NumberFormatError = T(nameof(Strings.NumberFormat_SaveFailed));
+            RegionFormatError = T(nameof(Strings.RegionFormat_SaveFailed));
     }
 }

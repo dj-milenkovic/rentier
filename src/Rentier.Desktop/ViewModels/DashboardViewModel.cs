@@ -81,7 +81,7 @@ public sealed class DashboardViewModel : BusyViewModelBase, IActivatableViewMode
         : string.Empty;
 
     public string LastSyncDisplay => _lastSyncDate.HasValue
-        ? _lastSyncDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+        ? DateDisplay.Format(_lastSyncDate.Value)
         : T(nameof(Strings.Dashboard_LastSyncNever));
 
     public bool HasOverdueFilings => _overdueFilings.Count > 0;

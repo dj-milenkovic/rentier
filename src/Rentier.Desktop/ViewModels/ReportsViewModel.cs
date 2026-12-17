@@ -1,3 +1,4 @@
+using System.Globalization;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Disposables;
@@ -74,8 +75,8 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
 
         NameFilter = new TextFilterFlyoutViewModel();
         ImporterFilter = new TextFilterFlyoutViewModel();
-        ImportDateFilter = new TextFilterFlyoutViewModel();
-        EmailDateFilter = new TextFilterFlyoutViewModel();
+        ImportDateFilter = TextFilterFlyoutViewModel.ForIsoDates();
+        EmailDateFilter = TextFilterFlyoutViewModel.ForIsoDates();
         FilingCountFilter = new TextFilterFlyoutViewModel();
         StatusFilter = new EnumFilterFlyoutViewModel<ReportStatus>(new[]
         {
@@ -141,6 +142,7 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
     {
         var nameContains = NameFilter.GetCommittedValue();
         var importerContains = ImporterFilter.GetCommittedValue();
+        // Dates are stored as ISO text; the date filters commit a whole date as ISO on Apply (#269).
         var importDateContains = ImportDateFilter.GetCommittedValue();
         var emailDateContains = EmailDateFilter.GetCommittedValue();
         var filingCountText = FilingCountFilter.GetCommittedValue();

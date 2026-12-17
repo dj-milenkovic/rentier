@@ -136,9 +136,25 @@ public class DashboardViewModelTests
         vm.TotalUnpaidDisplay.Should().Be("1.234,56 RSD");
     }
 
-    [Fact]
-    public async Task LoadCommand_OnSuccess_SetsLastSyncDisplay()
+    [Theory]
+    [InlineData(RegionFormatPreference.System, "7/15/2024")]
+    [InlineData(RegionFormatPreference.Serbian, "15.07.2024.")]
+    [InlineData(RegionFormatPreference.English, "2024-07-15")]
+    public async Task LoadCommand_OnSuccess_ShowsLastSyncInRegionFormat(RegionFormatPreference preference, string expected)
     {
+        using var scope = new CultureScope(DesktopTestDoubles.RegionCulture(preference));
+        var dto = new DashboardDto([], [], 0, 0, 0, 0m, new DateOnly(2024, 7, 15));
+        var vm = CreateVm(handler: MakeHandler(dto));
+
+        using var _ = await vm.ActivateAsync();
+
+        vm.LastSyncDisplay.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task LoadCommand_NonGregorianOsCulture_ShowsLastSyncAsIsoDate()
+    {
+        using var scope = new CultureScope("th-TH");
         var dto = new DashboardDto([], [], 0, 0, 0, 0m, new DateOnly(2024, 7, 15));
         var vm = CreateVm(handler: MakeHandler(dto));
 

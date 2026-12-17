@@ -1,3 +1,4 @@
+using System.Globalization;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Disposables;
@@ -134,7 +135,7 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
         });
         PayingEntityFilter = new TextFilterFlyoutViewModel();
         PaymentReferenceFilter = new TextFilterFlyoutViewModel();
-        DeadlineFilter = new TextFilterFlyoutViewModel();
+        DeadlineFilter = TextFilterFlyoutViewModel.ForIsoDates();
         RegisterFilters(
             StatusFilter, IncomeTypeFilter, PayingEntityFilter, PaymentReferenceFilter, DeadlineFilter);
 
@@ -207,12 +208,18 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
     {
         var filter = _showAll ? FilingFilterMode.All : FilingFilterMode.Unpaid;
         var sortColumn = _sort.Column ?? FilingSortColumn.FilingDeadline;
+        // A whole date (committed as ISO on Apply) filters on that date; other text (2026, 2026-03)
+        // searches the stored ISO text (#269).
+        var deadlineText = DeadlineFilter.GetCommittedValue();
+        var deadline = DateInput.ParseIso(deadlineText);
+        var deadlineSearch = deadline is null ? deadlineText : null;
         var columnFilter = _reportIdFilter.HasValue ? null : new FilingColumnFilter(
             PayingEntity: PayingEntityFilter.GetCommittedValue(),
+            FilingDeadline: deadline,
             PaymentReference: PaymentReferenceFilter.GetCommittedValue(),
             Statuses: StatusFilter.GetCommittedValues(),
             IncomeTypes: IncomeTypeFilter.GetCommittedValues(),
-            FilingDeadlineText: DeadlineFilter.GetCommittedValue());
+            FilingDeadlineText: deadlineSearch);
 
         // UI state is read above, on the UI thread; only the handler runs on the pool (#190).
         var query = new GetFilingsQuery(filter, page, pageSize, _reportIdFilter, sortColumn, _sort.Descending, columnFilter);

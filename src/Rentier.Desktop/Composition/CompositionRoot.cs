@@ -42,7 +42,7 @@ public static class CompositionRoot
         // Theme service (Desktop-only UI concern — not an Application layer service)
         services.AddSingleton<IThemeService, ThemeService>();
         // Factory: the parameterless constructor captures the system culture on first resolve (startup).
-        services.AddSingleton(_ => new NumberFormatService());
+        services.AddSingleton(_ => new RegionFormatService());
 
         // T030: Localization service (singleton — same instance used by AXAML Localizer resource).
         // TryAdd: App registers the instance it already set as that resource (#192).

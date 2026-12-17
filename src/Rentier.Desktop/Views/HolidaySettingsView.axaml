@@ -10,6 +10,7 @@
     x:CompileBindings="False">
   <reactive:ReactiveUserControl.Resources>
     <conv:DateOnlyToStringConverter x:Key="DateOnlyConverter"/>
+    <conv:DateOnlyToStringConverter x:Key="DateOnlyEditConverter" ForEditing="True"/>
   </reactive:ReactiveUserControl.Resources>
   <DockPanel LastChildFill="True">
     <!-- Title with unsaved-changes asterisk (L5) -->
@@ -65,7 +66,7 @@
           </DataGridTemplateColumn.CellTemplate>
           <DataGridTemplateColumn.CellEditingTemplate>
             <DataTemplate>
-              <TextBox Text="{Binding Date, Converter={StaticResource DateOnlyConverter}, Mode=TwoWay}" />
+              <TextBox Text="{Binding Date, Converter={StaticResource DateOnlyEditConverter}, Mode=TwoWay}" />
             </DataTemplate>
           </DataGridTemplateColumn.CellEditingTemplate>
         </DataGridTemplateColumn>

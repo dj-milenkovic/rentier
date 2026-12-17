@@ -1,3 +1,4 @@
+using System.Globalization;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
 using FluentAssertions;
@@ -13,6 +14,7 @@ using Rentier.Desktop.Services;
 using Rentier.Desktop.ViewModels;
 using Rentier.Domain.Enums;
 using Rentier.Application.Enums;
+using Rentier.Tests.Common.Globalization;
 using ReactiveUI;
 using Xunit;
 
@@ -807,6 +809,73 @@ public class FilingsViewModelTests
 
         vm.DeadlineFilter.IsActive.Should().BeTrue();
         vm.HasActiveFilters.Should().BeTrue();
+    }
+
+    private static async Task<FilingColumnFilter?> DeadlineFilterSent(string text)
+    {
+        GetFilingsQuery? capturedQuery = null;
+        var mock = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
+        mock.HandleAsync(Arg.Do<GetFilingsQuery>(q => capturedQuery = q), Arg.Any<CancellationToken>())
+            .Returns(Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1)));
+        var vm = CreateVm(getFilings: mock);
+        using var _ = await vm.ActivateAsync();
+
+        vm.DeadlineFilter.WorkingText = text;
+        await vm.DeadlineFilter.ApplyCommand.RunAsync();
+        await vm.LoadPageCommand.SettleAsync();
+
+        return capturedQuery!.ColumnFilter;
+    }
+
+    [Fact]
+    public async Task DeadlineFilter_WholeDateInSerbianFormat_FiltersOnThatDate()
+    {
+        using var _ = new CultureScope(DesktopTestDoubles.RegionFormat().CultureFor(RegionFormatPreference.Serbian));
+
+        var filter = await DeadlineFilterSent("15.03.2026.");
+
+        filter!.FilingDeadline.Should().Be(new DateOnly(2026, 3, 15));
+    }
+
+    [Fact]
+    public async Task DeadlineFilter_WholeDate_SendsNoTextSearch()
+    {
+        using var _ = new CultureScope(DesktopTestDoubles.RegionFormat().CultureFor(RegionFormatPreference.Serbian));
+
+        var filter = await DeadlineFilterSent("15.03.2026.");
+
+        filter!.FilingDeadlineText.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task DeadlineFilter_RegionFormatChangedAfterApply_StillFiltersOnAppliedDate()
+    {
+        GetFilingsQuery? capturedQuery = null;
+        var mock = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
+        mock.HandleAsync(Arg.Do<GetFilingsQuery>(q => capturedQuery = q), Arg.Any<CancellationToken>())
+            .Returns(Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1)));
+        var vm = CreateVm(getFilings: mock);
+        using var _ = await vm.ActivateAsync();
+        using (new CultureScope(DesktopTestDoubles.RegionCulture(RegionFormatPreference.Serbian)))
+        {
+            vm.DeadlineFilter.WorkingText = "05.03.2026.";
+            await vm.DeadlineFilter.ApplyCommand.RunAsync();
+            await vm.LoadPageCommand.SettleAsync();
+        }
+
+        // Under en-US "05.03.2026." is not a date; the page must not read the applied text again.
+        using var english = new CultureScope(CultureInfo.GetCultureInfo("en-US"));
+        await vm.LoadPageCommand.RunAsync();
+
+        capturedQuery!.ColumnFilter!.FilingDeadline.Should().Be(new DateOnly(2026, 3, 5));
+    }
+
+    [Fact]
+    public async Task DeadlineFilter_PartOfIsoDate_SearchesText()
+    {
+        var filter = await DeadlineFilterSent("2025-07");
+
+        filter!.FilingDeadlineText.Should().Be("2025-07");
     }
 
     [Fact]

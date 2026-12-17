@@ -9,5 +9,5 @@ public static class UserPreferenceKeys
     public const string DEBUG_LOGGING = "DebugLogging";
 
     /// <summary>How amounts are shown and typed: "system", "sr" (1.234,56) or "en" (1,234.56).</summary>
-    public const string NUMBER_FORMAT = "NumberFormat";
+    public const string REGION_FORMAT = "RegionFormat";
 }

@@ -102,8 +102,10 @@ public class ManualFilingViewModelTests
         var vm = CreateVm(calcHandler, createHandler, profileQueryHandler, navigation, confirmation, culture);
         vm.Ticker = "AAPL";
         vm.IncomeDate = new DateTimeOffset(TestDate.ToDateTime(TimeOnly.MinValue));
-        vm.GrossAmountText = "100.00";
-        vm.NetReceivedText = "85.00";
+        // Typed the way the page's culture writes amounts.
+        var amountCulture = culture ?? CultureInfo.GetCultureInfo("en-US");
+        vm.GrossAmountText = 100m.ToString("F2", amountCulture);
+        vm.NetReceivedText = 85m.ToString("F2", amountCulture);
         return vm;
     }
 
@@ -562,8 +564,20 @@ public class ManualFilingViewModelTests
 
         await vm.CalculateCommand.Execute();
 
-        vm.RateSourceDisplay.Should().Be(
-            string.Format(Strings.ManualFiling_RateSource_Exact, TestDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+        vm.RateSourceDisplay.Should().Be(string.Format(Strings.ManualFiling_RateSource_Exact, "6/17/2024"));
+    }
+
+    [Fact]
+    public async Task RateSourceDisplay_SerbianPageCulture_ShowsDateInSerbianFormat()
+    {
+        var dto = MakePreviewDto();
+        var vm = CreateFilledVm(
+            calcHandler: MockCalculateHandler(dto),
+            culture: DesktopTestDoubles.RegionCulture(RegionFormatPreference.Serbian));
+
+        await vm.CalculateCommand.Execute();
+
+        vm.RateSourceDisplay.Should().Be(string.Format(Strings.ManualFiling_RateSource_Exact, "17.06.2024."));
     }
 
     [Fact]
@@ -574,18 +588,16 @@ public class ManualFilingViewModelTests
 
         await vm.CalculateCommand.Execute();
 
-        vm.RateSourceDisplay.Should().Be(
-            string.Format(Strings.ManualFiling_RateSource_Fallback, TestDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+        vm.RateSourceDisplay.Should().Be(string.Format(Strings.ManualFiling_RateSource_Fallback, "6/17/2024"));
     }
 
     [Fact]
     public async Task RateSourceDisplay_NonGregorianOsCulture_ShowsGregorianIsoDate()
     {
         var dto = MakePreviewDto();
-        var vm = CreateFilledVm(calcHandler: MockCalculateHandler(dto));
-        await vm.CalculateCommand.Execute();
+        var vm = CreateFilledVm(calcHandler: MockCalculateHandler(dto), culture: CultureInfo.GetCultureInfo("th-TH"));
 
-        using var _ = new CultureScope("ar-SA");
+        await vm.CalculateCommand.Execute();
 
         vm.RateSourceDisplay.Should().Be(
             string.Format(Strings.ManualFiling_RateSource_Exact, TestDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));

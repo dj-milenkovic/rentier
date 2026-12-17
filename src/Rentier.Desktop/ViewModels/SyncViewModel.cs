@@ -117,12 +117,12 @@ public sealed class SyncViewModel : ReactiveObject, IActivatableViewModel
     public static string BuildImpactSummary(SyncMode mode, DateTimeOffset? replayFrom, Func<string, string> text)
     {
         var dateStr = replayFrom.HasValue
-            ? DateOnly.FromDateTime(replayFrom.Value.DateTime).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+            ? DateDisplay.Format(DateOnly.FromDateTime(replayFrom.Value.DateTime))
             : "...";
         return mode switch
         {
             SyncMode.Incremental => text(nameof(Strings.Sync_Impact_Incremental)),
-            SyncMode.ReplayFromDate => string.Format(text(nameof(Strings.Sync_Impact_ReplayFromDate)), dateStr),
+            SyncMode.ReplayFromDate => DateDisplay.Insert(text(nameof(Strings.Sync_Impact_ReplayFromDate)), dateStr),
             SyncMode.FullReplay => text(nameof(Strings.Sync_Impact_FullReplay)),
             _ => string.Empty
         };

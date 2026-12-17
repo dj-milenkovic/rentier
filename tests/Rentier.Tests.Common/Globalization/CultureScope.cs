@@ -14,9 +14,15 @@ public sealed class CultureScope : IDisposable
     private readonly CultureInfo _original;
 
     public CultureScope(string cultureName)
+        : this(new CultureInfo(cultureName))
+    {
+    }
+
+    /// <param name="culture">A culture built in the test, such as a Region format setting's.</param>
+    public CultureScope(CultureInfo culture)
     {
         _original = CultureInfo.CurrentCulture;
-        CultureInfo.CurrentCulture = new CultureInfo(cultureName);
+        CultureInfo.CurrentCulture = culture;
     }
 
     public void Dispose() => CultureInfo.CurrentCulture = _original;

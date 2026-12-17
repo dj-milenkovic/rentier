@@ -163,9 +163,13 @@ public void NavigateToFilingsCommand_Executed_CallsDelegate()
 
 ### Derived and Formatted Properties
 
-Test computed/display properties explicitly. Amounts on screen follow the user's number format
-(OS region or Settings → Appearance → Number format), so pin the culture with `CultureScope`
-(`Rentier.Tests.Common.Globalization`) whenever a test asserts separators:
+Test computed/display properties explicitly. Amounts and dates on screen follow the user's region
+format (OS region or Settings → Appearance → Region format), so pin the culture with `CultureScope`
+(`Rentier.Tests.Common.Globalization`) whenever a test asserts separators or a date. It also takes a
+`CultureInfo`, such as a Region format culture:
+`new CultureScope(DesktopTestDoubles.RegionFormat().CultureFor(RegionFormatPreference.Serbian))`
+shows dates as 15.03.2026. Dates use `DateDisplay`, which falls back to ISO 2026-03-15 when the
+culture's calendar is not Gregorian.
 
 ```csharp
 [Theory]
@@ -216,15 +220,20 @@ call `probe.Capture()` from the handler substitute, start the command with
 
 ### Value Converter Tests
 
-Test `IValueConverter` implementations as plain `[Fact]` — no Avalonia runtime needed:
+Test `IValueConverter` implementations as plain tests — no Avalonia runtime needed. Pass the
+culture explicitly: Avalonia hands converters the current culture, and a formatting converter
+must use it:
 
 ```csharp
-[Fact]
-public void DateOnlyToStringConverter_ValidDate_FormatsAsIso()
+[Theory]
+[InlineData("en-US", "7/15/2024")]
+[InlineData("sr-Latn-RS", "15.7.2024.")]
+public void Convert_ValidDate_FormatsInGivenCulture(string culture, string expected)
 {
-    var converter = new DateOnlyToStringConverter();
-    var result = converter.Convert(new DateOnly(2024, 7, 15), typeof(string), null, null);
-    result.Should().Be("2024-07-15");
+    var result = DateOnlyToStringConverter.Instance.Convert(
+        new DateOnly(2024, 7, 15), typeof(string), null, CultureInfo.GetCultureInfo(culture));
+
+    result.Should().Be(expected);
 }
 ```
 
