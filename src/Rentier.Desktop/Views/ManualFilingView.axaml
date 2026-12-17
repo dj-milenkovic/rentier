@@ -85,7 +85,11 @@
         <TextBlock Text="{Binding [ManualFiling_GrossAmount_Label], Source={StaticResource Localizer}}" FontWeight="SemiBold" />
         <TextBox Text="{Binding GrossAmountText, Mode=TwoWay}"
                  IsEnabled="{Binding IsLoading, Converter={x:Static local:InvertBoolConverter.Instance}}"
-                 PlaceholderText="e.g. 100.00" />
+                 PlaceholderText="{Binding AmountPlaceholder}" />
+        <TextBlock Text="{Binding GrossAmountError}"
+                   Foreground="{DynamicResource RentierDangerForegroundBrush}"
+                   TextWrapping="Wrap"
+                   IsVisible="{Binding GrossAmountError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
 
       <!-- Net Received -->
@@ -93,7 +97,11 @@
         <TextBlock Text="{Binding [ManualFiling_NetReceived_Label], Source={StaticResource Localizer}}" FontWeight="SemiBold" />
         <TextBox Text="{Binding NetReceivedText, Mode=TwoWay}"
                  IsEnabled="{Binding IsLoading, Converter={x:Static local:InvertBoolConverter.Instance}}"
-                 PlaceholderText="e.g. 85.00" />
+                 PlaceholderText="{Binding AmountPlaceholder}" />
+        <TextBlock Text="{Binding NetReceivedError}"
+                   Foreground="{DynamicResource RentierDangerForegroundBrush}"
+                   TextWrapping="Wrap"
+                   IsVisible="{Binding NetReceivedError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
 
       <!-- Payment Notes -->

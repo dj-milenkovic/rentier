@@ -1,8 +1,12 @@
+using System.Globalization;
 using ReactiveUI.Primitives;
+using ReactiveUI.Primitives.Concurrency;
+using ReactiveUI.Primitives.Signals;
 using ReactiveUI;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.Interfaces;
+using Rentier.Desktop.Resources;
 using Rentier.Desktop.Services;
 
 namespace Rentier.Desktop.ViewModels;
@@ -11,8 +15,12 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
 {
     private readonly IThemeService _themeService;
     private readonly ILocalizationService _localizationService;
+    private readonly NumberFormatService _numberFormat;
+    private readonly ICommandHandler<SetUserPreferenceCommand, Result<VoidResult, Error>> _setPreferenceHandler;
     private ThemePreference _selectedTheme;
     private string _selectedLanguage;
+    private NumberFormatPreference _selectedNumberFormat;
+    private string? _numberFormatError;
 
     public static IReadOnlyList<(string Code, string DisplayName)> LanguageOptions { get; } =
     [
@@ -23,12 +31,41 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
     public AppearanceSettingsViewModel(
         IThemeService themeService,
         ILocalizationService localizationService,
-        ICommandHandler<SetUserPreferenceCommand, Result<VoidResult, Error>> setPreferenceHandler)
+        ICommandHandler<SetUserPreferenceCommand, Result<VoidResult, Error>> setPreferenceHandler,
+        NumberFormatService numberFormat,
+        ISequencer? scheduler = null)
     {
         _themeService = themeService;
         _localizationService = localizationService;
+        _numberFormat = numberFormat;
+        _setPreferenceHandler = setPreferenceHandler;
         _selectedTheme = themeService.GetPreference();
         _selectedLanguage = localizationService.CurrentCultureCode;
+        _selectedNumberFormat = numberFormat.Preference;
+
+        SetNumberFormatCommand = ReactiveCommand.CreateFromTask<NumberFormatPreference>(
+            SetNumberFormatAsync, outputScheduler: scheduler ?? RxSchedulers.MainThreadScheduler);
+        SetNumberFormatCommand.ThrownExceptions
+            .Subscribe(_ => NumberFormatError = T(nameof(Strings.NumberFormat_SaveFailed)));
+
+        // Applies and saves the Number format choice (#262); pages opened from now on follow it.
+        // Execute + Concat queues every choice and runs them in order: InvokeCommand would drop one
+        // made while the previous save still runs, leaving the radio, the format in use and the saved
+        // preference out of step. A failed save is shown by ThrownExceptions and must not end the queue.
+        this.WhenAnyValue(x => x.SelectedNumberFormat)
+            .Skip(1)
+            .DistinctUntilChanged()
+            .Select(preference => SetNumberFormatCommand.Execute(preference).OnErrorResumeNext(Signal.Empty<RxVoid>()))
+            .Concat()
+            .Subscribe();
+
+        // The labels are localized; the examples in them are not (they show the format itself).
+        _localizationService.CultureChanged.Subscribe(_ =>
+        {
+            this.RaisePropertyChanged(nameof(NumberFormatSystemLabel));
+            this.RaisePropertyChanged(nameof(NumberFormatSerbianLabel));
+            this.RaisePropertyChanged(nameof(NumberFormatEnglishLabel));
+        });
 
         // Auto-apply theme whenever the selection changes (no separate Save button needed).
         this.WhenAnyValue(x => x.SelectedTheme)
@@ -87,5 +124,73 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
     {
         get => SelectedLanguage == "sr-Latn";
         set { if (value) SelectedLanguage = "sr-Latn"; }
+    }
+
+    // ── Number format (#262) ────────────────────────────────────────────────
+
+    /// <summary>Applies and saves a Number format choice; set by <see cref="SelectedNumberFormat"/>.</summary>
+    public ReactiveCommand<NumberFormatPreference, RxVoid> SetNumberFormatCommand { get; }
+
+    public NumberFormatPreference SelectedNumberFormat
+    {
+        get => _selectedNumberFormat;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _selectedNumberFormat, value);
+            this.RaisePropertyChanged(nameof(IsNumberFormatSystem));
+            this.RaisePropertyChanged(nameof(IsNumberFormatSerbian));
+            this.RaisePropertyChanged(nameof(IsNumberFormatEnglish));
+        }
+    }
+
+    public bool IsNumberFormatSystem
+    {
+        get => SelectedNumberFormat == NumberFormatPreference.System;
+        set { if (value) SelectedNumberFormat = NumberFormatPreference.System; }
+    }
+
+    public bool IsNumberFormatSerbian
+    {
+        get => SelectedNumberFormat == NumberFormatPreference.Serbian;
+        set { if (value) SelectedNumberFormat = NumberFormatPreference.Serbian; }
+    }
+
+    public bool IsNumberFormatEnglish
+    {
+        get => SelectedNumberFormat == NumberFormatPreference.English;
+        set { if (value) SelectedNumberFormat = NumberFormatPreference.English; }
+    }
+
+    /// <summary>"System (1.234,56)": the example is the operating system's format, whatever is applied.</summary>
+    public string NumberFormatSystemLabel => Label(nameof(Strings.NumberFormat_System), NumberFormatPreference.System);
+
+    public string NumberFormatSerbianLabel => Label(nameof(Strings.NumberFormat_Serbian), NumberFormatPreference.Serbian);
+
+    public string NumberFormatEnglishLabel => Label(nameof(Strings.NumberFormat_English), NumberFormatPreference.English);
+
+    /// <summary>Set when the choice could not be saved: it still applies until the app closes.</summary>
+    public string? NumberFormatError
+    {
+        get => _numberFormatError;
+        private set => this.RaiseAndSetIfChanged(ref _numberFormatError, value);
+    }
+
+    private string T(string key) => _localizationService[key];
+
+    private string Label(string key, NumberFormatPreference preference) =>
+        string.Format(CultureInfo.InvariantCulture, T(key), _numberFormat.Example(preference));
+
+    private async Task SetNumberFormatAsync(NumberFormatPreference preference, CancellationToken ct)
+    {
+        NumberFormatError = null;
+
+        // Apply first (on the UI thread): the choice takes effect even if it cannot be remembered.
+        _numberFormat.Apply(preference);
+
+        var command = new SetUserPreferenceCommand(UserPreferenceKeys.NUMBER_FORMAT, NumberFormatService.ToCode(preference));
+        var result = await BackgroundWork.RunAsync(() => _setPreferenceHandler.HandleAsync(command, ct), ct);
+
+        if (!result.IsSuccess)
+            NumberFormatError = T(nameof(Strings.NumberFormat_SaveFailed));
     }
 }

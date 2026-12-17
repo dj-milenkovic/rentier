@@ -2,6 +2,7 @@ using ReactiveUI;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
 using FluentAssertions;
+using Rentier.Tests.Common.Globalization;
 using NSubstitute;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
@@ -108,15 +109,31 @@ public class DashboardViewModelTests
         vm.HasData.Should().BeTrue();
     }
 
-    [Fact]
-    public async Task LoadCommand_OnSuccess_FormatsTotalUnpaid()
+    [Theory]
+    [InlineData("en-US", "1,234.56 RSD")]
+    [InlineData("sr-Latn-RS", "1.234,56 RSD")]
+    public async Task LoadCommand_OnSuccess_FormatsTotalUnpaidInUserNumberFormat(string culture, string expected)
     {
+        using var scope = new CultureScope(culture);
         var dto = new DashboardDto([], [], 0, 0, 0, 1234.56m, null);
         var vm = CreateVm(handler: MakeHandler(dto));
 
         using var _ = await vm.ActivateAsync();
 
-        vm.TotalUnpaidDisplay.Should().Be("1,234.56 RSD");
+        vm.TotalUnpaidDisplay.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task TotalUnpaidDisplay_NumberFormatChangedAfterLoad_FollowsNewFormat()
+    {
+        var dto = new DashboardDto([], [], 0, 0, 0, 1234.56m, null);
+        var vm = CreateVm(handler: MakeHandler(dto));
+        using (new CultureScope("en-US"))
+        using (await vm.ActivateAsync()) { }
+
+        using var _ = new CultureScope("sr-Latn-RS");
+
+        vm.TotalUnpaidDisplay.Should().Be("1.234,56 RSD");
     }
 
     [Fact]

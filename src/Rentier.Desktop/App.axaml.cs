@@ -84,6 +84,8 @@ public partial class App : Avalonia.Application
 
         phase.Restart();
         localizer.SetCulture(preferences.Language ?? "sr-Latn");
+        provider.GetRequiredService<NumberFormatService>()
+            .Apply(NumberFormatService.FromCode(preferences.NumberFormat));
 
         // Restore the Debug-logging toggle. It lives in the database, so startup up to this
         // point logs at Information; the switch takes effect immediately from here on.
@@ -113,11 +115,13 @@ public partial class App : Avalonia.Application
             IQueryHandler<GetUserPreferenceQuery, Result<string?, Error>>>();
         var language = await getPreference.HandleAsync(new GetUserPreferenceQuery(UserPreferenceKeys.LANGUAGE));
         var debugLogging = await getPreference.HandleAsync(new GetUserPreferenceQuery(UserPreferenceKeys.DEBUG_LOGGING));
+        var numberFormat = await getPreference.HandleAsync(new GetUserPreferenceQuery(UserPreferenceKeys.NUMBER_FORMAT));
         logger.StartupPhaseCompleted("preferences", phase.ElapsedMilliseconds);
 
         return new StartupPreferences(
             language.IsSuccess ? language.Value : null,
-            debugLogging.IsSuccess && debugLogging.Value == "true");
+            debugLogging.IsSuccess && debugLogging.Value == "true",
+            numberFormat.IsSuccess ? numberFormat.Value : null);
     }
 
     /// <summary>Runs the startup holiday import. Never faults: a failure is only logged.</summary>
@@ -139,5 +143,5 @@ public partial class App : Avalonia.Application
         }
     }
 
-    private sealed record StartupPreferences(string? Language, bool DebugLogging);
+    private sealed record StartupPreferences(string? Language, bool DebugLogging, string? NumberFormat);
 }

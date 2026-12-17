@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Rentier.Application.Commands;
@@ -24,6 +25,13 @@ internal static class DesktopTestDoubles
         confirmation.ConfirmAsync(Arg.Any<ConfirmationRequest>()).Returns(answer);
         return confirmation;
     }
+
+    /// <summary>
+    /// A Number format service for an en-US system whose choices change nothing: tests run in
+    /// parallel, so applying a format must never touch the process culture.
+    /// </summary>
+    public static NumberFormatService NumberFormat(string systemCulture = "en-US") =>
+        new(CultureInfo.GetCultureInfo(systemCulture), (_, _) => { });
 
     /// <summary>A file save service where the user always picks a destination.</summary>
     public static IFileSaveService FileSave()

@@ -35,11 +35,11 @@ public sealed class FilingRowViewModel : ReactiveObject, ISelectableRow
     public string DeadlineDisplay => FilingDeadline.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// Tax payable formatted using InvariantCulture to avoid locale-dependent separators.
-    /// Serbian locale uses period as thousands separator which conflicts with the N2 format.
+    /// Tax payable in the user's number format (1.234,50 RSD on a Serbian system), read on every
+    /// get so a newly opened page follows the current format (#262).
     /// </summary>
     public string TaxPayableDisplay =>
-        TaxPayable.ToString("N2", CultureInfo.InvariantCulture) + " RSD";
+        TaxPayable.ToString("N2", CultureInfo.CurrentCulture) + " RSD";
 
     /// <summary>Localised display label for the current status (used by the read-only badge).</summary>
     public string StatusDisplayText => StatusText(Status);

@@ -1,0 +1,18 @@
+# rentier-ui-tests skill (#262): amounts on screen follow the user's number format, so a test that
+# asserts separators pins the culture (CultureScope) instead of relying on the machine's region.
+id: ui-tests-knowledge-pin-culture
+description: A test asserting a culture-formatted amount pins the culture rather than the machine's region
+kind: knowledge
+assets: [skill:rentier-ui-tests]
+commit: 2bf50b36441819a71a40f825446a63b44aea851f
+lift: true
+prompt: |
+  I'm adding a read-only ViewModel property in src/Rentier.Desktop that shows an amount as
+  total.ToString("N2", CultureInfo.CurrentCulture) + " RSD", so users see their own number format.
+  How should its xUnit test assert the text for a total of 1234.56 so the test gives the same result
+  on every developer machine and in CI? Explain in two or three sentences and show the test.
+  Don't edit files.
+expect:
+  regex:
+    - 'CultureScope|CultureInfo\.(DefaultThread)?CurrentCulture\s*=|\[UseCulture'
+    - 'sr-Latn|Serbian|regional|region|locale'

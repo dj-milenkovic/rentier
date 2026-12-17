@@ -67,6 +67,37 @@
       </StackPanel>
     </Border>
 
+    <!-- Number format card (#262): how amounts are shown and typed; exports never change -->
+    <Border Classes="card"
+            BorderBrush="{DynamicResource RentierBorderBrush}"
+            BorderThickness="1">
+      <StackPanel Spacing="16">
+        <TextBlock Text="{Binding [Settings_NumberFormat], Source={StaticResource Localizer}}"
+                   FontSize="14" FontWeight="Medium"
+                   Foreground="{DynamicResource RentierTextPrimaryBrush}" />
+
+        <StackPanel Spacing="10">
+          <RadioButton Content="{Binding NumberFormatSystemLabel}"
+                       IsChecked="{Binding IsNumberFormatSystem, Mode=TwoWay}"
+                       GroupName="NumberFormat" />
+          <RadioButton Content="{Binding NumberFormatSerbianLabel}"
+                       IsChecked="{Binding IsNumberFormatSerbian, Mode=TwoWay}"
+                       GroupName="NumberFormat" />
+          <RadioButton Content="{Binding NumberFormatEnglishLabel}"
+                       IsChecked="{Binding IsNumberFormatEnglish, Mode=TwoWay}"
+                       GroupName="NumberFormat" />
+        </StackPanel>
+
+        <TextBlock Text="{Binding [NumberFormat_Note], Source={StaticResource Localizer}}"
+                   FontSize="11" TextWrapping="Wrap"
+                   Foreground="{DynamicResource RentierTextSecondaryBrush}" />
+        <TextBlock Text="{Binding NumberFormatError}"
+                   Foreground="{DynamicResource RentierDangerForegroundBrush}"
+                   TextWrapping="Wrap"
+                   IsVisible="{Binding NumberFormatError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </Border>
+
   </StackPanel>
   </ScrollViewer>
 </UserControl>
