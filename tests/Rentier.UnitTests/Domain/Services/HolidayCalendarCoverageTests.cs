@@ -48,11 +48,22 @@ public class HolidayCalendarCoverageTests
         FilingDeadlineCalculator.MaxShiftDays.Should().Be(28);
     }
 
-    [Fact]
-    public void HolidayImportedYear_OutOfRangeYear_ThrowsDomainException()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10_000)]
+    public void HolidayImportedYear_OutOfRangeYear_ThrowsDomainExceptionNamingTheYear(int year)
     {
-        var act = () => new HolidayImportedYear(0);
+        var act = () => new HolidayImportedYear(year);
 
-        act.Should().Throw<DomainException>();
+        act.Should().Throw<DomainException>().WithMessage($"Year {year} is out of range.");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2026)]
+    [InlineData(9999)]
+    public void HolidayImportedYear_YearInRange_StoresIt(int year)
+    {
+        new HolidayImportedYear(year).Year.Should().Be(year);
     }
 }
