@@ -70,7 +70,7 @@ These are checked by the Code Reviewer; the full lists are in `CLAUDE.md` and th
   existing abstractions; least visibility (`private` > `internal` > `public`).
 - No silent catches; precise exception types; `DomainException` for business-rule violations;
   `ArgumentNullException.ThrowIfNull` and early guards.
-- Comments explain why, not what. Do not edit generated code or existing EF migrations.
+- No comments inside member bodies (CLAUDE.md rule 7); a non-obvious why goes to `docs/adr/`. Do not edit generated code or existing EF migrations.
 - Move user-facing strings into resources via `ILocalizationService`.
 - When fixing one method, check its siblings for the same defect.
 - Keep diffs small; do not change TFM, SDK or `LangVersion`.

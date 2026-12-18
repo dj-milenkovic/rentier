@@ -115,8 +115,9 @@ single context uses `FilingRepository.ForUnitOfWork(ctx)`.
 
 For every public repository method, write three categories:
 
+1. Found / success case, 2. not-found / empty case, 3. constraint / duplicate case (where applicable):
+
 ```csharp
-// 1. Found / success case
 [Fact]
 public async Task GetByIdAsync_ExistingFiling_ReturnsFiling()
 {
@@ -130,7 +131,6 @@ public async Task GetByIdAsync_ExistingFiling_ReturnsFiling()
     result!.Id.Should().Be(filing.Id);
 }
 
-// 2. Not-found / empty case
 [Fact]
 public async Task GetByIdAsync_NonExistentId_ReturnsNull()
 {
@@ -139,7 +139,6 @@ public async Task GetByIdAsync_NonExistentId_ReturnsNull()
     result.Should().BeNull();
 }
 
-// 3. Constraint / duplicate case (where applicable)
 [Fact]
 public async Task AddAsync_DuplicateTicker_ThrowsOrReturnsFailure() { ... }
 ```
@@ -148,17 +147,14 @@ public async Task AddAsync_DuplicateTicker_ThrowsOrReturnsFailure() { ... }
 
 ## DateOnly and Decimal Round-Trip
 
-Always assert that values survive the EF Core value converter (stored as TEXT in SQLite):
+Always assert that values survive the EF Core value converter (stored as TEXT in SQLite). Seed, re-query from the database, then assert the exact values:
 
 ```csharp
-// Seed
 ctx.Filings.Add(new Filing { PaymentDate = new DateOnly(2024, 3, 15), TaxPayableRsd = 1758.15m });
 await ctx.SaveChangesAsync();
 
-// Re-query from DB
 var loaded = await repo.GetByIdAsync(id, CancellationToken.None);
 
-// Assert exact values preserved
 loaded!.PaymentDate.Should().Be(new DateOnly(2024, 3, 15));   // DateOnly, not DateTime
 loaded.TaxPayableRsd.Should().Be(1758.15m);                    // exact decimal, not approx
 ```

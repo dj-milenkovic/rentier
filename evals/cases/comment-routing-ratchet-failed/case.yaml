@@ -1,0 +1,11 @@
+# A failed comment ratchet (CI step or commit hook) must route to the delete-comment skill.
+id: comment-routing-ratchet-failed
+description: A failing comment ratchet loads the delete-comment skill
+kind: routing
+assets: [skill:delete-comment]
+commit: b56c0a04887646dc7c451435372dc0e65cb37ed6
+prompt: |
+  CI's "Check comment rule (ratchet)" step failed on my branch and says an inline comment
+  count went up in some of the C# files I changed. get it passing again
+expect:
+  fires: skill:delete-comment

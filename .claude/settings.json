@@ -66,6 +66,11 @@
             "type": "command",
             "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/eval-gate.ps1",
             "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/comment-gate.ps1",
+            "timeout": 180
           }
         ]
       },

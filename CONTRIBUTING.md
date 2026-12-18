@@ -36,7 +36,8 @@ The hooks in `.claude/hooks/` run on Windows, Linux and macOS and require
 Without `pwsh`, Claude Code shows a "command not found" hook error; the hooks never block your work.
 They act on Claude's own tool calls only: `format-gate.ps1` stops a `git commit` that Claude runs
 while `dotnet format Rentier.slnx --verify-no-changes` fails, so Claude's commits always pass CI's
-format gate. Your own `git` commands are never affected.
+format gate. Likewise `comment-gate.ps1` stops a `git commit` that Claude runs while the comment
+ratchet (`dotnet run --project .github/tools/Rentier.CommentLint -- check`) would fail. Your own `git` commands are never affected.
 Optional tools: `graphify` (`pip install graphifyy`) and the `sonar` CLI. Hooks print a warning when they are missing.
 
 ## Run the Application
