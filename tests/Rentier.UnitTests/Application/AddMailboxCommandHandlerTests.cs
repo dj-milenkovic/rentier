@@ -78,7 +78,6 @@ public class AddMailboxCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         var savedKey = _fakeCredentials.StoredKeys.Single();
-        // Key format: Rentier/Mailbox/{guid}/password
         savedKey.Should().MatchRegex(@"^Rentier/Mailbox/[0-9a-f\-]+/password$");
     }
 

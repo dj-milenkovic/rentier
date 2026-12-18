@@ -45,8 +45,6 @@ public class ErrorCodesTests
     [Fact]
     public void EntitySpecificCodes_FollowEntityActionReasonPattern()
     {
-        // Entity-specific codes must have at least 2 segments (ENTITY_ACTION or ENTITY_ACTION_REASON)
-        // Generic single-word codes are exempt.
         var singleSegmentExemptions = new HashSet<string>
         {
             "DOMAIN_ERROR", "NOT_FOUND", "INFRASTRUCTURE_ERROR",
@@ -74,7 +72,6 @@ public class ErrorCodesTests
     {
         var values = AllValues().ToList();
 
-        // Verify critical codes exist
         values.Should().Contain(ErrorCodes.DOMAIN_ERROR);
         values.Should().Contain(ErrorCodes.NOT_FOUND);
         values.Should().Contain(ErrorCodes.PAGINATION_VALIDATION_FAILED);

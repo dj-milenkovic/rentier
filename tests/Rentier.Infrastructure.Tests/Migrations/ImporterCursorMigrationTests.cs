@@ -89,7 +89,7 @@ public sealed class ImporterCursorMigrationTests
             await ctx.SaveChangesAsync();
         }
 
-        var syncedMailbox = SeedDataBuilder.Mailbox(); // cursor 2024-01-01, UID 42
+        var syncedMailbox = SeedDataBuilder.Mailbox();
         var dateOnlyMailbox = new Mailbox(Guid.NewGuid(), "imap.other.example", 993, "other@example.com",
             new MailboxCursor.SyncedTo(new DateOnly(2024, 2, 1), null));
         var synced = SeedDataBuilder.LinkedImporter(profile.Id, syncedMailbox.Id);

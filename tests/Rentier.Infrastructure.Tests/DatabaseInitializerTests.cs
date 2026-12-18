@@ -27,8 +27,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
     private AppDbContext CreateContext() =>
         new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
 
-    // ── Fresh-install ─────────────────────────────────────────────────────────
-
     [Fact]
     public async Task InitializeAsync_FreshDatabase_AppliesAllMigrationsWithoutError()
     {
@@ -67,8 +65,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
             because: "MigrateAsync on an already-migrated database must be idempotent");
     }
 
-    // ── Upgrade from baseline ─────────────────────────────────────────────────
-
     [Fact]
     public async Task InitializeAsync_FromMigration0010Baseline_CompletesAllPendingMigrations()
     {
@@ -104,8 +100,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
                 because: "upgrade from 0014 baseline must apply the out-of-sequence 0011 migration");
         }
     }
-
-    // ── Interrupted migration (stale __EFMigrationsLock row) ──────────────────
 
     private static readonly TimeSpan SHORT_TIMEOUT = TimeSpan.FromSeconds(1);
 
@@ -208,7 +202,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
     [Fact]
     public async Task InitializeAsync_AnotherInstanceIsMigrating_LeavesItsLockRowAlone()
     {
-        // The row belongs to a live migration: removing it would let two processes migrate at once.
         await using var factory = await MigrationBaselineFactory.CreateAtMigration0014Async();
         await using var ctx = factory.OpenContext();
         await LeaveStaleMigrationLockAsync(ctx);
@@ -265,8 +258,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
 
-    // ── Write-ahead logging (#190) ────────────────────────────────────────────
-
     private static async Task<string?> QueryJournalModeAsync(SqliteConnection connection)
     {
         await using var command = connection.CreateCommand();
@@ -291,7 +282,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
             .InitializeAsync(TestContext.Current.CancellationToken);
         await using (var command = _connection.CreateCommand())
         {
-            // An install from before WAL: migrated, but still in the default rollback-journal mode.
             command.CommandText = "PRAGMA journal_mode=DELETE;";
             await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         }
@@ -330,8 +320,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
     [Fact]
     public async Task InitializeAsync_JournalModeCannotBeWal_LogsWarningAndStarts()
     {
-        // An in-memory database cannot use WAL; SQLite keeps "memory" mode, like a file system
-        // without shared-memory support would keep the rollback journal.
         await using var memory = new SqliteConnection("Data Source=:memory:");
         await memory.OpenAsync(TestContext.Current.CancellationToken);
         var logger = new CapturingLogger<DatabaseInitializer>();
@@ -341,8 +329,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
 
         logger.Entries.Should().Contain(e => e.Level == LogLevel.Warning && e.Message.Contains("memory"));
     }
-
-    // ── Diagnostics ───────────────────────────────────────────────────────────
 
     [Fact]
     public async Task InitializeAsync_FreshDatabase_LogsMigrationStartAndCompletion()
@@ -369,8 +355,6 @@ public sealed class DatabaseInitializerTests : IAsyncDisposable
 
         logger.AllMessages.Should().Contain("up to date");
     }
-
-    // ── IAsyncDisposable ──────────────────────────────────────────────────────
 
     public async ValueTask DisposeAsync()
     {

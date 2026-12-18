@@ -54,8 +54,6 @@ public class XamlDateFormatContractTests
     [MemberData(nameof(AxamlFiles))]
     public void Axaml_TwoWayDateBinding_UsesEditingConverter(string relativePath)
     {
-        // A two-way date field reads back what it shows; with a two-digit year pattern (dd/MM/yy)
-        // 2075 would show as 75 and be saved as 1975, so editing converters always show four digits.
         var xaml = RepositoryFiles.Read(relativePath);
         var displayOnlyKeys = DATE_CONVERTER_RESOURCE.Matches(xaml)
             .Where(m => !m.Groups["editing"].Success)
@@ -78,7 +76,6 @@ public class XamlDateFormatContractTests
     [InlineData("Text=\"{Binding At, StringFormat={}{0:HH:mm:ss}}\"")]
     public void Detector_DateStringFormat_IsReported(string xaml)
     {
-        // Guards the guard: if the pattern stops recognising date formats, this fails.
         DATE_STRING_FORMAT.IsMatch(xaml).Should().BeTrue();
     }
 

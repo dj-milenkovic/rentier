@@ -34,8 +34,6 @@ public sealed class DbContextLifetimeTests : IAsyncLifetime
         services.AddInfrastructureServices(_dbPath);
         services.AddSingleton<ICredentialStore>(new FakeCredentialStore());
         services.AddSingleton(TimeProvider.System);
-        // The validation the desktop composition root switches on (CompositionRoot.ServiceProviderOptions):
-        // a scoped service resolved from the root, or a registration that cannot be built, throws.
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
 
         await _provider.GetRequiredService<IDatabaseInitializer>()
@@ -55,8 +53,6 @@ public sealed class DbContextLifetimeTests : IAsyncLifetime
     {
         var ct = TestContext.Current.CancellationToken;
 
-        // The repository graph behind one Manual Filing visit (ManualFilingHandlers), resolved
-        // from the root exactly as the desktop app does, and used once so contexts are created.
         for (var visit = 0; visit < VISITS; visit++)
         {
             await _provider.GetRequiredService<IHolidayRepository>().GetHolidayConfAsync(ct);
@@ -76,8 +72,6 @@ public sealed class DbContextLifetimeTests : IAsyncLifetime
     [Fact]
     public void AddInfrastructureServices_ContextType_IsNotResolvable()
     {
-        // AddDbContextFactory also registers the context itself (scoped); resolved from the root it
-        // would be kept for the whole session, the #222 leak. Only the factory may be injected.
         _provider.GetService<AppDbContext>().Should().BeNull(
             because: "consumers must take IDbContextFactory<AppDbContext> and own each context they open");
     }

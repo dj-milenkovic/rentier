@@ -40,7 +40,6 @@ public class RegionFormatHeadlessTests
         using var restore = new UiCultureRestore();
         var service = new RegionFormatService();
 
-        // Startup applies the setting in an async continuation, as App.InitializeAsync does.
         Dispatcher.UIThread.Post(async () =>
         {
             await Task.Yield();
@@ -86,7 +85,6 @@ public class RegionFormatHeadlessTests
     [AvaloniaFact]
     public void Apply_Serbian_NewDashboardViewShowsSerbianDeadline()
     {
-        // The overdue list binds through DateOnlyToStringConverter: Avalonia must hand it the chosen culture.
         using var restore = new UiCultureRestore();
         new RegionFormatService().Apply(RegionFormatPreference.Serbian);
         Pump();

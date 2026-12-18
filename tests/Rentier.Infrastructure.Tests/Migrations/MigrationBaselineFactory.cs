@@ -83,8 +83,6 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
         SqliteDatabaseFiles.Delete(_dbPath);
     }
 
-    // ── Factory ───────────────────────────────────────────────────────────
-
     private static async Task<MigrationBaselineFactory> CreateAsync(string targetMigration)
     {
         var path = Path.Combine(Path.GetTempPath(), $"rentier_baseline_{Guid.NewGuid():N}.db");
@@ -99,7 +97,6 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
             await migrator.MigrateAsync(targetMigration);
         }
 
-        // Seed stable entities via EF (their schema is the same at both baselines and today).
         Guid importerId;
         await using (var ctx = new AppDbContext(options))
         {
@@ -112,8 +109,6 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
             await ctx.ExchangeRateCache.AddRangeAsync(SeedDataBuilder.ExchangeRates());
             await ctx.SaveChangesAsync();
 
-            // Mailboxes and Importers gained columns in 0019, so they are seeded with raw SQL
-            // matching the baseline schema rather than through the latest model.
             var mailbox = SeedDataBuilder.Mailbox();
             await PreImporterCursorRows.InsertMailboxAsync(conn, mailbox);
 
@@ -123,9 +118,6 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
             await PreImporterCursorRows.InsertImporterAsync(conn, standalone);
             importerId = linked.Id;
 
-            // Seed schema-evolving entities using raw SQL matching the baseline column set.
-            // FK enforcement is temporarily disabled so the raw inserts succeed even though
-            // EF's value converters may format GUIDs differently than a plain string compare.
             bool is0014 = targetMigration == Migration0014Id;
             await ctx.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF");
             await InsertReportsRawAsync(conn, importerId, includeEmailDate: is0014);
@@ -138,8 +130,6 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
 
         return new MigrationBaselineFactory(path, conn);
     }
-
-    // ── Raw SQL seeders (Reports & Filings schema differs per baseline) ────
 
     /// <param name="importerId"></param>
     /// <param name="includeEmailDate">True at 0014 baseline; false at 0010 baseline.</param>
@@ -208,7 +198,6 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
         var primaryId = SeedDataBuilder.PrimaryProfileId.ToString();
         var secondaryId = SeedDataBuilder.SecondaryProfileId.ToString();
 
-        // (profileId, incomeType, entity, incomeDate, gross, wht, grossTax, tax)
         var rows = new[]
         {
             (primaryId, 0, "Apple Inc", "2024-03-15", 123456.78m, 18518.52m, 18518.52m, 0.00m),
@@ -219,7 +208,6 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
             (secondaryId, 0, "NIS AD Novi Sad", "2024-08-15", 33000.00m, 0.00m, 4950.00m, 4950.00m),
         };
 
-        // Status values: 0=Init (rows 0,3,4,5), 1=Filed (row 1), 2=Paid (row 2)
         var statuses = new[] { 0, 1, 2, 0, 0, 0 };
 
         string cols = includeTicker

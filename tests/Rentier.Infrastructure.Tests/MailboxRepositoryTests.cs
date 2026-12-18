@@ -112,7 +112,6 @@ public class MailboxRepositoryTests : IAsyncLifetime
         await act.Should().NotThrowAsync();
     }
 
-    // ── Long-lived repository (issues #119, #222) ───────────────────────────
     // Pages keep their handlers, and so their repositories, for as long as they are open. A
     // repository must never act on a copy cached by one of its earlier calls; each call opens
     // its own context, and these tests pin that a row changed elsewhere is seen as it is now.
@@ -166,8 +165,6 @@ public class MailboxRepositoryTests : IAsyncLifetime
 
         result!.Cursor.Should().Be(cursor);
     }
-
-    // ── Connection edits and the sync cursor ──────────────────────────────
 
     private static readonly MailboxCursor.SyncedTo SYNCED =
         new(new DateOnly(2026, 11, 1), 120, UidValidity: 7);
@@ -251,7 +248,6 @@ public class MailboxRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task UpdateAsync_CopyLoadedBeforeSyncSavedCursor_KeepsTheSyncedCursor()
     {
-        // A settings save writes only the connection, never the cursor of the copy it started from.
         var ct = TestContext.Current.CancellationToken;
         var mailbox = await AddSyncedMailboxAsync(ct);
         var settingsCopy = (await _repository.GetByIdAsync(mailbox.Id, ct))!;

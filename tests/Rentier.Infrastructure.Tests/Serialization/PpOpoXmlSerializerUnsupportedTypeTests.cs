@@ -47,9 +47,6 @@ public class PpOpoXmlSerializerUnsupportedTypeTests
         result.Error.Message.Should().Contain("42");
     }
 
-    /// <summary>
-    /// Verify both known income types are supported (regression guard).
-    /// </summary>
     [Theory]
     [InlineData(IncomeType.Dividend)]
     [InlineData(IncomeType.Interest)]

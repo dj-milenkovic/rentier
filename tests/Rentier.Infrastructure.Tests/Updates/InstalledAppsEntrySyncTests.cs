@@ -49,7 +49,6 @@ public class InstalledAppsEntrySyncTests
     [Fact]
     public void Sync_WhenTheEntryIsCurrent_WritesNothing()
     {
-        // Runs on every start: an up-to-date entry must not be rewritten each time.
         var entry = InstalledEntry(version: "1.5.0");
 
         CreateSync(entry).Sync(InstallDir, "1.5.0");
@@ -60,7 +59,6 @@ public class InstalledAppsEntrySyncTests
     [Fact]
     public void Sync_WhenNoInstallerEntryExists_WritesNothing()
     {
-        // The portable ZIP and dev runs have no uninstall key at all.
         var entry = new FakeUninstallEntry();
 
         CreateSync(entry).Sync(InstallDir, "1.5.0");
@@ -71,7 +69,6 @@ public class InstalledAppsEntrySyncTests
     [Fact]
     public void Sync_WhenTheEntryBelongsToAnotherFolder_WritesNothing()
     {
-        // A portable copy elsewhere must not claim the installed copy's version.
         var entry = InstalledEntry(version: "1.4.0");
 
         CreateSync(entry).Sync(@"D:\Tools\Rentier", "1.5.0");
@@ -94,7 +91,6 @@ public class InstalledAppsEntrySyncTests
     [Fact]
     public void Sync_WhenTheNameCarriesAnOldVersion_RenamesItToRentier()
     {
-        // Installers up to v1.3.1 registered "Rentier 1.3.1" as the name.
         var entry = InstalledEntry(version: "1.3.1", name: "Rentier 1.3.1");
 
         CreateSync(entry).Sync(InstallDir, "1.5.0");
@@ -105,7 +101,6 @@ public class InstalledAppsEntrySyncTests
     [Fact]
     public void Sync_WhenTheRegistryThrows_ReturnsFailure()
     {
-        // A locked or unreadable key must never stop the app from starting.
         var entry = InstalledEntry(version: "1.4.0");
         entry.ThrowOnWrite = true;
 
@@ -117,7 +112,6 @@ public class InstalledAppsEntrySyncTests
     [Fact]
     public void Sync_WhenTheRegistryThrows_LogsAWarningWithoutTheInstallPath()
     {
-        // The install path contains the Windows user name.
         var logger = new CapturingLogger<InstalledAppsEntrySync>();
         var entry = InstalledEntry(version: "1.4.0");
         entry.ThrowOnWrite = true;

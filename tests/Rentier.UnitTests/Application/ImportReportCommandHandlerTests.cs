@@ -28,17 +28,14 @@ public class ImportReportCommandHandlerTests
     {
         _sut = new ImportReportCommandHandler(_reportRepo, _parser, _processReports, _clock, NullLogger<ImportReportCommandHandler>.Instance);
 
-        // Default: parse succeeds with empty result
         _parser.ParseAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
             .Returns(Result<StatementParseResult, Error>.Success(
                 new StatementParseResult([], [], [], [])));
 
-        // Default: no duplicate
         _reportRepo.ExistsByImporterAndNameAsync(
             Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(false);
 
-        // Default: process succeeds
         _processReports.HandleAsync(Arg.Any<ProcessReportsCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result<ProcessReportsResult, Error>.Success(
                 new ProcessReportsResult(0, 0, 0, [])));
@@ -168,8 +165,6 @@ public class ImportReportCommandHandlerTests
         result.Error.Code.Should().Be("REPORT_IMPORT_FAILED");
         result.Error.Message.Should().Contain("DB write failed");
     }
-
-    // ── The imported report's own processing failed: not a silent success ──
 
     /// <summary>Processing reports a failed attempt of <paramref name="kind"/> for the report just imported.</summary>
     private void ArrangeImportedReportFails(FailedAttemptKind kind)

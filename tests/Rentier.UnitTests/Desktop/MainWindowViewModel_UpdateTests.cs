@@ -64,7 +64,6 @@ public class MainWindowViewModel_UpdateTests
         locService["Update_Available_Message"].Returns("Update v{0} available");
         locService["Update_Downloading_Message"].Returns("Downloading update... {0}%");
         locService["Update_Error_Message"].Returns("Update failed: {0}");
-        // Failure reasons resolve to their own key name, so a test can see which one was chosen.
         foreach (var key in UpdateErrorKeys)
             locService[key].Returns(key);
         return locService;
@@ -270,9 +269,6 @@ public class MainWindowViewModel_UpdateTests
     [Fact]
     public async Task DismissRestartCommand_FromDownloaded_DoesNotApplyUpdate()
     {
-        // "Later" leaves the downloaded package for Velopack to apply on the next launch.
-        // It must not start an apply: Velopack's WaitExitThenApplyUpdates kills the app if it
-        // is still running 60 seconds later.
         var updateService = BuildUpdateService(new UpdateCheckResult(true, "2.0.0"));
         var vm = await CreateVmInDownloadedStateAsync(updateService);
 
@@ -339,8 +335,6 @@ public class MainWindowViewModel_UpdateTests
         vm.UpdateErrorMessage.Should().Be(expectedKey);
     }
 
-    // ── Automatic check on activation ─────────────────────────────────────────
-
     [Fact]
     public void Activation_ChecksForUpdatesExactlyOnce()
     {
@@ -368,8 +362,6 @@ public class MainWindowViewModel_UpdateTests
     [Fact]
     public async Task Activation_WhenUpdateDownloaded_KeepsDownloadedState()
     {
-        // Re-activation must not send a downloaded update back to "available": the Restart
-        // button would disappear.
         var updateService = BuildUpdateService(new UpdateCheckResult(true, "2.0.0"));
         var vm = await CreateVmInDownloadedStateAsync(updateService);
 
@@ -394,8 +386,6 @@ public class MainWindowViewModel_UpdateTests
     [AvaloniaFact]
     public async Task Activation_WhenCheckCompletesOnThreadPool_ChangesUpdateStateOnUiThread()
     {
-        // Bound properties must change on the UI thread. The check's I/O may complete on a
-        // thread-pool thread; the continuation that sets CurrentUpdateState must not run there.
         var pendingCheck = new TaskCompletionSource<UpdateCheckResult>();
         var updateService = BuildUpdateService();
         updateService.CheckForUpdatesAsync(Arg.Any<CancellationToken>()).Returns(pendingCheck.Task);
@@ -414,8 +404,6 @@ public class MainWindowViewModel_UpdateTests
 
         raisedOnUiThread.Should().NotBeEmpty().And.OnlyContain(onUiThread => onUiThread);
     }
-
-    // ── Localized format-string property tests ────────────────────────────────
 
     [Fact]
     public async Task UpdateAvailableText_WhenVersionIsSet_ContainsVersion()
@@ -455,15 +443,12 @@ public class MainWindowViewModel_UpdateTests
 
         await vm.BeginUpdateCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
-        // DownloadingText is computed from DownloadProgress; after completion progress may be any value.
-        // Assert the format template is applied.
         vm.DownloadingText.Should().Contain("%");
     }
 
     [Fact]
     public async Task UpdateFailedText_WhenDownloadFails_DoesNotShowServiceErrorMessage()
     {
-        // Error.Message is English-only and may quote an exception (internal URLs, paths).
         var updateService = BuildUpdateService(new UpdateCheckResult(true, "2.0.0"));
         updateService.DownloadUpdateAsync(Arg.Any<Action<int>>(), Arg.Any<CancellationToken>())
             .Returns(DownloadFailed("Network error"));
@@ -488,8 +473,6 @@ public class MainWindowViewModel_UpdateTests
 
         vm.UpdateFailedText.Should().Be("Update failed: Update_Error_DownloadFailed");
     }
-
-    // ── Release notes of the available update ────────────────────────────────
 
     private static readonly ReleaseNotesEntry[] TwoVersionsOfNotes =
     [
@@ -597,7 +580,6 @@ public class MainWindowViewModel_UpdateTests
         var vm = CreateVm(updateService, Dialog(updateNow: true));
         await vm.CheckForUpdateCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
-        // Not awaited: if the command waited for the download, it would never finish here.
         using var _ = vm.ShowUpdateReleaseNotesCommand.Execute().Subscribe();
 
         (vm.CurrentUpdateState, await vm.ShowUpdateReleaseNotesCommand.CanExecute.FirstAsync(TestContext.Current.CancellationToken))

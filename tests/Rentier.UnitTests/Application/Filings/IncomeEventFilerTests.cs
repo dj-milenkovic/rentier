@@ -52,8 +52,6 @@ public class IncomeEventFilerTests
             TaxpayerId, Date.AddDays(31), new FilingProvenance(Ticker: "AAPL"));
     }
 
-    // ── AssessAsync ──────────────────────────────────────────────────────────
-
     [Fact]
     public async Task AssessAsync_UsDividendWithTreatyWht_TaxDue542_50()
     {
@@ -83,13 +81,10 @@ public class IncomeEventFilerTests
     [Fact]
     public async Task AssessAsync_WhtCurrencyIsIncomeCurrency_NeverMismatches()
     {
-        // Events carry withholding in their own currency, so the domain's WHT-currency rule holds.
         var result = await MakeFiler().AssessAsync(Dividend with { Withholding = 50m }, Context(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
     }
-
-    // ── FileAsync ────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task FileAsync_NoExistingFiling_AddsFiling()
@@ -148,8 +143,6 @@ public class IncomeEventFilerTests
         ((FilingOutcome.Created)outcome).Filing.ReportId.Should().Be(reportId);
     }
 
-    // ── PP-OPO 3.3 notes snapshot (#202) ─────────────────────────────────────
-
     [Fact]
     public async Task FileAsync_ContextWithPaymentNotes_FilingStoresTheNotes()
     {
@@ -168,8 +161,6 @@ public class IncomeEventFilerTests
 
         ((FilingOutcome.Created)outcome).Filing.PaymentNotes.Should().BeNull();
     }
-
-    // ── Same-day income in two currencies (#186) ─────────────────────────────
 
     private static readonly IncomeEvent UsdInterest =
         new(IncomeType.Interest, "Interactive Brokers", new DateOnly(2024, 6, 28), "USD", 5.00m);
@@ -225,7 +216,6 @@ public class IncomeEventFilerTests
     [Fact]
     public async Task FileAsync_DifferentCurrencySameRsdGross_NotReportedAlreadyFiled()
     {
-        // Equal RSD gross used to make the second currency look like an exact duplicate.
         var ct = TestContext.Current.CancellationToken;
         var filer = MakeAnyCurrencyFiler();
         var filings = InMemoryFilings();
@@ -255,8 +245,6 @@ public class IncomeEventFilerTests
         ((FilingOutcome.Created)outcome).Filing.IncomeCurrency.Should().Be("USD");
     }
 
-    // ── Year boundary (#189) ─────────────────────────────────────────────────
-
     [Fact]
     public async Task AssessAsync_IncomeDec31_DeadlineInNextYear()
     {
@@ -276,8 +264,6 @@ public class IncomeEventFilerTests
 
         ((FilingOutcome.Created)outcome).Filing.TaxPeriod.Should().Be(new DateOnly(2024, 12, 31));
     }
-
-    // ── IncomeEvent.FromManualEntry ──────────────────────────────────────────
 
     [Fact]
     public void FromManualEntry_LowercaseTickerWithSpaces_TrimmedAndUppercased()

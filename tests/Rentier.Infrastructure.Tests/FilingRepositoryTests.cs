@@ -106,7 +106,6 @@ public class FilingRepositoryTests : IAsyncLifetime
         result.Should().BeNull();
     }
 
-    // ── Long-lived repository (issues #119, #222) ───────────────────────────
     // Pages keep their handlers, and so their repositories, for as long as they are open. A
     // repository must never act on a copy cached by one of its earlier calls; each call opens
     // its own context, and these tests pin that a row changed elsewhere is seen as it is now.
@@ -131,7 +130,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
         var (filing, other, otherContext) = await SeedFiledWithSecondRepositoryAsync();
         await using var _ = otherContext;
-        await _repository.GetByIdAsync(filing.Id, ct); // an earlier call that read the Filed row
+        await _repository.GetByIdAsync(filing.Id, ct);
         var paid = (await other.GetByIdAsync(filing.Id, ct))!;
         paid.AdvanceStatus(FilingStatus.Paid);
         await other.UpdateAsync(paid, ct);
@@ -147,7 +146,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
         var (filing, other, otherContext) = await SeedFiledWithSecondRepositoryAsync();
         await using var _ = otherContext;
-        await _repository.GetByIdAsync(filing.Id, ct); // an earlier call that read the Filed row
+        await _repository.GetByIdAsync(filing.Id, ct);
         var paid = (await other.GetByIdAsync(filing.Id, ct))!;
         paid.AdvanceStatus(FilingStatus.Paid);
         await other.UpdateAsync(paid, ct);
@@ -168,7 +167,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
         var (filing, other, otherContext) = await SeedFiledWithSecondRepositoryAsync();
         await using var _ = otherContext;
-        await _repository.GetByIdAsync(filing.Id, ct); // an earlier call that read the row
+        await _repository.GetByIdAsync(filing.Id, ct);
         await other.DeleteAsync(filing.Id, ct);
 
         var result = await _repository.GetByIdAsync(filing.Id, ct);
@@ -179,8 +178,6 @@ public class FilingRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task GetByIncomeEventAsync_EntityDiffersOnlyInCase_ReturnsFiling()
     {
-        // A manual "Interactive Brokers" entry (upper-cased to "INTERACTIVE BROKERS") and an
-        // imported "Interactive Brokers" interest filing are the same income event.
         var profile = MakeProfile();
         await _context.TaxpayerProfiles.AddAsync(profile, TestContext.Current.CancellationToken);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -212,7 +209,6 @@ public class FilingRepositoryTests : IAsyncLifetime
         var filing = MakeFiling(profile.Id, "ACME", date, 1000m);
         await _repository.AddAsync(filing, TestContext.Current.CancellationToken);
 
-        // Amount is not part of the key — a correction with a different gross must still match
         var result = await _repository.GetByIncomeEventAsync(Key(profile.Id, "ACME", date), TestContext.Current.CancellationToken);
 
         result.Should().HaveCount(1);
@@ -253,7 +249,6 @@ public class FilingRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task GetByIncomeEventAsync_SameEventDifferentCurrency_ReturnsEmpty()
     {
-        // USD and EUR credit interest from one broker on one day are two income events (#186).
         var profile = await SeedProfileAsync();
         var date = new DateOnly(2024, 6, 30);
         await _repository.AddAsync(MakeFiling(profile.Id, "Interactive Brokers", date, currency: "USD",
@@ -296,8 +291,6 @@ public class FilingRepositoryTests : IAsyncLifetime
     [InlineData("EUR")]
     public async Task GetByIncomeEventAsync_LegacyFilingWithoutCurrency_MatchesAnyCurrency(string currency)
     {
-        // Filings created before migration 0017 have no currency; treating them as a different
-        // event would file every re-imported legacy event a second time.
         var profile = await SeedProfileAsync();
         var date = new DateOnly(2024, 6, 15);
         await _repository.AddAsync(MakeFiling(profile.Id, "ACME", date, currency: null), TestContext.Current.CancellationToken);
@@ -392,8 +385,6 @@ public class FilingRepositoryTests : IAsyncLifetime
         await act.Should().NotThrowAsync();
     }
 
-    // ---- GetPagedAsync tests ----
-
     [Fact]
     public async Task GetPagedAsync_UnpaidFilter_ReturnsOnlyInitAndFiledFilings()
     {
@@ -462,7 +453,6 @@ public class FilingRepositoryTests : IAsyncLifetime
 
         var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, ct: TestContext.Current.CancellationToken);
 
-        // Default: FilingDeadline DESC
         items[0].FilingDeadline.Should().BeAfter(items[1].FilingDeadline);
         items[1].FilingDeadline.Should().BeAfter(items[2].FilingDeadline);
     }
@@ -477,7 +467,6 @@ public class FilingRepositoryTests : IAsyncLifetime
         for (var i = 1; i <= 5; i++)
             await _repository.AddAsync(MakeFiling(profile.Id, date: new DateOnly(2024, i, 1)), TestContext.Current.CancellationToken);
 
-        // skip 2, take 2 => items 3 and 4
         var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 2, 2, ct: TestContext.Current.CancellationToken);
 
         items.Should().HaveCount(2);
@@ -494,14 +483,11 @@ public class FilingRepositoryTests : IAsyncLifetime
         for (var i = 1; i <= 5; i++)
             await _repository.AddAsync(MakeFiling(profile.Id, date: new DateOnly(2024, i, 1)), TestContext.Current.CancellationToken);
 
-        // take only 2, but total should be 5
         var (items, total) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 2, ct: TestContext.Current.CancellationToken);
 
         items.Should().HaveCount(2);
         total.Should().Be(5);
     }
-
-    // ── GetPagedAsync sort tests (feature 027) ──────────────────────────────
 
     [Fact]
     public async Task GetPagedAsync_SortByFilingDeadlineDescending_MostRecentFirst()
@@ -574,7 +560,6 @@ public class FilingRepositoryTests : IAsyncLifetime
 
         var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, FilingSortColumn.Status, sortDescending: true, ct: TestContext.Current.CancellationToken);
 
-        // Descending: Paid (2) → Filed (1) → Init (0)
         items[0].Status.Should().Be(FilingStatus.Paid);
         items[2].Status.Should().Be(FilingStatus.Init);
     }
@@ -586,7 +571,6 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _context.TaxpayerProfiles.AddAsync(profile, TestContext.Current.CancellationToken);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        // Two filings with the same deadline: tie-breaker should be Id ASC
         var f1 = MakeFiling(profile.Id, date: new DateOnly(2024, 3, 1));
         var f2 = MakeFiling(profile.Id, date: new DateOnly(2024, 3, 1));
         await _repository.AddAsync(f1, TestContext.Current.CancellationToken);
@@ -595,13 +579,10 @@ public class FilingRepositoryTests : IAsyncLifetime
         var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, FilingSortColumn.FilingDeadline, sortDescending: true, ct: TestContext.Current.CancellationToken);
 
         items.Should().HaveCount(2);
-        // Tie-breaker: Id ASC (lower GUID first when deadlines are equal)
         var ids = items.Select(i => i.Id).ToList();
         var sorted = ids.OrderBy(id => id).ToList();
         ids.Should().Equal(sorted);
     }
-
-    // ── Report-linked filing helpers ─────────────────────────────────────────
 
     private async Task<(Importer importer, Report report, TaxpayerProfile profile)> SeedReportAsync()
     {
@@ -619,8 +600,6 @@ public class FilingRepositoryTests : IAsyncLifetime
 
         return (importer, report, profile);
     }
-
-    // ── DeleteByReportIdAsync tests (feature 014) ────────────────────────────
 
     [Fact]
     public async Task DeleteByReportIdAsync_WhenFilingsExist_DeletesAllMatchingFilings()
@@ -693,8 +672,6 @@ public class FilingRepositoryTests : IAsyncLifetime
         remaining[0].Id.Should().Be(f2.Id);
     }
 
-    // ── DeleteByReportIdsAsync: one query for many reports ──────────────────
-
     private async Task<(Report Report1, Report Report2, Report Report3)> SeedThreeReportsWithOneFilingEachAsync()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -753,8 +730,6 @@ public class FilingRepositoryTests : IAsyncLifetime
         (await _repository.GetAllAsync(ct)).Should().HaveCount(3);
     }
 
-    // ── DeleteManyAsync tests ────────────────────────────────────────────────
-
     [Fact]
     public async Task DeleteManyAsync_WithMultipleIds_RemovesAll()
     {
@@ -784,8 +759,6 @@ public class FilingRepositoryTests : IAsyncLifetime
         await act.Should().NotThrowAsync();
     }
 
-    // ── GetPagedAsync additional sort column tests ───────────────────────────
-
     [Fact]
     public async Task GetPagedAsync_SortByIncomeType_ReturnsCorrectOrder()
     {
@@ -793,7 +766,6 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _context.TaxpayerProfiles.AddAsync(profile, TestContext.Current.CancellationToken);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        // Dividend = 0, Interest = 1; descending puts Interest first
         var fDividend = Filing.CreateFromIncome(
             new FilingInfo(IncomeType.Dividend, "DivCo", new DateOnly(2024, 1, 1), 1000m, 0m, 150m, 150m),
             profile.Id, new DateOnly(2024, 2, 1), new FilingProvenance());
@@ -852,8 +824,6 @@ public class FilingRepositoryTests : IAsyncLifetime
         items[0].PaymentReference.Should().Be("ZZZ-999");
         items[1].PaymentReference.Should().Be("AAA-001");
     }
-
-    // ── GetPagedAsync column filter tests (feature 045) ─────────────────────
 
     [Fact]
     public async Task GetPagedAsync_FilterByStatus_ReturnsOnlyMatchingFilings()

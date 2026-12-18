@@ -229,7 +229,6 @@ public class FilingsViewModelTests
         deleteMock.HandleAsync(Arg.Any<DeleteFilingCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result<VoidResult, Error>.Success(VoidResult.Value));
 
-        // Seed one row so Rows.Count == 1 after load on page 2
         var page = new FilingsPageResult([MakeDto()], 31, 2);
         var getFilings = MockGetFilings(page);
         var vm = CreateVm(
@@ -239,16 +238,12 @@ public class FilingsViewModelTests
 
         using var _ = await vm.ActivateAsync();
 
-        // Manually advance to page 2 to simulate user being on page 2
-        // (normally done via NextPageCommand; here we test the decrement logic)
-        // Reset mock to empty page to simulate page-2 view
         var emptyAfterDelete = new FilingsPageResult([], 0, 1);
         getFilings.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<FilingsPageResult, Error>.Success(emptyAfterDelete));
 
         await vm.DeleteCommand.RunAsync(Guid.NewGuid());
 
-        // After deleting the last item on page 2, page should clamp to 1
         vm.TotalPages.Should().Be(1);
     }
 
@@ -259,7 +254,6 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         using var _ = await vm.ActivateAsync();
 
-        // ShowAll defaults to true now (FR-008); toggle to false to trigger a load.
         vm.ShowAll = false;
         await vm.LoadPageCommand.SettleAsync();
         await vm.LoadPageCommand.SettleAsync();
@@ -267,21 +261,17 @@ public class FilingsViewModelTests
         // LoadPage: 1 activation + 1 filter change
         await getFilings.Received(2).HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>());
 
-        // Second call should use Unpaid filter
         await getFilings.Received(1).HandleAsync(
             Arg.Is<GetFilingsQuery>(q =>
                 q!.Filter == FilingFilterMode.Unpaid && q.Page == 1),
             Arg.Any<CancellationToken>());
     }
 
-    // -- Sort state tests (feature 027, updated for 3-state cycle in feature 046) -----------
-
     [Fact]
     public void InitialSortState_IsFilingDeadlineDescending()
     {
         var vm = CreateVm();
 
-        // SortColumn is now FilingSortColumn? (nullable) — value is still FilingDeadline by default.
         vm.SortColumn.Should().Be(FilingSortColumn.FilingDeadline);
         vm.SortDescending.Should().BeTrue();
     }
@@ -293,7 +283,6 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         using var _ = await vm.ActivateAsync();
 
-        // Default state: FilingDeadline DESC
         await getFilings.Received(1).HandleAsync(
             Arg.Is<GetFilingsQuery>(q =>
                 q!.SortColumn == FilingSortColumn.FilingDeadline &&
@@ -304,17 +293,14 @@ public class FilingsViewModelTests
     [Fact]
     public async Task ApplySortCommand_SameColumn_AscendingToDescending()
     {
-        // Setup: get VM into ascending state by clicking a different column first.
         var getFilings = MockGetFilings(new FilingsPageResult([MakeDto()], 40, 2));
         var vm = CreateVm(getFilings: getFilings);
         using var _ = await vm.ActivateAsync();
 
-        // Click TaxPayable (different column → ascending, page resets to 1)
         await vm.ApplySortCommand.RunAsync(("TaxPayable", null));
         vm.SortColumn.Should().Be(FilingSortColumn.TaxPayable);
         vm.SortDescending.Should().BeFalse();
 
-        // Click TaxPayable again (same column, ascending → descending, page kept)
         await vm.ApplySortCommand.RunAsync(("TaxPayable", null));
 
         vm.SortDescending.Should().BeTrue();
@@ -324,15 +310,12 @@ public class FilingsViewModelTests
     [Fact]
     public async Task ApplySortCommand_SameColumn_TogglesDirectionKeepsPage()
     {
-        // Alias for ApplySortCommand_SameColumn_AscendingToDescending — kept for backwards-compat naming.
         var getFilings = MockGetFilings(new FilingsPageResult([MakeDto()], 40, 2));
         var vm = CreateVm(getFilings: getFilings);
         using var _ = await vm.ActivateAsync();
 
-        // Navigate to page 2 via TaxPayable (ascending)
         await vm.ApplySortCommand.RunAsync(("TaxPayable", null));
 
-        // Same column second click: ascending → descending; page stays
         var pageBefore = vm.CurrentPage;
         await vm.ApplySortCommand.RunAsync(("TaxPayable", null));
 
@@ -348,16 +331,13 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         using var _ = await vm.ActivateAsync();
 
-        // 1st click: different column → ascending
         await vm.ApplySortCommand.RunAsync(("IncomeType", null));
         vm.SortColumn.Should().Be(FilingSortColumn.IncomeType);
         vm.SortDescending.Should().BeFalse();
 
-        // 2nd click: same column, ascending → descending
         await vm.ApplySortCommand.RunAsync(("IncomeType", null));
         vm.SortDescending.Should().BeTrue();
 
-        // 3rd click: same column, descending → null (unsorted)
         await vm.ApplySortCommand.RunAsync(("IncomeType", null));
 
         vm.SortColumn.Should().BeNull("third click on the same column clears the sort");
@@ -371,13 +351,9 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         using var _ = await vm.ActivateAsync();
 
-        // Get to null (unsorted) by clicking FilingDeadline three times
-        // (FilingDeadline DESC → null → ascending → descending → null)
-        // Simpler: descending then null in two clicks from initial DESC state.
-        await vm.ApplySortCommand.RunAsync(("FilingDeadline", null)); // DESC → null
+        await vm.ApplySortCommand.RunAsync(("FilingDeadline", null));
         vm.SortColumn.Should().BeNull();
 
-        // Now in null state: click TaxPayable → ascending on TaxPayable
         await vm.ApplySortCommand.RunAsync(("TaxPayable", null));
 
         vm.SortColumn.Should().Be(FilingSortColumn.TaxPayable);
@@ -391,11 +367,9 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         using var _ = await vm.ActivateAsync();
 
-        // Navigate to page 2 via NextPage
         await vm.NextPageCommand.RunAsync();
         vm.CurrentPage.Should().Be(2);
 
-        // Click IncomeType (different from current FilingDeadline)
         await vm.ApplySortCommand.RunAsync(("IncomeType", null));
 
         vm.SortColumn.Should().Be(FilingSortColumn.IncomeType, "arrow should move to new column");
@@ -406,16 +380,13 @@ public class FilingsViewModelTests
     [Fact]
     public async Task ApplySortCommand_SameColumn_DoesNotResetCurrentPage()
     {
-        // Set up mock to return page with multiple pages so CurrentPage can be > 1
         var getFilings = MockGetFilings(new FilingsPageResult([MakeDto()], 40, 2));
         var vm = CreateVm(getFilings: getFilings);
         using var _ = await vm.ActivateAsync();
 
-        // Navigate to page 2
         await vm.NextPageCommand.RunAsync();
         vm.CurrentPage.Should().Be(2);
 
-        // Toggle same column — page should stay at 2 (regardless of direction change)
         await vm.ApplySortCommand.RunAsync(("FilingDeadline", true));
 
         vm.CurrentPage.Should().Be(2);
@@ -428,16 +399,14 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         using var _ = await vm.ActivateAsync();
 
-        // Navigate to page 2
         await vm.NextPageCommand.RunAsync();
         vm.CurrentPage.Should().Be(2);
 
-        // Click a different column (TaxPayable)
         await vm.ApplySortCommand.RunAsync(("TaxPayable", null));
 
         vm.SortColumn.Should().Be(FilingSortColumn.TaxPayable);
-        vm.SortDescending.Should().BeFalse(); // ascending when changing column
-        vm.CurrentPage.Should().Be(1);        // page reset to 1
+        vm.SortDescending.Should().BeFalse();
+        vm.CurrentPage.Should().Be(1);
     }
 
     [Fact]
@@ -447,15 +416,11 @@ public class FilingsViewModelTests
         var vm = CreateVm(getFilings: getFilings);
         using var _ = await vm.ActivateAsync();
 
-        // "UnknownColumn" doesn't map to FilingSortColumn
         await vm.ApplySortCommand.RunAsync(("UnknownColumn", null));
 
-        // Sort state unchanged
         vm.SortColumn.Should().Be(FilingSortColumn.FilingDeadline);
         vm.SortDescending.Should().BeTrue();
     }
-
-    // ── SavePaymentRefCommand tests ──────────────────────────────────────────
 
     [Fact]
     public async Task SavePaymentRefCommand_WhenSuccessful_ReloadsPage()
@@ -488,8 +453,6 @@ public class FilingsViewModelTests
 
         vm.ErrorMessage.Should().Be("Update failed");
     }
-
-    // ── ExportCommand tests ──────────────────────────────────────────────────
 
     [Fact]
     public async Task ExportCommand_WhenSuccessful_SavesExportedBytesUnderSuggestedName()
@@ -579,8 +542,6 @@ public class FilingsViewModelTests
         vm.ErrorMessage.Should().Be("Export failed");
     }
 
-    // ── HasReportFilter tests (T005) ─────────────────────────────────────────
-
     [Fact]
     public void HasReportFilter_WhenReportIdFilterIsNull_ReturnsFalse()
     {
@@ -599,15 +560,12 @@ public class FilingsViewModelTests
         vm.HasReportFilter.Should().BeTrue();
     }
 
-    // ── ClearReportFilterCommand tests (T007) ────────────────────────────────
-
     [Fact]
     public void ClearReportFilterCommand_WhenNoReportFilter_CannotExecute()
     {
         var vm = CreateVm();
         var canExecute = true;
 
-        // ReportIdFilter is null by default
         vm.ClearReportFilterCommand.CanExecute.Subscribe(v => canExecute = v);
         canExecute.Should().BeFalse();
     }
@@ -632,21 +590,15 @@ public class FilingsViewModelTests
         vm.ReportIdFilter = Guid.NewGuid();
         await vm.LoadPageCommand.SettleAsync();
 
-        // Activate so the WhenAnyValue(ReportIdFilter).InvokeCommand(LoadPageCommand) subscription is live
         using var _ = await vm.ActivateAsync();
 
-        // Clear call count from activation load
         getFilings.ClearReceivedCalls();
 
-        // Setting ReportIdFilter = null via the command triggers the reactive pipeline
         await vm.ClearReportFilterCommand.RunAsync(RxVoid.Default);
         await vm.LoadPageCommand.SettleAsync();
 
-        // LoadPageCommand should have fired due to ReportIdFilter change
         await getFilings.Received().HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>());
     }
-
-    // ── Feature 050: Flyout filter tests ─────────────────────────────────────
 
     // Helper: apply a Status filter using the flyout VM and wait for InvokeCommand to propagate
     private static void ApplyStatusFilter(FilingsViewModel vm, params FilingStatus[] excluded)
@@ -674,7 +626,7 @@ public class FilingsViewModelTests
         using var _ = await vm.ActivateAsync();
         getFilings.ClearReceivedCalls();
 
-        ApplyStatusFilter(vm, FilingStatus.Paid); // exclude Paid
+        ApplyStatusFilter(vm, FilingStatus.Paid);
 
         await vm.LoadPageCommand.SettleAsync();
 
@@ -689,7 +641,6 @@ public class FilingsViewModelTests
         var vm = CreateVm();
         using var _ = await vm.ActivateAsync();
 
-        // Apply with all checked → should be inactive
         await vm.StatusFilter.ApplyCommand.RunAsync();
         await vm.LoadPageCommand.SettleAsync();
 
@@ -863,7 +814,6 @@ public class FilingsViewModelTests
             await vm.LoadPageCommand.SettleAsync();
         }
 
-        // Under en-US "05.03.2026." is not a date; the page must not read the applied text again.
         using var english = new CultureScope(CultureInfo.GetCultureInfo("en-US"));
         await vm.LoadPageCommand.RunAsync();
 
@@ -1015,16 +965,13 @@ public class FilingsViewModelTests
         await vm.PayingEntityFilter.ApplyCommand.RunAsync();
         await vm.LoadPageCommand.SettleAsync();
 
-        // Apply Status again differently — PayingEntity should remain
         vm.StatusFilter.IsOpen = true;
-        await vm.StatusFilter.ApplyCommand.RunAsync(); // all checked → clear
+        await vm.StatusFilter.ApplyCommand.RunAsync();
         await vm.LoadPageCommand.SettleAsync();
 
         vm.PayingEntityFilter.GetCommittedValue().Should().Be("ACME");
         vm.PayingEntityFilter.IsActive.Should().BeTrue();
     }
-
-    // ── Scope re-assignment (ShowAll / ReportIdFilter) ───────────────────────
 
     [Fact]
     public async Task ReportIdFilter_ReassignedSameValueWhileActive_ReloadsFirstPage()
@@ -1071,7 +1018,6 @@ public class FilingsViewModelTests
         getFilings.DidNotReceive().HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>());
     }
 
-    // ── State re-published when loading ends ─────────────────────────────────
     // Bindings only re-read on PropertyChanged, so these must be raised after IsLoading turns false.
 
     [Fact]

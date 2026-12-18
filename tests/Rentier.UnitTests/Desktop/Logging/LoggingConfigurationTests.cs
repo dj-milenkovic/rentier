@@ -144,8 +144,6 @@ public class LoggingConfigurationTests
         sink.Lines.Single().Should().NotContain("98765.43");
     }
 
-    // ── End to end through Microsoft.Extensions.Logging ────────────────────────
-
     [Fact]
     public void AddRentierLogging_DebugCallWhileSwitchIsInformation_ReachesNoSink()
     {

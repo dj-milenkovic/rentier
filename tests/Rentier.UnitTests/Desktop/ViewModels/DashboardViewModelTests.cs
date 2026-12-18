@@ -229,7 +229,6 @@ public class DashboardViewModelTests
         var vm = CreateVm(handler: handler);
 
         using var _ = await vm.ActivateAsync();
-        // ThrownExceptions can publish just after IsExecuting drops, so wait for the message itself.
         await vm.WhenAnyValue(x => x.ErrorMessage).Where(m => m is not null)
             .FirstAsync(TestContext.Current.CancellationToken);
 

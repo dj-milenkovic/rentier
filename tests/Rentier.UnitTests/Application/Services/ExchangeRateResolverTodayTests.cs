@@ -63,7 +63,6 @@ public class ExchangeRateResolverTodayTests
     [Fact]
     public async Task ResolveAsync_FutureDateWithPublishedRate_ReturnsExactRate()
     {
-        // The guard only stops the walk-back; it never second-guesses a rate NBS did publish.
         var tomorrow = Today.AddDays(1);
         var fetcher = FetcherWithoutListOn(new DateOnly(2000, 1, 1));
 
@@ -96,7 +95,6 @@ public class ExchangeRateResolverTodayTests
     [Fact]
     public async Task ResolveAsync_TodayIsWeekend_WalksBackToFriday()
     {
-        // NBS never publishes on a weekend, so Saturday's rate is Friday's even while it is Saturday.
         var saturday = new DateOnly(2025, 6, 14);
         var fetcher = FetcherWithoutListOn(saturday);
 

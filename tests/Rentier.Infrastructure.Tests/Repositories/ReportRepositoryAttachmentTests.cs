@@ -81,8 +81,6 @@ public sealed class ReportRepositoryAttachmentTests : IAsyncLifetime
             .SingleOrDefaultAsync(TestContext.Current.CancellationToken);
     }
 
-    // ── Grid projection ─────────────────────────────────────────────────────
-
     [Fact]
     public async Task GetPagedAsync_AnyFilter_DoesNotReadAttachmentContent()
     {
@@ -114,8 +112,6 @@ public sealed class ReportRepositoryAttachmentTests : IAsyncLifetime
 
         _sql.Commands.Should().NotBeEmpty().And.NotContain(c => c.Contains(ATTACHMENT_COLUMN));
     }
-
-    // ── Delete ──────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task DeleteManyAsync_ExistingReports_DeletesWithoutReadingAttachmentContent()
@@ -186,8 +182,6 @@ public sealed class ReportRepositoryAttachmentTests : IAsyncLifetime
         stored.ReportId.Should().BeNull();
     }
 
-    // ── Unit of work ────────────────────────────────────────────────────────
-
     [Fact]
     public async Task DeleteManyAsync_StagedInUnitOfWork_DeletesNothingUntilSaved()
     {
@@ -233,8 +227,6 @@ public sealed class ReportRepositoryAttachmentTests : IAsyncLifetime
         _sql.Commands.Should().NotContain(c => c.Contains("INSERT INTO \"Reports\""));
     }
 
-    // ── Pending reports ─────────────────────────────────────────────────────
-
     [Fact]
     public async Task GetPendingIdsAsync_MixedStatuses_ReturnsOnlyInitIdsInStorageOrder()
     {
@@ -244,7 +236,6 @@ public sealed class ReportRepositoryAttachmentTests : IAsyncLifetime
         var init3 = await SeedAsync("c.csv");
 
         var ids = await _repository.GetPendingIdsAsync(TestContext.Current.CancellationToken);
-        // Processing order must equal the table's storage order, which an unordered full-entity read shows.
         var storageOrder = (await _context.Reports.AsNoTracking()
             .Where(r => r.Status == ReportStatus.Init)
             .ToListAsync(TestContext.Current.CancellationToken))
@@ -303,8 +294,6 @@ public sealed class ReportRepositoryAttachmentTests : IAsyncLifetime
 
         _context.Entry(loaded!).State.Should().Be(EntityState.Detached);
     }
-
-    // ── Download ────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task GetAttachmentAsync_ExistingReport_ReturnsImporterDatesAndContent()

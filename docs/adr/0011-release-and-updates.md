@@ -43,6 +43,8 @@ decisions.
   channels fail the release (one would silently replace another).
 - The feed URL is baked in at build time (`RentierUpdateFeedUrl`), so a fork's build
   updates from the fork; it is build configuration, not a source literal.
+- The `vpk` CLI that builds the packages must match the Velopack library in the app;
+  `ReleasePackagingContractTests` compares the tool manifest with the package version.
 - The previous release's full package lets `vpk` build a delta; the very first Velopack
   release has none.
 - Windows: `vpk --noInst` because Velopack's own `Setup.exe` installs to

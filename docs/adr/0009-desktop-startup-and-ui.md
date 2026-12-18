@@ -47,6 +47,9 @@ steps, and keep UI state consistent under ReactiveUI's threading and command sem
   dependencies is missing (#193). The top-level pages live for the session like the shell;
   Manual Filing is transient: the shell asks for a fresh form on every request
   (`ShellNavigation` holds a factory) and shows it as a hidden sub-page, not a sidebar entry.
+  `ValidateOnBuild` cannot look into a factory registration, so `CompositionRootValidationTests`
+  resolves `ShellNavigation` and opens the form itself; constructing the pages opens no
+  database, they load only when shown.
 - `NavigationService` is one instance behind two interfaces: pages raise requests, the
   shell performs them. Shell and service live for the whole session, so the handler is
   never detached. `MainWindowViewModel.OnNavigationRequested` runs synchronously inside the
@@ -80,7 +83,7 @@ steps, and keep UI state consistent under ReactiveUI's threading and command sem
   Microsoft.Data.Sqlite async methods complete synchronously, so awaiting a handler directly
   would freeze the window and its progress bar (startup's database work in `App` runs the
   same way). UI state (filters, sort, selection, parameters) is read on the UI thread before
-  the call, and the work touches no ViewModel state or control (`SyncViewModel` copies its
+  the call, and the work reads or writes no mutable ViewModel state or control (`SyncViewModel` copies its
   token into a local, because its `finally` clears `_cts`). UI work that needs the UI thread,
   such as a native save dialog, runs after the `await`.
 - Subscribe to `ThrownExceptions` before the first `Execute`, so an exception from the

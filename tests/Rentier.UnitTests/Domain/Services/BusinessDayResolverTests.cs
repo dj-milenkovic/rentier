@@ -124,7 +124,6 @@ public class BusinessDayResolverTests
     [Fact]
     public void WalkBackward_WhenHolidaysIsNull_ThrowsDomainException()
     {
-        // Enumerate to trigger the guard (lazy method)
         var act = () => BusinessDayResolver.WalkBackward(new DateOnly(2024, 1, 8), null!).ToList();
 
         act.Should().Throw<DomainException>()

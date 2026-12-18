@@ -96,7 +96,6 @@ public class DateOnlyToStringConverterTests
     [InlineData("fa-IR")]
     public void ConvertBack_OfConvertUnderNonGregorianOsCulture_ReturnsOriginalDate(string culture)
     {
-        // The holiday editor binds this converter TwoWay: a display/parse mismatch would save a wrong holiday date.
         using var _ = new CultureScope(culture);
         var date = new DateOnly(2026, 3, 15);
         var text = _converter.Convert(date, typeof(string), null, CultureInfo.CurrentCulture);

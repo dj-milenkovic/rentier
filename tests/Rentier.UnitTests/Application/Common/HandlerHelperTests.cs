@@ -8,8 +8,6 @@ namespace Rentier.UnitTests;
 
 public class HandlerHelperTests
 {
-    // ── ExecuteAsync ──────────────────────────────────────────────────────
-
     [Fact]
     public async Task ExecuteAsync_SuccessfulOperation_ReturnsOperationResult()
     {
@@ -76,8 +74,6 @@ public class HandlerHelperTests
         result.Error.Code.Should().Be("CUSTOM_CODE");
         result.Error.Message.Should().Be("custom message");
     }
-
-    // ── ExecuteWithValidationAsync ────────────────────────────────────────
 
     [Fact]
     public async Task ExecuteWithValidationAsync_ValidationReturnsNonNull_ShortCircuitsBeforeOperation()

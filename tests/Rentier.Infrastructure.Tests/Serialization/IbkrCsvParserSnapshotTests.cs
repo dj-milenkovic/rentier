@@ -19,8 +19,6 @@ public class IbkrCsvParserSnapshotTests
                ?? throw new InvalidOperationException($"Fixture not found: {resourceName}");
     }
 
-    // ── T012: IBKR CSV parser output stability ────────────────────────────────
-
     /// <summary>
     /// Parses the representative ibkr-sample.csv fixture and verifies the complete
     /// StatementParseResult structure (dividends, interest, withholding tax,
@@ -34,7 +32,6 @@ public class IbkrCsvParserSnapshotTests
 
         var result = await parser.ParseAsync(stream, TestContext.Current.CancellationToken);
 
-        // Verify the parsed result matches the snapshot
         await Verify(result.Value);
     }
 }

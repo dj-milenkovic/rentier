@@ -25,8 +25,6 @@ public class ManualFilingViewModelTests
     private static readonly Guid ProfileId = Guid.NewGuid();
     private static readonly DateOnly TestDate = new(2024, 6, 17);
 
-    // ── Helpers ──────────────────────────────────────────────────────────────
-
     private static TaxpayerProfileDto MakeProfileDto()
         => new TaxpayerProfileDto(ProfileId, "1234567890123", "Test User", "Test Address", "00001", null, null);
 
@@ -88,7 +86,6 @@ public class ManualFilingViewModelTests
             navigation ?? Substitute.For<INavigationService>(),
             ImmediateSequencer.Instance,
             localization,
-            // Pinned so amounts typed as "100.00" mean the same on every test machine (#262).
             culture: culture ?? CultureInfo.GetCultureInfo("en-US"));
 
     private static ManualFilingViewModel CreateFilledVm(
@@ -102,14 +99,11 @@ public class ManualFilingViewModelTests
         var vm = CreateVm(calcHandler, createHandler, profileQueryHandler, navigation, confirmation, culture);
         vm.Ticker = "AAPL";
         vm.IncomeDate = new DateTimeOffset(TestDate.ToDateTime(TimeOnly.MinValue));
-        // Typed the way the page's culture writes amounts.
         var amountCulture = culture ?? CultureInfo.GetCultureInfo("en-US");
         vm.GrossAmountText = 100m.ToString("F2", amountCulture);
         vm.NetReceivedText = 85m.ToString("F2", amountCulture);
         return vm;
     }
-
-    // ── Income date bound (issue #201) ──────────────────────────────────────
 
     [Fact]
     public void IncomeDateMaxYear_FixedClock_IsEndOfCurrentYear()
@@ -121,8 +115,6 @@ public class ManualFilingViewModelTests
 
         vm.IncomeDateMaxYear.Should().Be(new DateTimeOffset(TestClock.TODAY.Year, 12, 31, 0, 0, 0, TimeSpan.Zero));
     }
-
-    // ── Initial State (US4/US5) ───────────────────────────────────────────────
 
     [Fact]
     public void Constructor_InitialState_PreviewIsNull()
@@ -161,11 +153,8 @@ public class ManualFilingViewModelTests
         var vm = CreateVm();
         bool canCalc = true;
         vm.CalculateCommand.CanExecute.Subscribe(x => canCalc = x);
-        // Ticker is empty by default
         canCalc.Should().BeFalse();
     }
-
-    // ── Calculate → Preview (US1/US4) ─────────────────────────────────────────
 
     [Fact]
     public async Task CalculateCommand_Execute_SetsPreviewOnSuccess()
@@ -228,8 +217,6 @@ public class ManualFilingViewModelTests
         vm.IsLoading.Should().BeFalse();
     }
 
-    // ── Calculate → Error (US3) ──────────────────────────────────────────────
-
     [Fact]
     public async Task CalculateCommand_HandlerReturnsError_SetsErrorMessage()
     {
@@ -244,8 +231,6 @@ public class ManualFilingViewModelTests
         vm.ErrorMessage.Should().Be("No rate available");
         vm.Preview.Should().BeNull();
     }
-
-    // ── Save Flow (US1) ───────────────────────────────────────────────────────
 
     [Fact]
     public async Task SaveCommand_Execute_NavigatesBackToAllFilings()
@@ -287,8 +272,6 @@ public class ManualFilingViewModelTests
         vm.ErrorMessage.Should().Be("A filing with the same details already exists");
         navigation.DidNotReceive().NavigateToFilings(Arg.Any<Guid?>());
     }
-
-    // ── Preview Clearing on Input Change (US4) ────────────────────────────────
 
     [Fact]
     public async Task TickerChange_AfterCalculate_ClearsPreview()
@@ -357,8 +340,6 @@ public class ManualFilingViewModelTests
         vm.Preview.Should().BeNull();
     }
 
-    // ── Preview clears → SaveCommand disabled (US4) ───────────────────────────
-
     [Fact]
     public async Task TickerChange_AfterCalculate_DisablesSaveCommand()
     {
@@ -371,8 +352,6 @@ public class ManualFilingViewModelTests
 
         canSave.Should().BeFalse();
     }
-
-    // ── Cancel Navigation (US5) ───────────────────────────────────────────────
 
     [Fact]
     public async Task CancelCommand_CleanForm_NavigatesBackWithoutConfirmation()
@@ -448,8 +427,6 @@ public class ManualFilingViewModelTests
             .HandleAsync(Arg.Any<CreateManualFilingCommand>(), Arg.Any<CancellationToken>());
     }
 
-    // ── Missing Profile (US3) ─────────────────────────────────────────────────
-
     [Fact]
     public void WhenActivated_NoProfile_SetsErrorMessage()
     {
@@ -459,12 +436,9 @@ public class ManualFilingViewModelTests
 
         var vm = CreateVm(profileQueryHandler: profileHandler);
 
-        // With ImmediateScheduler, the WhenActivated observable fires synchronously
         using var _ = vm.Activator.Activate();
         vm.ErrorMessage.Should().NotBeNull();
     }
-
-    // ── Payment Notes (field 3.3 export) ──────────────────────────────────────
 
     [Fact]
     public async Task SaveCommand_WithPaymentNotesText_SendsTrimmedPaymentNotesToHandler()
@@ -554,8 +528,6 @@ public class ManualFilingViewModelTests
         vm.IsDirty.Should().BeTrue();
     }
 
-    // ── Rate Source Display (US4) ─────────────────────────────────────────────
-
     [Fact]
     public async Task RateSourceDisplay_ExactRateSourcePreview_ReturnsExactFormattedText()
     {
@@ -603,8 +575,6 @@ public class ManualFilingViewModelTests
             string.Format(Strings.ManualFiling_RateSource_Exact, TestDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
     }
 
-    // ── No-WHT path through ViewModel (US2) ──────────────────────────────────
-
     [Fact]
     public async Task CalculateCommand_EmptyNetReceived_SendsNullNetReceivedToHandler()
     {
@@ -621,8 +591,6 @@ public class ManualFilingViewModelTests
         capturedCmd.Should().NotBeNull();
         capturedCmd!.NetReceived.Should().BeNull();
     }
-
-    // ── Amounts in the user's number format (#262) ──────────────────────────
 
     private static readonly CultureInfo Serbian = CultureInfo.GetCultureInfo("sr-Latn-RS");
 

@@ -62,9 +62,9 @@ public sealed class SenderFilterTests
     }
 
     [Theory]
-    [InlineData("interactivebrokers.com.example.net")] // look-alike: the filter text is a prefix
-    [InlineData("evil-interactivebrokers.com")]        // look-alike: the filter text is a suffix
-    [InlineData("mail.interactivebrokers.com")]        // subdomains are not accepted: matching is exact
+    [InlineData("interactivebrokers.com.example.net")]
+    [InlineData("evil-interactivebrokers.com")]
+    [InlineData("mail.interactivebrokers.com")]
     [InlineData("example.net")]
     [InlineData("")]
     public void Matches_DomainFilterAndOtherDomain_ReturnsFalse(string domain)

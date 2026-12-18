@@ -58,7 +58,6 @@ public class MainWindowViewModelSmokeTests
     {
         var vm = CreateVm();
 
-        // Entry at index 4 is the Settings group header
         var settingsGroup = vm.NavigationEntries[4];
 
         settingsGroup.IsGroup.Should().BeTrue();
@@ -72,7 +71,6 @@ public class MainWindowViewModelSmokeTests
         var vm = CreateVm();
         var settingsGroup = vm.NavigationEntries[4];
 
-        // Entries 5–10 are the Settings children
         for (int i = 5; i <= 10; i++)
         {
             var child = vm.NavigationEntries[i];
@@ -91,9 +89,8 @@ public class MainWindowViewModelSmokeTests
 
         var settingsGroup = vm.NavigationEntries[4];
         var initialViewModel = vm.CurrentViewModel;
-        var initialExpanded = settingsGroup.IsExpanded; // true by default
+        var initialExpanded = settingsGroup.IsExpanded;
 
-        // Select the group header — should toggle expand and NOT navigate
         vm.SelectedEntry = settingsGroup;
 
         vm.CurrentViewModel.Should().BeSameAs(initialViewModel, "CurrentViewModel must not change when clicking a group header");
@@ -106,7 +103,6 @@ public class MainWindowViewModelSmokeTests
         var vm = CreateVm();
         using var _ = vm.Activator.Activate();
 
-        // Entry[5] is the Profile child
         var profileEntry = vm.NavigationEntries[5];
 
         vm.SelectedEntry = profileEntry;

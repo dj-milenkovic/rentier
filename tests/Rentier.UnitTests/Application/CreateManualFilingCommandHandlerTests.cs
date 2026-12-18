@@ -22,8 +22,6 @@ public class CreateManualFilingCommandHandlerTests
     private static readonly Guid ProfileId = Guid.NewGuid();
     private static readonly DateOnly TestDate = new(2024, 6, 17);
 
-    // ── Helpers ──────────────────────────────────────────────────────────────
-
     private static ExchangeRateResolver MakeResolver(IExchangeRateFetcher? fetcher = null)
     {
         if (fetcher == null)
@@ -69,8 +67,6 @@ public class CreateManualFilingCommandHandlerTests
 
     private static CreateManualFilingCommand ValidCommand(decimal? netReceived = 85.00m)
         => new(ProfileId, IncomeType.Dividend, "AAPL", TestDate, "USD", 100.00m, netReceived);
-
-    // ── Happy Path (US1) ─────────────────────────────────────────────────────
 
     [Fact]
     public async Task HandleAsync_ValidCommandWithWht_ReturnsSuccessWithFilingId()
@@ -139,8 +135,6 @@ public class CreateManualFilingCommandHandlerTests
             Arg.Any<CancellationToken>());
     }
 
-    // ── Payment Notes ────────────────────────────────────────────────────────
-
     [Fact]
     public async Task HandleAsync_WithPaymentNotes_FilingHasPaymentNotes()
     {
@@ -171,8 +165,6 @@ public class CreateManualFilingCommandHandlerTests
             Arg.Any<CancellationToken>());
     }
 
-    // ── No-WHT Path (US2) ─────────────────────────────────────────────────────
-
     [Fact]
     public async Task HandleAsync_NoWht_FilingWhtPaidRsdIsZero()
     {
@@ -197,8 +189,6 @@ public class CreateManualFilingCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
     }
-
-    // ── Duplicate Detection (US3) ─────────────────────────────────────────────
 
     [Fact]
     public async Task HandleAsync_DuplicateFiling_ReturnsDuplicateFilingError()
@@ -228,7 +218,6 @@ public class CreateManualFilingCommandHandlerTests
     [Fact]
     public async Task HandleAsync_ExistingFilingWithDifferentGross_ReturnsCorrectionDetectedError()
     {
-        // Same as an import: a second filing for the same entity and date is never created silently.
         var handler = MakeHandler(filingRepo: MakeFilingRepo(existingGrossRsd: 9000m));
 
         var result = await handler.HandleAsync(ValidCommand(), TestContext.Current.CancellationToken);
@@ -246,8 +235,6 @@ public class CreateManualFilingCommandHandlerTests
 
         await filingRepo.DidNotReceive().AddAsync(Arg.Any<Filing>(), Arg.Any<CancellationToken>());
     }
-
-    // ── Validation Failures (US3) ─────────────────────────────────────────────
 
     [Fact]
     public async Task HandleAsync_BlankTicker_ReturnsTickerRequiredError()
@@ -336,8 +323,6 @@ public class CreateManualFilingCommandHandlerTests
 
         result.Error.Code.Should().Be(ErrorCodes.RATE_SOURCE_UNAVAILABLE);
     }
-
-    // ── Holidays (issue #197) ────────────────────────────────────────────────
 
     [Fact]
     public async Task HandleAsync_ValidCommand_AsksCalendarForTheIncomeDate()

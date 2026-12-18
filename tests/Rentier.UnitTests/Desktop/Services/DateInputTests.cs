@@ -15,11 +15,11 @@ public class DateInputTests
 
     [Theory]
     [InlineData("15.03.2026.")]
-    [InlineData("15.03.2026")] // final period left out
-    [InlineData("15.3.2026.")] // no leading zero
-    [InlineData("15. 3. 2026.")] // spaces after the periods
+    [InlineData("15.03.2026")]
+    [InlineData("15.3.2026.")]
+    [InlineData("15. 3. 2026.")]
     [InlineData(" 15.03.2026. ")]
-    [InlineData("15.03.2026. ")] // non-breaking space, as pasted from a document
+    [InlineData("15.03.2026. ")]
     public void Parse_SerbianRegionFormat_ReadsSerbianDate(string text)
     {
         DateInput.Parse(text, Region(RegionFormatPreference.Serbian)).Should().Be(March15);
@@ -60,7 +60,6 @@ public class DateInputTests
     [Fact]
     public void Parse_ThaiSystemRegionFormat_ReadsYearAsGregorian()
     {
-        // The pattern is pinned: th-TH's own differs between ICU versions.
         var thai = (CultureInfo)CultureInfo.GetCultureInfo("th-TH").Clone();
         thai.DateTimeFormat.ShortDatePattern = "d/M/yyyy";
         var culture = new RegionFormatService(CultureInfo.ReadOnly(thai), _ => { }).CultureFor(RegionFormatPreference.System);
@@ -71,7 +70,6 @@ public class DateInputTests
     [Fact]
     public void Parse_DateWithoutEraUnderPatternWithEra_ReadsDate()
     {
-        // ar-SA's pattern ends with the era ("15/3/2026 م"); people do not type it.
         var withEra = (CultureInfo)CultureInfo.GetCultureInfo("en-US").Clone();
         withEra.DateTimeFormat.ShortDatePattern = "d/M/yyyy g";
 
@@ -83,13 +81,12 @@ public class DateInputTests
     [InlineData(RegionFormatPreference.System, "sr-Latn-RS")]
     [InlineData(RegionFormatPreference.System, "de-CH")]
     [InlineData(RegionFormatPreference.System, "th-TH")]
-    [InlineData(RegionFormatPreference.System, "ar-SA")] // pattern holds direction marks and the era
+    [InlineData(RegionFormatPreference.System, "ar-SA")]
     [InlineData(RegionFormatPreference.System, "fa-IR")]
     [InlineData(RegionFormatPreference.Serbian, "ar-SA")]
     [InlineData(RegionFormatPreference.English, "th-TH")]
     public void Parse_OfDisplayedDate_ReturnsSameDate(RegionFormatPreference preference, string system)
     {
-        // The holiday editor shows a date and saves what the user leaves: both must agree.
         var culture = Region(preference, system);
 
         DateInput.Parse(DateDisplay.Format(March15, culture), culture).Should().Be(March15);
@@ -99,7 +96,7 @@ public class DateInputTests
     [InlineData("31.02.2026.")]
     [InlineData("15.13.2026.")]
     [InlineData("2026-13-01")]
-    [InlineData("3/15/2026")] // English order under the Serbian format
+    [InlineData("3/15/2026")]
     [InlineData("15.03.")]
     [InlineData("abc")]
     public void Parse_NotADateInSerbianFormat_ReturnsNull(string text)

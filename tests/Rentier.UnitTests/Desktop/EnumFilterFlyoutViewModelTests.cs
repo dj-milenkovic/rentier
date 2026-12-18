@@ -17,8 +17,6 @@ public class EnumFilterFlyoutViewModelTests
             new CheckableItem<FilingStatus>("Paid",  FilingStatus.Paid),
         });
 
-    // ── Default state ────────────────────────────────────────────────────────
-
     [Fact]
     public void DefaultState_AllItemsChecked_IsActiveFalse()
     {
@@ -36,8 +34,6 @@ public class EnumFilterFlyoutViewModelTests
 
         vm.IsOpen.Should().BeFalse();
     }
-
-    // ── SelectAll / ClearAll ─────────────────────────────────────────────────
 
     [Fact]
     public void SelectAllCommand_ChecksAllWorkingItems()
@@ -76,13 +72,10 @@ public class EnumFilterFlyoutViewModelTests
         vm.GetCommittedValues().Should().BeNull("committed state unchanged");
     }
 
-    // ── Apply — all checked ──────────────────────────────────────────────────
-
     [Fact]
     public void Apply_WhenAllChecked_CommitsNullAndIsActiveFalse()
     {
         var vm = CreateVm();
-        // All items start checked
         vm.ApplyCommand.Execute().Subscribe();
 
         vm.GetCommittedValues().Should().BeNull("all checked = no filter");
@@ -100,13 +93,11 @@ public class EnumFilterFlyoutViewModelTests
         vm.IsOpen.Should().BeFalse();
     }
 
-    // ── Apply — partial selection ────────────────────────────────────────────
-
     [Fact]
     public void Apply_WhenSomeChecked_CommitsCheckedValuesAndIsActiveTrue()
     {
         var vm = CreateVm();
-        vm.WorkingItems[2].IsChecked = false; // Uncheck Paid
+        vm.WorkingItems[2].IsChecked = false;
 
         vm.ApplyCommand.Execute().Subscribe();
 
@@ -129,21 +120,16 @@ public class EnumFilterFlyoutViewModelTests
         appliedCount.Should().Be(1);
     }
 
-    // ── Open → sync working from committed ──────────────────────────────────
-
     [Fact]
     public void OpenFlyout_WhenFilterActive_SyncsWorkingFromCommitted()
     {
         var vm = CreateVm();
-        // Apply a partial filter first
         vm.WorkingItems[2].IsChecked = false;
         vm.ApplyCommand.Execute().Subscribe();
 
-        // Modify working items while flyout is closed (simulates external Clear)
         vm.WorkingItems[0].IsChecked = false;
         vm.WorkingItems[2].IsChecked = true;
 
-        // Open the flyout — should reset to committed state
         vm.IsOpen = true;
 
         vm.WorkingItems[0].IsChecked.Should().BeTrue("Init was in committed set");
@@ -155,39 +141,30 @@ public class EnumFilterFlyoutViewModelTests
     public void OpenFlyout_WhenNoFilter_AllItemsChecked()
     {
         var vm = CreateVm();
-        // Uncheck some and apply (all checked = no filter)
-        vm.ApplyCommand.Execute().Subscribe(); // commits null
+        vm.ApplyCommand.Execute().Subscribe();
 
-        // Mess with working items
         vm.WorkingItems[0].IsChecked = false;
 
-        // Open again
         vm.IsOpen = true;
 
         vm.WorkingItems.Should().AllSatisfy(i => i.IsChecked.Should().BeTrue());
     }
 
-    // ── Dismiss without Apply ────────────────────────────────────────────────
-
     [Fact]
     public void DismissWithoutApply_DoesNotChangeCommittedValues()
     {
         var vm = CreateVm();
-        // Apply Init+Filed filter
         vm.WorkingItems[2].IsChecked = false;
         vm.ApplyCommand.Execute().Subscribe();
         var committedBefore = vm.GetCommittedValues()!.ToHashSet();
 
-        // Open, modify working, then dismiss (set IsOpen=false without Apply)
         vm.IsOpen = true;
-        vm.WorkingItems[0].IsChecked = false; // modify working copy
+        vm.WorkingItems[0].IsChecked = false;
         vm.IsOpen = false;
 
         vm.GetCommittedValues().Should().BeEquivalentTo(committedBefore);
         vm.IsActive.Should().BeTrue("committed filter still active");
     }
-
-    // ── Clear ────────────────────────────────────────────────────────────────
 
     [Fact]
     public void Clear_ResetsCommittedToNullAndIsActiveFalse()
@@ -225,8 +202,6 @@ public class EnumFilterFlyoutViewModelTests
 
         appliedCount.Should().Be(0);
     }
-
-    // ── ToggleOpen ───────────────────────────────────────────────────────────
 
     [Fact]
     public void ToggleOpenCommand_TogglesIsOpen()

@@ -116,7 +116,6 @@ public class TaxCalculationServiceTests
     [Fact]
     public void Calculate_ZeroWhtInDifferentCurrency_DoesNotThrow()
     {
-        // The WHT/income currency match is only enforced when WHT was actually withheld.
         var act = () => TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Interest, "IBKR", TestDate, 100m, "USD", 0m, "EUR"), Rate(100m));
 
         act.Should().NotThrow();

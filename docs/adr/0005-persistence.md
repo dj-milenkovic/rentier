@@ -69,7 +69,12 @@ atomically.
 - `DatabaseInitializer` removes a stale `__EFMigrationsLock` row (left by an interrupted
   migration) only while holding `MigrationFileLock`, and first checks that the table exists:
   EF Core's SQLite provider (`SqliteHistoryRepository`) creates it only once a migration ran
-  with a lock-taking EF Core version.
+  with a lock-taking EF Core version. The file lock is what tells a stale row from a live
+  one: while another process holds it, its row is never removed, or two processes could
+  migrate at once.
+- A shipped migration's id is never renamed: a database that already applied it would apply
+  it again under the new id. `MigrationChainTests` counts the history, and 0019 exists twice
+  (two migrations added in parallel).
 - `MigrationFileLock.AcquireAsync` retries on an `IOException` (other than
   `DirectoryNotFoundException` or `PathTooLongException`), which means the lock file is held
   by another process. Other failures, such as no access to the folder, surface as

@@ -332,12 +332,10 @@ public class MailboxSettingsViewModelTests
         add.HandleAsync(Arg.Any<AddMailboxCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result<Guid, Error>.Failure(new Error("ERR_ADD", "Add failed")));
 
-        // LoadAsync fires on activation — give it an empty success so it doesn't throw
         var query = MockQuery();
         query.HandleAsync(Arg.Any<GetMailboxesQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<IReadOnlyList<MailboxDto>, Error>.Success(new List<MailboxDto>()));
 
-        // No mailbox selected after activation → IsEditMode stays false → add path is taken
         var vm = CreateVm(query: query, add: add);
         using var _ = vm.Activator.Activate();
 

@@ -72,8 +72,6 @@ public class ProcessReportsUnitOfWorkTests
             .ToList();
         _reportRepo.StubPendingReports(reports.ToArray());
 
-        // The failed-attempt path re-reads the report: serve a separate "persisted" copy, as the
-        // database would, so status changes applied in memory before a failed commit don't leak.
         foreach (var report in reports)
         {
             var persisted = PersistedCopyOf(report);
@@ -239,8 +237,6 @@ public class ProcessReportsUnitOfWorkTests
     [Fact]
     public async Task HandleAsync_CommitFailsAfterSeveralEventsStaged_FailsWholeReportNotPartially()
     {
-        // A storage failure surfaces at the single commit, so the report is all-or-nothing:
-        // pending retry with no filings — never PartialError with some filings persisted.
         ArrangeReports(1, Dividend("ACME Corp"), Dividend("Globex"));
         _unitOfWorkFactory.SaveFailure = ordinal => ordinal == 1 ? new InvalidOperationException("FK violation") : null;
 
@@ -249,8 +245,6 @@ public class ProcessReportsUnitOfWorkTests
         (result.Value.ReportsPartialError, result.Value.ReportsPendingRetry, result.Value.FilingsCreated)
             .Should().Be((0, 1, 0));
     }
-
-    // ── Unexpected failures leave the report at Init so the next run retries it ──
 
     [Fact]
     public async Task HandleAsync_CommitFails_RecordsAttemptOnPersistedReport()
@@ -342,8 +336,6 @@ public class ProcessReportsUnitOfWorkTests
     [Fact]
     public async Task HandleAsync_RecordingAttemptAlsoFails_StillProcessesNextReport()
     {
-        // Unit of work #1 = report 1 (commit fails), #2 = recording its attempt (also fails),
-        // #3 = report 2, which must still be processed and committed.
         ArrangeReports(2, Dividend("ACME Corp"));
         _unitOfWorkFactory.SaveFailure = ordinal => ordinal <= 2 ? new InvalidOperationException("database locked") : null;
 
@@ -399,8 +391,6 @@ public class ProcessReportsUnitOfWorkTests
     [Fact]
     public async Task HandleAsync_UnexpectedNonDomainExceptionInEvent_FailsReportNotJustTheEvent()
     {
-        // A database error while checking for duplicates must not be swallowed as one failed
-        // event (which would commit the rest as PartialError and lose the event for good).
         ArrangeReports(1, Dividend("ACME Corp"), Dividend("Globex"));
         _filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(), Arg.Any<CancellationToken>())
             .Returns<IReadOnlyList<Filing>>(_ => throw new InvalidOperationException("database is locked"));

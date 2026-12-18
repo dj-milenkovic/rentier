@@ -52,7 +52,10 @@ moves deadlines and loses or repeats emails around midnight.
   same culture; `RegionFormatService` applies the setting. A date field the user edits is
   shown with a four-digit year so it reads back as the same date. Amounts follow the same
   setting (#268): `AmountInput` accepts grouped input only when it is grouped exactly as the
-  culture prints it (any group sizes, e.g. hi-IN 3;2). Manual filing never guesses an amount
+  culture prints it (any group sizes, e.g. hi-IN 3;2). The one ambiguity left is a lone
+  separator followed by three digits: on a Serbian system `,` is the decimal separator, so
+  "1,234" pasted from an English source is 1.234, not 1234, pinned on purpose by
+  `AmountInputTests`. Manual filing never guesses an amount
   into a tax return (#262): Calculate stays disabled until gross reads as a positive amount
   and net is empty or an amount in the page's format, and `ManualFilingViewModel.ReadInput`
   refuses an unreadable one rather than send it. What the amounts feed:

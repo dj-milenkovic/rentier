@@ -10,7 +10,6 @@ public class EmbeddedReleaseNotesSourceTests
     [Fact]
     public async Task ReadAsync_BuildWithoutReleaseNotes_ReturnsNull()
     {
-        // Only the release workflow passes -p:RentierReleaseNotesPath; this build does not.
         var markdown = await new EmbeddedReleaseNotesSource().ReadAsync(TestContext.Current.CancellationToken);
 
         markdown.Should().BeNull();

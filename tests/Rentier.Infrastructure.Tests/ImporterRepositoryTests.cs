@@ -122,7 +122,6 @@ public sealed class ImporterRepositoryTests : IAsyncLifetime
         await act.Should().NotThrowAsync();
     }
 
-    // ── Long-lived repository (issues #119, #222) ───────────────────────────
     // Pages keep their handlers, and so their repositories, for as long as they are open. A
     // repository must never act on a copy cached by one of its earlier calls; each call opens
     // its own context, and these tests pin that a row changed elsewhere is seen as it is now.
@@ -256,13 +255,9 @@ public sealed class ImporterRepositoryTests : IAsyncLifetime
         saved.Should().BeFalse();
     }
 
-    // ── Settings saves never write a cursor back ──────────────────────────
-
     [Fact]
     public async Task UpdateAsync_RenameLoadedBeforeSyncMovedCursor_KeepsTheCursorTheSyncSaved()
     {
-        // A copy loaded at UID 48,000 must not write it back over the cursor a sync saved since
-        // (possibly under a new UIDVALIDITY).
         var ct = TestContext.Current.CancellationToken;
         var (syncing, mailbox) = await AddSyncedImporterAsync(48_000, ct);
         var settingsCopy = (await _repository.GetByIdAsync(syncing.Id, ct))!;
