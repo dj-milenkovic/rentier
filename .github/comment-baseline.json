@@ -1,9 +1,4 @@
 {
-  ".github/tools/Rentier.ReleaseNotes.Tests/PrReleaseNoteTests.cs": 1,
-  ".github/tools/Rentier.ReleaseNotes.Tests/ReleaseNotesBuilderTests.cs": 1,
-  ".github/tools/Rentier.ReleaseNotes.Tests/ReleaseNotesCliTests.cs": 1,
-  ".github/tools/Rentier.ReleaseNotes/PrReleaseNote.cs": 2,
-  ".github/tools/Rentier.ReleaseNotes/Program.cs": 9,
   "src/Rentier.Desktop/Composition/NavigationEntriesFactory.cs": 2,
   "src/Rentier.Desktop/Logging/GlobalExceptionLogging.cs": 1,
   "src/Rentier.Desktop/Services/ThemeService.cs": 2,

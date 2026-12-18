@@ -27,7 +27,9 @@ decisions.
 **Release notes**
 - In-app notes (Settings > What's new, and `vpk --releaseNotes`) are built from each merged
   PR's `## Release note` section for the last 10 versions after `RELEASE_NOTES_SINCE`;
-  older PRs have no such section. The file is never committed.
+  older PRs have no such section. The file is never committed. The release-notes tool's
+  `build` reads the PR descriptions that `plan` listed from `<dir>/<version>/<pr number>.md`,
+  and the version tags from a file with one tag per line.
 - Notes are built before tagging: a release with no user-facing change stops before
   anything is tagged unless explicitly allowed. A PR description that cannot be fetched
   stops the release rather than dropping that note.
