@@ -11,13 +11,19 @@ internal sealed record Change(char Status, string Path);
 /// </summary>
 internal static class ChangeSet
 {
-    public static async Task<IReadOnlyList<Change>> ReadAsync(string root, string sha, IReadOnlyList<string> pathspecs, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<Change>> ReadAsync(string root, string sha, CancellationToken cancellationToken)
     {
-        var pathArguments = pathspecs.Prepend("--").ToList();
-        var tracked = await Git.OutputAsync(root, ["diff", "--name-status", "-z", "--no-renames", sha, .. pathArguments], cancellationToken);
-        var untracked = await Git.OutputAsync(root, ["ls-files", "-z", "--others", "--exclude-standard", .. pathArguments], cancellationToken);
+        var tracked = await Git.OutputAsync(root, ["diff", "--name-status", "-z", "--no-renames", sha, "--", "*.cs"], cancellationToken);
+        var untracked = await Git.OutputAsync(root, ["ls-files", "-z", "--others", "--exclude-standard", "--", "*.cs"], cancellationToken);
         return Parse(Encoding.UTF8.GetString(tracked), Encoding.UTF8.GetString(untracked));
     }
+
+    /// <summary>
+    /// An added file is allowed only under one of the given directories. Each directory is
+    /// repository-relative and ends in <c>/</c>, so <c>src/A/</c> never admits <c>src/AB/x.cs</c>.
+    /// </summary>
+    public static bool IsAllowedAdded(Change change, IReadOnlyList<string> directories) =>
+        change.Status == 'A' && directories.Any(directory => change.Path.StartsWith(directory, StringComparison.Ordinal));
 
     public static IReadOnlyList<Change> Parse(string nameStatusZ, string untrackedZ)
     {

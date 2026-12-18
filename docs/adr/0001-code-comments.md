@@ -103,16 +103,18 @@ Commands (`dotnet run --project .github/tools/Rentier.CommentLint -- <command> [
 - `list`: prints every comment as TSV (path, line, placement, text) for review.
 - `strip --inline` / `strip --at <file>`: delete comments by Roslyn span (never string
   contents), keeping the file's encoding, BOM and line endings. `--at` takes one `path:line`
-  entry per comment, exactly as `list` prints it, so a reviewed list decides what goes. A `//`
+  entry per comment, exactly as `list` prints it, so a reviewed list decides what goes;
+  `<file>` is read relative to the current directory, not the repository root. A `//`
   block is not continued implicitly: list every line of it. All entries are validated before
   any file is written, every removal is printed, and an unmatched, ambiguous (two comments on
   the line) or duplicate entry exits 1 with nothing written. Each file is checked before it
   is written (same tokens; only the selected comments gone). Record decisions in an ADR and
   excuses as issues before stripping; run `update` afterwards.
-- `same-code --base <rev> [--allow-added <pathspec>]...`: exit 1 when any C# file differs from
+- `same-code --base <rev> [--allow-added <dir>]...`: exit 1 when any C# file differs from
   `<rev>` in more than comments (it compares Roslyn token sequences, preprocessor directives
   included). A modified file must also keep its generated status. An added file, staged or
-  untracked, fails unless git matches it against an `--allow-added` pathspec; deleted,
+  untracked, fails unless it lies under an `--allow-added` directory (repository-relative, as
+  git prints it; no wildcards or pathspec magic); deleted,
   type-changed and unmerged files always fail, and a rename shows up as a deletion plus an
   addition. The success line counts files per status. This is the proof that a comment cleanup
   changed no code.
@@ -124,7 +126,7 @@ Exit codes:
 | 0 | OK |
 | 1 | Rule violation or refusal: a count grew or shrank, a baselined file left the scope, `update` would raise a count, `update --init` with an existing baseline, a missing baseline (`check`, `update`), a `strip` entry that is unmatched, ambiguous or duplicate or a failed self-check, any `same-code` finding |
 | 2 | Environment: git missing or failing, not inside a work tree, `--root` not an existing directory, base revision not found, invalid UTF-8 (the path, or `sha:path`, is named), malformed baseline (invalid JSON, a duplicate or backslash or `./` key, a count below 1), other I/O error |
-| 64 | Usage: unknown command or option, missing option value, conflicting options (`--init` with `--only`, `--inline` with `--at`), an empty `--root` or `--allow-added` value, `--at` file missing, malformed `--at` line |
+| 64 | Usage: unknown command or option, missing option value, conflicting options (`--init` with `--only`, `--inline` with `--at`), an empty `--root` value, an `--allow-added` value that is not a repository-relative directory, `--at` file missing, malformed `--at` line |
 
 Renaming or moving a file: the baseline is keyed by path, so carry the key to the new path
 in the same commit (`check` reports the old path shrinking and the new one growing until
@@ -151,3 +153,13 @@ Known limits:
   `strip` self-check and the reviewed list, not by `same-code`.
 - A comment inside a call argument can change the text a `CallerArgumentExpression`
   parameter receives. The repository uses none today.
+- `same-code` reads the working tree, not the index, so a staged change hidden behind a
+  reverted working copy passes. Run it only where no C# file is both staged and unstaged
+  (`git status --porcelain -- "*.cs"` shows no line with two status letters), or on a clean
+  tree.
+- `.cs` files in git-ignored folders are invisible to `check` and `same-code`, yet MSBuild
+  compiles them when they sit in a project folder outside `bin/` and `obj/`. Before trusting a
+  cleanup, list them with `git ls-files --others --ignored --exclude-standard -- "*.cs"` and
+  ignore every path under a `bin/` or `obj/` folder and every other git worktree (it shows as
+  a bare directory path); anything left that is inside a project folder must be deleted or
+  reviewed.

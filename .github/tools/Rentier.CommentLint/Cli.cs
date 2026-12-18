@@ -23,9 +23,10 @@ internal static class Cli
           strip --at <file>     delete exactly the comments listed in <file>, one path:line per comment as
                                 "list" prints it (every line of a // block; blank and # lines are ignored);
                                 an unmatched, ambiguous or duplicate entry stops it before anything is written
-          same-code --base <rev> [--allow-added <pathspec>]...
+          same-code --base <rev> [--allow-added <dir>]...
                                 fail unless every C# file changed since <rev> differs only in comments;
-                                added files fail unless matched by --allow-added; deleted, renamed,
+                                added files fail unless under an --allow-added directory (repository-relative,
+                                as git prints it; no wildcards or pathspec magic); deleted, renamed,
                                 type-changed and unmerged files always fail
         Every command accepts --root <dir>: any directory inside the repository (default: the current one).
         Exit codes: 0 ok, 1 rule violation or refusal, 2 environment error (git, revision, root, invalid
@@ -61,9 +62,7 @@ internal static class Cli
         }
         catch (Exception e) when (e is UsageException or FormatException)
         {
-            await error.WriteLineAsync($"comment-lint: {e.Message}");
-            await error.WriteLineAsync(USAGE);
-            return USAGE_ERROR;
+            return await UsageErrorAsync(error, e.Message);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
@@ -79,21 +78,33 @@ internal static class Cli
                 throw new DirectoryNotFoundException($"--root directory not found: {directory}");
             }
 
-            var commands = new Commands(await Git.ShowTopLevelAsync(directory, cancellationToken), output, error);
+            var root = await Git.ShowTopLevelAsync(directory, cancellationToken);
+            var commands = new Commands(root, output, error);
             return parsed.Name switch
             {
                 "check" => await commands.CheckAsync(cancellationToken),
                 "list" => await commands.ListAsync(cancellationToken),
                 "update" => await commands.UpdateAsync(parsed.Flags.Contains("--init"), parsed.Repeated.GetValueOrDefault("--only") ?? [], cancellationToken),
                 "strip" => await commands.StripAsync(parsed.Flags.Contains("--inline"), at, cancellationToken),
-                _ => await commands.SameCodeAsync(parsed.Singles["--base"], parsed.Repeated.GetValueOrDefault("--allow-added") ?? [], cancellationToken),
+                _ => await commands.SameCodeAsync(parsed.Singles["--base"], AllowedDirectories(root, parsed.Repeated.GetValueOrDefault("--allow-added") ?? []), cancellationToken),
             };
+        }
+        catch (UsageException e)
+        {
+            return await UsageErrorAsync(error, e.Message);
         }
         catch (Exception e) when (e is GitException or InvalidSourceException or InvalidBaselineException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             await error.WriteLineAsync($"comment-lint: {e.Message}");
             return ENVIRONMENT_ERROR;
         }
+    }
+
+    private static async Task<int> UsageErrorAsync(TextWriter error, string message)
+    {
+        await error.WriteLineAsync($"comment-lint: {message}");
+        await error.WriteLineAsync(USAGE);
+        return USAGE_ERROR;
     }
 
     private static async Task<IReadOnlyList<AtEntry>> ReadAtListAsync(string atFile, CancellationToken cancellationToken)
@@ -171,12 +182,35 @@ internal static class Cli
                 throw new UsageException("--init and --only cannot be combined: --init only creates a missing baseline.");
             case "update" when repeated.GetValueOrDefault("--only")?.Any(p => p.Length == 0 || p.Contains('\\') || p.StartsWith("./", StringComparison.Ordinal)) == true:
                 throw new UsageException("--only takes a repository-relative path prefix with '/' separators, as \"list\" prints paths.");
-            case "same-code" when repeated.GetValueOrDefault("--allow-added")?.Contains("") == true:
-                throw new UsageException("--allow-added needs a non-empty pathspec.");
+            case "same-code" when repeated.GetValueOrDefault("--allow-added")?.FirstOrDefault(v => !IsRepositoryRelativeDirectory(v)) is { } invalid:
+                throw AllowAddedUsage(invalid);
             case "strip" when flags.Contains("--inline") == singles.ContainsKey("--at"):
                 throw new UsageException("strip needs exactly one of --inline or --at <file>.");
             case "same-code" when !singles.TryGetValue("--base", out var baseRevision) || baseRevision.Length == 0 || baseRevision.StartsWith('-'):
                 throw new UsageException("same-code needs --base <rev>.");
         }
     }
+
+    /// <summary>
+    /// A value spelled the way git prints paths, so it can only ever name one subtree: no pathspec
+    /// magic, wildcards, parent or root references, and never the whole repository.
+    /// </summary>
+    private static bool IsRepositoryRelativeDirectory(string value) =>
+        value.Length > 0
+        && value != "."
+        && value[0] is not ('/' or ':')
+        && !value.StartsWith("./", StringComparison.Ordinal)
+        && !Path.IsPathRooted(value)
+        && value.IndexOfAny(['\\', '*', '?', '[', ']']) < 0
+        && !value.Split('/').Contains("..");
+
+    private static List<string> AllowedDirectories(string root, IReadOnlyList<string> values) =>
+        values
+            .Select(value => Directory.Exists(Path.Combine(root, value))
+                ? (value.EndsWith('/') ? value : value + "/")
+                : throw AllowAddedUsage(value))
+            .ToList();
+
+    private static UsageException AllowAddedUsage(string value) =>
+        new($"--allow-added needs a repository-relative directory: '{value}'");
 }

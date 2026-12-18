@@ -178,7 +178,7 @@ internal sealed class Commands(string root, TextWriter output, TextWriter error)
         return 0;
     }
 
-    public async Task<int> SameCodeAsync(string baseRevision, IReadOnlyList<string> allowAdded, CancellationToken cancellationToken)
+    public async Task<int> SameCodeAsync(string baseRevision, IReadOnlyList<string> allowedDirectories, CancellationToken cancellationToken)
     {
         var resolved = await Git.RunAsync(root, ["rev-parse", "--verify", "--quiet", $"{baseRevision}^{{commit}}"], cancellationToken);
         if (resolved.ExitCode != 0)
@@ -187,13 +187,7 @@ internal sealed class Commands(string root, TextWriter output, TextWriter error)
         }
 
         var sha = Encoding.UTF8.GetString(resolved.Output).Trim();
-        var changes = (await ChangeSet.ReadAsync(root, sha, ["*.cs"], cancellationToken)).OrderBy(c => c.Path, StringComparer.Ordinal).ToList();
-        var allowed = allowAdded.Count == 0
-            ? []
-            : (await ChangeSet.ReadAsync(root, sha, allowAdded, cancellationToken))
-                .Where(c => c.Status == 'A' && c.Path.EndsWith(".cs", StringComparison.Ordinal))
-                .Select(c => c.Path)
-                .ToHashSet(StringComparer.Ordinal);
+        var changes = (await ChangeSet.ReadAsync(root, sha, cancellationToken)).OrderBy(c => c.Path, StringComparer.Ordinal).ToList();
 
         int identical = 0, changed = 0, allowedAdded = 0, notAllowed = 0;
         var refused = new Dictionary<char, int> { ['D'] = 0, ['T'] = 0, ['U'] = 0, ['X'] = 0 };
@@ -212,7 +206,7 @@ internal sealed class Commands(string root, TextWriter output, TextWriter error)
                     }
 
                     break;
-                case 'A' when allowed.Contains(change.Path):
+                case 'A' when ChangeSet.IsAllowedAdded(change, allowedDirectories):
                     allowedAdded++;
                     break;
                 case 'A':

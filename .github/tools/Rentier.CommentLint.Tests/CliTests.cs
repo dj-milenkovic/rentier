@@ -7,6 +7,7 @@ public class CliTests
 {
     private const string WITH_INLINE_COMMENT = "class C\n{\n    int _f = 1; // trailing\n}\n";
     private const string BASELINE_FILE = ".github/comment-baseline.json";
+    private const string ABSOLUTE_SRC = "<absolute path of src>";
 
     [Fact]
     public async Task Cli_RunFromSubdirectory_UsesRepositoryRoot()
@@ -183,6 +184,101 @@ public class CliTests
 
         exit.Should().Be(0);
         (await File.ReadAllTextAsync(Path.Combine(repo.Root, BASELINE_FILE), TestContext.Current.CancellationToken)).Should().Be("{\n  \"b/B.cs\": 1\n}\n");
+    }
+
+    [Theory]
+    [InlineData(":/")]
+    [InlineData(":(exclude)src/")]
+    [InlineData(":!src/")]
+    [InlineData("*.cs")]
+    [InlineData("src/*")]
+    [InlineData("src/[ab]/")]
+    public async Task SameCode_AllowAddedPathspecMagicOrWildcard_ReturnsUsageError(string value)
+    {
+        using var repo = await RepoWithAddedFileAsync();
+
+        var (exit, output, error) = await RunAsync("same-code", "--base", "HEAD", "--allow-added", value, "--root", repo.Root);
+
+        exit.Should().Be(64);
+        error.Should().Contain($"--allow-added needs a repository-relative directory: '{value}'").And.Contain("Usage:");
+        output.Should().NotContain("same code");
+    }
+
+    [Theory]
+    [InlineData("src/C.cs")]
+    [InlineData("missing/")]
+    [InlineData(".")]
+    [InlineData("./src/")]
+    [InlineData(ABSOLUTE_SRC)]
+    [InlineData("src\\sub")]
+    [InlineData("../x/")]
+    [InlineData("src/../src/")]
+    public async Task SameCode_AllowAddedNotARepositoryDirectory_ReturnsUsageError(string value)
+    {
+        using var repo = await RepoWithAddedFileAsync();
+        var allowAdded = value == ABSOLUTE_SRC ? repo.Root.Replace('\\', '/') + "/src" : value;
+
+        var (exit, output, error) = await RunAsync("same-code", "--base", "HEAD", "--allow-added", allowAdded, "--root", repo.Root);
+
+        exit.Should().Be(64);
+        error.Should().Contain($"--allow-added needs a repository-relative directory: '{allowAdded}'").And.Contain("Usage:");
+        output.Should().NotContain("same code");
+    }
+
+    [Theory]
+    [InlineData("tools")]
+    [InlineData("tools/")]
+    public async Task SameCode_AllowAddedDirectoryWithOrWithoutTrailingSlash_AllowsFilesUnderIt(string value)
+    {
+        using var repo = await RepoWithAddedFileAsync();
+        repo.Write("tools/N.cs", "class N { }\n");
+        repo.Write("tools/sub/S.cs", "class S { }\n");
+        await repo.GitAsync("add", "tools/sub/S.cs");
+        File.Delete(Path.Combine(repo.Root, "src/N.cs"));
+
+        var (exit, output, _) = await RunAsync("same-code", "--base", "HEAD", "--allow-added", value, "--root", repo.Root);
+
+        exit.Should().Be(0);
+        output.Should().Contain("M=0 identical, A=2 allowed, D=0, T=0, U=0, X=0.");
+    }
+
+    [Fact]
+    public async Task SameCode_AllowAddedDirectory_DoesNotAllowSiblingWithSamePrefix()
+    {
+        using var repo = await RepoWithAddedFileAsync();
+        File.Delete(Path.Combine(repo.Root, "src/N.cs"));
+        repo.Write("src/A/x.cs", "class X { }\n");
+        repo.Write("src/AB/x.cs", "class Y { }\n");
+
+        var (exit, _, error) = await RunAsync("same-code", "--base", "HEAD", "--allow-added", "src/A", "--root", repo.Root);
+
+        exit.Should().Be(1);
+        error.Should().Contain("added file not allowed: src/AB/x.cs").And.NotContain("src/A/x.cs").And.Contain("A=1 allowed");
+    }
+
+    [Fact]
+    public async Task SameCode_AllowAddedNestedDirectory_AllowsOnlyThatSubtree()
+    {
+        using var repo = await RepoWithAddedFileAsync();
+        File.Delete(Path.Combine(repo.Root, "src/N.cs"));
+        repo.Write("src/sub/N1.cs", "class N1 { }\n");
+        repo.Write("src/sub/deep/N2.cs", "class N2 { }\n");
+        repo.Write("src/Other.cs", "class Other { }\n");
+
+        var (exit, _, error) = await RunAsync("same-code", "--base", "HEAD", "--allow-added", "src/sub", "--root", repo.Root);
+
+        exit.Should().Be(1);
+        error.Should().Contain("added file not allowed: src/Other.cs").And.NotContain("src/sub/").And.Contain("A=2 allowed");
+    }
+
+    private static async Task<TempRepo> RepoWithAddedFileAsync()
+    {
+        var repo = await TempRepo.CreateAsync();
+        repo.Write("src/C.cs", "class C { }\n");
+        repo.Write("src/sub/D.cs", "class D { }\n");
+        await repo.CommitAllAsync();
+        repo.Write("src/N.cs", "class N { }\n");
+        return repo;
     }
 
     private static async Task<(int Exit, string Output, string Error)> RunAsync(params string[] args)
