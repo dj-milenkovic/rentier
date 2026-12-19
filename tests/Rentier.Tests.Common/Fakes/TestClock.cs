@@ -6,7 +6,7 @@ namespace Rentier.Tests.Common.Fakes;
 /// </summary>
 public static class TestClock
 {
-    /// <summary>An arbitrary fixed Monday, far from any year boundary.</summary>
+    /// <summary>An arbitrary fixed Monday, far from any year boundary; fixture and scenario data predate it.</summary>
     public static readonly DateOnly TODAY = new(2025, 6, 16);
 
     /// <summary>A new clock fixed at noon UTC on <see cref="TODAY"/>, with UTC as the local zone.</summary>

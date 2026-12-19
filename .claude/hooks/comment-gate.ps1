@@ -1,3 +1,21 @@
+# PreToolUse (Bash) hook: block a `git commit` while CI's comment ratchet would fail, so a
+# commit can never trip the "Check comment rule (ratchet)" step (see docs/adr/0001-code-comments.md).
+#
+# It runs the same check as CI (`dotnet run --project .github/tools/Rentier.CommentLint -- check`),
+# which compares each C# file's inline-comment count with .github/comment-baseline.json.
+#
+#   not a git commit                          -> allow, nothing runs
+#   no changed .cs file or comment-baseline.json
+#   in the tree                               -> allow (e.g. docs-only commit), nothing runs
+#   check passes                              -> allow
+#   check exits 1 with a "comment-lint:" line -> block (exit 2); stderr lists the findings and
+#                                                the ADR 0001 exceptions that must stay
+#
+# Fails open (exit 0) when it cannot run the check (pwsh 7+ is required; the tool, git or
+# dotnet missing, `git status` failing, the tool failing to restore or build, so exit 1 with
+# no "comment-lint:" line, or any other exit code) - but never silently: it prints a warning
+# on stderr. CI remains the authority either way.
+
 $payload = [Console]::In.ReadToEnd()
 try { $json = $payload | ConvertFrom-Json } catch { exit 0 }
 
@@ -37,7 +55,7 @@ $code = $LASTEXITCODE
 
 if ($code -eq 0) { exit 0 }
 
-if ($code -eq 1) {
+if ($code -eq 1 -and @($output | Where-Object { $_ -match '^comment-lint:' }).Count -gt 0) {
     $findings = $output | Select-Object -First 30
     [Console]::Error.WriteLine(@"
 comment-gate: commit blocked - CI's comment ratchet would fail (see docs/adr/0001-code-comments.md).

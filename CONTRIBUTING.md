@@ -81,6 +81,10 @@ dotnet test --filter "Category!=Integration"
 - All async: use `ReactiveCommand.CreateFromTask()`
 - Bind to observables only — no event handlers in code-behind
 
+**Comments** — in C#, a comment may only sit directly above a type or member declaration; put the
+"why" in `docs/adr/` instead (see CLAUDE.md → Commenting and `docs/adr/0001-code-comments.md`),
+because CI's **Check comment rule (ratchet)** step fails when a file gains an inline comment.
+
 ## Monetary Values & Dates
 
 Always use:
@@ -204,10 +208,11 @@ on GitHub as part of the last English bullet. The note ends at the next `##` or 
   notes into a temporary file during the release; nothing is committed. Versions up to v1.4.0
   (`RELEASE_NOTES_SINCE` in `auto-release.yml`) predate release notes and are not shown. Only
   release builds carry notes; a local build's Settings → What's new is empty.
-- The tool and its tests (`.github/tools/Rentier.ReleaseNotes.Tests`) are not part of
-  `Rentier.slnx`. The **Release Tools** workflow formats, scans and tests them when the tooling,
-  the release workflows or the PR template change; locally:
-  `dotnet test .github/tools/Rentier.ReleaseNotes.Tests`.
+- The tools and their tests (`.github/tools/Rentier.ReleaseNotes.Tests`, and the comment
+  ratchet's `.github/tools/Rentier.CommentLint.Tests`) are not part of `Rentier.slnx`. The
+  **Release Tools** workflow formats, scans and tests them when the tooling, the release workflows
+  or the PR template change; locally: `dotnet test .github/tools/Rentier.ReleaseNotes.Tests` and
+  `dotnet test .github/tools/Rentier.CommentLint.Tests`.
 
 ### Code Review Expectations
 

@@ -213,6 +213,12 @@ public class CliTests
     [InlineData("src\\sub")]
     [InlineData("../x/")]
     [InlineData("src/../src/")]
+    [InlineData("/src")]
+    [InlineData("C:src")]
+    [InlineData(" ")]
+    [InlineData("src.")]
+    [InlineData("src ")]
+    [InlineData("src::$INDEX_ALLOCATION")]
     public async Task SameCode_AllowAddedNotARepositoryDirectory_ReturnsUsageError(string value)
     {
         using var repo = await RepoWithAddedFileAsync();
@@ -222,6 +228,23 @@ public class CliTests
 
         exit.Should().Be(64);
         error.Should().Contain($"--allow-added needs a repository-relative directory: '{allowAdded}'").And.Contain("Usage:");
+        output.Should().NotContain("same code");
+    }
+
+    [Theory]
+    [InlineData("src//sub")]
+    [InlineData("src/./sub")]
+    [InlineData("SRC/sub")]
+    public async Task SameCode_AllowAddedExistingDirectoryNotSpelledAsGitPrintsIt_ReturnsUsageError(string value)
+    {
+        using var repo = await RepoWithAddedFileAsync();
+        File.Delete(Path.Combine(repo.Root, "src/N.cs"));
+        repo.Write("src/sub/N.cs", "class N { }\n");
+
+        var (exit, output, error) = await RunAsync("same-code", "--base", "HEAD", "--allow-added", value, "--root", repo.Root);
+
+        exit.Should().Be(64);
+        error.Should().Contain($"--allow-added needs a repository-relative directory: '{value}'").And.Contain("Usage:");
         output.Should().NotContain("same code");
     }
 
@@ -240,6 +263,19 @@ public class CliTests
 
         exit.Should().Be(0);
         output.Should().Contain("M=0 identical, A=2 allowed, D=0, T=0, U=0, X=0.");
+    }
+
+    [Fact]
+    public async Task SameCode_AllowAddedDotDirectory_AllowsFilesUnderIt()
+    {
+        using var repo = await RepoWithAddedFileAsync();
+        File.Delete(Path.Combine(repo.Root, "src/N.cs"));
+        repo.Write(".github/tools/N.cs", "class N { }\n");
+
+        var (exit, output, _) = await RunAsync("same-code", "--base", "HEAD", "--allow-added", ".github/tools", "--root", repo.Root);
+
+        exit.Should().Be(0);
+        output.Should().Contain("M=0 identical, A=1 allowed, D=0, T=0, U=0, X=0.");
     }
 
     [Fact]

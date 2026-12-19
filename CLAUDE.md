@@ -98,9 +98,10 @@ do not delete unrelated comments in passing (use `/delete-comment`). Then:
 Enforced by a ratchet: `.github/tools/Rentier.CommentLint` counts inline comments per file
 against `.github/comment-baseline.json`; CI (`Check comment rule`) and the `comment-gate.ps1`
 commit hook fail on any growth. Commands (run with
-`dotnet run --project .github/tools/Rentier.CommentLint --`, from any directory in the repo):
+`dotnet run --project .github/tools/Rentier.CommentLint --` from the repository root, since
+the `--project` path is relative):
 `check`; `update` (lowers counts only; `--only <prefix>` for one area), run after removing
-comments, with the baseline committed; `update --init` (only when the baseline is missing);
+comments, with the baseline committed; `update --init` (only when the baseline is missing or empty);
 `list`; `strip --at <file>` (one `path:line` per comment, exactly as `list` prints it);
 `same-code --base <rev> [--allow-added <dir>]` (proves a cleanup changed no code).
 Use the `/delete-comment` skill to audit and remove comments.

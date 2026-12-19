@@ -47,8 +47,11 @@ Read which way the count moved:
 - **Grew** (the new lines are listed): an inline comment was added. Remove it and say the
   thing in code (a name, an extracted method or constant, a type, a test name), or, if it is a
   non-obvious *why*, record it in the ADR for that area (step 3). Do not raise the baseline.
-- **Shrank**: comments were removed. Lock the gain in with `CL update`, then `CL check`, and
-  commit `.github/comment-baseline.json` together with the deletions.
+- **Shrank**: comments were removed. First compare the removed comments against the Keep row
+  (`git diff HEAD -- '*.cs'`), run Verify step 3 (the empty-block check), and restore any Keep
+  comment, because a deleted sole comment of a block passes every other check. Lock the gain in
+  with `CL update`, then `CL check`, and commit `.github/comment-baseline.json` together with the
+  deletions.
 - **Renamed or moved file**: the baseline is keyed by path. Carry the key to the new path in the
   same commit (equal counts pass).
 - **A baselined file left the scope** (now generated, ignored, or under `evals/`): only a
@@ -114,9 +117,9 @@ The hook reads the working tree, not the staged snapshot; CI is the authority.
    a pinned action SHA (Dependabot reads it), license notices and vendored code.
 
 6. **Verify**, in this order; all must pass before committing:
-   1. `git status --porcelain -- "*.cs"` shows no line with two status letters. `same-code` reads
-      the working tree, not the index, so a C# file that is both staged and unstaged can hide a
-      code change from it.
+   1. `git status --porcelain -- "*.cs"` shows no line whose two status columns are both letters
+      (untracked `??` lines do not count). `same-code` reads the working tree, not the index, so a
+      C# file that is both staged and unstaged can hide a code change from it.
    2. `CL same-code --base HEAD`. Add `--allow-added <dir>` only for a directory the user asked
       to create (repository-relative, as git prints it; no wildcards). Expect exit 0 and
       `comment-lint: same code as HEAD (…)`.
@@ -140,7 +143,7 @@ The hook reads the working tree, not the staged snapshot; CI is the authority.
 
 7. **Tighten the ratchet.** `CL update` (add `--only <prefix>` to commit one area at a time),
    then `CL check` → `comment-lint: OK (…)`. Commit the baseline with the deletions. Never run
-   `update --init` unless the baseline file is missing.
+   `update --init` unless the baseline file is missing or empty.
 
 8. **Report**: counts per category (Keep included), lines removed, ADRs touched, the issue
    drafts, and the output of each verify step.

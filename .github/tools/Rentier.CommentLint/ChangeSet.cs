@@ -20,10 +20,12 @@ internal static class ChangeSet
 
     /// <summary>
     /// An added file is allowed only under one of the given directories. Each directory is
-    /// repository-relative and ends in <c>/</c>, so <c>src/A/</c> never admits <c>src/AB/x.cs</c>.
+    /// repository-relative and ends in <c>/</c>, so <c>src/A/</c> never admits <c>src/AB/x.cs</c>;
+    /// a directory without the trailing <c>/</c> admits nothing.
     /// </summary>
     public static bool IsAllowedAdded(Change change, IReadOnlyList<string> directories) =>
-        change.Status == 'A' && directories.Any(directory => change.Path.StartsWith(directory, StringComparison.Ordinal));
+        change.Status == 'A'
+        && directories.Any(directory => directory.EndsWith('/') && change.Path.StartsWith(directory, StringComparison.Ordinal));
 
     public static IReadOnlyList<Change> Parse(string nameStatusZ, string untrackedZ)
     {

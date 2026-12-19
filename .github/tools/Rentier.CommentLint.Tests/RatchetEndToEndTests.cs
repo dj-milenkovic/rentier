@@ -57,13 +57,13 @@ public class RatchetEndToEndTests
         repo.Write("tools/N.cs", "class N { }\n");
 
         var refused = await RunAsync("same-code", "--base", "HEAD", "--root", repo.Root);
-        var wrongPathspec = await RunAsync("same-code", "--base", "HEAD", "--allow-added", "src/", "--root", repo.Root);
+        var wrongDirectory = await RunAsync("same-code", "--base", "HEAD", "--allow-added", "src/", "--root", repo.Root);
         var allowed = await RunAsync("same-code", "--base", "HEAD", "--allow-added", "tools/", "--root", repo.Root);
 
         refused.Exit.Should().Be(1);
         refused.Error.Should().Contain("added file not allowed: tools/N.cs");
-        wrongPathspec.Exit.Should().Be(1);
-        wrongPathspec.Error.Should().Contain("added file not allowed: tools/N.cs");
+        wrongDirectory.Exit.Should().Be(1);
+        wrongDirectory.Error.Should().Contain("added file not allowed: tools/N.cs");
         allowed.Exit.Should().Be(0);
         allowed.Output.Should().Contain("M=0 identical, A=1 allowed, D=0, T=0, U=0, X=0.");
     }

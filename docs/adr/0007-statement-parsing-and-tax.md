@@ -55,7 +55,7 @@ implementation decisions around them.
   filing was created, so re-exporting a filed declaration never changes with the importer's
   current notes or with the importer or report being deleted. Blank notes fall back to
   `PpOpoDefaults.DEFAULT_PAYMENT_NOTES`, because `NacinIsplate` is always 3 ("other") and
-  3.3 must not be empty.
+  3.3 must not be empty (#202).
 
 ## Consequences
 

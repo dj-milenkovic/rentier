@@ -43,4 +43,21 @@ public class ChangeSetTests
 
         changes.Should().ContainSingle().Which.Path.Should().Be("src/my file č.cs");
     }
+
+    [Theory]
+    [InlineData("toolsX/a.cs")]
+    [InlineData("tools/a.cs")]
+    public void IsAllowedAdded_DirectoryWithoutTrailingSlash_AllowsNothing(string path)
+    {
+        ChangeSet.IsAllowedAdded(new Change('A', path), ["tools"]).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData('A', "tools/a.cs", true)]
+    [InlineData('A', "toolsX/a.cs", false)]
+    [InlineData('M', "tools/a.cs", false)]
+    public void IsAllowedAdded_DirectoryWithTrailingSlash_AllowsOnlyAddedFilesInThatSubtree(char status, string path, bool expected)
+    {
+        ChangeSet.IsAllowedAdded(new Change(status, path), ["tools/"]).Should().Be(expected);
+    }
 }

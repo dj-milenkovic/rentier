@@ -206,10 +206,34 @@ internal static class Cli
 
     private static List<string> AllowedDirectories(string root, IReadOnlyList<string> values) =>
         values
-            .Select(value => Directory.Exists(Path.Combine(root, value))
+            .Select(value => NamesExistingDirectory(root, value.EndsWith('/') ? value[..^1] : value)
                 ? (value.EndsWith('/') ? value : value + "/")
                 : throw AllowAddedUsage(value))
             .ToList();
+
+    /// <summary>
+    /// Every segment must be the exact (ordinal) name of an existing directory entry. A plain existence
+    /// check would also accept spellings git never prints: <c>src//sub</c>, <c>src/./sub</c>, and on
+    /// Windows <c>src.</c>, <c>src </c>, <c>src::$INDEX_ALLOCATION</c>, another letter case, or a blank
+    /// that resolves to the root.
+    /// </summary>
+    private static bool NamesExistingDirectory(string root, string path)
+    {
+        var directory = root;
+        foreach (var segment in path.Split('/'))
+        {
+            var match = Directory.EnumerateDirectories(directory)
+                .FirstOrDefault(entry => string.Equals(Path.GetFileName(entry), segment, StringComparison.Ordinal));
+            if (match is null)
+            {
+                return false;
+            }
+
+            directory = match;
+        }
+
+        return true;
+    }
 
     private static UsageException AllowAddedUsage(string value) =>
         new($"--allow-added needs a repository-relative directory: '{value}'");
