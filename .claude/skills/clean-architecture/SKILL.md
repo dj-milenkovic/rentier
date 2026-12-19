@@ -4,9 +4,16 @@ description: >
   The authoritative layer map, CQRS contracts, DI composition, navigation model, and
   MVVM patterns for the Rentier desktop application. Make sure to use this skill when
   adding any feature, command/query/handler, DTO, repository interface, view, or
-  ViewModel; when registering services; when deciding which layer or folder new code
-  belongs in; or when reviewing code for layering violations — even if the user only
-  says "add X to the app" without mentioning architecture.
+  ViewModel; when registering services; or when deciding which layer or folder new code
+  belongs in — even if the user only says "add X to the app" without mentioning
+  architecture. Also use it whenever the user asks you to review, audit or look over an
+  existing ViewModel, view, page, handler or service: what it depends on or reaches
+  into, whether it uses something it shouldn't, or whether it is wired, registered and
+  navigated to the same way as the other pages (navigation, DI, composition root).
+  Dependency and layer-boundary questions count even when the user never says
+  "architecture" or "layering", and even for a report-only review with no code change.
+  Use it even when a path-scoped .claude/rules file is already loaded: that rule is a
+  short summary, and this skill is the full map to check the code against.
 tags:
   - architecture
   - clean-architecture
