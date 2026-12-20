@@ -58,6 +58,5 @@ public sealed record SyncParameters
             _ => throw new InvalidOperationException($"Unknown SyncMode: {Mode}")
         };
 
-    /// <summary>Default incremental sync parameters.</summary>
     public static SyncParameters Default => new();
 }

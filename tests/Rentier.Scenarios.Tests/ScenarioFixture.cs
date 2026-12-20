@@ -38,17 +38,12 @@ public sealed class ScenarioFixture : IAsyncLifetime
 
         services.AddInfrastructureServices(_dbPath);
 
-        // Override externals — last registration wins in .NET DI
         services.AddSingleton<ICredentialStore>(new FakeCredentialStore());
         services.AddSingleton(NSubstitute.Substitute.For<IMailboxSyncService>());
-        // Holidays: no web calls. Each needed year imports with no holidays unless a scenario seeds some.
         services.AddSingleton<IHolidayImporter>(HolidayImporter);
 
-        // The clock is registered by the Desktop composition root in production.
-        // Pinned so no scenario depends on the machine clock; all scenario data predates it.
         services.AddSingleton<TimeProvider>(TestClock.Provider());
 
-        // Application layer: command handlers
         services.AddSingleton<ReportProcessingGate>();
         services.AddTransient<ProcessReportsCommandHandler>();
         services.AddTransient<ICommandHandler<ProcessReportsCommand, Result<ProcessReportsResult, Error>>>(sp =>

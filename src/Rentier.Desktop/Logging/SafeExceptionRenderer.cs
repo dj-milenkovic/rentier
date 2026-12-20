@@ -51,8 +51,6 @@ internal static class SafeExceptionRenderer
         if (exception is FormatException)
             return true;
 
-        // Match by name so Desktop needs no CsvHelper reference; walk the hierarchy so derived
-        // exception types are covered too.
         for (var type = exception.GetType(); type is not null; type = type.BaseType)
         {
             if (type.FullName?.StartsWith(CSV_HELPER_NAMESPACE, StringComparison.Ordinal) == true)

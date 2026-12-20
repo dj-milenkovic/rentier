@@ -29,7 +29,6 @@ public class FilingCreateFromIncomeTests
     [Fact]
     public void CreateFromIncome_AllZeroAmounts_Succeeds()
     {
-        // Zero income is valid input to the tax calculator, so a zero filing must be accepted.
         var act = () => Filing.CreateFromIncome(
             new FilingInfo(IncomeType.Interest, "IBKR", TestDate, 0m, 0m, 0m, 0m),
             ProfileId, Deadline, new FilingProvenance());
@@ -174,7 +173,6 @@ public class FilingCreateFromIncomeTests
     [Fact]
     public void CreateFromIncome_WhtExceedsGrossTax_ZeroTaxPayableIsValid()
     {
-        // Over-withholding is valid in Serbian law; credit clamps to zero
         // grossTax=100, wht=150 → expected taxPayable = max(100-150,0) = 0
         var filing = Filing.CreateFromIncome(
             new FilingInfo(IncomeType.Dividend, "ACME", TestDate, 1000m, 150m, 100m, 0m),

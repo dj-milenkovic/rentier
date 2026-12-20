@@ -105,7 +105,7 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
         {
             if (Rows.Count == 0 || _selectedCount == 0) return false;
             if (_selectedCount == Rows.Count) return true;
-            return null; // indeterminate
+            return null;
         }
         set
         {
@@ -145,7 +145,6 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
         this.WhenAnyValue(x => x.SelectedCount)
             .Subscribe(_ => this.RaisePropertyChanged(nameof(DeleteSelectedLabel)));
 
-        // Text built from resources must follow a language switch without a page reload.
         Localization.CultureChanged.Subscribe(_ => OnCultureChanged());
 
         var hasItemsObservable = this.WhenAnyValue(x => x.HasItems);
@@ -207,7 +206,6 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
         {
             LoadPageCommand.Execute().Subscribe().DisposeWith(disposables);
 
-            // Any column filter applied → page 1 + reload.
             _filters.Select(f => f.Applied)
                 .ToArray()
                 .Merge()
@@ -217,7 +215,6 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
                 .InvokeCommand(LoadPageCommand)
                 .DisposeWith(disposables);
 
-            // Dispose row subscriptions on every deactivation cycle.
             new ActionDisposable(() => _rowSubscriptions.Clear())
                 .DisposeWith(disposables);
 
@@ -315,7 +312,6 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
             await _queryGate.WaitAsync(ct);
             try
             {
-                // A newer load is queued behind this one and will reflect the latest state.
                 if (generation == Volatile.Read(ref _loadGeneration))
                     result = await QueryPageAsync(Paging.CurrentPage, Paging.PageSize, ct);
             }
@@ -382,8 +378,6 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
 
     private void OnPagingChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // CurrentPage / TotalPages / TotalCount / HasPreviousPage / HasNextPage are re-exposed
-        // under the same names, so the notification is forwarded as-is.
         this.RaisePropertyChanged(e.PropertyName);
         if (e.PropertyName is nameof(PagedQueryState.CurrentPage) or nameof(PagedQueryState.TotalPages))
             this.RaisePropertyChanged(nameof(PageIndicator));

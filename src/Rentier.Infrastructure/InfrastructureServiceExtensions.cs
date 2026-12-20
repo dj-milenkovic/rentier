@@ -31,21 +31,7 @@ public static class InfrastructureServiceExtensions
     public static IServiceCollection AddInfrastructureServices(
         this IServiceCollection services, string dbPath)
     {
-        // A context factory, never an injected context: this desktop app resolves most services from
-        // the root container, which is never disposed and keeps every disposable it creates (#222).
-        // Each repository call opens and disposes its own context, so a write commits on its own and a
-        // read never sees a copy cached by an earlier call (#119). Operations that must commit several
-        // writes atomically go through IUnitOfWorkFactory, whose unit of work owns one shared context.
-        // Not pooled (AddPooledDbContextFactory): a desktop app opens a handful of contexts per user
-        // action, so pooling's saving is negligible next to SQLite I/O, and plain contexts need no reset.
-        // Each context opens its own connection, so concurrent writes contend for SQLite's file lock.
-        // DatabaseInitializer switches the file to WAL, so readers are not blocked by a write; a write
-        // that meets another write is retried by Microsoft.Data.Sqlite until the command timeout
-        // (30 s default, the "Default Timeout" keyword), which is ample for this app's millisecond writes.
         services.AddDbContextFactory<AppDbContext>(opt => opt.UseSqlite($"Data Source={dbPath}"));
-        // AddDbContextFactory also registers the context itself as a scoped service. Remove it, so asking
-        // for AppDbContext fails at container build (ValidateOnBuild) instead of quietly handing out a
-        // context the root would keep for the whole session (#222). The factory does not resolve it.
         services.RemoveAll<AppDbContext>();
         services.AddTransient<ITaxpayerProfileRepository, TaxpayerProfileRepository>();
         services.AddTransient<IHolidayRepository, HolidayRepository>();
@@ -54,8 +40,6 @@ public static class InfrastructureServiceExtensions
         services.AddTransient<IMailboxRepository, MailboxRepository>();
         services.AddTransient<IImporterRepository, ImporterRepository>();
 
-        // Credential store: the platform store is chosen on first use, not here, so a slow or
-        // missing keyring daemon never holds up startup (#192).
         services.AddSingleton<ICredentialStore, LazyCredentialStore>();
 
         services.AddTransient<IExchangeRateCacheRepository, ExchangeRateCacheRepository>();

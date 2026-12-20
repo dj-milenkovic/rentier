@@ -71,7 +71,6 @@ internal static class AmountInput
         if (!decimal.TryParse(canonical, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value))
             return AmountParse.Invalid;
 
-        // Grouped input must be grouped exactly as the culture prints it (any group sizes, e.g. hi-IN 3;2).
         var grouped = digits.Length != integerPart.Length;
         if (grouped && Normalize(decimal.Truncate(value).ToString("N0", culture)) != integerPart)
             return AmountParse.Invalid;

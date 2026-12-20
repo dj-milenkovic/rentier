@@ -14,7 +14,6 @@ public class FilingDeadlineCalculatorTests
     private static HolidayConf WithHolidays(params DateOnly[] dates) =>
         new(dates.ToList().AsReadOnly());
 
-    // ── Happy path: weekday, no holidays ─────────────────────────────────
     [Theory]
     [InlineData("2024-01-01", "2024-01-31")] // +30 = Wed
     [InlineData("2024-01-06", "2024-02-05")] // +30 = Mon
@@ -28,7 +27,6 @@ public class FilingDeadlineCalculatorTests
             .Should().Be(expected);
     }
 
-    // ── Saturday advance ─────────────────────────────────────────────────
     [Fact]
     public void CalculateDeadline_PlusThirtyIsSaturday_AdvancesToMonday()
     {
@@ -39,7 +37,6 @@ public class FilingDeadlineCalculatorTests
         result.DayOfWeek.Should().Be(DayOfWeek.Monday);
     }
 
-    // ── Sunday advance ────────────────────────────────────────────────────
     [Fact]
     public void CalculateDeadline_PlusThirtyIsSunday_AdvancesToMonday()
     {
@@ -50,7 +47,6 @@ public class FilingDeadlineCalculatorTests
         result.DayOfWeek.Should().Be(DayOfWeek.Monday);
     }
 
-    // ── Weekday holiday ───────────────────────────────────────────────────
     [Fact]
     public void CalculateDeadline_PlusThirtyIsWeekdayHoliday_AdvancesOneDay()
     {
@@ -61,7 +57,6 @@ public class FilingDeadlineCalculatorTests
         result.Should().Be(new DateOnly(2024, 2, 1));
     }
 
-    // ── Holiday on Saturday: weekend rule wins, Monday is clean ──────────
     [Fact]
     public void CalculateDeadline_HolidayOnSaturday_WeekendRuleWins_MondayClean()
     {
@@ -73,7 +68,6 @@ public class FilingDeadlineCalculatorTests
         result.Should().Be(new DateOnly(2024, 2, 5));
     }
 
-    // ── Friday is working day even if following Monday is holiday ─────────
     [Fact]
     public void CalculateDeadline_PlusThirtyIsFriday_MondayIsHoliday_ReturnsFriday()
     {
@@ -85,7 +79,6 @@ public class FilingDeadlineCalculatorTests
         result.DayOfWeek.Should().Be(DayOfWeek.Friday);
     }
 
-    // ── Consecutive holidays Mon+Tue → Wednesday ─────────────────────────
     [Fact]
     public void CalculateDeadline_ConsecutiveHolidaysMonTue_ReturnsWednesday()
     {
@@ -96,7 +89,6 @@ public class FilingDeadlineCalculatorTests
         result.Should().Be(new DateOnly(2024, 2, 7));
     }
 
-    // ── Saturday → Monday (holiday) → Tuesday ────────────────────────────
     [Fact]
     public void CalculateDeadline_SaturdayAdvanceToHolidayMonday_ReturnsTuesday()
     {
@@ -108,7 +100,6 @@ public class FilingDeadlineCalculatorTests
         result.Should().Be(new DateOnly(2024, 2, 6));
     }
 
-    // ── Leap year ─────────────────────────────────────────────────────────
     [Fact]
     public void CalculateDeadline_LeapYear_Feb29Included()
     {
@@ -119,7 +110,6 @@ public class FilingDeadlineCalculatorTests
         result.DayOfWeek.Should().Be(DayOfWeek.Wednesday);
     }
 
-    // ── Null holidays ─────────────────────────────────────────────────────
     [Fact]
     public void CalculateDeadline_NullHolidays_ThrowsDomainException()
     {
@@ -129,7 +119,6 @@ public class FilingDeadlineCalculatorTests
             .WithMessage("*null*");
     }
 
-    // ── Max iterations safety guard ───────────────────────────────────────
     [Fact]
     public void CalculateDeadline_MaxIterationsExceeded_ThrowsDomainException()
     {
@@ -184,7 +173,6 @@ public class FilingDeadlineCalculatorTests
             .WithMessage("*14*");
     }
 
-    // ── Empty holiday list ────────────────────────────────────────────────
     [Fact]
     public void CalculateDeadline_EmptyHolidays_PureWeekendArithmetic()
     {
@@ -194,7 +182,6 @@ public class FilingDeadlineCalculatorTests
             .Should().Be(new DateOnly(2024, 2, 5));
     }
 
-    // ── Year boundary (#189) ──────────────────────────────────────────────
     [Fact]
     public void CalculateDeadline_IncomeDec31_ReturnsJan30NextYear()
     {

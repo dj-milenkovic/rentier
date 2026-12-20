@@ -91,9 +91,6 @@ public sealed class MigrationChainTests : IAsyncDisposable
     {
         await _context.Database.MigrateAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        // Verify column info via pragma — precision on SQLite TEXT columns
-        // is enforced at the EF model level, not in the DB file itself.
-        // This test checks that EF can round-trip a value with the configured precision.
         var profileId = Guid.NewGuid();
         var profile = new Domain.Entities.TaxpayerProfile(
             profileId, "1112223334445", "Test User", "Test Address", "111");
@@ -120,8 +117,6 @@ public sealed class MigrationChainTests : IAsyncDisposable
         reloaded.WhtPaidRsd.Should().Be(18518.61m);
     }
 
-    // ── IAsyncDisposable ─────────────────────────────────────────────────────
-
     public async ValueTask DisposeAsync()
     {
         await _context.DisposeAsync();
@@ -129,8 +124,6 @@ public sealed class MigrationChainTests : IAsyncDisposable
         await _connection.DisposeAsync();
         SqliteDatabaseFiles.Delete(_dbPath);
     }
-
-    // ── Helpers ──────────────────────────────────────────────────────────────
 
     private async Task<IReadOnlyList<string>> GetTableNamesAsync()
     {

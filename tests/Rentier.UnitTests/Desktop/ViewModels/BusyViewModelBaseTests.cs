@@ -190,7 +190,6 @@ public class BusyViewModelBaseTests
         await act.Should().ThrowAsync<InvalidOperationException>();
         vm.IsLoading.Should().BeFalse();
 
-        // The depth counter must be balanced: a later run still toggles the flag.
         var gate = new TaskCompletionSource();
         var next = vm.Run(() => gate.Task);
         vm.IsLoading.Should().BeTrue();

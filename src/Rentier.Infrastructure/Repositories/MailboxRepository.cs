@@ -53,9 +53,6 @@ public sealed class MailboxRepository : IMailboxRepository
         var port = mailbox.Port;
         var username = mailbox.Username;
 
-        // Both statements compare against the stored connection, not the copy the edit started
-        // from, and run in one transaction, so a sync cannot save a cursor in between. The
-        // importers go first: the second statement changes the connection they are compared to.
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
         await db.Importers

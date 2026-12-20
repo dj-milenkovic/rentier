@@ -8,9 +8,6 @@ using Xunit;
 
 namespace Rentier.Scenarios.Tests;
 
-/// <summary>
-/// Scenario tests for TaxpayerProfile lifecycle operations using real infrastructure.
-/// </summary>
 [Trait("Category", "Integration")]
 public sealed class TaxpayerProfileScenario : IAsyncLifetime
 {

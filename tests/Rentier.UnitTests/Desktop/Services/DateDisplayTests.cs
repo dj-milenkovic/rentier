@@ -47,7 +47,6 @@ public class DateDisplayTests
     }
 
     [Theory]
-    // Serbian spelling writes the period once when a date with a final period ends the sentence.
     [InlineData("od {0}. Dalje.", "15.03.2026.", "od 15.03.2026. Dalje.")]
     [InlineData("from {0}. Next.", "3/15/2026", "from 3/15/2026. Next.")]
     [InlineData("Tačno ({0})", "15.03.2026.", "Tačno (15.03.2026.)")]
@@ -79,7 +78,6 @@ public class DateDisplayTests
     [Fact]
     public void Format_TwoDigitYearPattern_KeepsRegionPattern()
     {
-        // Read-only text shows the OS pattern as it is; only editing needs the full year.
         var culture = (CultureInfo)CultureInfo.GetCultureInfo("en-US").Clone();
         culture.DateTimeFormat.ShortDatePattern = "dd/MM/yy";
 

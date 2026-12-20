@@ -57,13 +57,9 @@ public class MainWindowViewHeadlessTests
     [AvaloniaFact]
     public void MainWindow_WhenSidebarSelectionChanges_ContentAreaSwapsToSelectedViewModel()
     {
-        // Arrange — real MainWindow + real MainWindowViewModel. Activation is expected to
-        // happen purely from window.Show() (as it does when Rentier actually launches) —
-        // no manual vm.Activator.Activate() call, unlike MainWindowViewModelTests.
         var vm = CreateVm();
         var window = new MainWindow(vm);
 
-        // Act
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
@@ -71,7 +67,6 @@ public class MainWindowViewHeadlessTests
         vm.SelectedEntry = filingsEntry;
         Dispatcher.UIThread.RunJobs();
 
-        // Assert
         vm.CurrentViewModel.Should().BeOfType<FilingsViewModel>();
 
         window.Close();
@@ -80,15 +75,12 @@ public class MainWindowViewHeadlessTests
     [AvaloniaFact]
     public void MainWindow_SidebarFooter_DisplaysAppVersionText()
     {
-        // Arrange
         var vm = CreateVm();
         var window = new MainWindow(vm);
 
-        // Act
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert
         var versionLabel = window.GetVisualDescendants()
             .OfType<SelectableTextBlock>()
             .FirstOrDefault(t => t.Text == vm.AppVersionText);
@@ -101,10 +93,6 @@ public class MainWindowViewHeadlessTests
     [AvaloniaFact]
     public void MainWindow_WhenSettingsClickedTwiceInARow_TogglesExpandedBothTimes()
     {
-        // Arrange — real MainWindow + real MainWindowViewModel, real ListBox click simulation.
-        // Regression test for https://github.com/dj-milenkovic/rentier/issues/67: the second
-        // consecutive click on the same sidebar group header used to be silently swallowed
-        // because of a ListBox selection-model reentrancy bug (see MainWindowViewModel.cs).
         var vm = CreateVm();
         var window = new MainWindow(vm);
 
@@ -129,7 +117,6 @@ public class MainWindowViewHeadlessTests
             Dispatcher.UIThread.RunJobs();
         }
 
-        // Act
         ClickSettings();
         var afterFirstClick = settingsEntry.IsExpanded;
 
@@ -138,8 +125,6 @@ public class MainWindowViewHeadlessTests
 
         window.Close();
 
-        // Assert — each click must toggle the state; the bug manifests as the second
-        // click leaving IsExpanded unchanged from afterFirstClick.
         afterFirstClick.Should().Be(!initiallyExpanded, "the first click should toggle the group");
         afterSecondClick.Should().Be(initiallyExpanded,
             "the second consecutive click must toggle it back — this is the bug from issue #67");
@@ -152,7 +137,6 @@ public class MainWindowViewHeadlessTests
     [AvaloniaFact]
     public void MainWindow_ShownWithoutViewModel_ShowsLoadingState()
     {
-        // #192: the window opens before startup has finished, so it must have a loading state.
         var window = new MainWindow();
 
         window.Show();
@@ -181,9 +165,6 @@ public class MainWindowViewHeadlessTests
     [AvaloniaFact]
     public void MainWindow_ViewModelAttachedAfterShow_ActivatesViewModel()
     {
-        // #192: the ViewModel arrives after the window has loaded; ReactiveWindow activates it then
-        // (ActivateViewModelOnLoad only covers a ViewModel present at load). Activation runs the
-        // update check, so a pending update showing up proves the ViewModel was activated.
         var vm = CreateVm(new UpdateCheckResult(true, "9.9.9"));
         var window = new MainWindow();
         window.Show();

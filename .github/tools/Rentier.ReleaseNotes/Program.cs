@@ -1,15 +1,6 @@
 using Rentier.Application.ReleaseNotes;
 using Rentier.ReleaseNotes;
 
-// Usage:
-//   check --title <pr title> --body-file <file>
-//   plan  --since <version> --version <new version> --tags-file <file>
-//   build --since <version> --version <new version> --tags-file <file> --pr-bodies <dir> --out <file>
-//         [--allow-no-user-changes true]
-// <since>:     the last release made before PR descriptions carried release notes; older versions are left out.
-// <tags-file>: the repository's version tags, one per line.
-// <pr-bodies>: <dir>/<version>/<pr number>.md, the descriptions of the PRs merged for each version
-//              that "plan" printed.
 return Cli.Run(args, Console.Out);
 
 internal static class Cli

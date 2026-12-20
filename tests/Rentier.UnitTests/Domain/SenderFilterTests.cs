@@ -62,9 +62,9 @@ public sealed class SenderFilterTests
     }
 
     [Theory]
-    [InlineData("interactivebrokers.com.example.net")] // look-alike: the filter text is a prefix
-    [InlineData("evil-interactivebrokers.com")]        // look-alike: the filter text is a suffix
-    [InlineData("mail.interactivebrokers.com")]        // subdomains are not accepted: matching is exact
+    [InlineData("interactivebrokers.com.example.net")]
+    [InlineData("evil-interactivebrokers.com")]
+    [InlineData("mail.interactivebrokers.com")]
     [InlineData("example.net")]
     [InlineData("")]
     public void Matches_DomainFilterAndOtherDomain_ReturnsFalse(string domain)
@@ -121,7 +121,7 @@ public sealed class SenderFilterTests
     }
 
     [Theory]
-    [InlineData("z09-az.example")]      // the edges of each allowed range: a-z, 0-9, and '-'
+    [InlineData("z09-az.example")]
     [InlineData("0.example")]
     [InlineData("9z.example")]
     public void NormalizeDomain_LabelWithRangeEdgeCharacters_IsValid(string domain)
@@ -140,9 +140,10 @@ public sealed class SenderFilterTests
     [Fact]
     public void NormalizeDomain_NameOfMaximumLength_IsValid()
     {
-        // 63 + 1 + 63 + 1 + 63 + 1 + 61 = 253 characters, the longest name DNS allows.
+        const int MAX_DNS_NAME_LENGTH = 253;
         var domain = $"{new string('a', 63)}.{new string('b', 63)}.{new string('c', 63)}.{new string('d', 61)}";
 
+        domain.Should().HaveLength(MAX_DNS_NAME_LENGTH);
         SenderFilter.NormalizeDomain(domain).Should().Be(domain);
     }
 
@@ -164,8 +165,8 @@ public sealed class SenderFilterTests
     }
 
     [Theory]
-    [InlineData("a\"b@example.com")]   // '"' is the first of the refused characters
-    [InlineData("a\u007Fb@example.com")] // DEL, the first character past printable ASCII
+    [InlineData("a\"b@example.com")]
+    [InlineData("a\u007Fb@example.com")]
     public void FromText_LocalPartWithRefusedCharacter_ReturnsNull(string text)
     {
         SenderFilter.FromText(text).Should().BeNull();

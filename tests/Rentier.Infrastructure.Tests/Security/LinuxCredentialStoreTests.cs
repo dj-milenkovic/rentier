@@ -8,14 +8,11 @@ namespace Rentier.Infrastructure.Tests.Security;
 [SupportedOSPlatform("linux")]
 public class LinuxCredentialStoreTests
 {
-    // These tests guard with a runtime platform check and are skipped on non-Linux CI.
-    // On Linux CI without a Secret Service daemon, all tests skip via the platform guard.
-
     [Fact(Skip = "Requires Linux")]
     public async Task SaveAndGet_RoundTrip_ReturnsSameSecret()
     {
         var factoryResult = await TryGetLinuxStoreAsync();
-        if (!factoryResult.IsSuccess) return; // daemon not available — skip gracefully
+        if (!factoryResult.IsSuccess) return;
 
         var store = factoryResult.Store;
         const string key = "Rentier/Test/linux-roundtrip/password";
@@ -106,7 +103,6 @@ public class LinuxCredentialStoreTests
         result.IsSuccess.Should().BeTrue();
     }
 
-    // Helper: attempt to create a real Linux store via the factory
     private static async Task<(bool IsSuccess, LinuxCredentialStore Store)> TryGetLinuxStoreAsync()
     {
         var factoryResult = await CredentialStoreFactory.CreateAsync();

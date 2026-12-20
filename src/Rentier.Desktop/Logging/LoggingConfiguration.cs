@@ -25,8 +25,6 @@ internal static class LoggingConfiguration
     public static LoggerConfiguration Create(LoggingLevelSwitch levelSwitch, string sessionId) =>
         new LoggerConfiguration()
             .MinimumLevel.ControlledBy(levelSwitch)
-            // These namespaces are chatty and can include SQL text, URLs and connection details.
-            // Overrides apply regardless of the switch, so the Debug toggle never loosens them.
             .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
             .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
             .MinimumLevel.Override("System.Net.Http", LogEventLevel.Warning)
@@ -40,9 +38,6 @@ internal static class LoggingConfiguration
                 new RedactingTextFormatter(),
                 Path.Combine(logDirectory, LOG_FILE_NAME),
                 rollingInterval: RollingInterval.Day,
-                // No _NNN files: never roll on size, and share the file so a second instance
-                // (or one still exiting, or stopped in the debugger) appends to the same day
-                // file instead of opening rentier-YYYYMMDD_001.log next to the locked one.
                 rollOnFileSizeLimit: false,
                 shared: true,
                 fileSizeLimitBytes: MAX_FILE_BYTES,

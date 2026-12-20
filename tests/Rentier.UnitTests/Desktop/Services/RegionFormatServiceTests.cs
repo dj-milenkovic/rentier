@@ -101,7 +101,6 @@ public class RegionFormatServiceTests
     [Fact]
     public void CultureFor_SystemWithCustomShortDatePattern_KeepsThatPattern()
     {
-        // A user-customised Windows region keeps its own pattern.
         var system = (CultureInfo)CultureInfo.GetCultureInfo("en-US").Clone();
         system.DateTimeFormat.ShortDatePattern = "dd/MM/yy";
         var service = new RegionFormatService(CultureInfo.ReadOnly(system), _ => { });
@@ -165,8 +164,6 @@ public class RegionFormatServiceTests
     }
 
     [Theory]
-    // Each system culture differs from the expected format, and its data is the same on every ICU
-    // version (de-CH grouping, for one, is ' on some and ’ on others).
     [InlineData(RegionFormatPreference.System, "de-DE", "1.234,56")]
     [InlineData(RegionFormatPreference.Serbian, "en-US", "1.234,56")]
     [InlineData(RegionFormatPreference.English, "de-DE", "1,234.56")]
@@ -178,8 +175,6 @@ public class RegionFormatServiceTests
     }
 
     [Theory]
-    // Only en-US and the app's own patterns are the same on every ICU version
-    // (sr-Latn-RS shows 15.3.2026. or 15. 3. 2026.).
     [InlineData(RegionFormatPreference.System, "en-US", "3/15/2026")]
     [InlineData(RegionFormatPreference.Serbian, "en-US", "15.03.2026.")]
     [InlineData(RegionFormatPreference.Serbian, "th-TH", "15.03.2026.")]

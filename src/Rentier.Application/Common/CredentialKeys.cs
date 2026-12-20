@@ -6,7 +6,6 @@ namespace Rentier.Application.Common;
 /// </summary>
 public static class CredentialKeys
 {
-    /// <summary>Returns the credential store key for a mailbox IMAP password.</summary>
     public static string MailboxPassword(Guid mailboxId) =>
         $"Rentier/Mailbox/{mailboxId}/password";
 }

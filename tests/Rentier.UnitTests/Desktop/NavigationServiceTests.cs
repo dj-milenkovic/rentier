@@ -74,7 +74,6 @@ public class NavigationServiceTests
     public void AddDesktopServices_DialogServices_AllResolve()
     {
         var services = new ServiceCollection().AddDesktopServices();
-        // ReportImportDialogService loads importers through the Application handler.
         services.AddSingleton(Substitute.For<IImporterRepository>());
         using var provider = services.BuildServiceProvider();
 

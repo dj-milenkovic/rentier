@@ -34,11 +34,9 @@ public sealed class GetReportsQueryHandler
             () => PaginationValidator.Validate<ReportsPageResult>(query),
             async () =>
             {
-                // Always load importers (needed for name resolution and optionally for filtering)
                 var importerList = await _importers.GetAllAsync(ct);
                 var importerNames = importerList.ToDictionary(i => i.Id, i => i.DisplayName);
 
-                // Pre-resolve importer IDs if ImporterContains is set
                 IReadOnlyList<Guid>? importerIds = null;
                 if (!string.IsNullOrWhiteSpace(query.Filter?.ImporterContains))
                 {
@@ -50,7 +48,6 @@ public sealed class GetReportsQueryHandler
                         .AsReadOnly();
                 }
 
-                // Build effective filter with resolved importer IDs
                 var effectiveFilter = query.Filter is null && importerIds is null
                     ? null
                     : (query.Filter ?? new ReportColumnFilter()) with { ImporterIds = importerIds };

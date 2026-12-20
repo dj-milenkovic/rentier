@@ -25,7 +25,6 @@ internal static class ImportDialogHelper
         if (owner is null)
             return null;
 
-        // Step 1: pick a CSV file
         var topLevel = TopLevel.GetTopLevel(owner);
         if (topLevel is null)
             return null;
@@ -55,7 +54,6 @@ internal static class ImportDialogHelper
             content = ms.ToArray();
         }
 
-        // Step 2: show importer selection if multiple importers exist
         if (importers.Count == 0)
         {
             await ShowInfoDialogAsync(owner, LocalizedText.Get(nameof(Strings.Reports_Import_Title)),
@@ -66,12 +64,10 @@ internal static class ImportDialogHelper
         Guid selectedImporterId;
         if (importers.Count == 1)
         {
-            // Auto-select the only importer
             selectedImporterId = importers[0].Id;
         }
         else
         {
-            // Show importer picker dialog
             var picked = await ShowImporterPickerAsync(owner, importers);
             if (picked is null)
                 return null;

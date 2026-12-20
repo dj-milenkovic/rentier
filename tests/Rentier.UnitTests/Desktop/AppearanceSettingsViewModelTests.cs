@@ -27,7 +27,6 @@ public class AppearanceSettingsViewModelTests
 
         var locService = Substitute.For<ILocalizationService>();
         locService.CurrentCultureCode.Returns(initialCulture);
-        // Make CultureChanged observable never emit (test-only stub)
         locService.CultureChanged.Returns(Signal.Never<string>());
 
         var setHandler = Substitute.For<ICommandHandler<SetUserPreferenceCommand, Result<VoidResult, Error>>>();
@@ -46,8 +45,6 @@ public class AppearanceSettingsViewModelTests
         return (vm, locService, setHandler);
     }
 
-    // ── T029: Initial SelectedLanguage matches localizationService.CurrentCultureCode ──
-
     [Fact]
     public void Constructor_SelectedLanguage_MatchesCurrentCultureCode()
     {
@@ -63,8 +60,6 @@ public class AppearanceSettingsViewModelTests
 
         vm.SelectedLanguage.Should().Be("en");
     }
-
-    // ── T029: Selecting language calls SetUserPreferenceCommand ──────────────
 
     [Fact]
     public async Task SelectLanguage_English_CallsSetUserPreferenceCommand()
@@ -85,11 +80,9 @@ public class AppearanceSettingsViewModelTests
         var (vm, _, handler) = Build("sr-Latn");
 
         vm.SelectedLanguage = "en";
-        vm.SelectedLanguage = "en"; // same value: must be deduplicated
+        vm.SelectedLanguage = "en";
         vm.SelectedLanguage = "sr-Latn";
 
-        // Saves are made in selection order, so once the later, distinct selection is saved
-        // a duplicate "en" save would already have arrived: the count below is final.
         await WaitForSavedLanguageAsync(handler, "sr-Latn");
         await handler.Received(1).HandleAsync(
             Arg.Is<SetUserPreferenceCommand>(c => c!.Value == "en"),
@@ -102,8 +95,6 @@ public class AppearanceSettingsViewModelTests
             () => handler.ReceivedCalls().Any(c => c.GetArguments()[0] is SetUserPreferenceCommand { Value: var v } && v == code),
             $"the language preference '{code}' to be saved",
             cancellationToken: TestContext.Current.CancellationToken);
-
-    // ── T033: LanguageOptions contains exactly 2 entries ─────────────────────
 
     [Fact]
     public void LanguageOptions_ContainsExactlyTwoEntries()
@@ -128,18 +119,14 @@ public class AppearanceSettingsViewModelTests
     [Fact]
     public void LanguageOptions_LabelsAreInOwnLanguage_NotLocalizerBound()
     {
-        // English label must always be "English" regardless of culture
         var englishOption = AppearanceSettingsViewModel.LanguageOptions
             .First(o => o.Code == "en");
         englishOption.DisplayName.Should().Be("English");
 
-        // Srpski label must always be "Srpski" regardless of culture
         var serbianOption = AppearanceSettingsViewModel.LanguageOptions
             .First(o => o.Code == "sr-Latn");
         serbianOption.DisplayName.Should().Be("Srpski");
     }
-
-    // ── Region format (#262, #269) ────────────────────────────────────────────────
 
     [Fact]
     public void Constructor_RegionFormatAlreadyApplied_SelectsIt()
@@ -204,8 +191,8 @@ public class AppearanceSettingsViewModelTests
         handler.When(x => x.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>()))
             .Do(ci => saved.Add(ci.Arg<SetUserPreferenceCommand>().Value));
 
-        vm.SelectedRegionFormat = RegionFormatPreference.Serbian;  // first save is now in flight
-        vm.SelectedRegionFormat = RegionFormatPreference.English;  // must be queued, not dropped
+        vm.SelectedRegionFormat = RegionFormatPreference.Serbian;
+        vm.SelectedRegionFormat = RegionFormatPreference.English;
         firstSave.SetResult(Result<VoidResult, Error>.Success(VoidResult.Value));
 
         await Eventually.UntilAsync(() => saved.Count >= 2, "both preference saves to be sent",
@@ -296,7 +283,6 @@ public class AppearanceSettingsViewModelTests
     [Fact]
     public void RegionFormatSystemLabel_EnglishUsSystem_ShowsSystemExamples()
     {
-        // en-US: the one OS culture whose formats are the same on every ICU version.
         var (vm, _, _) = Build(regionFormat: DesktopTestDoubles.RegionFormat("en-US"));
 
         vm.RegionFormatSystemLabel.Should().Be("System (1,234.56 · 3/15/2026)");

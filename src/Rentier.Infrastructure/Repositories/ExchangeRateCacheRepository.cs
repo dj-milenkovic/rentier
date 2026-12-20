@@ -53,7 +53,6 @@ public sealed class ExchangeRateCacheRepository : IExchangeRateCacheRepository
 
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
 
-        // Single query to fetch all existing rows for this date, avoiding N round-trips
         var date = rates[0].Date;
         var currencies = rates.Select(r => r.Currency.ToUpperInvariant()).ToList();
         var existing = await db.ExchangeRateCache

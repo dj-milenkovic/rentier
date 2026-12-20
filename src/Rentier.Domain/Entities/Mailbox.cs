@@ -31,7 +31,7 @@ public sealed class Mailbox
             ? new MailboxCursor.SyncedTo(_cursorDate.Value, _cursorUid, _cursorUidValidity)
             : MailboxCursor.NeverSynced.Instance;
 
-    private Mailbox() { }  // EF Core parameterless constructor
+    private Mailbox() { }
 
     public Mailbox(Guid id, string host, int port, string username, MailboxCursor cursor)
     {

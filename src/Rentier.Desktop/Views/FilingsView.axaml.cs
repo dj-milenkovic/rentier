@@ -46,10 +46,6 @@ public partial class FilingsView : ReactiveUserControl<FilingsViewModel>
         if (sender is not TextBox tb) return;
         if (tb.DataContext is not FilingRowViewModel row) return;
 
-        // The Tag remembers the last value actually sent for this exact row, so Enter followed
-        // by LostFocus (e.g. tabbing away right after saving, before the page reload refreshes
-        // the row) doesn't submit the same edit twice. A virtualized cell reused for a different
-        // row won't match on Id, so it falls back to comparing against the freshly loaded row.
         var lastSaved = tb.Tag is (Guid savedRowId, string savedText) && savedRowId == row.Id
             ? savedText
             : row.PaymentReference;

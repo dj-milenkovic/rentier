@@ -83,12 +83,12 @@ public sealed class SenderPolicyTests
     [InlineData("mx.example.net; dkim=fail header.d=interactivebrokers.com")]
     [InlineData("mx.example.net; dkim=neutral header.d=interactivebrokers.com")]
     [InlineData("mx.example.net; dmarc=fail header.from=interactivebrokers.com")]
-    [InlineData("mx.example.net; dkim=pass header.d=example.net")]                          // signed, but by someone else
-    [InlineData("mx.example.net; dkim=pass header.d=interactivebrokers.com.example.net")]   // look-alike signer
-    [InlineData("mx.example.net; dkim=pass header.d=com")]                                  // a parent is not aligned
+    [InlineData("mx.example.net; dkim=pass header.d=example.net")]
+    [InlineData("mx.example.net; dkim=pass header.d=interactivebrokers.com.example.net")]
+    [InlineData("mx.example.net; dkim=pass header.d=com")]
     [InlineData("mx.example.net; dmarc=pass header.from=example.net")]
-    [InlineData("mx.example.net; dkim=pass")]                                               // no signing domain
-    [InlineData("mx.example.net; dkim=pass header.d=interactivebrokers.com; dmarc=fail header.from=interactivebrokers.com")] // DMARC overrules DKIM
+    [InlineData("mx.example.net; dkim=pass")]
+    [InlineData("mx.example.net; dkim=pass header.d=interactivebrokers.com; dmarc=fail header.from=interactivebrokers.com")]
     public void Evaluate_NoAlignedPass_AuthenticationFailed(string authResults)
     {
         var verdict = SenderPolicy.Evaluate(IbkrDomain, Message(IBKR, AuthResults(authResults)));
@@ -99,7 +99,6 @@ public sealed class SenderPolicyTests
     [Fact]
     public void Evaluate_ForgedPassBelowReceivingServersFail_UsesTopmostAndFails()
     {
-        // The receiving server prepends its own header; a copy the sender wrote sits below it.
         var message = Message(IBKR,
             AuthResults("mx.google.com; dkim=fail header.i=@interactivebrokers.com; dmarc=fail header.from=interactivebrokers.com"),
             AuthResults("mx.google.com; dkim=pass header.i=@interactivebrokers.com; dmarc=pass header.from=interactivebrokers.com"));
@@ -127,7 +126,6 @@ public sealed class SenderPolicyTests
     [InlineData("mx.example.net; spf=fail smtp.mailfrom=interactivebrokers.com")]
     public void Evaluate_ServerCheckedOnlySpf_NotVerifiedByServer(string authResults)
     {
-        // SPF says nothing about the From domain, so the sender was never verified: retried, not skipped.
         var verdict = SenderPolicy.Evaluate(IbkrDomain, Message(IBKR, AuthResults(authResults)));
 
         verdict.Should().Be(SenderVerdict.NotVerifiedByServer);
@@ -155,7 +153,6 @@ public sealed class SenderPolicyTests
     [InlineData("\"Interactive Brokers\" <donotreply@mail.interactivebrokers.com>")]
     public void Evaluate_LookAlikeOrDisplayNameSpoof_SenderMismatch(string from)
     {
-        // Even a pass for the real domain does not help a sender that is not the filter's.
         var verdict = SenderPolicy.Evaluate(IbkrDomain, Message(from, GMAIL_PASS));
 
         verdict.Should().Be(SenderVerdict.SenderMismatch);
@@ -174,7 +171,6 @@ public sealed class SenderPolicyTests
     [Fact]
     public void Evaluate_TwoFromHeaders_NotExactlyOneSender()
     {
-        // DKIM signs the bottom From; an unsigned extra From on top is a known trick.
         var message = Message(IBKR, GMAIL_PASS, "From: attacker@example.net\r\n");
 
         SenderPolicy.Evaluate(IbkrDomain, message).Should().Be(SenderVerdict.NotExactlyOneSender);

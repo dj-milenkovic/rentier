@@ -104,8 +104,6 @@ public class ExchangeRateResolverTests
         await fetcher.Received(1).FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
-    // ── A rate that could not be fetched is not a rate that was not published ──
-
     [Theory]
     [InlineData("NBS_HTTP_ERROR")]
     [InlineData("NBS_SCRAPE_ERROR")]
@@ -125,7 +123,6 @@ public class ExchangeRateResolverTests
     [Fact]
     public async Task ResolveAsync_ExactDateSourceUnavailable_DoesNotFallBackToEarlierDate()
     {
-        // The exact-date rate may exist; applying an earlier day's rate would be a wrong filing.
         var date = new DateOnly(2024, 6, 13);
         var fetcher = Substitute.For<IExchangeRateFetcher>();
         fetcher.FetchRateAsync(date, "USD", Arg.Any<CancellationToken>())
@@ -213,8 +210,6 @@ public class ExchangeRateResolverTests
         result.Value.SourceDate.Should().Be(new DateOnly(2024, 2, 14));
         result.Value.SourceType.Should().Be(ExchangeRateSourceType.Fallback);
     }
-
-    // ── Year boundary (#189) ─────────────────────────────────────────────────
 
     private static IExchangeRateFetcher NewYearFetcher(DateOnly incomeDate, DateOnly published)
     {

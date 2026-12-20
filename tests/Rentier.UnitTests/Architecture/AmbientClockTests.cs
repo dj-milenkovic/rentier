@@ -27,7 +27,6 @@ public class AmbientClockTests
         Getter(typeof(DateTime), nameof(DateTime.Today)),
         Getter(typeof(DateTimeOffset), nameof(DateTimeOffset.Now)),
         Getter(typeof(DateTimeOffset), nameof(DateTimeOffset.UtcNow)),
-        // TimeProvider.System is the ambient clock by another name: only the composition root may name it.
         Getter(typeof(TimeProvider), nameof(TimeProvider.System)),
     ];
 
@@ -55,7 +54,6 @@ public class AmbientClockTests
     [Fact]
     public void Detector_MethodReadingAmbientClock_IsReported()
     {
-        // Guards the guard: if the IL scan ever stops recognising clock reads, this fails.
         var offenders = FindClockReads(typeof(AmbientClockTests).Assembly);
 
         offenders.Should().Contain(o => o.Contains(nameof(ClockReadingSample)));
@@ -71,7 +69,6 @@ public class AmbientClockTests
         var offenders = new List<string>();
         foreach (var type in assembly.GetTypes())
         {
-            // Coverage tooling (Coverlet) injects a Tracker type that reads the clock; it is not product code.
             if (type.FullName?.StartsWith(INSTRUMENTATION_NAMESPACE, StringComparison.Ordinal) == true) continue;
             var methods = type.GetMethods(ALL_DECLARED).Cast<MethodBase>()
                 .Concat(type.GetConstructors(ALL_DECLARED));
@@ -104,7 +101,7 @@ public class AmbientClockTests
             }
             catch (Exception ex) when (ex is ArgumentException or BadImageFormatException)
             {
-                continue; // not a method token — the byte was an operand, not an opcode
+                continue;
             }
             if (called is not null) yield return called;
         }

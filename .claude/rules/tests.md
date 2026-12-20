@@ -19,6 +19,8 @@ paths:
 - **`.github/tools/Rentier.ReleaseNotes.Tests`** — the release tool's tests and the workflow /
   PR-template contract tests. Not in `Rentier.slnx`: run it directly (`dotnet test <its folder>`);
   CI runs it in `release-tools.yml`.
+- **`.github/tools/Rentier.CommentLint.Tests`** — the comment ratchet tool's tests. Same as
+  `Rentier.ReleaseNotes.Tests`: not in `Rentier.slnx`, run directly, CI runs it in `release-tools.yml`.
 - **`tests/Rentier.Tests.Common`** — shared builders/fixtures; put reusable test
   data here instead of duplicating across projects.
 - One behavior per test; Arrange-Act-Assert; avoid multiple assertions per test
@@ -26,3 +28,8 @@ paths:
 - Consult `.claude/skills/rentier-unit-tests`, `rentier-ui-tests`, or
   `rentier-integration-tests` depending on which layer you're testing, and
   `.claude/skills/csharp-xunit` for xUnit-specific patterns (data-driven tests, etc).
+- **No comments inside test bodies.** Separate Arrange / Act / Assert with blank lines and
+  say what a test proves in its name (`MethodName_StateUnderTest_ExpectedBehavior`). Exception:
+  hand-computed expected-value derivations in tax tests, and the date, time-zone, calendar or
+  count arithmetic behind an expected literal in other tests, stay. See
+  `docs/adr/0001-code-comments.md`.

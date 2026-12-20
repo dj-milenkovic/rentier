@@ -21,7 +21,6 @@ public sealed record HolidayConf
         _holidaySet = new HashSet<DateOnly>(arr);
     }
 
-    /// <summary>Returns true when <paramref name="date"/> is in the configured holiday list.</summary>
     public bool ContainsHoliday(DateOnly date) => _holidaySet.Contains(date);
 
     /// <summary>

@@ -36,10 +36,6 @@ public sealed class DiagnosticsSettingsViewModel : ReactiveObject
         OpenLogsFolderCommand = ReactiveCommand.CreateFromTask(ExecuteOpenLogsFolderAsync);
         SetDebugLoggingCommand = ReactiveCommand.CreateFromTask<bool>(ExecuteSetDebugLoggingAsync);
 
-        // Auto-apply, like the Appearance page: no Save button. Execute + Concat queues every
-        // toggle and runs them in order; InvokeCommand would drop a toggle that arrives while the
-        // previous preference write is still running (CanExecute is false during execution),
-        // leaving the switch, the active level and the saved preference out of step.
         this.WhenAnyValue(x => x.IsDebugLoggingEnabled)
             .Skip(1)
             .DistinctUntilChanged()
@@ -80,7 +76,6 @@ public sealed class DiagnosticsSettingsViewModel : ReactiveObject
     {
         ErrorMessage = string.Empty;
 
-        // Apply first: the change takes effect for this session even if it cannot be remembered.
         _diagnostics.SetDebugLogging(enabled);
 
         var result = await _setPreferenceHandler.HandleAsync(

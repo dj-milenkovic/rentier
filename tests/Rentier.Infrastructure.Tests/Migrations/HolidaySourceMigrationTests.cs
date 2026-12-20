@@ -37,7 +37,6 @@ public sealed class HolidaySourceMigrationTests : IAsyncDisposable
         await using (var ctx = new AppDbContext(_options))
             await ctx.GetInfrastructure().GetRequiredService<IMigrator>().MigrateAsync(Migration0018Id);
 
-        // The current model has a Source column 0018 lacks, so seed with SQL.
         await using var cmd = _connection.CreateCommand();
         cmd.CommandText = """
             INSERT INTO "PublicHolidays" ("Id", "Date", "Name", "Year") VALUES

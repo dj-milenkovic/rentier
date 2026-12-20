@@ -12,9 +12,6 @@ namespace Rentier.UnitTests;
 /// </summary>
 public class FilingDeadlineProperties
 {
-    /// <summary>
-    /// Empty holiday configuration for property tests.
-    /// </summary>
     private static readonly HolidayConf EmptyHolidays = new(Array.Empty<DateOnly>());
 
     /// <summary>
@@ -27,10 +24,9 @@ public class FilingDeadlineProperties
         PositiveInt monthVal,
         PositiveInt dayVal)
     {
-        // Generate valid dates between 2020-2029
         var year = 2020 + (yearOffset.Get % 10);
-        var month = (monthVal.Get % 12) + 1; // 1-12
-        var day = (dayVal.Get % 28) + 1; // 1-28 (safe for all months)
+        var month = (monthVal.Get % 12) + 1;
+        var day = (dayVal.Get % 28) + 1;
 
         var paymentDate = new DateOnly(year, month, day);
 
@@ -40,8 +36,6 @@ public class FilingDeadlineProperties
 
         return (deadline >= minimumDeadline).ToProperty();
     }
-
-    // ── T005: Deadline never falls on weekend or public holiday ───────────────
 
     /// <summary>
     /// Verifies that the filing deadline never lands on a Saturday, Sunday, or

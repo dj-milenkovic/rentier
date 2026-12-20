@@ -43,7 +43,6 @@ public sealed class ImporterSettingsViewModelTests
         ICommandHandler<DeleteImporterCommand, Result<VoidResult, Error>>? delete = null,
         IConfirmationService? confirmation = null)
     {
-        // Only set up defaults for mocks that were NOT provided by the caller
         if (getImporters == null)
         {
             getImporters = MockGetImporters();
@@ -200,7 +199,6 @@ public sealed class ImporterSettingsViewModelTests
         var item = ImporterItemViewModel.From(dto);
         vm.ImporterItems.Add(item);
         vm.SelectedImporter = item;
-        // IsEditMode is now true because SelectedImporter was set
 
         await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
@@ -213,12 +211,10 @@ public sealed class ImporterSettingsViewModelTests
     {
         var vm = CreateVm();
 
-        // Initially: no selection, so CanExecute = false
         bool canExecuteInitial = false;
         vm.DeleteCommand.CanExecute.Subscribe(v => canExecuteInitial = v);
         canExecuteInitial.Should().BeFalse();
 
-        // Select an importer
         var dto = MakeImporterDto();
         var item = ImporterItemViewModel.From(dto);
         vm.ImporterItems.Add(item);
@@ -328,10 +324,8 @@ public sealed class ImporterSettingsViewModelTests
         vm.ImporterItems.Add(item);
         vm.SelectedImporter = item;
 
-        // Verify fields are populated first
         vm.DisplayName.Should().Be(dto.DisplayName);
 
-        // Deselect
         vm.SelectedImporter = null;
 
         vm.DisplayName.Should().Be(string.Empty);
@@ -399,7 +393,7 @@ public sealed class ImporterSettingsViewModelTests
         var getImporters = MockGetImporters();
         getImporters.HandleAsync(Arg.Any<GetImportersQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<IReadOnlyList<ImporterDto>, Error>.Success(
-                new List<ImporterDto>().AsReadOnly())); // item not in refreshed list
+                new List<ImporterDto>().AsReadOnly()));
 
         var vm = CreateVm(getImporters: getImporters, update: updateHandler);
         var item = ImporterItemViewModel.From(dto);
@@ -472,7 +466,7 @@ public sealed class ImporterSettingsViewModelTests
 
         vm.SelectedImporter = item;
 
-        vm.DisplayName.Should().Be(dto.DisplayName); // sanity check
+        vm.DisplayName.Should().Be(dto.DisplayName);
         vm.SelectedProfile.Should().Be(profile);
         vm.SelectedMailbox.Should().Be(mailbox);
 
@@ -497,7 +491,6 @@ public sealed class ImporterSettingsViewModelTests
         deleteHandler.HandleAsync(Arg.Any<DeleteImporterCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result<VoidResult, Error>.Success(VoidResult.Value));
 
-        // After deletion, the reload returns an empty list
         var getImporters = MockGetImporters();
         getImporters.HandleAsync(Arg.Any<GetImportersQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<IReadOnlyList<ImporterDto>, Error>.Success(new List<ImporterDto>().AsReadOnly()));
@@ -505,7 +498,7 @@ public sealed class ImporterSettingsViewModelTests
         var vm = CreateVm(getImporters: getImporters, delete: deleteHandler);
         var item = ImporterItemViewModel.From(MakeImporterDto("To Delete"));
         vm.ImporterItems.Add(item);
-        vm.SelectedImporter = item; // triggers PopulateFormFromDto → IsEditMode = true
+        vm.SelectedImporter = item;
 
         await vm.DeleteCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
@@ -538,14 +531,12 @@ public sealed class ImporterSettingsViewModelTests
         var vm = CreateVm(delete: deleteHandler);
         var item = ImporterItemViewModel.From(MakeImporterDto("To Delete"));
         vm.ImporterItems.Add(item);
-        vm.SelectedImporter = item; // triggers PopulateFormFromDto → IsEditMode = true
+        vm.SelectedImporter = item;
 
         await vm.DeleteCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
         vm.ErrorMessage.Should().Be("Delete failed");
     }
-
-    // ── Refresh failures after a successful write ────────────────────────────
 
     private static IQueryHandler<GetImportersQuery, Result<IReadOnlyList<ImporterDto>, Error>> MockFailingGetImporters()
     {

@@ -11,7 +11,6 @@ public sealed record ReleaseNotesDialogRequest(
     IReadOnlyList<ReleaseNoteDto> Notes,
     bool OfferUpdate);
 
-/// <summary>Shows release notes in a modal window.</summary>
 public interface IReleaseNotesDialogService
 {
     /// <summary>

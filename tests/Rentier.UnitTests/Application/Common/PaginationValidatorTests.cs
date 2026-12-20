@@ -124,7 +124,6 @@ public class PaginationValidatorTests
     [Fact]
     public void Page_ValidatedFirst_BeforePageSize()
     {
-        // When both are invalid, Page is checked first
         var result = PaginationValidator.Validate<string>(new FakeQuery(0, 0));
 
         result.Should().NotBeNull();

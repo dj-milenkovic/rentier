@@ -113,7 +113,6 @@ public sealed class FilingPaymentNotesSnapshotMigrationTests
             await ctx.SaveChangesAsync();
         }
 
-        // Mailboxes and Importers gained columns in 0019: seed them with the 0017 column set.
         await PreImporterCursorRows.InsertMailboxAsync(conn, mailbox);
         foreach (var importer in new[] { noted, padded, blank })
             await PreImporterCursorRows.InsertImporterAsync(conn, importer);

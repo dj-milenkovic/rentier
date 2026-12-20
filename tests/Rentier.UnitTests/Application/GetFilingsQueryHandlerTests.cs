@@ -132,8 +132,6 @@ public class GetFilingsQueryHandlerTests
             Arg.Any<FilingColumnFilter?>(), Arg.Any<CancellationToken>());
     }
 
-    // -- Sort parameter tests (feature 027) -----------------------------------
-
     [Fact]
     public async Task HandleAsync_DefaultQuery_PassesFilingDeadlineSortColumnDescendingToRepository()
     {
@@ -166,8 +164,6 @@ public class GetFilingsQueryHandlerTests
         result.Error.Code.Should().Be("PAGINATION_VALIDATION_FAILED");
         result.Error.Message.Should().Contain("sort column");
     }
-
-    // -- ReportIdFilter branch (feature 014) ----------------------------------
 
     [Fact]
     public async Task HandleAsync_WhenReportIdFilterSet_CallsGetByReportIdAsyncInsteadOfGetPagedAsync()
@@ -219,8 +215,6 @@ public class GetFilingsQueryHandlerTests
         result.Value.TotalPages.Should().Be(1);
     }
 
-    // -- ColumnFilter tests (feature 045) -------------------------------------
-
     [Fact]
     public async Task HandleAsync_WhenColumnFilterSet_PassesColumnFilterToRepository()
     {
@@ -241,7 +235,6 @@ public class GetFilingsQueryHandlerTests
             .Returns(Array.Empty<Filing>().ToList().AsReadOnly());
         var filter = new FilingColumnFilter(Status: FilingStatus.Init);
         await _sut.HandleAsync(new GetFilingsQuery(ReportIdFilter: reportId, ColumnFilter: filter), TestContext.Current.CancellationToken);
-        // Should use GetByReportIdAsync, NOT GetPagedAsync
         await _repo.Received(1).GetByReportIdAsync(reportId, Arg.Any<CancellationToken>());
         await _repo.DidNotReceive().GetPagedAsync(
             Arg.Any<FilingFilterMode>(), Arg.Any<int>(), Arg.Any<int>(),

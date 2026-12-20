@@ -118,7 +118,6 @@ public class SyncParametersTests
     [Fact]
     public void GetEffectiveStartDate_UnknownSyncMode_ThrowsInvalidOperationException()
     {
-        // Cast to an undefined enum value; constructor only guards specific branches so this succeeds.
         var p = new SyncParameters((SyncMode)999);
 
         var act = () => p.GetEffectiveStartDate(null);

@@ -25,7 +25,6 @@ public sealed class FilterActiveConverter : IValueConverter
             return brush;
         }
 
-        // Fallback colours (should never be reached in production)
         return active ? Brushes.DodgerBlue : Brushes.Gray;
     }
 

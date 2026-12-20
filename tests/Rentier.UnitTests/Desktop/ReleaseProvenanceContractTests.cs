@@ -52,15 +52,12 @@ public class ReleaseProvenanceContractTests
     [Fact]
     public void AttestJob_Permissions_AreOnlyWhatSigningNeeds()
     {
-        // attestations: write stores the attestation; id-token: write gets the Sigstore certificate.
-        // Anything more would be reachable by every step of the job.
         Permissions("attest").Should().BeEquivalentTo("contents: read", "id-token: write", "attestations: write");
     }
 
     [Fact]
     public void AttestJob_Actions_AreFirstPartyAndPinnedToACommit()
     {
-        // Any step of this job can sign: only GitHub's own actions, at a fixed commit, run here.
         Regex.Matches(Job("attest"), @"uses: (\S+)").Select(m => m.Groups[1].Value)
             .Should().NotBeEmpty().And.OnlyContain(action => Regex.IsMatch(action, "^actions/[a-z-]+@[0-9a-f]{40}$"));
     }
@@ -68,8 +65,6 @@ public class ReleaseProvenanceContractTests
     [Fact]
     public void IdTokenWrite_IsGrantedOnlyToTheAttestJob()
     {
-        // A job that runs a third-party action (the release job runs action-gh-release) must not be
-        // able to sign: it could swap a file and attest the swap. That includes a workflow-wide grant.
         var workflow = ReleaseWorkflow();
         var holders = Regex.Matches(workflow, @"^\s*id-token: write", RegexOptions.Multiline)
             .Select(m => Regex.Matches(workflow[..m.Index], @"^(  [a-z][a-z0-9-]*|[a-z]+):\s*$", RegexOptions.Multiline)
@@ -81,14 +76,12 @@ public class ReleaseProvenanceContractTests
     [Fact]
     public void AttestStep_DryRun_IsSkipped()
     {
-        // A dry run may run on any branch: it must never mint provenance for bytes nobody releases.
         Step("attest", "Attest build provenance").Should().Contain("if: ${{ !inputs.dry_run }}");
     }
 
     [Fact]
     public void AttestStep_Subjects_AreThePublishedFiles()
     {
-        // The release verifies each published file at run time; this catches a drift before that.
         var published = BlockLines(Step("release", "Create GitHub Release"), "files")
             .Where(path => path != "dist/SHA256SUMS.txt");
 
@@ -113,21 +106,18 @@ public class ReleaseProvenanceContractTests
     [Fact]
     public void VerifyProvenanceStep_DryRun_IsSkipped()
     {
-        // A dry run attests nothing, so there is nothing to verify.
         Step("release", "Verify build provenance").Should().Contain("if: ${{ !inputs.dry_run }}");
     }
 
     [Fact]
     public void VerifyProvenanceStep_ChecksEveryChecksummedFile()
     {
-        // SHA256SUMS.txt lists exactly the published files apart from itself.
         Step("release", "Verify build provenance").Should().Contain("done < SHA256SUMS.txt");
     }
 
     [Fact]
     public void ReleaseBranchCheck_RealRelease_RequiresMain()
     {
-        // Users verify with --source-ref refs/heads/main: a release from another branch would fail that.
         Step("compute-version", "Check release branch").Should().Contain("\"$REF\" != \"refs/heads/main\"");
     }
 
@@ -153,7 +143,6 @@ public class ReleaseProvenanceContractTests
     [MemberData(nameof(VerificationInstructions))]
     public void VerificationInstructions_NameTheReleaseWorkflow(string source)
     {
-        // The signer must be the workflow that attests; a renamed workflow fails every documented check.
         Instructions(source).Should().MatchRegex($@"--signer-workflow \S+/{Regex.Escape(WORKFLOW_PATH)}\b");
     }
 
@@ -161,7 +150,6 @@ public class ReleaseProvenanceContractTests
     [MemberData(nameof(VerificationInstructions))]
     public void VerificationInstructions_PinTheMainBranch(string source)
     {
-        // --signer-workflow alone accepts the same workflow file run from any branch.
         Instructions(source).Should().Contain("--source-ref refs/heads/main");
     }
 }

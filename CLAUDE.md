@@ -34,6 +34,8 @@ tests/Rentier.Infrastructure.Tests/  EF Core/SQLite, parser, serializer integrat
 tests/Rentier.Scenarios.Tests/     End-to-end scenario tests
 tests/Rentier.Tests.Common/        Shared test fixtures/builders
 .github/tools/Rentier.ReleaseNotes(.Tests)/  Release-notes tool + its tests (not in Rentier.slnx; checked by release-tools.yml)
+.github/tools/Rentier.CommentLint(.Tests)/   Comment ratchet tool + its tests (same; `check` also runs in ci.yml)
+docs/adr/                    Architecture Decision Records — the "why" that used to live in code comments
 evals/                       Local evals for the Claude Code assets (promptfoo + real `claude -p`; Node, not in Rentier.slnx)
 ```
 
@@ -71,6 +73,38 @@ The canonical remote is `github` (github.com/dj-milenkovic/rentier) — CI and P
 4. **All async.** Every I/O method is `async Task<T>`. No `.Result`, no `.Wait()`.
 5. **No UI thread blocking.** Use `ReactiveCommand.CreateFromTask`.
 6. **Result pattern.** Infrastructure returns `Result<T, Error>`. No exception-as-flow-control.
+7. **No comments inside code.** A comment may only sit directly above a type or member
+   declaration (XML docs, or `//` describing that member's contract). Inside member bodies,
+   at the end of a line, or inside parameter lists/initializers it is banned — see
+   "Commenting" below.
+
+## Commenting
+Rule and rationale: `docs/adr/0001-code-comments.md`. Make the code say it first (names,
+extracted methods, named constants, types, tests). This applies to C# you write or change;
+do not delete unrelated comments in passing (use `/delete-comment`). Then:
+- **Tautology / stale** (restates the code, cites task ids or history) → don't write it.
+- **Decision** (a non-obvious *why*) → add it to the matching ADR in `docs/adr/` (index in
+  `docs/adr/README.md`), naming the code by type/member, not line number.
+- **Excuse** (`for now`, `kept for compatibility`, `fire-and-forget`) → fix the code, or
+  propose an issue; never leave the comment.
+- Above a declaration, only a caller-facing contract (what it returns on failure, never
+  throws, units) — never restate the name.
+- **Exceptions** (they stay and are counted in the baseline): the only comment in an
+  otherwise empty block (an intentionally swallowed `catch`); hand-computed expected-value
+  derivations in tax test bodies; in other test bodies, the date, time-zone, calendar or
+  count arithmetic behind an expected literal (`// ceil(45/30) = 2`); comments in past EF
+  migrations, which are never edited.
+
+Enforced by a ratchet: `.github/tools/Rentier.CommentLint` counts inline comments per file
+against `.github/comment-baseline.json`; CI (`Check comment rule`) and the `comment-gate.ps1`
+commit hook fail on any growth. Commands (run with
+`dotnet run --project .github/tools/Rentier.CommentLint --` from the repository root, since
+the `--project` path is relative):
+`check`; `update` (lowers counts only; `--only <prefix>` for one area), run after removing
+comments, with the baseline committed; `update --init` (only when the baseline is missing or empty);
+`list`; `strip --at <file>` (one `path:line` per comment, exactly as `list` prints it);
+`same-code --base <rev> [--allow-added <dir>]` (proves a cleanup changed no code).
+Use the `/delete-comment` skill to audit and remove comments.
 
 ## CQRS Pattern
 When implementing a feature, create:
@@ -108,9 +142,10 @@ When implementing a feature, create:
 Hooks fail open (exit 0) but must never fail silently: print a warning when a required tool is missing.
 `planner-write-guard.ps1` is scoped to the `planner` agent (its frontmatter) and blocks any
 write outside `.handoff/`; unlike the others it fails closed.
-The one deliberate commit block is `format-gate.ps1`: it stops a `git commit` while
-`dotnet format Rentier.slnx --verify-no-changes` (CI's format gate) fails; fix with
-`dotnet format Rentier.slnx --no-restore`, re-stage, and commit again.
+Two hooks block a `git commit` on a failing CI gate: `format-gate.ps1` while
+`dotnet format Rentier.slnx --verify-no-changes` (CI's format gate) fails (fix with
+`dotnet format Rentier.slnx --no-restore`, re-stage, and commit again), and
+`comment-gate.ps1` while the comment ratchet `check` fails (see Commenting).
 `eval-gate.ps1` likewise blocks a `git commit` that changes an eval-covered asset (a skill,
 rule, agent, hook, CLAUDE.md, `.claude/settings.json`, or `evals/`) whose stamp in
 `evals/results/stamps.json` is stale: run `npm run stamp` in `evals/`, stage the stamps file,
@@ -137,5 +172,7 @@ incremental refresh, and says so if the graph is still stale. For codebase quest
 - **`README.md`, `docs/en-US/GETTING-STARTED.md`, `docs/en-US/IBKR-SETUP.md`,
   `docs/en-US/TAX-OVERVIEW.md`** — product and domain documentation (Serbian
   translations live in parallel under `docs/sr-RS/`).
+- **`docs/adr/`** — architecture decision records, grouped by area. Read the relevant one
+  before changing report processing, exchange rates, persistence, sync, startup, or release.
 - **`docs/TESTING.md`** — test types, frameworks, trait/CI contract, and the
   add-X-add-Y checklist. Read before writing or reviewing tests.

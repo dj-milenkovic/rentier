@@ -4,7 +4,6 @@ using Rentier.Domain.Enums;
 
 namespace Rentier.Desktop.Converters;
 
-/// <summary>Maps <see cref="FilingStatus"/> to its display text in the current UI language.</summary>
 public static class FilingStatusDisplayConverter
 {
     public static readonly IValueConverter Instance =

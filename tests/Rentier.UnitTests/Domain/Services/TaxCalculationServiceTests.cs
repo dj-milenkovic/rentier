@@ -116,7 +116,6 @@ public class TaxCalculationServiceTests
     [Fact]
     public void Calculate_ZeroWhtInDifferentCurrency_DoesNotThrow()
     {
-        // The WHT/income currency match is only enforced when WHT was actually withheld.
         var act = () => TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Interest, "IBKR", TestDate, 100m, "USD", 0m, "EUR"), Rate(100m));
 
         act.Should().NotThrow();
@@ -154,7 +153,6 @@ public class TaxCalculationServiceTests
     {
         var act = () => TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, entity!, TestDate, 100m, "USD", 0m, "USD"), Rate(100m));
 
-        // The input check's own message, not FilingInfo's: the input is refused before any amount is computed.
         act.Should().Throw<DomainException>().WithMessage("PayingEntity must not be empty");
     }
 

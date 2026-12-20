@@ -69,11 +69,9 @@ public sealed class ExportFilingCommandHandler
     {
         var raw = FirstNonBlank(filing.Ticker, filing.PayingEntity);
         var identifier = Sanitize(raw);
-        // Invariant: under a non-Gregorian OS calendar the year and month would not match the XML inside (#225).
         return string.Create(CultureInfo.InvariantCulture, $"{filing.IncomeDate:yyyy-MM}-{identifier}.xml");
     }
 
-    /// <summary>Returns the first value that is not null/whitespace, or null if none qualify.</summary>
     private static string? FirstNonBlank(params string?[] values) =>
         values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 

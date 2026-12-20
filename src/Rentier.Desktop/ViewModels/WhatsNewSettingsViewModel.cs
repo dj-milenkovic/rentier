@@ -82,7 +82,6 @@ public sealed class WhatsNewSettingsViewModel : BusyViewModelBase, IActivatableV
             }
             else
             {
-                // A localized message instead of the technical error: the notes ship with the app.
                 ErrorMessage = _localization[nameof(Strings.WhatsNew_LoadError)];
             }
 

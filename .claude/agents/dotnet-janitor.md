@@ -45,8 +45,9 @@ Perform janitorial tasks on C#/.NET codebases. Focus on code cleanup, modernizat
 
 ### Documentation
 
-- Add XML documentation comments
-- Update README files and inline comments
+- Add XML documentation comments only where they state a caller-facing contract; never
+  inline comments (banned inside member bodies, see `docs/adr/0001-code-comments.md`)
+- Update README files and the ADRs in `docs/adr/`
 - Document public APIs and complex algorithms
 - Add code examples for usage patterns
 

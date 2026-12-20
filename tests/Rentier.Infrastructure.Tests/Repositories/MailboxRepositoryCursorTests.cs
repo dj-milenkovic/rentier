@@ -45,8 +45,6 @@ public class MailboxRepositoryCursorTests : IAsyncLifetime
     private static Mailbox MakeMailbox(string host = "imap.example.com")
         => Mailbox.Create(host, 993, "user@example.com", TestClock.TODAY);
 
-    // ── UpdateCursor → UpdateCursorAsync round-trips ─────────────────────────────
-
     [Fact]
     public async Task UpdateCursorAsync_CursorSyncedToWithUid_PersistsDateAndUid()
     {
@@ -90,7 +88,6 @@ public class MailboxRepositoryCursorTests : IAsyncLifetime
         var mailbox = MakeMailbox();
         await _repository.AddAsync(mailbox, TestContext.Current.CancellationToken);
 
-        // Verify value converter round-trip: DateOnly(2024, 12, 31) must survive TEXT storage
         var lastDayOfYear = new DateOnly(2024, 12, 31);
         mailbox.UpdateCursor(new MailboxCursor.SyncedTo(lastDayOfYear, 999L));
         await _repository.UpdateCursorAsync(mailbox, TestContext.Current.CancellationToken);
@@ -104,14 +101,12 @@ public class MailboxRepositoryCursorTests : IAsyncLifetime
     [Fact]
     public async Task UpdateCursorAsync_CursorFromSyncedToNeverSynced_ClearsPersistedDate()
     {
-        // Start with a SyncedTo cursor (set in the constructor)
         var mailbox = new Mailbox(
             Guid.NewGuid(),
             "imap.test.com", 993, "user@test.com",
             new MailboxCursor.SyncedTo(new DateOnly(2024, 1, 1), null));
         await _repository.AddAsync(mailbox, TestContext.Current.CancellationToken);
 
-        // Revert to NeverSynced — cursor columns must become NULL
         mailbox.UpdateCursor(MailboxCursor.NeverSynced.Instance);
         await _repository.UpdateCursorAsync(mailbox, TestContext.Current.CancellationToken);
 
@@ -119,8 +114,6 @@ public class MailboxRepositoryCursorTests : IAsyncLifetime
 
         retrieved!.Cursor.Should().BeOfType<MailboxCursor.NeverSynced>();
     }
-
-    // ── UpdateCursorAsync isolation ────────────────────────────────────────────────
 
     [Fact]
     public async Task UpdateCursorAsync_CursorUpdate_DoesNotAffectOtherMailboxes()
@@ -134,9 +127,7 @@ public class MailboxRepositoryCursorTests : IAsyncLifetime
         await _repository.UpdateCursorAsync(toChange, TestContext.Current.CancellationToken);
 
         var unchangedAfter = await _repository.GetByIdAsync(unchanged.Id, TestContext.Current.CancellationToken);
-        // The unchanged mailbox was created via Mailbox.Create which uses a default SyncedTo cursor,
-        // but the date and UID should not have been modified by the other save.
         unchangedAfter!.Cursor.Should().BeOfType<MailboxCursor.SyncedTo>();
-        ((MailboxCursor.SyncedTo)unchangedAfter.Cursor).Uid.Should().BeNull(); // default
+        ((MailboxCursor.SyncedTo)unchangedAfter.Cursor).Uid.Should().BeNull();
     }
 }
