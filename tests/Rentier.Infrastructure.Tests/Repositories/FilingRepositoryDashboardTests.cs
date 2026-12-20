@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -223,17 +224,18 @@ public class FilingRepositoryDashboardTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(2024, 6, 1, 30, 30, true)]
-    [InlineData(2024, 6, 1, 30, 31, false)]
-    [InlineData(2026, 12, 20, 30, 30, true)]   // 2027-01-19
-    [InlineData(2026, 12, 20, 30, 31, false)]  // 2027-01-20
-    [InlineData(2024, 2, 1, 29, 29, true)]     // 2024-03-01, leap year
-    [InlineData(2024, 2, 1, 29, 30, false)]    // 2024-03-02
-    public async Task GetUpcomingAsync_WindowEnd_IsInclusive(int y, int m, int d, int days, int offset, bool expected)
+    [InlineData("2024-06-01", 30, "2024-07-01", true)]
+    [InlineData("2024-06-01", 30, "2024-07-02", false)]
+    [InlineData("2026-12-20", 30, "2027-01-19", true)]
+    [InlineData("2026-12-20", 30, "2027-01-20", false)]
+    [InlineData("2024-02-01", 29, "2024-03-01", true)]
+    [InlineData("2024-02-01", 29, "2024-03-02", false)]
+    public async Task GetUpcomingAsync_WindowEnd_IsInclusive(string todayIso, int days, string deadlineIso, bool expected)
     {
         var profile = await AddProfileAsync();
-        var today = new DateOnly(y, m, d);
-        var filing = MakeFiling(profile.Id, today.AddDays(offset), FilingStatus.Init);
+        var today = DateOnly.ParseExact(todayIso, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var deadline = DateOnly.ParseExact(deadlineIso, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var filing = MakeFiling(profile.Id, deadline, FilingStatus.Init);
         await _repository.AddAsync(filing, TestContext.Current.CancellationToken);
 
         var result = await _repository.GetUpcomingAsync(today, days, TestContext.Current.CancellationToken);
