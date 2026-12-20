@@ -59,9 +59,9 @@
     },
     "rule:desktop-ui": {
       "hash": "015296442fa7a0690a4b00d162a9501774779c4be8ed6389ffe45d75bc8712ab",
-      "global": "c75995148a943607637c24fb54ffb9e894e98283b82b753e5c6c8192bcb9c155",
+      "global": "a364464856526914ebc98afc12088d6cd40202d89f5d578e43e56c41bb456a89",
       "model": "claude-opus-5-5",
-      "stampedAt": "2026-12-06T17:01:41.795Z",
+      "stampedAt": "2026-12-20T14:22:03.512Z",
       "cases": {
         "rule-knowledge-desktop-background": {
           "verdict": "pass",
