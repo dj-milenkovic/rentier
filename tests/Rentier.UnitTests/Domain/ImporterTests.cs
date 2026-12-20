@@ -195,6 +195,16 @@ public sealed class ImporterTests
     }
 
     [Fact]
+    public void RecordSyncedUid_Zero_StoresIt()
+    {
+        var importer = Importer.Create("IBKR");
+
+        importer.RecordSyncedUid(0);
+
+        importer.LastSyncedUid.Should().Be(0);
+    }
+
+    [Fact]
     public void RecordSyncedUid_Negative_ThrowsDomainException()
     {
         var act = () => Importer.Create("IBKR").RecordSyncedUid(-1);

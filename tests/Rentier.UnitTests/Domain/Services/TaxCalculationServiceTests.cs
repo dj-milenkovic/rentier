@@ -149,11 +149,11 @@ public class TaxCalculationServiceTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void Calculate_NullOrWhitespacePayingEntity_ThrowsDomainException(string? entity)
+    public void Calculate_NullOrWhitespacePayingEntity_ThrowsBeforeComputingAnything(string? entity)
     {
         var act = () => TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, entity!, TestDate, 100m, "USD", 0m, "USD"), Rate(100m));
 
-        act.Should().Throw<DomainException>();
+        act.Should().Throw<DomainException>().WithMessage("PayingEntity must not be empty");
     }
 
     [Fact]

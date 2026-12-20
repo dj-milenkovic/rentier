@@ -140,8 +140,9 @@ mutants, so a PR triggers it when it touches:
 - the mutation setup: `stryker-config.json`, `.config/dotnet-tools.json`, the workflow,
   `tests/Rentier.UnitTests/Rentier.UnitTests.csproj` and `Directory.{Build,Packages}.props`
   (test framework and MTP runner versions).
-A full run takes ~3.5 minutes. The PR check fails below the break threshold, and the score
-is posted as a PR comment that is updated on each push, next to the coverage one.
+A full run takes ~3.5 minutes. The PR check fails below the break threshold (92%,
+`thresholds.break` in `stryker-config.json`), and the score is posted as a PR comment that is
+updated on each push, next to the coverage one.
 
 The `Stryker.NET — Rentier.Domain` check is meant to be a **required** status check, so the
 workflow runs on *every* PR: a `Detect Domain changes` job skips mutation testing (skipped
