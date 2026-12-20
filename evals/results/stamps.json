@@ -3,9 +3,9 @@
   "assets": {
     "agent:code-reviewer": {
       "hash": "ca5742efec9896338886e5dabbd68c1366051506389c4bb1ca6af3be77eef1f0",
-      "global": "e67118a3e9a82b9b64cd9a85525cd4e83bfb81ab03eb6e4ed97b6d0b58f256a1",
+      "global": "a364464856526914ebc98afc12088d6cd40202d89f5d578e43e56c41bb456a89",
       "model": "claude-opus-5-5",
-      "stampedAt": "2026-12-16T23:22:39.801Z",
+      "stampedAt": "2026-12-20T14:57:15.492Z",
       "cases": {
         "agent-routing-reviewer": {
           "verdict": "pass",
@@ -75,9 +75,9 @@
     },
     "rule:domain-layer": {
       "hash": "61450ce63e48505a2261477e3626ffbce02f1a09491a3db0382679efd5430384",
-      "global": "c75995148a943607637c24fb54ffb9e894e98283b82b753e5c6c8192bcb9c155",
+      "global": "a364464856526914ebc98afc12088d6cd40202d89f5d578e43e56c41bb456a89",
       "model": "claude-opus-5-5",
-      "stampedAt": "2026-12-06T17:01:41.795Z",
+      "stampedAt": "2026-12-20T14:57:15.492Z",
       "cases": {
         "rule-routing-domain-layer": {
           "verdict": "pass",
