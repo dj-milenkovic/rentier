@@ -118,10 +118,10 @@
       }
     },
     "skill:clean-architecture": {
-      "hash": "7904ea1d01f2f9df45e0c52cb9b9d09a55bd4e99e9835590a185b9b7ac170857",
+      "hash": "50b047f024ef83738d6933f4475d4fde89d75b97033687de4b572e75196b8cf6",
       "global": "a364464856526914ebc98afc12088d6cd40202d89f5d578e43e56c41bb456a89",
       "model": "claude-opus-5-5",
-      "stampedAt": "2026-12-19T23:34:15.277Z",
+      "stampedAt": "2026-12-20T17:51:30.322Z",
       "cases": {
         "arch-code-add-query": {
           "verdict": "pass",
