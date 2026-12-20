@@ -158,10 +158,10 @@
       }
     },
     "skill:rentier-tax-rules": {
-      "hash": "75977699501bff8f9e5a4eaeaf0538a21b9621172eeb4cbf184aea51ecac093d",
-      "global": "c75995148a943607637c24fb54ffb9e894e98283b82b753e5c6c8192bcb9c155",
+      "hash": "2161968b95b661a1a893c01055d737867711f96f21224f4752f082062aab6e1d",
+      "global": "a364464856526914ebc98afc12088d6cd40202d89f5d578e43e56c41bb456a89",
       "model": "claude-opus-5-5",
-      "stampedAt": "2026-12-06T12:06:25.173Z",
+      "stampedAt": "2026-12-20T13:01:48.371Z",
       "cases": {
         "tax-code-refactor-calculation": {
           "verdict": "pass",
