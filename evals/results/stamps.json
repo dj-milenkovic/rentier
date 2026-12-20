@@ -102,10 +102,10 @@
       }
     },
     "rule:tests": {
-      "hash": "49583c88063f70c9cc6b1b6bdb09f6cd7548c06dd454fb5e5eabd1967c769fc2",
-      "global": "c75995148a943607637c24fb54ffb9e894e98283b82b753e5c6c8192bcb9c155",
+      "hash": "d4903346b4add3bd85e609e2401e5d9b1ff6f85602ecb72395bf63dfea825019",
+      "global": "a364464856526914ebc98afc12088d6cd40202d89f5d578e43e56c41bb456a89",
       "model": "claude-opus-5-5",
-      "stampedAt": "2026-12-06T17:01:41.795Z",
+      "stampedAt": "2026-12-20T13:27:16.687Z",
       "cases": {
         "rule-knowledge-tests-sqlite": {
           "verdict": "pass",
