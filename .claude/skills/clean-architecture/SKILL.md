@@ -8,12 +8,11 @@ description: >
   belongs in — even if the user only says "add X to the app" without mentioning
   architecture. Also use it whenever the user asks you to review, audit or look over an
   existing ViewModel, view, page, handler or service: what it depends on or reaches
-  into, whether it uses something it shouldn't, or whether it is wired, registered and
-  navigated to the same way as the other pages (navigation, DI, composition root).
-  Dependency and layer-boundary questions count even when the user never says
-  "architecture" or "layering", and even for a report-only review with no code change.
-  Use it even when a path-scoped .claude/rules file is already loaded: that rule is a
-  short summary, and this skill is the full map to check the code against.
+  into, whether it uses something it shouldn't, or whether it is wired and navigated to
+  like the other pages. Dependency and layer-boundary questions count even without the
+  words "architecture" or "layering", and even for a report-only review. Use it even
+  when a layer rule (.claude/rules/<layer>.md) is already loaded: that rule is a short
+  summary of this skill.
 tags:
   - architecture
   - clean-architecture
