@@ -156,7 +156,6 @@ public class TimeAndDateHolidayScraperTests
     [Fact]
     public async Task ImportAsync_PageForAnotherYear_RejectsTheWholeYear()
     {
-        // The 2027 weekdays do not match 2028 dates: the site served a different year's page.
         var result = await CreateScraper(SERBIA_2027_HTML).ImportAsync(2028, TestContext.Current.CancellationToken);
 
         result.Error.Code.Should().Be("HOLIDAY_PARSE_ERROR");

@@ -67,6 +67,37 @@
       </StackPanel>
     </Border>
 
+    <!-- Region format card (#262, #269): how amounts and dates are shown and typed; exports never change -->
+    <Border Classes="card"
+            BorderBrush="{DynamicResource RentierBorderBrush}"
+            BorderThickness="1">
+      <StackPanel Spacing="16">
+        <TextBlock Text="{Binding [Settings_RegionFormat], Source={StaticResource Localizer}}"
+                   FontSize="14" FontWeight="Medium"
+                   Foreground="{DynamicResource RentierTextPrimaryBrush}" />
+
+        <StackPanel Spacing="10">
+          <RadioButton Content="{Binding RegionFormatSystemLabel}"
+                       IsChecked="{Binding IsRegionFormatSystem, Mode=TwoWay}"
+                       GroupName="RegionFormat" />
+          <RadioButton Content="{Binding RegionFormatSerbianLabel}"
+                       IsChecked="{Binding IsRegionFormatSerbian, Mode=TwoWay}"
+                       GroupName="RegionFormat" />
+          <RadioButton Content="{Binding RegionFormatEnglishLabel}"
+                       IsChecked="{Binding IsRegionFormatEnglish, Mode=TwoWay}"
+                       GroupName="RegionFormat" />
+        </StackPanel>
+
+        <TextBlock Text="{Binding [RegionFormat_Note], Source={StaticResource Localizer}}"
+                   FontSize="11" TextWrapping="Wrap"
+                   Foreground="{DynamicResource RentierTextSecondaryBrush}" />
+        <TextBlock Text="{Binding RegionFormatError}"
+                   Foreground="{DynamicResource RentierDangerForegroundBrush}"
+                   TextWrapping="Wrap"
+                   IsVisible="{Binding RegionFormatError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </Border>
+
   </StackPanel>
   </ScrollViewer>
 </UserControl>

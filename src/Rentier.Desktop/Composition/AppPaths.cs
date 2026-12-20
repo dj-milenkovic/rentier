@@ -42,15 +42,12 @@ internal static class AppPaths
     {
         if (useWindowsAcls || OperatingSystem.IsWindows())
         {
-            // Per-user LocalAppData ACLs already restrict access.
             Directory.CreateDirectory(path);
             return true;
         }
 
-        // Created owner-only from the start, so a new install has no world-readable window.
         Directory.CreateDirectory(path, OwnerOnly);
 
-        // CreateDirectory leaves an existing folder untouched, so tighten installs that predate this.
         return TryRestrictToOwner(path, File.SetUnixFileMode);
     }
 

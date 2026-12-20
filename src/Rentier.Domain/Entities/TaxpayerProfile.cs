@@ -2,9 +2,6 @@ using Rentier.Domain.Exceptions;
 
 namespace Rentier.Domain.Entities;
 
-/// <summary>
-/// Represents the Serbian taxpayer whose income is being reported.
-/// </summary>
 public sealed class TaxpayerProfile
 {
     public Guid Id { get; private set; }

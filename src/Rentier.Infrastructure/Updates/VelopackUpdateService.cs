@@ -56,10 +56,8 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         _logger = logger;
     }
 
-    /// <inheritdoc />
     public bool IsInstalled => _manager.IsInstalled;
 
-    /// <inheritdoc />
     public async Task<UpdateCheckResult> CheckForUpdatesAsync(
         CancellationToken cancellationToken = default)
     {
@@ -84,9 +82,6 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         }
         catch (Exception ex)
         {
-            // Silent for the user — a failed check must never interrupt startup — but logged.
-            // Deliberately broad (and includes cancellation): the result type has no failure
-            // channel and "no update information" is the correct outcome for every failure.
             _logger.UpdateCheckFailed(ex);
             return new UpdateCheckResult(false, null);
         }
@@ -107,7 +102,6 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         return notes;
     }
 
-    /// <inheritdoc />
     public async Task<Result<bool, Error>> DownloadUpdateAsync(
         Action<int> progress,
         CancellationToken cancellationToken = default)
@@ -118,8 +112,6 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         if (!_manager.HasUpdateToDownload)
             return Result<bool, Error>.Failure(NothingToDownload);
 
-        // Cancellation is a Result too, including while another download holds the semaphore:
-        // this method's contract is that it never throws.
         try
         {
             await _semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -141,8 +133,6 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
             _logger.UpdateDownloadCancelled();
             return Result<bool, Error>.Failure(DownloadCancelled);
         }
-        // Infrastructure boundary: network, disk, checksum and lock failures all become a
-        // Result the UI can show; none of them may crash the app.
         catch (Exception ex)
         {
             _logger.UpdateDownloadFailed(ex);
@@ -154,7 +144,6 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         }
     }
 
-    /// <inheritdoc />
     public Result<bool, Error> ApplyUpdateAndRestart()
     {
         if (!_manager.IsInstalled)
@@ -165,12 +154,9 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
 
         try
         {
-            // On success Velopack exits the process here.
             _manager.ApplyUpdatesAndRestart();
             return Result<bool, Error>.Success(true);
         }
-        // Infrastructure boundary: a missing Update.exe or a held lock must surface as an
-        // error the user can see, not an unhandled exception.
         catch (Exception ex)
         {
             _logger.UpdateApplyFailed(ex);
@@ -178,7 +164,6 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         }
     }
 
-    /// <inheritdoc />
     public void Dispose()
     {
         if (_disposed) return;

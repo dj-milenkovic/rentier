@@ -10,6 +10,7 @@ using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
 using Xunit;
 using Rentier.Tests.Common.Fakes;
+using Rentier.Tests.Common.Globalization;
 
 namespace Rentier.UnitTests.Application;
 
@@ -23,7 +24,7 @@ public class ExportFilingCommandHandlerTests
     public ExportFilingCommandHandlerTests()
     {
         _serializer.Serialize(Arg.Any<Filing>(), Arg.Any<TaxpayerProfile>(), Arg.Any<string>())
-            .Returns(Result<byte[], Error>.Success("<?"u8.ToArray())); // minimal non-empty byte array
+            .Returns(Result<byte[], Error>.Success("<?"u8.ToArray()));
 
         _sut = new ExportFilingCommandHandler(_filings, _profiles, _serializer);
     }
@@ -139,8 +140,6 @@ public class ExportFilingCommandHandlerTests
         _serializer.Received(1).Serialize(filing, profile, "Isplata na brokerski račun");
     }
 
-    // ── T013: New filename convention tests ───────────────────────────────────
-
     [Fact]
     public async Task HandleAsync_FilingWithTicker_UsesTickerInFilename()
     {
@@ -211,6 +210,21 @@ public class ExportFilingCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.SuggestedFileName.Should().Be("2025-03-AAPL.xml");
         result.Value.Bytes.Should().NotBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("th-TH")] // Buddhist calendar: year 2568
+    [InlineData("ar-SA")] // Umm al-Qura calendar: year and month differ
+    public async Task HandleAsync_NonGregorianOsCulture_FileNameUsesGregorianYearMonth(string culture)
+    {
+        using var _ = new CultureScope(culture);
+        var filing = MakeFiling(ticker: "AAPL");
+        _filings.GetByIdAsync(filing.Id, Arg.Any<CancellationToken>()).Returns(filing);
+        _profiles.GetAsync(Arg.Any<CancellationToken>()).Returns(MakeProfile());
+
+        var result = await _sut.HandleAsync(new ExportFilingCommand(filing.Id), TestContext.Current.CancellationToken);
+
+        result.Value.SuggestedFileName.Should().Be("2025-03-AAPL.xml");
     }
 }
 

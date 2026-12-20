@@ -62,8 +62,6 @@ public class HolidayEntryViewModelTests
         vm.Name.Should().Be("NewName");
     }
 
-    // ── Source (hidden; issue #197) ──────────────────────────────────────────
-
     private static readonly HolidayEntryDto WebDto =
         new(new DateOnly(2027, 5, 4), "Labor Day Holiday", HolidaySource.Web);
 

@@ -48,7 +48,6 @@ public class ProcessReportsHolidayCalendarTests
 
         var report = Report.Create(importer.Id, "statement.csv", [1, 2, 3], null, TestClock.TODAY);
         _reportRepo.StubPendingReports(report);
-        // The failed-attempt path re-reads the report; serve a separate persisted copy.
         _persisted = Report.Create(importer.Id, "statement.csv", [1, 2, 3], null, TestClock.TODAY);
         _reportRepo.GetByIdAsync(report.Id, Arg.Any<CancellationToken>()).Returns(_persisted);
 

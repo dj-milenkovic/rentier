@@ -167,8 +167,6 @@ public sealed class ImporterTests
         act.Should().Throw<DomainException>().WithMessage("*PaymentNotes*4000*");
     }
 
-    // ── LastSyncedUid (issue #200) ──────────────────────────────────────────
-
     private static readonly Guid MAILBOX_ID = Guid.NewGuid();
 
     private static ImporterDetails SyncDetails(
@@ -194,6 +192,16 @@ public sealed class ImporterTests
     public void RecordSyncedUid_Value_StoresIt()
     {
         SyncedImporter().LastSyncedUid.Should().Be(5_000);
+    }
+
+    [Fact]
+    public void RecordSyncedUid_Zero_StoresIt()
+    {
+        var importer = Importer.Create("IBKR");
+
+        importer.RecordSyncedUid(0);
+
+        importer.LastSyncedUid.Should().Be(0);
     }
 
     [Fact]
@@ -257,7 +265,6 @@ public sealed class ImporterTests
     [Fact]
     public void UpdateDetails_FromFilterOnlyReWhitespaced_KeepsSyncedUid()
     {
-        // FromFilter is stored trimmed, so surrounding whitespace is not a change in matching.
         var importer = SyncedImporter();
 
         importer.UpdateDetails(SyncDetails(from: "  ibkr@example.com "));
@@ -297,7 +304,6 @@ public sealed class ImporterTests
     [Fact]
     public void UpdateDetails_NoMailboxAndFreeTextFromFilter_Succeeds()
     {
-        // Without a mailbox the filter is never used, so it is not checked.
         var importer = Importer.Create("Test");
 
         var act = () => importer.UpdateDetails(new ImporterDetails(

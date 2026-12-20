@@ -1,3 +1,4 @@
+using System.Globalization;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Disposables;
@@ -78,8 +79,6 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
     /// <summary>False when a ReportIdFilter is active (flyout filters are disabled while browsing by report).</summary>
     public bool IsFilterRowEnabled => _reportIdFilter == null;
 
-    // ── Feature 050: Column filter flyout ViewModels ──────────────────────────
-
     /// <summary>Filter flyout for the Status column (multi-select enum).</summary>
     public EnumFilterFlyoutViewModel<FilingStatus> StatusFilter { get; }
 
@@ -120,7 +119,6 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
                 ? nameof(SortColumn)
                 : nameof(SortDescending));
 
-        // Feature 050: initialise flyout filter ViewModels
         StatusFilter = new EnumFilterFlyoutViewModel<FilingStatus>(new[]
         {
             new CheckableItem<FilingStatus>(T(nameof(Strings.Filter_StatusInit)),  FilingStatus.Init),
@@ -134,7 +132,7 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
         });
         PayingEntityFilter = new TextFilterFlyoutViewModel();
         PaymentReferenceFilter = new TextFilterFlyoutViewModel();
-        DeadlineFilter = new TextFilterFlyoutViewModel();
+        DeadlineFilter = TextFilterFlyoutViewModel.ForIsoDates();
         RegisterFilters(
             StatusFilter, IncomeTypeFilter, PayingEntityFilter, PaymentReferenceFilter, DeadlineFilter);
 
@@ -174,8 +172,6 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
             this.WhenAnyValue(x => x.HasSelection),
             outputScheduler: _scheduler);
 
-        // Feature 046: Server-side column sort command with 3-state cycle (see SortState).
-        // Same column toggles direction / clears and keeps the page; a different column resets to page 1.
         ApplySortCommand = ReactiveCommand.CreateFromTask<(string ColumnTag, bool? CurrentDirection)>(
             OnApplySortAsync,
             outputScheduler: _scheduler);
@@ -183,8 +179,6 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
 
     protected override void OnActivated(MultipleDisposable disposables)
     {
-        // M2: InvokeCommand pattern prevents undisposed Subscribe() calls in property setters.
-        // While inactive nothing listens: activation itself loads the (already reset) page.
         _scopeAssigned
             .InvokeCommand(LoadPageCommand)
             .DisposeWith(disposables);
@@ -207,14 +201,17 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
     {
         var filter = _showAll ? FilingFilterMode.All : FilingFilterMode.Unpaid;
         var sortColumn = _sort.Column ?? FilingSortColumn.FilingDeadline;
+        var deadlineText = DeadlineFilter.GetCommittedValue();
+        var deadline = DateInput.ParseIso(deadlineText);
+        var deadlineSearch = deadline is null ? deadlineText : null;
         var columnFilter = _reportIdFilter.HasValue ? null : new FilingColumnFilter(
             PayingEntity: PayingEntityFilter.GetCommittedValue(),
+            FilingDeadline: deadline,
             PaymentReference: PaymentReferenceFilter.GetCommittedValue(),
             Statuses: StatusFilter.GetCommittedValues(),
             IncomeTypes: IncomeTypeFilter.GetCommittedValues(),
-            FilingDeadlineText: DeadlineFilter.GetCommittedValue());
+            FilingDeadlineText: deadlineSearch);
 
-        // UI state is read above, on the UI thread; only the handler runs on the pool (#190).
         var query = new GetFilingsQuery(filter, page, pageSize, _reportIdFilter, sortColumn, _sort.Descending, columnFilter);
         var result = await BackgroundWork.RunAsync(() => _handlers.GetFilings.HandleAsync(query, ct), ct);
 

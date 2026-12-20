@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Globalization;
 using System.Text;
 using FluentAssertions;
 using MailKit;
@@ -19,6 +20,7 @@ using Rentier.Infrastructure.Sync;
 using Rentier.Infrastructure.Tests.Sync;
 using Xunit;
 using Rentier.Tests.Common.Fakes;
+using Rentier.Tests.Common.Globalization;
 
 namespace Rentier.Infrastructure.Tests;
 
@@ -367,8 +369,6 @@ public class ImapMailboxSyncServiceTests
         result.IsSuccess.Should().BeTrue();
         result.Value.ReportsCreated.Should().Be(1);
         result.Value.Errors.Should().ContainSingle(e => e.StartsWith($"Importer {importer.Id} UID {failingUid.Id}:"));
-        // The cursor stops just below the failed UID so the next incremental sync retries it
-        // (the succeeding UID is re-scanned and skipped as already imported).
         mailbox.Cursor.Should().BeOfType<MailboxCursor.SyncedTo>()
             .Which.Uid.Should().Be(failingUid.Id - 1);
     }
@@ -414,6 +414,44 @@ public class ImapMailboxSyncServiceTests
         result.Value.ReportsCreated.Should().Be(1);
         result.Value.Errors.Should().ContainSingle(e => e.StartsWith($"Importer {importer.Id} UID {uid.Id}:"));
         await reportRepository.Received(1).AddAsync(Arg.Any<Report>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("2567-03-15_Old statement_a.csv", 0)]
+    [InlineData("2024-03-15_Old statement_a.csv", 0)]
+    [InlineData("nothing saved", 1)]
+    public async Task SyncAsync_ThaiOsCulture_SkipsReportSavedUnderEitherName(string savedName, int expectedAdds)
+    {
+        using var _ = new CultureScope("th-TH");
+        var mailbox = MakeMailbox();
+        var importer = MakeImporter();
+
+        var reportRepository = Substitute.For<IReportRepository>();
+        reportRepository.ExistsByImporterAndNameAsync(importer.Id, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.ArgAt<string>(1) == savedName);
+
+        var (client, inbox) = MakeConnectedClient(mailbox);
+        var uid = new UniqueId(1);
+        var message = new MimeMessage
+        {
+            Subject = "Old statement",
+            Date = new DateTimeOffset(2024, 3, 15, 10, 0, 0, TimeSpan.Zero)
+        };
+        var bodyBuilder = new BodyBuilder { TextBody = "body" };
+        bodyBuilder.Attachments.Add("a.csv", Encoding.UTF8.GetBytes("a,b\n1,2"));
+        message.Body = bodyBuilder.ToMessageBody();
+        message.FromAuthenticatedSender();
+        inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IList<UniqueId>>(new[] { uid }));
+        inbox.GetMessageAsync(uid, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(message));
+
+        var svc = new TestableImapMailboxSyncService(
+            reportRepository, Substitute.For<IMailboxRepository>(), MakeCredentialStore(), client);
+
+        await svc.SyncAsync(mailbox, new[] { importer }, SyncParameters.Default, null, CancellationToken.None);
+
+        await reportRepository.Received(expectedAdds).AddAsync(Arg.Any<Report>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -489,8 +527,6 @@ public class ImapMailboxSyncServiceTests
             Subject = "No filename attachment",
             Date = new DateTimeOffset(2024, 3, 15, 10, 0, 0, TimeSpan.Zero)
         };
-        // Nameless MimePart: no Content-Disposition filename and no Content-Type name parameter,
-        // so FileName resolves to null and exercises the empty-filename skip branch.
         var namelessPart = new MimePart("application", "octet-stream")
         {
             ContentDisposition = new ContentDisposition(ContentDisposition.Attachment),
@@ -565,8 +601,6 @@ public class ImapMailboxSyncServiceTests
         var lowMessage = MakeMessageWithAttachment("Low uid", "low.csv");
         var highMessage = MakeMessageWithAttachment("High uid", "high.csv");
 
-        // Both importers search against the same mailbox; distinguish by which importer's
-        // query object is passed rather than by importer, since both use the same base query.
         inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IList<UniqueId>>(new[] { lowUid }), Task.FromResult<IList<UniqueId>>(new[] { highUid }));
         inbox.GetMessageAsync(lowUid, Arg.Any<CancellationToken>())
@@ -603,9 +637,6 @@ public class ImapMailboxSyncServiceTests
         var (client, inbox) = MakeConnectedClient(mailbox);
 
         var uid = new UniqueId(1);
-        // A real IMAP message missing its Date header — MimeKit's parser leaves
-        // MimeMessage.Date at DateTimeOffset.MinValue in that case, which is the
-        // scenario the Unix-epoch sentinel fallback guards against.
         var message = LoadRawMessage(
             "From: sender@example.com\r\n" +
             "To: user@example.com\r\n" +
@@ -657,8 +688,6 @@ public class ImapMailboxSyncServiceTests
         var (client, inbox) = MakeConnectedClient(mailbox);
 
         var uid = new UniqueId(1);
-        // A real IMAP message missing its Subject header — MimeMessage.Subject is null
-        // in that case, exercising "message.Subject ?? string.Empty".
         var message = LoadRawMessage(
             "From: sender@example.com\r\n" +
             "To: user@example.com\r\n" +
@@ -711,8 +740,6 @@ public class ImapMailboxSyncServiceTests
         var highMessage = MakeMessageWithAttachment("High uid first", "high.csv");
         var lowMessage = MakeMessageWithAttachment("Low uid second", "low.csv");
 
-        // Highest UID is searched/processed first so the low UID processed afterwards
-        // exercises the branch where the running max is retained rather than overwritten.
         inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IList<UniqueId>>(new[] { highUid, lowUid }));
         inbox.GetMessageAsync(highUid, Arg.Any<CancellationToken>())
@@ -729,8 +756,6 @@ public class ImapMailboxSyncServiceTests
         mailbox.Cursor.Should().BeOfType<MailboxCursor.SyncedTo>()
             .Which.Uid.Should().Be(highUid.Id);
     }
-
-    // ── Issue #200: UIDVALIDITY and per-importer cursors ──────────────────
 
     private static readonly DateOnly LAST_SYNC = TestClock.TODAY.AddDays(-1);
 
@@ -804,8 +829,6 @@ public class ImapMailboxSyncServiceTests
     [Fact]
     public async Task SyncAsync_UidValidityNotRecordedYet_SearchesAboveLegacyCursorOrByDate()
     {
-        // A pre-upgrade cursor may predate a renumbering: it is still searched (to retry the
-        // failures it holds back) but next to a date catch-up.
         var mailbox = MakeMailbox();
         mailbox.UpdateCursor(new MailboxCursor.SyncedTo(LAST_SYNC, 48_000));
 
@@ -842,7 +865,6 @@ public class ImapMailboxSyncServiceTests
     [Fact]
     public async Task SyncAsync_UidValidityNotRecordedYetAndImporterSearchFails_LeavesUidValidityUnrecorded()
     {
-        // The legacy cursor is kept but still unbound, so the next run must repeat the catch-up.
         var mailbox = MakeMailbox();
         mailbox.UpdateCursor(new MailboxCursor.SyncedTo(LAST_SYNC, 48_000));
         var (client, inbox) = MakeConnectedClient(mailbox);
@@ -882,8 +904,6 @@ public class ImapMailboxSyncServiceTests
     [Fact]
     public async Task SyncAsync_MessageProcessed_SavesImporterCursorBeforeMailboxCursor()
     {
-        // The mailbox's UIDVALIDITY may only be saved once the importer cursors in that UID space
-        // are; the reverse order could make a later run trust a cursor from the old UIDVALIDITY.
         var mailbox = MakeMailbox();
         var importer = MakeImporter();
         var reportRepository = Substitute.For<IReportRepository>();
@@ -908,8 +928,6 @@ public class ImapMailboxSyncServiceTests
             mailboxRepository.UpdateCursorAsync(mailbox, Arg.Any<CancellationToken>());
         });
     }
-
-    // ── Date replays never set a UID cursor ──────────────────────────────
 
     private static readonly SyncParameters REPLAY_LAST_WEEK =
         SyncParameters.ReplayFrom(TestClock.TODAY.AddDays(-7), TestClock.TODAY);
@@ -939,8 +957,6 @@ public class ImapMailboxSyncServiceTests
     [Fact]
     public async Task SyncAsync_DateReplayForImporterWithoutCursor_DoesNotSetACursor()
     {
-        // The replay did not search the catch-up window: a cursor at UID 30 would make the next
-        // incremental run skip an older statement at UID 10.
         var mailbox = MakeMailbox();
         mailbox.UpdateCursor(new MailboxCursor.SyncedTo(LAST_SYNC, 5_000, UidValidity: 7));
 
@@ -1067,5 +1083,59 @@ public class ImapMailboxSyncServiceTests
 
         result.Should().HaveLength(500);
         result.Should().StartWith("2024-03-15_");
+    }
+
+    [Theory]
+    [InlineData("th-TH")] // Buddhist calendar: year 2567
+    [InlineData("ar-SA")] // Umm al-Qura calendar: year, month and day differ
+    public void BuildReportName_NonGregorianOsCulture_UsesGregorianIsoDate(string culture)
+    {
+        using var _ = new CultureScope(culture);
+
+        var result = ImapMailboxSyncService.BuildReportName(new DateOnly(2024, 3, 15), "Subject", "file.csv");
+
+        result.Should().Be("2024-03-15_Subject_file.csv");
+    }
+
+    [Fact]
+    public void BuildLegacyReportName_ThaiCulture_UsesBuddhistYear()
+    {
+        var result = ImapMailboxSyncService.BuildLegacyReportName(
+            new DateOnly(2024, 3, 15), "Subject", "file.csv", CultureInfo.GetCultureInfo("th-TH"));
+
+        result.Should().Be("2567-03-15_Subject_file.csv");
+    }
+
+    [Fact]
+    public void BuildLegacyReportName_GregorianCopyOfThaiCulture_StillUsesBuddhistYear()
+    {
+        var gregorianCopy = (CultureInfo)CultureInfo.GetCultureInfo("th-TH").Clone();
+        gregorianCopy.DateTimeFormat.Calendar = new GregorianCalendar();
+
+        var result = ImapMailboxSyncService.BuildLegacyReportName(
+            new DateOnly(2024, 3, 15), "Subject", "file.csv", gregorianCopy);
+
+        result.Should().Be("2567-03-15_Subject_file.csv");
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("sr-Latn-RS")]
+    [InlineData("")]
+    public void BuildLegacyReportName_GregorianCulture_ReturnsNull(string culture)
+    {
+        var result = ImapMailboxSyncService.BuildLegacyReportName(
+            new DateOnly(2024, 3, 15), "Subject", "file.csv", CultureInfo.GetCultureInfo(culture));
+
+        result.Should().BeNull();
+    }
+
+    [Fact]
+    public void BuildLegacyReportName_LongName_TruncatesTo500()
+    {
+        var result = ImapMailboxSyncService.BuildLegacyReportName(
+            new DateOnly(2024, 3, 15), new string('S', 300), new string('F', 300), CultureInfo.GetCultureInfo("th-TH"));
+
+        result.Should().HaveLength(500);
     }
 }

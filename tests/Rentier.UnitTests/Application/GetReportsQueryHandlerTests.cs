@@ -10,6 +10,8 @@ using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Xunit;
 using Rentier.Tests.Common.Fakes;
+using Rentier.Tests.Common.Globalization;
+using System.Globalization;
 
 namespace Rentier.UnitTests.Application;
 
@@ -110,7 +112,24 @@ public class GetReportsQueryHandlerTests
 
         var dto = result.Value.Rows[0];
         dto.EarliestIncomeDate.Should().BeNull();
-        dto.DisplayName.Should().Be($"My Broker \u2013 {report.ImportDate:yyyy-MM-dd}");
+        dto.DisplayName.Should().Be(string.Create(
+            CultureInfo.InvariantCulture, $"My Broker \u2013 {report.ImportDate:yyyy-MM-dd}"));
+    }
+
+    [Fact]
+    public async Task HandleAsync_NonGregorianOsCulture_DisplayNameUsesGregorianIsoDate()
+    {
+        using var _ = new CultureScope("ar-SA");
+        var importer = MakeImporter("My Broker");
+        var report = MakeReport(importer.Id, "stmt.csv");
+        SetupPagedReports([report]);
+        _importerRepo.GetAllAsync(Arg.Any<CancellationToken>()).Returns([importer]);
+        _filingRepo.GetAggregatesByReportIdsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, (int, DateOnly?)> { [report.Id] = (1, new DateOnly(2026, 3, 15)) });
+
+        var result = await _sut.HandleAsync(new GetReportsQuery(), TestContext.Current.CancellationToken);
+
+        result.Value.Rows[0].DisplayName.Should().Be("My Broker \u2013 2026-03-15");
     }
 
     [Fact]
@@ -363,8 +382,6 @@ public class GetReportsQueryHandlerTests
     [Fact]
     public async Task HandleAsync_FilingCountFilter_ReturnsRepositoryRowsAndTotalUnchanged()
     {
-        // The repository applies the filter in SQL, so the handler must not filter the page
-        // again: rows, TotalCount and TotalPages all describe the same filtered set.
         var importer = MakeImporter();
         var r1 = MakeReport(importer.Id, "r1.csv");
         _reportRepo.GetPagedAsync(

@@ -31,8 +31,6 @@ internal sealed class FileSaveService : IFileSaveService
 
         try
         {
-            // Scoped so the stream is closed before the cleanup below: deleting a file that is
-            // still open fails on Windows and would mask the original write error.
             await using (var stream = await file.OpenWriteAsync())
             {
                 await stream.WriteAsync(request.Content);
@@ -40,7 +38,6 @@ internal sealed class FileSaveService : IFileSaveService
         }
         catch
         {
-            // Never leave a partial export behind.
             await file.DeleteAsync();
             throw;
         }

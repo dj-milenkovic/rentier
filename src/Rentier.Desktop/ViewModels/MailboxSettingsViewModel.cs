@@ -112,7 +112,6 @@ public sealed class MailboxSettingsViewModel : BusyViewModelBase, IActivatableVi
         var canDelete = this.WhenAnyValue(x => x.SelectedMailbox).Select(m => m != null);
         DeleteCommand = ReactiveCommand.CreateFromTask(OnDeleteAsync, canDelete);
 
-        // When selected mailbox changes, populate form fields
         this.WhenAnyValue(x => x.SelectedMailbox)
             .Subscribe(selected =>
             {

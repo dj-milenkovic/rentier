@@ -44,7 +44,6 @@ public partial class ProcessReportsCommandHandlerTests
 
         await handler.HandleAsync(new ProcessReportsCommand(), TestContext.Current.CancellationToken);
 
-        // Skipped, not failed: a failed attempt would be written through UpdateProcessingStateAsync.
         await reportRepo.DidNotReceive().UpdateProcessingStateAsync(Arg.Any<Report>(), Arg.Any<CancellationToken>());
     }
 

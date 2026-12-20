@@ -1,3 +1,4 @@
+using System.Globalization;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives;
 using FluentAssertions;
@@ -11,6 +12,7 @@ using Rentier.Desktop.Resources;
 using Rentier.Desktop.Services;
 using Rentier.Desktop.ViewModels;
 using Rentier.Domain.Enums;
+using Rentier.Tests.Common.Globalization;
 using ReactiveUI;
 using Xunit;
 
@@ -18,7 +20,22 @@ namespace Rentier.UnitTests;
 
 public class ReportsViewModelTests
 {
-    // ── Helpers ─────────────────────────────────────────────────────────────
+    /// <summary>The filter the page sends after <paramref name="text"/> is committed in <paramref name="box"/>.</summary>
+    private static async Task<ReportColumnFilter?> FilterSent(Func<ReportsViewModel, TextFilterFlyoutViewModel> box, string text)
+    {
+        GetReportsQuery? captured = null;
+        var getReports = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
+        getReports.HandleAsync(Arg.Do<GetReportsQuery>(q => captured = q), Arg.Any<CancellationToken>())
+            .Returns(Result<ReportsPageResult, Error>.Success(new ReportsPageResult([], 0, 1)));
+        var vm = CreateVm(getReports: getReports);
+        using var _ = await vm.ActivateAsync();
+
+        box(vm).WorkingText = text;
+        await box(vm).ApplyCommand.RunAsync();
+        await vm.LoadPageCommand.SettleAsync();
+
+        return captured!.Filter;
+    }
 
     private static IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>> MakeGetReports(
         IReadOnlyList<ReportRowDto>? rows = null)
@@ -95,8 +112,6 @@ public class ReportsViewModelTests
         return loc;
     }
 
-    // ── US1: Browse reports list ─────────────────────────────────────────────
-
     [Fact]
     public async Task OnActivation_TriggersLoadReportsCommand()
     {
@@ -148,8 +163,6 @@ public class ReportsViewModelTests
         vm.IsEmpty.Should().BeTrue();
     }
 
-    // ── US2: Import ──────────────────────────────────────────────────────────
-
     [Fact]
     public async Task ImportCommand_WhenDialogCancelled_DoesNotCallImportHandler()
     {
@@ -177,7 +190,6 @@ public class ReportsViewModelTests
 
         await vm.ImportCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
-        // HandleAsync called twice: once on activation (zero) and once after import
         await getReports.Received().HandleAsync(
             Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>());
     }
@@ -214,8 +226,6 @@ public class ReportsViewModelTests
 
         errorWhenLoadingEnded.Should().Be("Import error");
     }
-
-    // ── US4: Delete ──────────────────────────────────────────────────────────
 
     [Fact]
     public async Task DeleteCommand_WhenUserCancels_DoesNotCallDeleteHandler()
@@ -260,8 +270,6 @@ public class ReportsViewModelTests
 
         vm.ErrorMessage.Should().Be("Delete error");
     }
-
-    // ── US3: View Filings navigation ─────────────────────────────────────────
 
     [Fact]
     public async Task ViewFilingsCommand_Executed_NavigatesToFilingsOfThatReport()
@@ -309,8 +317,6 @@ public class ReportsViewModelTests
             Strings.Reports_Delete_Cancel_Button));
     }
 
-    // ── Sync removed from Reports page ───────────────────────────────────────
-
     [Fact]
     public void ReportsViewModel_Constructor_DoesNotRequireSyncHandler()
     {
@@ -319,8 +325,6 @@ public class ReportsViewModelTests
         vm.IsLoading.Should().BeFalse();
         vm.ErrorMessage.Should().BeNull();
     }
-
-    // ── T014/T016: Pagination (feature 029) ─────────────────────────────────
 
     private static IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>> MakePagedGetReports(
         int totalCount, int totalPages, IReadOnlyList<ReportRowDto>? rows = null)
@@ -336,7 +340,6 @@ public class ReportsViewModelTests
     [Fact]
     public async Task Pagination_InitialState_CurrentPage1HasPreviousPageFalse()
     {
-        // 3 pages of data
         var vm = CreateVm(getReports: MakePagedGetReports(75, 3, [MakeDto()]));
         using var _activation = await vm.ActivateAsync();
 
@@ -402,16 +405,13 @@ public class ReportsViewModelTests
     [Fact]
     public async Task Pagination_PreviousPageCommand_DecrementsPageAndReloads()
     {
-        // Simulate being on page 2 by injecting a handler that always returns page 2 state
         var getReports = MakePagedGetReports(75, 3, [MakeDto()]);
         var vm = CreateVm(getReports: getReports);
         using var _activation = await vm.ActivateAsync();
 
-        // Navigate to page 2 first
         await vm.NextPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
         vm.CurrentPage.Should().Be(2);
 
-        // Now go back
         await vm.PreviousPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
         vm.CurrentPage.Should().Be(1);
@@ -434,7 +434,6 @@ public class ReportsViewModelTests
     [Fact]
     public async Task Pagination_OnLastPage_HasNextPageIsFalse()
     {
-        // Single page of data
         var vm = CreateVm(getReports: MakePagedGetReports(5, 1, [MakeDto()]));
         using var _activation = await vm.ActivateAsync();
 
@@ -448,7 +447,6 @@ public class ReportsViewModelTests
         var vm = CreateVm(getReports: MakePagedGetReports(75, 3, [MakeDto()]));
         using var _activation = await vm.ActivateAsync();
 
-        // PreviousPage should be disabled when on page 1
         vm.HasPreviousPage.Should().BeFalse();
     }
 
@@ -457,10 +455,8 @@ public class ReportsViewModelTests
     {
         var deleteHandler = MakeDeleteHandler(success: true);
 
-        // Page 2 contains exactly 1 item
         var pageFor2 = new ReportsPageResult([MakeDto()], 31, 2);
         var getReports = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
-        // First call (activation): returns 1-item page 2 result so we're "on page 2"
         getReports.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<ReportsPageResult, Error>.Success(pageFor2));
 
@@ -470,11 +466,9 @@ public class ReportsViewModelTests
             confirmation: DesktopTestDoubles.Confirmation(true));
         using var _activation = await vm.ActivateAsync();
 
-        // Manually put ViewModel on page 2
         await vm.NextPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
         vm.CurrentPage.Should().Be(2);
 
-        // Now the handler returns an empty page 1 result after delete
         var emptyPage = new ReportsPageResult([], 0, 1);
         getReports.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<ReportsPageResult, Error>.Success(emptyPage));
@@ -504,11 +498,9 @@ public class ReportsViewModelTests
 
         using var activation = await vm2.ActivateAsync();
 
-        // Navigate to page 2
         await vm2.NextPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
         vm2.CurrentPage.Should().Be(2);
 
-        // Select the row and bulk-delete
         vm2.Rows.First().IsSelected = true;
 
         var emptyPage = new ReportsPageResult([], 0, 1);
@@ -520,8 +512,6 @@ public class ReportsViewModelTests
         vm2.TotalPages.Should().Be(1);
     }
 
-    // ── T016: Page reset on sort change ──────────────────────────────────────
-
     [Fact]
     public async Task SortDescending_WhenChanged_ResetsPageTo1AndReloads()
     {
@@ -529,21 +519,16 @@ public class ReportsViewModelTests
         var vm = CreateVm(getReports: getReports);
         using var _activation = await vm.ActivateAsync();
 
-        // Navigate to page 2
         await vm.NextPageCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
         vm.CurrentPage.Should().Be(2);
 
-        // Change sort — should reset to page 1
         vm.SortDescending = false;
         await vm.LoadPageCommand.SettleAsync();
         await vm.LoadPageCommand.SettleAsync();
 
         vm.CurrentPage.Should().Be(1);
-        // activation + next + sort change
         var __ = getReports.Received(3).HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>());
     }
-
-    // ── State re-published when loading ends ─────────────────────────────────
 
     [Fact]
     public async Task IsEmpty_LoadReturnsNoRows_NotifiesTrueWhenLoadingEnds()
@@ -616,8 +601,6 @@ public class ReportsViewModelTests
         await probe.AssertHandlerRanOffMarkerAsync();
         await vm.DeleteCommand.SettleAsync();
     }
-
-    // ── Download CSV (#191) ───────────────────────────────────────────────────
 
     private static IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>> MakeAttachmentHandler(
         Result<ReportAttachmentDto, Error> result)
@@ -736,5 +719,55 @@ public class ReportsViewModelTests
 
         await probe.AssertHandlerRanOffMarkerAsync();
         await vm.DownloadCommand.SettleAsync();
+    }
+
+    [Fact]
+    public async Task ImportDateFilter_WholeDateInSerbianFormat_SearchesIsoDate()
+    {
+        using var _ = new CultureScope(DesktopTestDoubles.RegionFormat().CultureFor(RegionFormatPreference.Serbian));
+
+        var filter = await FilterSent(vm => vm.ImportDateFilter, "01.03.2024.");
+
+        filter!.ImportDateContains.Should().Be("2024-03-01");
+    }
+
+    [Fact]
+    public async Task EmailDateFilter_WholeDateInSerbianFormat_SearchesIsoDate()
+    {
+        using var _ = new CultureScope(DesktopTestDoubles.RegionFormat().CultureFor(RegionFormatPreference.Serbian));
+
+        var filter = await FilterSent(vm => vm.EmailDateFilter, "28.2.2024");
+
+        filter!.EmailDateContains.Should().Be("2024-02-28");
+    }
+
+    [Fact]
+    public async Task ImportDateFilter_RegionFormatChangedAfterApply_StillSearchesAppliedDate()
+    {
+        GetReportsQuery? captured = null;
+        var getReports = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
+        getReports.HandleAsync(Arg.Do<GetReportsQuery>(q => captured = q), Arg.Any<CancellationToken>())
+            .Returns(Result<ReportsPageResult, Error>.Success(new ReportsPageResult([], 0, 1)));
+        var vm = CreateVm(getReports: getReports);
+        using var _ = await vm.ActivateAsync();
+        using (new CultureScope(DesktopTestDoubles.RegionCulture(RegionFormatPreference.Serbian)))
+        {
+            vm.ImportDateFilter.WorkingText = "01.03.2024.";
+            await vm.ImportDateFilter.ApplyCommand.RunAsync();
+            await vm.LoadPageCommand.SettleAsync();
+        }
+
+        using var english = new CultureScope(CultureInfo.GetCultureInfo("en-US"));
+        await vm.LoadPageCommand.RunAsync();
+
+        captured!.Filter!.ImportDateContains.Should().Be("2024-03-01");
+    }
+
+    [Fact]
+    public async Task ImportDateFilter_PartOfIsoDate_SearchesTextAsTyped()
+    {
+        var filter = await FilterSent(vm => vm.ImportDateFilter, "2024-03");
+
+        filter!.ImportDateContains.Should().Be("2024-03");
     }
 }

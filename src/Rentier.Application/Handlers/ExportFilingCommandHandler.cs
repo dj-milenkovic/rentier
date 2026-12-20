@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
@@ -68,10 +69,9 @@ public sealed class ExportFilingCommandHandler
     {
         var raw = FirstNonBlank(filing.Ticker, filing.PayingEntity);
         var identifier = Sanitize(raw);
-        return $"{filing.IncomeDate:yyyy-MM}-{identifier}.xml";
+        return string.Create(CultureInfo.InvariantCulture, $"{filing.IncomeDate:yyyy-MM}-{identifier}.xml");
     }
 
-    /// <summary>Returns the first value that is not null/whitespace, or null if none qualify.</summary>
     private static string? FirstNonBlank(params string?[] values) =>
         values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 

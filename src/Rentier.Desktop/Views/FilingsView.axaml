@@ -87,13 +87,8 @@
 
     <!-- Filings DataGrid + empty-state hint; this Grid is the DockPanel fill child -->
     <Grid>
-      <Grid.RowDefinitions>
-        <RowDefinition Height="*" />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
-
       <!-- Filings DataGrid - feature 050: filter row removed; filters are flyout Popups in column headers -->
-      <DataGrid Grid.Row="0" x:Name="FilingsGrid"
+      <DataGrid x:Name="FilingsGrid"
                 ItemsSource="{Binding Rows}"
                 AutoGenerateColumns="False"
                 CanUserReorderColumns="False"
@@ -505,8 +500,10 @@
         </DataGrid.Columns>
       </DataGrid>
 
-      <!-- Empty state: subtle hint below the always-visible DataGrid -->
-      <StackPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,24">
+      <!-- Empty state: hint overlaid on the always-visible DataGrid, below its header row.
+           It must not take its own Grid row: an Auto row reserves space even when hidden and
+           keeps the table from reaching the pagination footer (issue #266). -->
+      <StackPanel VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,56,0,0">
         <TextBlock x:Name="EmptyStateHint"
                    IsVisible="{Binding IsEmpty}"
                    Text="{Binding EmptyStateMessage}"

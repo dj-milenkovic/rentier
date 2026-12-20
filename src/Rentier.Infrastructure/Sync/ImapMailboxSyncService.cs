@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using MailKit;
 using MailKit.Net.Imap;
@@ -92,9 +93,6 @@ public class ImapMailboxSyncService(
             else if (trust == UidCursorTrust.Unbound)
                 _logger.MailboxUidValidityNotRecorded(mailbox.Id);
 
-            // Only an incremental run or a full replay searches everything an importer still needs
-            // (above its cursor, or its whole catch-up window); a date replay searches what the
-            // user picked, so it must not set a cursor.
             var coversCatchUp = parameters.Mode != Domain.Enums.SyncMode.ReplayFromDate;
             long? highestImporterUid = null;
             var keepMailboxDate = false;
@@ -102,8 +100,6 @@ public class ImapMailboxSyncService(
             var utcNow = timeProvider.GetUtcNow();
             var utcToday = DateOnly.FromDateTime(utcNow.UtcDateTime);
 
-            // Process each importer within this mailbox. A single importer's failure is
-            // recorded in `errors` and does not abort the remaining importers.
             foreach (var importer in importers)
             {
                 ct.ThrowIfCancellationRequested();
@@ -115,32 +111,21 @@ public class ImapMailboxSyncService(
                 reportsCreated += importerResult.ReportsCreated;
                 errors.AddRange(importerResult.Errors);
 
-                // The importer's cursor must never move past a message that failed: an incremental
-                // sync only searches UIDs above it, so a skipped message (and its income) would be
-                // lost for good.
                 var nextUid = NextImporterUid(
                     trustedUid, legacyUid, coversCatchUp,
                     importerResult.MaxUid, importerResult.LowestFailedUid, importerResult.Incomplete);
                 highestImporterUid = HigherUid(highestImporterUid, nextUid);
 
-                // The mailbox date is the floor of a date-based catch-up, so it stays while an
-                // importer that needs one has not had it.
                 var settled = coversCatchUp && !importerResult.Incomplete;
                 keepMailboxDate |= importerResult.Incomplete || (!settled && trustedUid is null);
-                // A pre-UIDVALIDITY cursor that was kept is still unbound: recording the current
-                // UIDVALIDITY now would make the next run trust it.
                 keepUidValidityUnknown |= !settled && legacyUid is not null;
 
-                // Saved before the mailbox's UIDVALIDITY below: if the run stops in between, the
-                // next run sees a "changed" UIDVALIDITY and re-scans by date (safe), never the
-                // reverse (an old-UIDVALIDITY cursor trusted under the new one).
                 await SaveImporterCursorAsync(importer, mailbox, nextUid, ct);
             }
 
             await inbox.CloseAsync(expunge: false, ct);
             await client.DisconnectAsync(quit: true, ct);
 
-            // Cursor dates are UTC calendar dates, consistent with email dates (normalised to UTC below).
             var uidValidity = keepUidValidityUnknown ? storedUidValidity : currentUidValidity ?? storedUidValidity;
             mailbox.UpdateCursor(NextMailboxCursor(cursor, utcToday, highestImporterUid, uidValidity, keepMailboxDate));
             if (!await mailboxRepository.UpdateCursorAsync(mailbox, ct))
@@ -149,9 +134,6 @@ public class ImapMailboxSyncService(
             _logger.MailboxSyncFinished(mailbox.Id, reportsCreated, errors.Count);
             return Result<SyncResult, Error>.Success(new SyncResult(reportsCreated, errors));
         }
-        // Boundary translation: MailKit surfaces connection, protocol, authentication and
-        // socket failures through unrelated exception hierarchies, so everything except caller
-        // cancellation (an internal timeout is not one) becomes an infrastructure Result failure.
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             _logger.MailboxSyncFailed(ex, mailbox.Id);
@@ -313,8 +295,6 @@ public class ImapMailboxSyncService(
         long? lowestFailedUid = null;
         var incomplete = false;
 
-        // Mail is imported only from the sender the From filter names, so without one there is
-        // nothing to search for. Failing the importer as a whole leaves its cursor where it was.
         var sender = SenderFilter.FromText(importer.FromFilter);
         if (sender is null)
         {
@@ -326,8 +306,6 @@ public class ImapMailboxSyncService(
 
         try
         {
-            // Built once per importer rather than on every filename check. The match timeout
-            // turns a pathological user pattern into a per-message error instead of a hang.
             var match = new ImporterMatch(
                 importer,
                 sender,
@@ -356,7 +334,6 @@ public class ImapMailboxSyncService(
                     lowestFailedUid = LowerUid(lowestFailedUid, uid.Id);
             }
         }
-        // Per-importer isolation (invalid regex, failed search): recorded, other importers continue.
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             _logger.ImporterFailed(ex, importer.Id);
@@ -506,22 +483,21 @@ public class ImapMailboxSyncService(
             if (string.IsNullOrEmpty(filename))
                 continue;
 
-            // attachmentRegex is null when AttachmentRegex is empty → skip all attachments
             if (attachmentRegex is null || !attachmentRegex.IsMatch(filename))
                 continue;
 
             var rawDate = message.Date;
-            // Guard against missing/default Date header (MimeKit returns DateTimeOffset.MinValue).
-            // Use Unix epoch as a stable sentinel so the report name is deterministic
-            // across replays — the current time would produce a different name each run.
             var emailDate = rawDate == default
                 ? DateOnly.FromDateTime(DateTime.UnixEpoch)
                 : DateOnly.FromDateTime(rawDate.UtcDateTime);
             var reportName = BuildReportName(emailDate, subject, filename);
 
-            var exists = await reportRepository.ExistsByImporterAndNameAsync(
-                importer.Id, reportName, ct);
-            if (exists)
+            if (await reportRepository.ExistsByImporterAndNameAsync(importer.Id, reportName, ct))
+                continue;
+
+            var legacyName = BuildLegacyReportName(emailDate, subject, filename, CultureInfo.CurrentCulture);
+            if (legacyName is not null
+                && await reportRepository.ExistsByImporterAndNameAsync(importer.Id, legacyName, ct))
                 continue;
 
             using var ms = new MemoryStream();
@@ -561,7 +537,6 @@ public class ImapMailboxSyncService(
     {
         var effectiveDate = parameters.GetEffectiveStartDate(cursor);
 
-        // For FullReplay mode with no date, fetch all
         if (effectiveDate == null && parameters.Mode == Domain.Enums.SyncMode.FullReplay)
             return SearchQuery.All;
 
@@ -579,7 +554,6 @@ public class ImapMailboxSyncService(
             return legacyUid is { } legacy ? SearchQuery.Or(UidsAbove(legacy), catchUp) : catchUp;
         }
 
-        // ReplayFromDate
         return SearchQuery.DeliveredAfter((effectiveDate ?? lookbackStart).ToDateTime(TimeOnly.MinValue));
     }
 
@@ -606,7 +580,26 @@ public class ImapMailboxSyncService(
     /// </summary>
     internal static string BuildReportName(DateOnly emailDate, string subject, string filename)
     {
-        var raw = $"{emailDate:yyyy-MM-dd}_{subject}_{filename}";
+        var raw = string.Create(CultureInfo.InvariantCulture, $"{emailDate:yyyy-MM-dd}_{subject}_{filename}");
+        return raw.Length > 500 ? raw[..500] : raw;
+    }
+
+    /// <summary>
+    /// The name a version before #225 gave this report: it formatted the date with the OS culture,
+    /// so a non-Gregorian default calendar (Thai, Persian) wrote another year. Null when that
+    /// calendar is Gregorian (the name was the same). Checked so an upgrade does not import a report twice.
+    /// </summary>
+    /// <remarks>
+    /// Uses the default calendar of <paramref name="culture"/>'s name, not the culture itself: the
+    /// app may run with a Gregorian copy of the OS culture, which keeps its name.
+    /// </remarks>
+    internal static string? BuildLegacyReportName(DateOnly emailDate, string subject, string filename, CultureInfo culture)
+    {
+        var osDefault = CultureInfo.GetCultureInfo(culture.Name);
+        if (osDefault.DateTimeFormat.Calendar is GregorianCalendar)
+            return null;
+
+        var raw = string.Create(osDefault, $"{emailDate:yyyy-MM-dd}_{subject}_{filename}");
         return raw.Length > 500 ? raw[..500] : raw;
     }
 }

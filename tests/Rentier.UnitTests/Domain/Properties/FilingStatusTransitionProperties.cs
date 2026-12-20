@@ -64,11 +64,9 @@ public class FilingStatusTransitionProperties
                 try { filing.AdvanceStatus(pair.Target); }
                 catch (DomainException) { threw = true; }
 
-                // Must throw AND must not mutate status
                 return threw && filing.Status == originalStatus;
             });
 
-    /// <summary>Creates a Filing already advanced to the given status.</summary>
     private static Filing CreateFilingInState(FilingStatus status)
     {
         var filing = Filing.CreateFromIncome(

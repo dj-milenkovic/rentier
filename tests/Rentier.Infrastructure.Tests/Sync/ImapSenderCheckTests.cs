@@ -52,7 +52,6 @@ public sealed class ImapSenderCheckTests
             Date = new DateTimeOffset(2026, 12, 11, 14, 9, 46, TimeSpan.Zero),
         };
         message.From.Add(InternetAddress.Parse(from));
-        // Inserted in reverse so the first one given ends up topmost, as the receiving server's would.
         foreach (var value in authenticationResults.Reverse())
             message.Headers.Insert(0, HeaderId.AuthenticationResults, value);
         var body = new BodyBuilder { TextBody = "Your customized Activity Statement is attached." };
@@ -137,8 +136,6 @@ public sealed class ImapSenderCheckTests
         return new SyncRun(result.Value, importer, reports, inbox);
     }
 
-    // ── Authenticated sender ──────────────────────────────────────────────
-
     [Fact]
     public async Task SyncAsync_StatementAuthenticatedForFilterDomain_CreatesReport()
     {
@@ -171,8 +168,6 @@ public sealed class ImapSenderCheckTests
         _ => null,
     };
 
-    // ── Not from the filter's sender: skipped for good ───────────────────
-
     [Theory]
     [InlineData("look-alike domain")]
     [InlineData("display-name spoof")]
@@ -202,13 +197,10 @@ public sealed class ImapSenderCheckTests
     [InlineData("dkim=fail")]
     public async Task SyncAsync_MessageNotFromAuthenticatedSender_CursorPassesIt(string kind)
     {
-        // A forgery never becomes acceptable, so holding the cursor back would re-download it forever.
         var run = await SyncAsync(Message(kind));
 
         run.Importer.LastSyncedUid.Should().Be(UID);
     }
-
-    // ── Provider gave no verdict: a setup problem, retried ───────────────
 
     [Theory]
     [InlineData("no Authentication-Results")]
@@ -227,7 +219,6 @@ public sealed class ImapSenderCheckTests
     [InlineData("provider checked only SPF")]
     public async Task SyncAsync_SenderNotVerifiedByProvider_HoldsCursorBelowIt(string kind)
     {
-        // A missed statement would be a missed filing, so it is retried once the setup is fixed.
         var run = await SyncAsync(Message(kind));
 
         run.Importer.LastSyncedUid.Should().Be(UID - 1);
@@ -240,8 +231,6 @@ public sealed class ImapSenderCheckTests
 
         run.Result.Errors.Should().ContainSingle().Which.Should().Contain("retried on the next sync");
     }
-
-    // ── Size cap ──────────────────────────────────────────────────────────
 
     [Fact]
     public async Task SyncAsync_MessageOverSizeLimit_IsNotDownloaded()
@@ -276,12 +265,9 @@ public sealed class ImapSenderCheckTests
         await run.Reports.Received(1).AddAsync(Arg.Any<Report>(), Arg.Any<CancellationToken>());
     }
 
-    // ── Importer without a usable From filter ────────────────────────────
-
     [Fact]
     public async Task SyncAsync_ImporterFromFilterNotADomain_DoesNotSearch()
     {
-        // Saved before the From filter was validated (or without a mailbox): nothing to match on.
         var importer = Importer.Create("Legacy");
         importer.UpdateDetails(new ImporterDetails("Legacy", ReportType.IbkrCsv, null, null, "IBKR", "", @".*\.csv", ""));
 

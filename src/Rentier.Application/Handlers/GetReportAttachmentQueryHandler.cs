@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Rentier.Application.Common;
@@ -64,7 +65,7 @@ public sealed class GetReportAttachmentQueryHandler
         var prefix = ToSafeSegment(importerName);
         if (prefix.Length == 0)
             prefix = FALLBACK_NAME;
-        return $"{prefix}_{reportDate:yyyy-MM-dd}{CSV_EXTENSION}";
+        return string.Create(CultureInfo.InvariantCulture, $"{prefix}_{reportDate:yyyy-MM-dd}{CSV_EXTENSION}");
     }
 
     private static string ToSafeSegment(string? value)
@@ -78,7 +79,6 @@ public sealed class GetReportAttachmentQueryHandler
             var mapped = char.IsWhiteSpace(c) || char.IsControl(c) || Array.IndexOf(ReservedFileNameChars, c) >= 0
                 ? '_'
                 : c;
-            // Collapse runs ("IBKR - Dividends" → "IBKR_-_Dividends", never "IBKR___Dividends").
             if (mapped == '_' && sb.Length > 0 && sb[^1] == '_')
                 continue;
             sb.Append(mapped);

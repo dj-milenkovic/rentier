@@ -6,7 +6,6 @@ using Rentier.Domain.Exceptions;
 
 namespace Rentier.Application.Handlers;
 
-/// <summary>Sets or clears the payment reference on a filing.</summary>
 public sealed class UpdatePaymentReferenceCommandHandler
     : ICommandHandler<UpdatePaymentReferenceCommand, Result<VoidResult, Error>>
 {

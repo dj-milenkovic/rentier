@@ -54,7 +54,6 @@ public class FilingTickerPersistenceTests : IAsyncLifetime
 
         await _repository.AddAsync(filing, CancellationToken.None);
 
-        // Reload from a fresh context
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_connection)
             .Options;

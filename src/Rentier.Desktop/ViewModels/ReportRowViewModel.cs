@@ -1,5 +1,6 @@
 using ReactiveUI;
 using Rentier.Application.DTOs;
+using Rentier.Desktop.Services;
 using Rentier.Domain.Enums;
 
 namespace Rentier.Desktop.ViewModels;
@@ -27,11 +28,11 @@ public sealed class ReportRowViewModel : ReactiveObject, ISelectableRow
         set => this.RaiseAndSetIfChanged(ref _isSelected, value);
     }
 
-    /// <summary>Import date formatted as yyyy-MM-dd.</summary>
-    public string ImportDateDisplay => ImportDate.ToString("yyyy-MM-dd");
+    /// <summary>Import date in the user's region format.</summary>
+    public string ImportDateDisplay => DateDisplay.Format(ImportDate);
 
-    /// <summary>Email date formatted as yyyy-MM-dd, or empty string when absent.</summary>
-    public string EmailDateDisplay => EmailDate?.ToString("yyyy-MM-dd") ?? string.Empty;
+    /// <summary>Email date in the user's region format, or empty string when absent.</summary>
+    public string EmailDateDisplay => EmailDate is { } emailDate ? DateDisplay.Format(emailDate) : string.Empty;
 
     private ReportRowViewModel(ReportRowDto dto)
     {
@@ -45,6 +46,5 @@ public sealed class ReportRowViewModel : ReactiveObject, ISelectableRow
         DisplayName = dto.DisplayName;
     }
 
-    /// <summary>Creates a ReportRowViewModel from a ReportRowDto.</summary>
     public static ReportRowViewModel From(ReportRowDto dto) => new(dto);
 }

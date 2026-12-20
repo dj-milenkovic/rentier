@@ -42,8 +42,6 @@ internal sealed class MigrationFileLock : IAsyncDisposable
                 return new MigrationFileLock(
                     new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
             }
-            // Held by another process. Other failures (no access to the folder) surface as
-            // UnauthorizedAccessException or DirectoryNotFoundException, which are not retried.
             catch (IOException ex) when (ex is not DirectoryNotFoundException and not PathTooLongException)
             {
                 if (!waiting)

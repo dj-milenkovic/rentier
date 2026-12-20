@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Rentier.Domain.Entities;
 using Rentier.Domain.Exceptions;
@@ -21,7 +22,7 @@ public class HolidayCalendarCoverageTests
     [InlineData("2027-12-15", new[] { 2027, 2028 })]   // deadline 2028-01-14 at the earliest
     public void YearsFor_IncomeDate_CoversWalkBackAndDeadlineWindow(string incomeDate, int[] expected)
     {
-        HolidayCalendarCoverage.YearsFor(DateOnly.Parse(incomeDate)).Should().Equal(expected);
+        HolidayCalendarCoverage.YearsFor(DateOnly.Parse(incomeDate, CultureInfo.InvariantCulture)).Should().Equal(expected);
     }
 
     [Fact]
@@ -47,11 +48,22 @@ public class HolidayCalendarCoverageTests
         FilingDeadlineCalculator.MaxShiftDays.Should().Be(28);
     }
 
-    [Fact]
-    public void HolidayImportedYear_OutOfRangeYear_ThrowsDomainException()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10_000)]
+    public void HolidayImportedYear_OutOfRangeYear_ThrowsDomainExceptionNamingTheYear(int year)
     {
-        var act = () => new HolidayImportedYear(0);
+        var act = () => new HolidayImportedYear(year);
 
-        act.Should().Throw<DomainException>();
+        act.Should().Throw<DomainException>().WithMessage($"Year {year} is out of range.");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2026)]
+    [InlineData(9999)]
+    public void HolidayImportedYear_YearInRange_StoresIt(int year)
+    {
+        new HolidayImportedYear(year).Year.Should().Be(year);
     }
 }

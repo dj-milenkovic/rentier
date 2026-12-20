@@ -62,9 +62,9 @@ public sealed class SenderFilterTests
     }
 
     [Theory]
-    [InlineData("interactivebrokers.com.example.net")] // look-alike: the filter text is a prefix
-    [InlineData("evil-interactivebrokers.com")]        // look-alike: the filter text is a suffix
-    [InlineData("mail.interactivebrokers.com")]        // subdomains are not accepted: matching is exact
+    [InlineData("interactivebrokers.com.example.net")]
+    [InlineData("evil-interactivebrokers.com")]
+    [InlineData("mail.interactivebrokers.com")]
     [InlineData("example.net")]
     [InlineData("")]
     public void Matches_DomainFilterAndOtherDomain_ReturnsFalse(string domain)
@@ -114,8 +114,77 @@ public sealed class SenderFilterTests
     [InlineData("")]
     [InlineData("a b.com")]
     [InlineData("example..com")]
+    [InlineData("bad-.example.com")]
     public void NormalizeDomain_InvalidDomain_ReturnsNull(string domain)
     {
         SenderFilter.NormalizeDomain(domain).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("z09-az.example")]
+    [InlineData("0.example")]
+    [InlineData("9z.example")]
+    public void NormalizeDomain_LabelWithRangeEdgeCharacters_IsValid(string domain)
+    {
+        SenderFilter.NormalizeDomain(domain).Should().Be(domain);
+    }
+
+    [Fact]
+    public void NormalizeDomain_LabelOfMaximumLength_IsValid()
+    {
+        var domain = new string('a', 63) + ".com";
+
+        SenderFilter.NormalizeDomain(domain).Should().Be(domain);
+    }
+
+    [Fact]
+    public void NormalizeDomain_NameOfMaximumLength_IsValid()
+    {
+        const int MAX_DNS_NAME_LENGTH = 253;
+        var domain = $"{new string('a', 63)}.{new string('b', 63)}.{new string('c', 63)}.{new string('d', 61)}";
+
+        domain.Should().HaveLength(MAX_DNS_NAME_LENGTH);
+        SenderFilter.NormalizeDomain(domain).Should().Be(domain);
+    }
+
+    [Fact]
+    public void NormalizeDomain_Null_ThrowsArgumentNullException()
+    {
+        var act = () => SenderFilter.NormalizeDomain(null!);
+
+        act.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void FromText_LocalPartOfMaximumLength_ReturnsAddressFilter()
+    {
+        var localPart = new string('a', 64);
+
+        SenderFilter.FromText($"{localPart}@example.com")
+            .Should().Be(new SenderFilter.SingleAddress(localPart, "example.com"));
+    }
+
+    [Theory]
+    [InlineData("a\"b@example.com")]
+    [InlineData("a\u007Fb@example.com")]
+    public void FromText_LocalPartWithRefusedCharacter_ReturnsNull(string text)
+    {
+        SenderFilter.FromText(text).Should().BeNull();
+    }
+
+    [Fact]
+    public void FromText_LocalPartLongerThanMaximum_ReturnsNull()
+    {
+        SenderFilter.FromText($"{new string('a', 65)}@example.com").Should().BeNull();
+    }
+
+    [Fact]
+    public void Matches_NullLocalPart_ThrowsArgumentNullException()
+    {
+        var filter = SenderFilter.FromText("interactivebrokers.com")!;
+
+        var act = () => filter.Matches(null!, "interactivebrokers.com");
+
+        act.Should().Throw<ArgumentNullException>();
     }
 }

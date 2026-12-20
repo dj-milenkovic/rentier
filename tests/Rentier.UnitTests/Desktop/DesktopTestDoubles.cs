@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Rentier.Application.Commands;
@@ -24,6 +25,21 @@ internal static class DesktopTestDoubles
         confirmation.ConfirmAsync(Arg.Any<ConfirmationRequest>()).Returns(answer);
         return confirmation;
     }
+
+    /// <summary>
+    /// A Region format service for an en-US system whose choices change nothing: tests run in
+    /// parallel, so applying a format must never touch the process culture.
+    /// </summary>
+    public static RegionFormatService RegionFormat(string systemCulture = "en-US") =>
+        new(CultureInfo.GetCultureInfo(systemCulture), _ => { });
+
+    /// <summary>
+    /// The culture a Region format choice applies on an en-US system. Its dates are the same on every
+    /// ICU version: en-US 3/15/2026, Serbian 15.03.2026., English 2026-03-15. Use it instead of an OS
+    /// culture such as sr-Latn-RS, whose pattern differs between ICU versions (15.3.2026. or 15. 3. 2026.).
+    /// </summary>
+    public static CultureInfo RegionCulture(RegionFormatPreference preference) =>
+        RegionFormat().CultureFor(preference);
 
     /// <summary>A file save service where the user always picks a destination.</summary>
     public static IFileSaveService FileSave()

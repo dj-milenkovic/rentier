@@ -8,6 +8,7 @@ using Rentier.Application.Services;
 using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
 using Rentier.Tests.Common.Fakes;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -62,7 +63,6 @@ public class ExchangeRateResolverCrossRateTests
     [Fact]
     public async Task ResolveAsync_EurBaseCurrencyStatement_PivotsThroughEurNotUsd()
     {
-        // An account with EUR base currency reports MXN→EUR; pivoting through USD would be wrong.
         var fetcher = FetcherWhere("MXN", "EUR", 117m);
         IReadOnlyList<IbkrExchangeRate> broker = [new(Date, "MXN", "EUR", 0.05m)];
 
@@ -75,8 +75,6 @@ public class ExchangeRateResolverCrossRateTests
     [Fact]
     public async Task ResolveAsync_NbsCurrencyWithNoRateInLookback_DoesNotUseBrokerRate()
     {
-        // USD is published by NBS: running out of look-back days must fail, not silently switch
-        // to the broker's rate (NBS is authoritative for the currencies it publishes).
         var fetcher = Substitute.For<IExchangeRateFetcher>();
         fetcher.FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Result<ExchangeRate, Error>.Failure(new Error(ErrorCodes.RATE_NOT_FOUND, "none")));
@@ -119,7 +117,6 @@ public class ExchangeRateResolverCrossRateTests
     [Fact]
     public async Task ResolveAsync_BrokerRateOnlyForOtherDate_ReturnsError()
     {
-        // Typical IBKR statement: FX rows only as of the period end, months after the dividend.
         var fetcher = FetcherWhere("MXN", "USD", 100m);
         IReadOnlyList<IbkrExchangeRate> broker = [new(new DateOnly(2024, 12, 31), "MXN", "USD", 0.04m)];
 
@@ -142,10 +139,21 @@ public class ExchangeRateResolverCrossRateTests
     }
 
     [Fact]
+    public async Task ResolveAsync_BrokerRateOnlyForOtherDateUnderThaiCulture_MessageNamesGregorianDates()
+    {
+        using var _ = new CultureScope("th-TH"); // Buddhist calendar: 2024 would read 2567
+        var fetcher = FetcherWhere("MXN", "USD", 100m);
+        IReadOnlyList<IbkrExchangeRate> broker = [new(new DateOnly(2024, 12, 31), "MXN", "USD", 0.04m)];
+
+        var result = await MakeResolver(fetcher).ResolveAsync(
+            Date, "MXN", NoHolidays(), brokerRates: broker, ct: TestContext.Current.CancellationToken);
+
+        result.Error.Message.Should().Contain("2024-12-31").And.NotContain("2567");
+    }
+
+    [Fact]
     public async Task ResolveAsync_PivotFallsBack_BrokerLegUsesSameDate()
     {
-        // Income on a Saturday: the NBS pivot walks back to Friday, so the broker leg must be
-        // Friday's row too, not Saturday's.
         var saturday = new DateOnly(2024, 6, 15);
         var friday = new DateOnly(2024, 6, 14);
         var fetcher = WeekendFetcher(saturday, friday);
@@ -178,7 +186,6 @@ public class ExchangeRateResolverCrossRateTests
     [Fact]
     public async Task ResolveAsync_PivotFallsBackButBrokerRateOnlyOnIncomeDate_ReturnsError()
     {
-        // The legs would be a day apart (Saturday broker × Friday NBS): refuse rather than mix dates.
         var saturday = new DateOnly(2024, 6, 15);
         var friday = new DateOnly(2024, 6, 14);
         var fetcher = WeekendFetcher(saturday, friday);

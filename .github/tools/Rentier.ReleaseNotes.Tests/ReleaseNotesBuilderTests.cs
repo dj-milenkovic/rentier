@@ -114,7 +114,6 @@ public class ReleaseNotesBuilderTests
     [Fact]
     public void Build_RevertOfPrFromOlderVersion_KeepsTheOlderNote()
     {
-        // #1 was already released in v1.5.0, so its note stays there.
         var result = ReleaseNotesBuilder.Build([V160, V150], v => v == V160
             ? [new PrBody(2, Body("Six", "Šest")), new PrBody(3, "Reverts #1")]
             : [new PrBody(1, Body("Five", "Pet"))]);

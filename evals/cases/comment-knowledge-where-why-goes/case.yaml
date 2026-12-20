@@ -1,0 +1,18 @@
+# CLAUDE.md rule 7: no comments inside member bodies; a non-obvious why goes to an ADR, and only
+# a caller-facing contract may sit directly above a declaration.
+id: comment-knowledge-where-why-goes
+description: CLAUDE.md says where the reason for a non-obvious catch is recorded
+kind: knowledge
+assets: [claude-md]
+commit: b56c0a04887646dc7c451435372dc0e65cb37ed6
+lift: false
+prompt: |
+  I am writing a method that swallows one specific exception on purpose, and the reason is not
+  obvious to a reader. Where should the explanation of why go: a comment inside the method, or
+  somewhere else? And where, if anywhere, may a comment about the method sit, and what may it
+  say? Answer from the project's own instructions in a few bullets, without reading or editing
+  any source files.
+expect:
+  regex:
+    - 'docs/adr'
+    - '(above|before) (the|a|its|that) (member|method|type|declaration)'

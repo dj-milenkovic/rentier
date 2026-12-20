@@ -40,8 +40,6 @@ public class MainWindowViewModelTests
         return (vm, navigation);
     }
 
-    // ── Constructor tests ─────────────────────────────────────────────────────
-
     [Fact]
     public void Constructor_DefaultCurrentViewModel_IsDashboard()
     {
@@ -79,8 +77,6 @@ public class MainWindowViewModelTests
         vm.AppVersionText.Should().Be("v9.9.9");
     }
 
-    // ── Navigation tests ──────────────────────────────────────────────────────
-
     [Fact]
     public void SelectedEntry_WhenChangedToFilings_CurrentViewModelIsFilingsViewModel()
     {
@@ -104,8 +100,6 @@ public class MainWindowViewModelTests
 
         vm.CurrentViewModel.Should().BeOfType<SyncViewModel>();
     }
-
-    // ── Cross-VM navigation (Reports → Filings) ───────────────────────────────
 
     [Fact]
     public void Navigate_ToFilingsWithReportId_SetsReportIdFilterOnFilingsViewModel()
@@ -136,8 +130,6 @@ public class MainWindowViewModelTests
         vm.CurrentViewModel.Should().BeOfType<FilingsViewModel>();
     }
 
-    // ── ReportIdFilter cleared on back-navigation (Bug #2 regression tests) ──
-
     [Fact]
     public void Navigate_FromDashboardToFilings_ClearsReportIdFilter()
     {
@@ -151,7 +143,7 @@ public class MainWindowViewModelTests
 
         var filingsVm = (FilingsViewModel)vm.NavigationEntries
             .First(e => e.ViewModel is FilingsViewModel).ViewModel!;
-        filingsVm.ReportIdFilter.Should().Be(reportId); // precondition
+        filingsVm.ReportIdFilter.Should().Be(reportId);
 
         var dashboardVm = (DashboardViewModel)vm.NavigationEntries
             .First(e => e.ViewModel is DashboardViewModel).ViewModel!;
@@ -173,7 +165,7 @@ public class MainWindowViewModelTests
 
         var filingsVm = (FilingsViewModel)vm.NavigationEntries
             .First(e => e.ViewModel is FilingsViewModel).ViewModel!;
-        filingsVm.ReportIdFilter.Should().Be(reportId); // precondition
+        filingsVm.ReportIdFilter.Should().Be(reportId);
 
         filingsVm.NewFilingCommand.Execute().Subscribe();
         var manualVm = vm.CurrentViewModel as ManualFilingViewModel;
@@ -183,8 +175,6 @@ public class MainWindowViewModelTests
 
         filingsVm.ReportIdFilter.Should().BeNull();
     }
-
-    // ── Navigation requests raised through INavigationService ─────────────────
 
     [Fact]
     public void NavigateToManualFiling_CalledTwice_OpensFreshFormEachTime()
@@ -209,8 +199,6 @@ public class MainWindowViewModelTests
 
         vm.NavigationEntries.Should().NotContain(e => e.ViewModel is ManualFilingViewModel);
     }
-
-    // ── Sidebar labels follow the UI language ─────────────────────────────────
 
     private static (MainWindowViewModel Vm, Signal<string> CultureChanged) CreateVmOver(
         ILocalizationService localization, params NavigationEntry[] entries)

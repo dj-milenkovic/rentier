@@ -19,8 +19,6 @@ public class ImapCursorAdvanceTests
     private static readonly DateOnly LAST_SYNC = new(2026, 11, 1);
     private static readonly DateOnly LOOKBACK_START = TODAY.AddDays(-90);
 
-    // ── NextImporterUid ────────────────────────────────────────────────────
-
     [Fact]
     public void NextImporterUid_NoFailures_AdvancesToHighestProcessedUid()
     {
@@ -64,7 +62,6 @@ public class ImapCursorAdvanceTests
     [Fact]
     public void NextImporterUid_NoCursorAndMessageFailed_SetsUidCursorBelowFailure()
     {
-        // A date-based catch-up must not be followed by a cursor past the failed message.
         var next = ImapMailboxSyncService.NextImporterUid(null, null, true, maxUid: 12, lowestFailedUid: 7, incomplete: false);
 
         next.Should().Be(6);
@@ -89,7 +86,6 @@ public class ImapCursorAdvanceTests
     [Fact]
     public void NextImporterUid_DateReplayWithoutCursor_DoesNotSetOne()
     {
-        // The replay did not search the catch-up window, so a cursor would skip the mail before it.
         var next = ImapMailboxSyncService.NextImporterUid(null, null, coversCatchUp: false, maxUid: 30, lowestFailedUid: null, incomplete: false);
 
         next.Should().BeNull();
@@ -106,7 +102,6 @@ public class ImapCursorAdvanceTests
     [Fact]
     public void NextImporterUid_LegacyCursorAfterCatchUp_BindsHighestFoundUid()
     {
-        // The folder may have been renumbered: the legacy UID is not a floor for the new cursor.
         var next = ImapMailboxSyncService.NextImporterUid(null, 48_000, true, maxUid: 50, lowestFailedUid: null, incomplete: false);
 
         next.Should().Be(50);
@@ -144,8 +139,6 @@ public class ImapCursorAdvanceTests
         next.Should().Be(48_000);
     }
 
-    // ── NextMailboxCursor ──────────────────────────────────────────────────
-
     [Fact]
     public void NextMailboxCursor_AllImportersSettled_RecordsTodayHighestUidAndUidValidity()
     {
@@ -158,8 +151,6 @@ public class ImapCursorAdvanceTests
     [Fact]
     public void NextMailboxCursor_KeepDate_KeepsDateButRecordsUidAndUidValidity()
     {
-        // The date is the floor of a pending catch-up; the UIDVALIDITY must still match the
-        // importer cursors that were just saved.
         var next = ImapMailboxSyncService.NextMailboxCursor(
             new MailboxCursor.SyncedTo(LAST_SYNC, 50, 7), TODAY, highestImporterUid: 60, uidValidity: 8, keepDate: true);
 
@@ -175,8 +166,6 @@ public class ImapCursorAdvanceTests
         next.Should().Be(MailboxCursor.NeverSynced.Instance);
     }
 
-    // ── ClassifyUidCursors / SplitImporterUid ──────────────────────────────
-
     [Theory]
     [InlineData(null, null, nameof(ImapMailboxSyncService.UidCursorTrust.Trusted))]
     [InlineData(7L, null, nameof(ImapMailboxSyncService.UidCursorTrust.Trusted))]
@@ -186,7 +175,6 @@ public class ImapCursorAdvanceTests
     public void ClassifyUidCursors_StoredAndCurrentUidValidity_ReturnsTrust(
         long? stored, long? current, string expected)
     {
-        // Enum names, not values: the enum is internal and a public test method cannot take it.
         ImapMailboxSyncService.ClassifyUidCursors(stored, current).ToString().Should().Be(expected);
     }
 
@@ -201,8 +189,6 @@ public class ImapCursorAdvanceTests
 
         ImapMailboxSyncService.SplitImporterUid(40, parsed).Should().Be((expectedTrusted, expectedLegacy));
     }
-
-    // ── BuildBaseQuery ─────────────────────────────────────────────────────
 
     [Fact]
     public void BuildBaseQuery_IncrementalWithImporterCursor_SearchesUidsAboveIt()

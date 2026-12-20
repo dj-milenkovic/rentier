@@ -29,7 +29,6 @@ public sealed class LongLivedHandlersScenario : IAsyncLifetime
     {
         await _fixture.InitializeAsync();
 
-        // Resolved once and reused, exactly like FilingsHandlers inside FilingsViewModel.
         _statusHandler = new UpdateFilingStatusCommandHandler(_fixture.Get<IFilingRepository>());
         _referenceHandler = new UpdatePaymentReferenceCommandHandler(_fixture.Get<IFilingRepository>());
     }

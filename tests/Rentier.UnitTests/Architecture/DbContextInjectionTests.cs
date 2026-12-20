@@ -24,8 +24,6 @@ public class DbContextInjectionTests
     /// </summary>
     private static readonly HashSet<string> ALLOWED_OWNERS = new(StringComparer.Ordinal)
     {
-        // Created only by EfUnitOfWorkFactory, which hands it a fresh context; disposing the
-        // unit of work disposes the context.
         "Rentier.Infrastructure.Persistence.EfUnitOfWork",
     };
 
@@ -52,7 +50,6 @@ public class DbContextInjectionTests
     [Fact]
     public void Detector_PublicConstructorTakingAppDbContext_IsReported()
     {
-        // Guards the guard: if the scan stops recognising the parameter, this fails.
         var offenders = FindOffenders(typeof(DbContextInjectionTests).Assembly);
 
         offenders.Should().Contain(o => o.Contains(nameof(ServiceTakingContextSample)));

@@ -1,6 +1,7 @@
 using Rentier.Desktop.Resources;
 using Rentier.Desktop.Services;
 using FluentAssertions;
+using Rentier.Tests.Common.Globalization;
 using Rentier.Application.DTOs;
 using Rentier.Desktop.ViewModels;
 using Rentier.Domain.Enums;
@@ -31,22 +32,40 @@ public class FilingRowViewModelTests
         return FilingRowViewModel.From(dto, delegate { }, _ => { }, _ => { });
     }
 
-    [Fact]
-    public void DeadlineDisplay_FormatsAsYyyyMmDd()
+    [Theory]
+    [InlineData(RegionFormatPreference.System, "4/3/2025")]
+    [InlineData(RegionFormatPreference.Serbian, "03.04.2025.")]
+    [InlineData(RegionFormatPreference.English, "2025-04-03")]
+    public void DeadlineDisplay_RegionFormat_ShowsDateInThatFormat(RegionFormatPreference preference, string expected)
     {
-        var dto = MakeDto(deadline: new DateOnly(2025, 4, 30));
+        using var _ = new CultureScope(DesktopTestDoubles.RegionCulture(preference));
+        var dto = MakeDto(deadline: new DateOnly(2025, 4, 3));
         var vm = FilingRowViewModel.From(dto, delegate { }, _ => { }, _ => { });
 
-        vm.DeadlineDisplay.Should().Be("2025-04-30");
+        vm.DeadlineDisplay.Should().Be(expected);
     }
 
     [Fact]
-    public void TaxPayableDisplay_FormatsWithInvariantCultureAndRsdSuffix()
+    public void DeadlineDisplay_NonGregorianOsCulture_ShowsGregorianIsoDate()
+    {
+        // Under th-TH (Buddhist calendar) the year would be 2569, not the real deadline's.
+        using var _ = new CultureScope("th-TH");
+        var dto = MakeDto(deadline: new DateOnly(2026, 4, 14));
+        var vm = FilingRowViewModel.From(dto, delegate { }, _ => { }, _ => { });
+
+        vm.DeadlineDisplay.Should().Be("2026-04-14");
+    }
+
+    [Theory]
+    [InlineData("en-US", "1,234.50 RSD")]
+    [InlineData("sr-Latn-RS", "1.234,50 RSD")]
+    public void TaxPayableDisplay_UserNumberFormat_FormatsInThatFormatWithRsdSuffix(string culture, string expected)
     {
         var dto = MakeDto(taxPayable: 1234.50m);
         var vm = FilingRowViewModel.From(dto, delegate { }, _ => { }, _ => { });
+        using var _ = new CultureScope(culture);
 
-        vm.TaxPayableDisplay.Should().Be("1,234.50 RSD");
+        vm.TaxPayableDisplay.Should().Be(expected);
     }
 
     [Theory]

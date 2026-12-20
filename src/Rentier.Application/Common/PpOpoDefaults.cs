@@ -1,6 +1,5 @@
 namespace Rentier.Application.Common;
 
-/// <summary>Default values used when building a PP-OPO declaration.</summary>
 public static class PpOpoDefaults
 {
     /// <summary>

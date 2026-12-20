@@ -24,7 +24,6 @@ public class GetDashboardQueryHandlerTests
     {
         _sut = new GetDashboardQueryHandler(_filingRepo, _mailboxRepo, TestClock.Provider(), NullLogger<GetDashboardQueryHandler>.Instance);
 
-        // Default: empty returns
         _filingRepo.GetUpcomingAsync(Arg.Any<DateOnly>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new List<Filing>().AsReadOnly() as IReadOnlyList<Filing>);
         _filingRepo.GetOverdueAsync(Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
@@ -55,7 +54,6 @@ public class GetDashboardQueryHandlerTests
     private static Mailbox MakeMailbox(DateOnly? lastSyncDate = null)
     {
         var m = Mailbox.Create("imap.test.com", 993, "user@test.com", TestClock.TODAY);
-        // Set cursor: NeverSynced when null, SyncedTo otherwise
         MailboxCursor cursor = lastSyncDate.HasValue
             ? new MailboxCursor.SyncedTo(lastSyncDate.Value, 999L)
             : MailboxCursor.NeverSynced.Instance;
@@ -108,7 +106,6 @@ public class GetDashboardQueryHandlerTests
     [Fact]
     public async Task HandleAsync_PaidFilingsExcluded_FromOverdue()
     {
-        // Repository is responsible for filtering paid — handler maps what repo returns
         _filingRepo.GetOverdueAsync(Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
             .Returns(new List<Filing>().AsReadOnly() as IReadOnlyList<Filing>);
 
@@ -187,7 +184,6 @@ public class GetDashboardQueryHandlerTests
     [Fact]
     public async Task HandleAsync_UpcomingBoundary_At31Days_Excluded()
     {
-        // Handler must pass days=30 to the repository
         _filingRepo.GetUpcomingAsync(Arg.Any<DateOnly>(), Arg.Is<int>(d => d == 30), Arg.Any<CancellationToken>())
             .Returns(new List<Filing>().AsReadOnly() as IReadOnlyList<Filing>);
 
@@ -202,7 +198,6 @@ public class GetDashboardQueryHandlerTests
     [Fact]
     public async Task HandleAsync_OverdueBoundary_TodayNotOverdue()
     {
-        // Handler must pass today to the repo; repo excludes today (FilingDeadline < today)
         DateOnly? capturedToday = null;
         _filingRepo.GetOverdueAsync(Arg.Do<DateOnly>(d => capturedToday = d), Arg.Any<CancellationToken>())
             .Returns(new List<Filing>().AsReadOnly() as IReadOnlyList<Filing>);
@@ -211,8 +206,6 @@ public class GetDashboardQueryHandlerTests
 
         capturedToday.Should().Be(_today);
     }
-
-    // ── "today" used for deadline logic is the LOCAL calendar date ──────────────
 
     private async Task<(DateOnly Overdue, DateOnly Upcoming)> CaptureTodayAsync(
         DateTimeOffset utcNow, TimeSpan localOffset)

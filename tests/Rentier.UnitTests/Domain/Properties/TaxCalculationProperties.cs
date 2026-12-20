@@ -60,19 +60,15 @@ public class TaxCalculationProperties
     public Property GrossIncome_RoundedToTwoDecimalPlaces(PositiveInt incomeInt, PositiveInt rateInt)
     {
         var incomeAmount = incomeInt.Get / 100m;
-        // Ensure rate is positive and varied
         var rate = (rateInt.Get % 1000) / 100m + 0.01m;
 
         var result = TaxCalculationService.Calculate(
             new IncomeTaxInput(IncomeType.Interest, "TEST_ENTITY", FixedIncomeDate, incomeAmount, "EUR", 0m, "EUR"),
             new ExchangeRate(FixedIncomeDate, "EUR", rate));
 
-        // Check that value equals itself when rounded to 2 decimal places
         var rounded = Math.Round(result.GrossIncomeRsd, 2, MidpointRounding.AwayFromZero);
         return (result.GrossIncomeRsd == rounded).ToProperty();
     }
-
-    // ── T003: Exchange-rate conversion rounding invariants ────────────────────
 
     /// <summary>
     /// Verifies that Math.Round(amount * rate, 2, AwayFromZero) produces a result
@@ -89,10 +85,8 @@ public class TaxCalculationProperties
 
         var result = Math.Round(product, 2, MidpointRounding.AwayFromZero);
 
-        // Idempotent: rounding the result again must yield the same value
         bool idempotent = Math.Round(result, 2, MidpointRounding.AwayFromZero) == result;
 
-        // Within half-a-cent of the original product
         bool withinBound = Math.Abs(result - product) <= 0.005m;
 
         return (idempotent && withinBound).ToProperty();
@@ -121,8 +115,6 @@ public class TaxCalculationProperties
             });
     }
 
-    // ── T004: Report aggregation sum consistency ──────────────────────────────
-
     /// <summary>
     /// Verifies that decimal-based sum aggregation produces no drift:
     /// LINQ Sum() and manual Aggregate() always agree, the total is non-negative
@@ -137,13 +129,10 @@ public class TaxCalculationProperties
         var totalByLinqSum = amounts.Sum();
         var totalByManualAccumulation = amounts.Aggregate(0m, (acc, x) => acc + x);
 
-        // Both aggregation methods produce identical results (no decimal drift)
         bool sumsEqual = totalByLinqSum == totalByManualAccumulation;
 
-        // Non-negative input → non-negative total
         bool totalNonNegative = totalByLinqSum >= 0m;
 
-        // Total is zero iff every item is zero
         bool zeroConsistency = (totalByLinqSum == 0m) == amounts.All(a => a == 0m);
 
         return (sumsEqual && totalNonNegative && zeroConsistency).ToProperty();

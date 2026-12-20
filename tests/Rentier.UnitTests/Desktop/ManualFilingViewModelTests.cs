@@ -1,6 +1,7 @@
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Signals;
+using System.Globalization;
 using FluentAssertions;
 using NSubstitute;
 using ReactiveUI;
@@ -14,6 +15,7 @@ using Rentier.Desktop.Services;
 using Rentier.Desktop.ViewModels;
 using Rentier.Domain.Enums;
 using Rentier.Tests.Common.Fakes;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -22,8 +24,6 @@ public class ManualFilingViewModelTests
 {
     private static readonly Guid ProfileId = Guid.NewGuid();
     private static readonly DateOnly TestDate = new(2024, 6, 17);
-
-    // ── Helpers ──────────────────────────────────────────────────────────────
 
     private static TaxpayerProfileDto MakeProfileDto()
         => new TaxpayerProfileDto(ProfileId, "1234567890123", "Test User", "Test Address", "00001", null, null);
@@ -74,7 +74,9 @@ public class ManualFilingViewModelTests
         ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>? createHandler = null,
         IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>? profileQueryHandler = null,
         INavigationService? navigation = null,
-        IConfirmationService? confirmation = null)
+        IConfirmationService? confirmation = null,
+        CultureInfo? culture = null,
+        ILocalizationService? localization = null)
         => new ManualFilingViewModel(
             new ManualFilingHandlers(
                 calcHandler ?? MockCalculateHandler(),
@@ -82,24 +84,26 @@ public class ManualFilingViewModelTests
                 profileQueryHandler ?? MockProfileQueryHandler()),
             confirmation ?? DesktopTestDoubles.Confirmation(),
             navigation ?? Substitute.For<INavigationService>(),
-            ImmediateSequencer.Instance);
+            ImmediateSequencer.Instance,
+            localization,
+            culture: culture ?? CultureInfo.GetCultureInfo("en-US"));
 
     private static ManualFilingViewModel CreateFilledVm(
         ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>? calcHandler = null,
         ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>? createHandler = null,
         IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>? profileQueryHandler = null,
         INavigationService? navigation = null,
-        IConfirmationService? confirmation = null)
+        IConfirmationService? confirmation = null,
+        CultureInfo? culture = null)
     {
-        var vm = CreateVm(calcHandler, createHandler, profileQueryHandler, navigation, confirmation);
+        var vm = CreateVm(calcHandler, createHandler, profileQueryHandler, navigation, confirmation, culture);
         vm.Ticker = "AAPL";
         vm.IncomeDate = new DateTimeOffset(TestDate.ToDateTime(TimeOnly.MinValue));
-        vm.GrossAmountText = "100.00";
-        vm.NetReceivedText = "85.00";
+        var amountCulture = culture ?? CultureInfo.GetCultureInfo("en-US");
+        vm.GrossAmountText = 100m.ToString("F2", amountCulture);
+        vm.NetReceivedText = 85m.ToString("F2", amountCulture);
         return vm;
     }
-
-    // ── Income date bound (issue #201) ──────────────────────────────────────
 
     [Fact]
     public void IncomeDateMaxYear_FixedClock_IsEndOfCurrentYear()
@@ -111,8 +115,6 @@ public class ManualFilingViewModelTests
 
         vm.IncomeDateMaxYear.Should().Be(new DateTimeOffset(TestClock.TODAY.Year, 12, 31, 0, 0, 0, TimeSpan.Zero));
     }
-
-    // ── Initial State (US4/US5) ───────────────────────────────────────────────
 
     [Fact]
     public void Constructor_InitialState_PreviewIsNull()
@@ -151,11 +153,8 @@ public class ManualFilingViewModelTests
         var vm = CreateVm();
         bool canCalc = true;
         vm.CalculateCommand.CanExecute.Subscribe(x => canCalc = x);
-        // Ticker is empty by default
         canCalc.Should().BeFalse();
     }
-
-    // ── Calculate → Preview (US1/US4) ─────────────────────────────────────────
 
     [Fact]
     public async Task CalculateCommand_Execute_SetsPreviewOnSuccess()
@@ -218,8 +217,6 @@ public class ManualFilingViewModelTests
         vm.IsLoading.Should().BeFalse();
     }
 
-    // ── Calculate → Error (US3) ──────────────────────────────────────────────
-
     [Fact]
     public async Task CalculateCommand_HandlerReturnsError_SetsErrorMessage()
     {
@@ -234,8 +231,6 @@ public class ManualFilingViewModelTests
         vm.ErrorMessage.Should().Be("No rate available");
         vm.Preview.Should().BeNull();
     }
-
-    // ── Save Flow (US1) ───────────────────────────────────────────────────────
 
     [Fact]
     public async Task SaveCommand_Execute_NavigatesBackToAllFilings()
@@ -277,8 +272,6 @@ public class ManualFilingViewModelTests
         vm.ErrorMessage.Should().Be("A filing with the same details already exists");
         navigation.DidNotReceive().NavigateToFilings(Arg.Any<Guid?>());
     }
-
-    // ── Preview Clearing on Input Change (US4) ────────────────────────────────
 
     [Fact]
     public async Task TickerChange_AfterCalculate_ClearsPreview()
@@ -347,8 +340,6 @@ public class ManualFilingViewModelTests
         vm.Preview.Should().BeNull();
     }
 
-    // ── Preview clears → SaveCommand disabled (US4) ───────────────────────────
-
     [Fact]
     public async Task TickerChange_AfterCalculate_DisablesSaveCommand()
     {
@@ -361,8 +352,6 @@ public class ManualFilingViewModelTests
 
         canSave.Should().BeFalse();
     }
-
-    // ── Cancel Navigation (US5) ───────────────────────────────────────────────
 
     [Fact]
     public async Task CancelCommand_CleanForm_NavigatesBackWithoutConfirmation()
@@ -438,8 +427,6 @@ public class ManualFilingViewModelTests
             .HandleAsync(Arg.Any<CreateManualFilingCommand>(), Arg.Any<CancellationToken>());
     }
 
-    // ── Missing Profile (US3) ─────────────────────────────────────────────────
-
     [Fact]
     public void WhenActivated_NoProfile_SetsErrorMessage()
     {
@@ -449,12 +436,9 @@ public class ManualFilingViewModelTests
 
         var vm = CreateVm(profileQueryHandler: profileHandler);
 
-        // With ImmediateScheduler, the WhenActivated observable fires synchronously
         using var _ = vm.Activator.Activate();
         vm.ErrorMessage.Should().NotBeNull();
     }
-
-    // ── Payment Notes (field 3.3 export) ──────────────────────────────────────
 
     [Fact]
     public async Task SaveCommand_WithPaymentNotesText_SendsTrimmedPaymentNotesToHandler()
@@ -544,8 +528,6 @@ public class ManualFilingViewModelTests
         vm.IsDirty.Should().BeTrue();
     }
 
-    // ── Rate Source Display (US4) ─────────────────────────────────────────────
-
     [Fact]
     public async Task RateSourceDisplay_ExactRateSourcePreview_ReturnsExactFormattedText()
     {
@@ -554,8 +536,20 @@ public class ManualFilingViewModelTests
 
         await vm.CalculateCommand.Execute();
 
-        vm.RateSourceDisplay.Should().Be(
-            string.Format(Strings.ManualFiling_RateSource_Exact, TestDate.ToString("yyyy-MM-dd")));
+        vm.RateSourceDisplay.Should().Be(string.Format(Strings.ManualFiling_RateSource_Exact, "6/17/2024"));
+    }
+
+    [Fact]
+    public async Task RateSourceDisplay_SerbianPageCulture_ShowsDateInSerbianFormat()
+    {
+        var dto = MakePreviewDto();
+        var vm = CreateFilledVm(
+            calcHandler: MockCalculateHandler(dto),
+            culture: DesktopTestDoubles.RegionCulture(RegionFormatPreference.Serbian));
+
+        await vm.CalculateCommand.Execute();
+
+        vm.RateSourceDisplay.Should().Be(string.Format(Strings.ManualFiling_RateSource_Exact, "17.06.2024."));
     }
 
     [Fact]
@@ -566,11 +560,20 @@ public class ManualFilingViewModelTests
 
         await vm.CalculateCommand.Execute();
 
-        vm.RateSourceDisplay.Should().Be(
-            string.Format(Strings.ManualFiling_RateSource_Fallback, TestDate.ToString("yyyy-MM-dd")));
+        vm.RateSourceDisplay.Should().Be(string.Format(Strings.ManualFiling_RateSource_Fallback, "6/17/2024"));
     }
 
-    // ── No-WHT path through ViewModel (US2) ──────────────────────────────────
+    [Fact]
+    public async Task RateSourceDisplay_NonGregorianOsCulture_ShowsGregorianIsoDate()
+    {
+        var dto = MakePreviewDto();
+        var vm = CreateFilledVm(calcHandler: MockCalculateHandler(dto), culture: CultureInfo.GetCultureInfo("th-TH"));
+
+        await vm.CalculateCommand.Execute();
+
+        vm.RateSourceDisplay.Should().Be(
+            string.Format(Strings.ManualFiling_RateSource_Exact, TestDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+    }
 
     [Fact]
     public async Task CalculateCommand_EmptyNetReceived_SendsNullNetReceivedToHandler()
@@ -587,5 +590,204 @@ public class ManualFilingViewModelTests
 
         capturedCmd.Should().NotBeNull();
         capturedCmd!.NetReceived.Should().BeNull();
+    }
+
+    private static readonly CultureInfo Serbian = CultureInfo.GetCultureInfo("sr-Latn-RS");
+
+    private static (ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>> Handler,
+        Func<CalculateManualFilingCommand?> Captured) CapturingCalculateHandler()
+    {
+        CalculateManualFilingCommand? captured = null;
+        var handler = Substitute.For<ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>>();
+        handler.HandleAsync(Arg.Do<CalculateManualFilingCommand>(c => captured = c), Arg.Any<CancellationToken>())
+            .Returns(Result<ManualFilingPreviewDto, Error>.Success(MakePreviewDto()));
+        return (handler, () => captured);
+    }
+
+    private static bool CanCalculate(ManualFilingViewModel vm)
+    {
+        var canCalculate = false;
+        using var _ = vm.CalculateCommand.CanExecute.Subscribe(x => canCalculate = x);
+        return canCalculate;
+    }
+
+    [Fact]
+    public void CalculateCommand_SerbianFormatWithEnglishStyleGross_CannotExecute()
+    {
+        var vm = CreateFilledVm(culture: Serbian);
+        vm.NetReceivedText = "";
+
+        vm.GrossAmountText = "1234.56";
+
+        CanCalculate(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public void GrossAmountError_SerbianFormatWithEnglishStyleGross_NamesSerbianExample()
+    {
+        var vm = CreateFilledVm(culture: Serbian);
+
+        vm.GrossAmountText = "1234.56";
+
+        vm.GrossAmountError.Should().Be(string.Format(Strings.ManualFiling_Error_AmountFormat, "1.234,56"));
+    }
+
+    [Fact]
+    public void GrossAmountError_SerbianFormatSingleDotGroup_OffersBothReadings()
+    {
+        var vm = CreateFilledVm(culture: Serbian);
+
+        vm.GrossAmountText = "1.234";
+
+        vm.GrossAmountError.Should().Be(string.Format(Strings.ManualFiling_Error_AmountAmbiguous, "1234", "1,234"));
+    }
+
+    [Fact]
+    public void NetReceivedError_EnglishFormatSingleCommaGroup_OffersBothReadings()
+    {
+        var vm = CreateFilledVm(culture: CultureInfo.GetCultureInfo("en-US"));
+
+        vm.NetReceivedText = "1,234";
+
+        vm.NetReceivedError.Should().Be(string.Format(Strings.ManualFiling_Error_AmountAmbiguous, "1234", "1.234"));
+    }
+
+    [Fact]
+    public void CanCalculate_SerbianFormatAmbiguousGross_IsFalse()
+    {
+        var vm = CreateFilledVm(culture: Serbian);
+
+        vm.GrossAmountText = "1.234";
+
+        CanCalculate(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CalculateCommand_SerbianFormatGroupedGross_SendsParsedGrossToHandler()
+    {
+        var (handler, captured) = CapturingCalculateHandler();
+        var vm = CreateFilledVm(calcHandler: handler, culture: Serbian);
+        vm.NetReceivedText = "";
+        vm.GrossAmountText = "1.234,56";
+
+        await vm.CalculateCommand.Execute();
+
+        captured()!.GrossAmount.Should().Be(1234.56m);
+    }
+
+    [Fact]
+    public async Task CalculateCommand_SerbianFormatNetWithDecimalComma_SendsParsedNetToHandler()
+    {
+        var (handler, captured) = CapturingCalculateHandler();
+        var vm = CreateFilledVm(calcHandler: handler, culture: Serbian);
+        vm.GrossAmountText = "100,00";
+        vm.NetReceivedText = "85,00";
+
+        await vm.CalculateCommand.Execute();
+
+        captured()!.NetReceived.Should().Be(85.00m);
+    }
+
+    [Fact]
+    public async Task SaveCommand_SerbianFormatNetWithDecimalComma_SendsParsedNetToCreateHandler()
+    {
+        CreateManualFilingCommand? captured = null;
+        var createHandler = Substitute.For<ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>>();
+        createHandler.HandleAsync(Arg.Do<CreateManualFilingCommand>(c => captured = c), Arg.Any<CancellationToken>())
+            .Returns(Result<Guid, Error>.Success(Guid.NewGuid()));
+        var vm = CreateFilledVm(createHandler: createHandler, culture: Serbian);
+        vm.GrossAmountText = "100,00";
+        vm.NetReceivedText = "85,00";
+        await vm.CalculateCommand.Execute();
+
+        await vm.SaveCommand.Execute();
+
+        captured!.NetReceived.Should().Be(85.00m);
+    }
+
+    [Fact]
+    public void CalculateCommand_UnreadableNetReceived_CannotExecute()
+    {
+        var vm = CreateFilledVm();
+
+        vm.NetReceivedText = "85.00.1";
+
+        CanCalculate(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CalculateCommand_UnreadableNetReceived_DoesNotCallHandler()
+    {
+        var (handler, _) = CapturingCalculateHandler();
+        var vm = CreateFilledVm(calcHandler: handler);
+        vm.NetReceivedText = "85.00.1";
+
+        try { await vm.CalculateCommand.Execute(); }
+        catch (InvalidOperationException) { /* a disabled command may refuse to run; either way no call */ }
+
+        await handler.DidNotReceive().HandleAsync(Arg.Any<CalculateManualFilingCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void NetReceivedError_UnreadableNetReceived_NamesEnglishExample()
+    {
+        var vm = CreateFilledVm();
+
+        vm.NetReceivedText = "85.00.1";
+
+        vm.NetReceivedError.Should().Be(string.Format(Strings.ManualFiling_Error_AmountFormat, "1,234.56"));
+    }
+
+    [Fact]
+    public void GrossAmountError_EmptyGross_IsNull()
+    {
+        var vm = CreateFilledVm();
+
+        vm.GrossAmountText = "";
+
+        vm.GrossAmountError.Should().BeNull();
+    }
+
+    [Fact]
+    public void GrossAmountError_ValidGross_IsNull()
+    {
+        var vm = CreateFilledVm();
+
+        vm.GrossAmountText = "1,234.56";
+
+        vm.GrossAmountError.Should().BeNull();
+    }
+
+    [Fact]
+    public void AmountPlaceholder_SerbianFormat_ShowsSerbianExample()
+    {
+        var vm = CreateVm(culture: Serbian);
+
+        vm.AmountPlaceholder.Should().Be(string.Format(Strings.ManualFiling_Amount_Placeholder, "1.234,56"));
+    }
+
+    [Fact]
+    public void GrossAmountError_LanguageSwitchedToSerbian_ShowsSerbianText()
+    {
+        var localization = new LocalizationService();
+        localization.SetCulture("en");
+        var vm = CreateVm(culture: Serbian, localization: localization);
+        vm.GrossAmountText = "1234.56";
+
+        localization.SetCulture("sr-Latn");
+
+        vm.GrossAmountError.Should().Be(string.Format(localization[nameof(Strings.ManualFiling_Error_AmountFormat)], "1.234,56"));
+    }
+
+    [Fact]
+    public void AmountPlaceholder_LanguageSwitchedToSerbian_ShowsSerbianText()
+    {
+        var localization = new LocalizationService();
+        localization.SetCulture("en");
+        var vm = CreateVm(culture: Serbian, localization: localization);
+
+        localization.SetCulture("sr-Latn");
+
+        vm.AmountPlaceholder.Should().Be(string.Format(localization[nameof(Strings.ManualFiling_Amount_Placeholder)], "1.234,56"));
     }
 }

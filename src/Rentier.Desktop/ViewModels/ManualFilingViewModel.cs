@@ -1,3 +1,4 @@
+using System.Globalization;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Signals;
@@ -19,11 +20,7 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
 {
     public ViewModelActivator Activator { get; } = new();
 
-    // ── Static lists ─────────────────────────────────────────────────────────
-
     public static IReadOnlyList<string> AvailableCurrencies => NbsCurrencies.All;
-
-    // ── Backing fields ───────────────────────────────────────────────────────
 
     private IncomeType _selectedIncomeType = IncomeType.Dividend;
     private string _ticker = "";
@@ -42,8 +39,6 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
     private readonly IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>> _profileQueryHandler;
     private readonly IConfirmationService _confirmation;
     private readonly INavigationService _navigation;
-
-    // ── Properties ───────────────────────────────────────────────────────────
 
     public IncomeType SelectedIncomeType
     {
@@ -83,14 +78,48 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
     public string GrossAmountText
     {
         get => _grossAmountText;
-        set => this.RaiseAndSetIfChanged(ref _grossAmountText, value);
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _grossAmountText, value);
+            this.RaisePropertyChanged(nameof(GrossAmountError));
+        }
     }
 
     public string NetReceivedText
     {
         get => _netReceivedText;
-        set => this.RaiseAndSetIfChanged(ref _netReceivedText, value);
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _netReceivedText, value);
+            this.RaisePropertyChanged(nameof(NetReceivedError));
+        }
     }
+
+    /// <summary>
+    /// The format amounts and dates are shown and typed in on this page: the one given to the
+    /// constructor, else the current culture when the page opens (the OS regional format, or the
+    /// app's Region format setting). Captured once so the parser, the placeholder and the error
+    /// example always agree.
+    /// </summary>
+    private CultureInfo PageCulture => _pageCulture;
+
+    /// <summary>Shown under the gross field when its text is not an amount in <see cref="PageCulture"/>; null otherwise.</summary>
+    public string? GrossAmountError => FormatError(AmountInput.Parse(GrossAmountText, PageCulture));
+
+    /// <summary>Shown under the net field when its text is not an amount in <see cref="PageCulture"/>; null otherwise.</summary>
+    public string? NetReceivedError => FormatError(AmountInput.Parse(NetReceivedText, PageCulture));
+
+    /// <summary>Placeholder for both amount fields, showing an example in the user's number format.</summary>
+    public string AmountPlaceholder =>
+        string.Format(CultureInfo.InvariantCulture, T(nameof(Strings.ManualFiling_Amount_Placeholder)), AmountInput.Example(PageCulture));
+
+    private string? FormatError(AmountParse parse) => parse switch
+    {
+        { IsAmbiguous: true } => string.Format(CultureInfo.InvariantCulture, T(nameof(Strings.ManualFiling_Error_AmountAmbiguous)),
+            AmountInput.WholeNumberText(parse.Value, PageCulture), AmountInput.DecimalReadingText(parse.Value, PageCulture)),
+        { IsInvalid: true } => string.Format(CultureInfo.InvariantCulture, T(nameof(Strings.ManualFiling_Error_AmountFormat)), AmountInput.Example(PageCulture)),
+        _ => null,
+    };
 
     /// <summary>
     /// Free-text payment notes stored on the filing and exported into PP-OPO field 3.3 ("Ostalo").
@@ -147,7 +176,7 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         {
             if (Preview is null) return null;
 
-            var dateText = Preview.ExchangeRateSourceDate.ToString("yyyy-MM-dd");
+            var dateText = DateDisplay.Format(Preview.ExchangeRateSourceDate, PageCulture);
             return Preview.ExchangeRateSourceType switch
             {
                 ExchangeRateSourceType.Exact => string.Format(T(nameof(Strings.ManualFiling_RateSource_Exact)), dateText),
@@ -156,7 +185,6 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         }
     }
 
-    // Helper properties for RadioButton binding
     public bool IsDividend
     {
         get => SelectedIncomeType == IncomeType.Dividend;
@@ -169,16 +197,13 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         set { if (value) SelectedIncomeType = IncomeType.Interest; }
     }
 
-    // ── Commands ─────────────────────────────────────────────────────────────
-
     public ReactiveCommand<RxVoid, RxVoid> CalculateCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> SaveCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> CancelCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> ClearErrorCommand { get; }
 
-    // ── Constructor ──────────────────────────────────────────────────────────
-
     private readonly ILocalizationService _loc;
+    private readonly CultureInfo _pageCulture;
 
     /// <summary>Resolves UI text in the user's language (neutral English without DI).</summary>
     private string T(string key) => _loc[key];
@@ -189,9 +214,11 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         INavigationService navigation,
         ISequencer? scheduler = null,
         ILocalizationService? localization = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        CultureInfo? culture = null)
     {
         _loc = localization ?? LocalizationService.CreateEnglish();
+        _pageCulture = culture ?? CultureInfo.CurrentCulture;
         var today = (timeProvider ?? TimeProvider.System).GetLocalToday();
         IncomeDateMaxYear = new DateTimeOffset(today.Year, 12, 31, 0, 0, 0, TimeSpan.Zero);
         _calculateHandler = handlers.Calculate;
@@ -201,20 +228,19 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         _navigation = navigation;
         scheduler ??= RxSchedulers.MainThreadScheduler;
 
-        // CalculateCommand canExecute: ticker not blank, gross > 0, date set, not loading
         var canCalculate = this.WhenAnyValue(
             x => x.Ticker,
             x => x.GrossAmountText,
+            x => x.NetReceivedText,
             x => x.IncomeDate,
             x => x.IsLoading,
-            (ticker, grossText, date, loading) =>
+            (ticker, grossText, netText, date, loading) =>
                 !string.IsNullOrWhiteSpace(ticker) &&
-                decimal.TryParse(grossText, System.Globalization.NumberStyles.Number,
-                    System.Globalization.CultureInfo.CurrentCulture, out var g) && g > 0 &&
+                AmountInput.Parse(grossText, PageCulture) is { IsValid: true, Value: > 0 } &&
+                !AmountInput.Parse(netText, PageCulture).IsInvalid &&
                 date != null &&
                 !loading);
 
-        // SaveCommand canExecute: preview is set, not loading
         var canSave = this.WhenAnyValue(
             x => x.Preview,
             x => x.IsLoading,
@@ -238,7 +264,6 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
 
         this.WhenActivated((MultipleDisposable disposables) =>
         {
-            // C3: profile load moved out of constructor to avoid fire-and-forget task
             Signal.FromAsync(async ct => { await LoadProfileAsync(ct); return RxVoid.Default; })
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe()
@@ -252,9 +277,16 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
             CancelCommand.ThrownExceptions
                 .Subscribe(ex => ErrorMessage = ex.Message)
                 .DisposeWith(disposables);
+            _loc.CultureChanged
+                .Subscribe(_ =>
+                {
+                    this.RaisePropertyChanged(nameof(AmountPlaceholder));
+                    this.RaisePropertyChanged(nameof(GrossAmountError));
+                    this.RaisePropertyChanged(nameof(NetReceivedError));
+                })
+                .DisposeWith(disposables);
         });
 
-        // Clear preview and mark form dirty when any input changes (skip initial emission)
         this.WhenAnyValue(
                 x => x.Ticker,
                 x => x.IncomeDate,
@@ -266,8 +298,6 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
             .Subscribe(_ => { Preview = null; IsDirty = true; });
     }
 
-    // ── Command implementations ───────────────────────────────────────────────
-
     private async Task LoadProfileAsync(CancellationToken ct = default)
     {
         try
@@ -277,9 +307,8 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
                 ErrorMessage = result.Error.Message;
             else if (result.Value is null)
             {
-                // Show as an informational callout rather than a red error
                 HasNoProfile = true;
-                ErrorMessage = T(nameof(Strings.ManualFiling_Error_NoProfile)); // kept for test compatibility
+                ErrorMessage = T(nameof(Strings.ManualFiling_Error_NoProfile));
             }
             else
                 _taxpayerProfileId = result.Value.Id;
@@ -313,18 +342,13 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
             ? DateOnly.FromDateTime(IncomeDate.Value.Date)
             : default;
 
-        decimal? netReceived = null;
-        if (!string.IsNullOrWhiteSpace(NetReceivedText) &&
-            decimal.TryParse(NetReceivedText,
-                System.Globalization.NumberStyles.Number,
-                System.Globalization.CultureInfo.CurrentCulture, out var nr))
-            netReceived = nr;
+        var gross = AmountInput.Parse(GrossAmountText, PageCulture);
+        var net = AmountInput.Parse(NetReceivedText, PageCulture);
+        if (gross.IsInvalid || net.IsInvalid)
+            throw new InvalidOperationException(GrossAmountError ?? NetReceivedError);
 
-        decimal.TryParse(GrossAmountText,
-            System.Globalization.NumberStyles.Number,
-            System.Globalization.CultureInfo.CurrentCulture, out var grossAmount);
-
-        return new FilingInput(_taxpayerProfileId ?? Guid.Empty, incomeDate, grossAmount, netReceived);
+        decimal? netReceived = net.IsValid ? net.Value : null;
+        return new FilingInput(_taxpayerProfileId ?? Guid.Empty, incomeDate, gross.Value, netReceived);
     }
 
     private Task CalculateAsync(CancellationToken ct) =>

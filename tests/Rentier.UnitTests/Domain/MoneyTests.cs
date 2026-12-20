@@ -7,8 +7,6 @@ namespace Rentier.UnitTests;
 
 public class MoneyTests
 {
-    // ── Happy path ────────────────────────────────────────────────────────────
-
     [Fact]
     public void Constructor_ValidArgs_SetsAmountAndCurrency()
     {
@@ -42,8 +40,6 @@ public class MoneyTests
         act.Should().NotThrow();
     }
 
-    // ── Currency validation ───────────────────────────────────────────────────
-
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -54,8 +50,6 @@ public class MoneyTests
 
         act.Should().Throw<DomainException>().WithMessage("*Currency*");
     }
-
-    // ── Amount validation ─────────────────────────────────────────────────────
 
     [Fact]
     public void Constructor_NegativeAmount_ThrowsDomainException()
@@ -72,8 +66,6 @@ public class MoneyTests
 
         act.Should().Throw<DomainException>().WithMessage("*negative*");
     }
-
-    // ── Record equality ───────────────────────────────────────────────────────
 
     [Fact]
     public void TwoMoneyWithSameValues_AreEqual()
@@ -105,7 +97,6 @@ public class MoneyTests
     [Fact]
     public void TwoMoneyWithSameCurrencyDifferentCase_AreEqual()
     {
-        // Both are stored as uppercase, so "usd" and "USD" should be equal
         var a = new Money(100m, "usd");
         var b = new Money(100m, "USD");
 

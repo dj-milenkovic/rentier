@@ -105,7 +105,7 @@ public abstract record SenderFilter
         }
         catch (ArgumentException)
         {
-            return null; // not a valid (internationalised) domain name
+            return null;
         }
 
         var labels = ascii.Split('.');

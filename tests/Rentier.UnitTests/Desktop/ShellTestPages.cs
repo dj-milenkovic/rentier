@@ -156,7 +156,7 @@ internal static class ShellTestPages
         var setPreference = Substitute.For<ICommandHandler<SetUserPreferenceCommand, Result<VoidResult, Error>>>();
         setPreference.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result<VoidResult, Error>.Success(VoidResult.Value));
-        return new AppearanceSettingsViewModel(themeService, localization, setPreference);
+        return new AppearanceSettingsViewModel(themeService, localization, setPreference, DesktopTestDoubles.RegionFormat());
     }
 
     private sealed class StubPage : ReactiveObject;

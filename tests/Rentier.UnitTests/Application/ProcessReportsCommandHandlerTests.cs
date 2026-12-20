@@ -466,7 +466,6 @@ public partial class ProcessReportsCommandHandlerTests
             .Returns(Result<StatementParseResult, Error>.Success(parseResult));
 
         var rateFetcher = Substitute.For<IExchangeRateFetcher>();
-        // CHF direct fails (non-retryable for fast execution), USD succeeds
         rateFetcher.FetchRateAsync(Arg.Any<DateOnly>(), "CHF", Arg.Any<CancellationToken>())
             .Returns(Result<ExchangeRate, Error>.Failure(new Error("UNSUPPORTED_CURRENCY", "CHF not supported")));
         rateFetcher.FetchRateAsync(Arg.Any<DateOnly>(), "USD", Arg.Any<CancellationToken>())
@@ -541,7 +540,6 @@ public partial class ProcessReportsCommandHandlerTests
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
 
-        // The parser pairs withholding onto the dividend; the handler must apply it.
         var dividends = new[] { new DividendRecord(TestDate, "USD", "ACME Corp", 100m, Withholding: 15m) };
         var parseResult = new StatementParseResult(dividends, [], [], []);
         var parser = Substitute.For<IStatementParser>();
@@ -581,7 +579,6 @@ public partial class ProcessReportsCommandHandlerTests
         var importerRepo = Substitute.For<IImporterRepository>();
         importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
 
-        // One good dividend, one dividend row the parser could not read.
         var dividends = new[] { new DividendRecord(TestDate, "USD", "ACME Corp", 100m) };
         var parseResult = new StatementParseResult(dividends, [], [],
             [new ParseError("ROW_AMOUNT_INVALID", "Cannot parse amount 'abc'.", 7)]);
@@ -662,7 +659,6 @@ public partial class ProcessReportsCommandHandlerTests
     public async Task HandleAsync_ImporterHasNoTaxpayerProfile_ReportsErrored()
     {
         var importer = Importer.Create("No Profile");
-        // TaxpayerProfileId stays null — not set
 
         var report = MakeReportWithContent(importer.Id);
 

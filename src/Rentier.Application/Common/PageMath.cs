@@ -14,7 +14,6 @@ public static class PageMath
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
 
-        // (totalCount - 1) / pageSize + 1 cannot overflow, unlike (totalCount + pageSize - 1) / pageSize.
         return totalCount <= 0 ? 1 : ((totalCount - 1) / pageSize) + 1;
     }
 

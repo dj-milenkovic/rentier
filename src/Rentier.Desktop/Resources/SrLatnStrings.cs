@@ -223,6 +223,9 @@ public static class SrLatnStrings
         ["ManualFiling_Preview_RateSource"] = "Izvor kursa",
         ["ManualFiling_Error_TickerRequired"] = "Ticker je obavezan",
         ["ManualFiling_Error_GrossRequired"] = "Bruto iznos mora biti veći od nule",
+        ["ManualFiling_Error_AmountFormat"] = "Unesite iznos u formatu {0}. Regionalni format možete promeniti u Podešavanja → Izgled.",
+        ["ManualFiling_Error_AmountAmbiguous"] = "Ovaj iznos može da se pročita na dva načina. Unesite {0} za ceo broj ili {1} za decimalni.",
+        ["ManualFiling_Amount_Placeholder"] = "npr. {0}",
         ["ManualFiling_Error_DateRequired"] = "Datum prihoda je obavezan",
         ["ManualFiling_Error_NetExceedsGross"] = "Neto primljeno ne može biti veće od bruto iznosa",
         ["ManualFiling_Error_RateNotFound"] = "Kursna lista nije dostupna za {0} na {1}",
@@ -252,6 +255,12 @@ public static class SrLatnStrings
         ["ManualFiling_Cancel_Discard_Confirm"] = "Odbaci",
         ["ManualFiling_Cancel_Discard_Keep"] = "Nastavi uređivanje",
         ["Settings_Language"] = "Jezik",
+        ["Settings_RegionFormat"] = "Regionalni format",
+        ["RegionFormat_System"] = "Sistemski ({0} · {1})",
+        ["RegionFormat_Serbian"] = "Srpski ({0} · {1})",
+        ["RegionFormat_English"] = "Engleski ({0} · {1})",
+        ["RegionFormat_Note"] = "Kako se iznosi i datumi prikazuju i unose. Važi za stranice koje otvorite od sada. PP-OPO fajl za ePorezi uvek koristi 1234.56 i 2026-03-15.",
+        ["RegionFormat_SaveFailed"] = "Regionalni format nije sačuvan. Važi dok ne zatvorite Rentier.",
         ["Settings_Appearance_TabHeader"] = "Izgled",
         ["Appearance_Header"] = "Izgled",
         ["Appearance_Subheader"] = "Prilagodite vizuelnu temu Rentier-a.",
@@ -274,12 +283,10 @@ public static class SrLatnStrings
         ["Filter_StatusPaid"] = "Plaćen",
         ["Filter_IncomeDividend"] = "Dividenda",
         ["Filter_IncomeInterest"] = "Kamata",
-        // Feature 050: column header flyout filter labels
         ["Filter_Search"] = "Pretraži...",
         ["Filter_Apply"] = "Primeni",
         ["Filter_SelectAll"] = "Sve",
         ["Filter_Clear"] = "Nijedna",
-        // Issue #68: diagnostic log settings page
         ["Diagnostics_Header"] = "Dijagnostika",
         ["Diagnostics_Subheader"] = "Dnevnici koji pomažu pri otklanjanju problema.",
         ["Diagnostics_DebugLogging_Label"] = "Detaljno (debug) beleženje",
@@ -294,7 +301,6 @@ public static class SrLatnStrings
         ["Filings_FilterChip_Dismiss"] = "Ukloni filter izveštaja",
         ["Holidays_Empty_Text"] = "Nema praznika u izabranom opsegu godina.",
 
-        // ── Update notification bar ──────────────────────────────────────────
         ["Update_Available_Message"] = "Dostupna je nova verzija v{0}",
         ["Update_Now_Button"] = "Ažuriraj sada",
         ["Update_Later_Button"] = "Kasnije",
@@ -325,7 +331,6 @@ public static class SrLatnStrings
         ["Importers_Form_NewHint"] = "Popunite polja i kliknite Sačuvaj da dodate uvoznika.",
         ["Sync_Log_Empty"] = "Ovde se prikazuje dnevnik sinhronizacije. Kliknite „Pokreni sinhronizaciju“ da preuzmete nove izveštaje iz sandučića.",
 
-        // ── Release notes ────────────────────────────────────────────────────
         ["Nav_Settings_WhatsNew"] = STA_JE_NOVO,
         ["Update_WhatsNew_Button"] = STA_JE_NOVO,
         ["WhatsNew_Header"] = STA_JE_NOVO,

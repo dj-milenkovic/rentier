@@ -19,7 +19,6 @@ public class CompositionRootValidationTests
 {
     private static IServiceCollection ProductionServices()
     {
-        // The same registration calls, in the same order, as App.OnFrameworkInitializationCompleted.
         var services = new ServiceCollection();
         var scratch = Path.Combine(Path.GetTempPath(), $"rentier_validation_{Guid.NewGuid():N}");
         services.AddRentierLogging(LoggingSession.CreateDisabled(scratch));
@@ -44,7 +43,6 @@ public class CompositionRootValidationTests
     public void BuildServiceProvider_ServiceAskingForDbContext_FailsAtStartup()
     {
         var services = ProductionServices();
-        // Transient: ValidateScopes alone would let it build and fail only when first resolved.
         services.AddTransient<ServiceAskingForDbContext>();
 
         var build = () => services.BuildServiceProvider(CompositionRoot.ServiceProviderOptions).Dispose();
@@ -56,8 +54,6 @@ public class CompositionRootValidationTests
     [Fact]
     public void GetRequiredService_ShellNavigation_OpensAFreshManualFilingFormEachTime()
     {
-        // ShellNavigation is registered by factory, which ValidateOnBuild cannot look into (#193).
-        // Constructing the pages opens no database: they load only when shown.
         using var provider = ProductionServices().BuildServiceProvider(CompositionRoot.ServiceProviderOptions);
         var shell = provider.GetRequiredService<ShellNavigation>();
 

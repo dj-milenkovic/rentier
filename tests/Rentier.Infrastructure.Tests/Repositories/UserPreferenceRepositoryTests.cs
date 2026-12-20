@@ -84,7 +84,6 @@ public class UserPreferenceRepositoryTests : IAsyncLifetime
         var pref = new UserPreference("Language", "en");
         await _repository.SaveAsync(pref, TestContext.Current.CancellationToken);
 
-        // Update via domain method then save again
         pref.UpdateValue("sr-Latn");
         await _repository.SaveAsync(pref, TestContext.Current.CancellationToken);
 
@@ -105,7 +104,6 @@ public class UserPreferenceRepositoryTests : IAsyncLifetime
         theme!.Value.Should().Be("Dark");
     }
 
-    // ── Long-lived repository (issues #119, #222) ───────────────────────────
     // Pages keep their handlers, and so their repositories, for as long as they are open. A
     // repository must never act on a copy cached by one of its earlier calls; each call opens
     // its own context, and these tests pin that a row changed elsewhere is seen as it is now.
@@ -118,7 +116,7 @@ public class UserPreferenceRepositoryTests : IAsyncLifetime
     {
         var ct = TestContext.Current.CancellationToken;
         await _repository.SaveAsync(new UserPreference("Language", "en"), ct);
-        await _repository.GetAsync("Language", ct); // an earlier call that read the old row
+        await _repository.GetAsync("Language", ct);
         await using var otherContext = CreateOtherContext();
         var other = new UserPreferenceRepository(new TestDbContextFactory(_connection));
         var changed = (await other.GetAsync("Language", ct))!;

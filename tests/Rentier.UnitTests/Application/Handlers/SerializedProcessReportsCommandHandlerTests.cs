@@ -112,7 +112,6 @@ public class SerializedProcessReportsCommandHandlerTests
         await act.Should().ThrowAsync<OperationCanceledException>();
         await inner.Received(1).HandleAsync(Arg.Any<ProcessReportsCommand>(), Arg.Any<CancellationToken>());
 
-        // The cancelled waiter must not have released the gate it never held.
         var third = sut.HandleAsync(new ProcessReportsCommand(), CancellationToken.None);
         third.IsCompleted.Should().BeFalse();
         first.SetResult(Ok);

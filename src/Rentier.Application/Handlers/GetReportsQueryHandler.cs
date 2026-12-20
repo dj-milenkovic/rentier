@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
@@ -33,11 +34,9 @@ public sealed class GetReportsQueryHandler
             () => PaginationValidator.Validate<ReportsPageResult>(query),
             async () =>
             {
-                // Always load importers (needed for name resolution and optionally for filtering)
                 var importerList = await _importers.GetAllAsync(ct);
                 var importerNames = importerList.ToDictionary(i => i.Id, i => i.DisplayName);
 
-                // Pre-resolve importer IDs if ImporterContains is set
                 IReadOnlyList<Guid>? importerIds = null;
                 if (!string.IsNullOrWhiteSpace(query.Filter?.ImporterContains))
                 {
@@ -49,7 +48,6 @@ public sealed class GetReportsQueryHandler
                         .AsReadOnly();
                 }
 
-                // Build effective filter with resolved importer IDs
                 var effectiveFilter = query.Filter is null && importerIds is null
                     ? null
                     : (query.Filter ?? new ReportColumnFilter()) with { ImporterIds = importerIds };
@@ -66,7 +64,7 @@ public sealed class GetReportsQueryHandler
                 {
                     var (count, earliest) = aggregates.GetValueOrDefault(r.Id);
                     var importerName = importerNames.GetValueOrDefault(r.ImporterId, "Unknown");
-                    var datePart = (r.EmailDate ?? earliest ?? r.ImportDate).ToString("yyyy-MM-dd");
+                    var datePart = (r.EmailDate ?? earliest ?? r.ImportDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                     var displayName = $"{importerName} \u2013 {datePart}";
                     dtos.Add(new ReportRowDto(r.Id, r.ReportName, r.ImportDate, r.EmailDate, importerName, r.Status, count, displayName, earliest));
                 }

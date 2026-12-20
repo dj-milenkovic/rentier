@@ -8,9 +8,6 @@ using Xunit;
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
 namespace Rentier.UnitTests.Desktop;
 
-/// <summary>
-/// Configures Avalonia for headless testing. Used by [AvaloniaFact] tests.
-/// </summary>
 public static class TestAppBuilder
 {
     private static AppBuilder BuildAvaloniaApp()

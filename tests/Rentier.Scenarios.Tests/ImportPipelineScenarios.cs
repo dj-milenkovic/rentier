@@ -71,8 +71,6 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
     private Task SeedRateAsync(DateOnly date, string currency, decimal rateToRsd, CancellationToken ct = default) =>
         _fixture.Get<IExchangeRateCacheRepository>().SaveAsync(new ExchangeRate(date, currency, rateToRsd), ct);
 
-    // ── Golden path ───────────────────────────────────────────────────────────
-
     /// <summary>
     /// Hand-computed amounts for rate = 117.5432 RSD/USD:
     /// AAPL dividend $24.00 / WHT $3.60:
@@ -118,8 +116,6 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
             because: "2024-01-31 + 30 days = 2024-03-01 (Friday, no holiday)");
     }
 
-    // ── Idempotency ───────────────────────────────────────────────────────────
-
     [Fact]
     public async Task Import_SameCsvImportedTwice_RejectsDuplicate()
     {
@@ -138,8 +134,6 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
         second.IsSuccess.Should().BeFalse(because: "same file name + same importer is a duplicate");
         second.Error.Code.Should().Be("REPORT_IMPORT_DUPLICATE");
     }
-
-    // ── Same-day income in two currencies (#186) ──────────────────────────────
 
     /// <summary>
     /// IBKR credits month-end interest per currency, all from "Interactive Brokers" on one date.
@@ -167,8 +161,6 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
         filings.Select(f => (f.IncomeCurrency, f.GrossIncomeRsd)).Should().BeEquivalentTo(
             [("USD", 587.72m), ("EUR", 351.51m)]);
     }
-
-    // ── Broker correction (reversal + re-book in a later statement) ──────────
 
     private static readonly byte[] OriginalDividendCsvBytes = Encoding.UTF8.GetBytes(
         "Dividends,Header,Currency,Date,Description,Amount\n" +
@@ -239,8 +231,6 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
         erroredReports.Should().BeEmpty(because: "an exact duplicate is not a correction — no error is raised");
     }
 
-    // ── WHT cap ───────────────────────────────────────────────────────────────
-
     /// <summary>
     /// When WHT (25%) exceeds the Serbian flat rate (15%), taxPayableRsd is floored at zero.
     /// Hand-computed for rate = 117.5432:
@@ -279,8 +269,6 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
         filing.TaxPayableRsd.Should().Be(0.00m,
             because: "foreign WHT (25%) exceeds Serbian rate (15%) — tax payable is floored at zero");
     }
-
-    // ── Deadline on Serbian holiday ───────────────────────────────────────────
 
     /// <summary>
     /// Income date 2024-01-16, rate seeded for that Tuesday.
@@ -321,8 +309,6 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
         filings[0].FilingDeadline.Should().Be(new DateOnly(2024, 2, 19),
             because: "02-15 (holiday) → 02-16 (holiday) → 02-17 (Sat) → 02-19 (Mon)");
     }
-
-    // ── Holidays imported from the web (issue #197) ───────────────────────────
 
     private static byte[] DividendCsv(string date) => Encoding.UTF8.GetBytes(
         "Dividends,Header,Currency,Date,Description,Amount\n" +

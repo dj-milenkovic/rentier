@@ -2,6 +2,7 @@ using ReactiveUI;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
 using FluentAssertions;
+using Rentier.Tests.Common.Globalization;
 using NSubstitute;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
@@ -108,20 +109,52 @@ public class DashboardViewModelTests
         vm.HasData.Should().BeTrue();
     }
 
-    [Fact]
-    public async Task LoadCommand_OnSuccess_FormatsTotalUnpaid()
+    [Theory]
+    [InlineData("en-US", "1,234.56 RSD")]
+    [InlineData("sr-Latn-RS", "1.234,56 RSD")]
+    public async Task LoadCommand_OnSuccess_FormatsTotalUnpaidInUserNumberFormat(string culture, string expected)
     {
+        using var scope = new CultureScope(culture);
         var dto = new DashboardDto([], [], 0, 0, 0, 1234.56m, null);
         var vm = CreateVm(handler: MakeHandler(dto));
 
         using var _ = await vm.ActivateAsync();
 
-        vm.TotalUnpaidDisplay.Should().Be("1,234.56 RSD");
+        vm.TotalUnpaidDisplay.Should().Be(expected);
     }
 
     [Fact]
-    public async Task LoadCommand_OnSuccess_SetsLastSyncDisplay()
+    public async Task TotalUnpaidDisplay_NumberFormatChangedAfterLoad_FollowsNewFormat()
     {
+        var dto = new DashboardDto([], [], 0, 0, 0, 1234.56m, null);
+        var vm = CreateVm(handler: MakeHandler(dto));
+        using (new CultureScope("en-US"))
+        using (await vm.ActivateAsync()) { }
+
+        using var _ = new CultureScope("sr-Latn-RS");
+
+        vm.TotalUnpaidDisplay.Should().Be("1.234,56 RSD");
+    }
+
+    [Theory]
+    [InlineData(RegionFormatPreference.System, "7/15/2024")]
+    [InlineData(RegionFormatPreference.Serbian, "15.07.2024.")]
+    [InlineData(RegionFormatPreference.English, "2024-07-15")]
+    public async Task LoadCommand_OnSuccess_ShowsLastSyncInRegionFormat(RegionFormatPreference preference, string expected)
+    {
+        using var scope = new CultureScope(DesktopTestDoubles.RegionCulture(preference));
+        var dto = new DashboardDto([], [], 0, 0, 0, 0m, new DateOnly(2024, 7, 15));
+        var vm = CreateVm(handler: MakeHandler(dto));
+
+        using var _ = await vm.ActivateAsync();
+
+        vm.LastSyncDisplay.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task LoadCommand_NonGregorianOsCulture_ShowsLastSyncAsIsoDate()
+    {
+        using var scope = new CultureScope("th-TH");
         var dto = new DashboardDto([], [], 0, 0, 0, 0m, new DateOnly(2024, 7, 15));
         var vm = CreateVm(handler: MakeHandler(dto));
 
@@ -196,7 +229,6 @@ public class DashboardViewModelTests
         var vm = CreateVm(handler: handler);
 
         using var _ = await vm.ActivateAsync();
-        // ThrownExceptions can publish just after IsExecuting drops, so wait for the message itself.
         await vm.WhenAnyValue(x => x.ErrorMessage).Where(m => m is not null)
             .FirstAsync(TestContext.Current.CancellationToken);
 

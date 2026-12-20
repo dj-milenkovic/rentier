@@ -31,7 +31,6 @@ public class ReportsViewHeadlessTests
     [AvaloniaFact]
     public void ReportsView_ActionColumn_RendersIconOnlyButtons()
     {
-        // Arrange — load a report row so the action column is instantiated
         IReadOnlyList<ReportRowDto> rows = [MakeReportRowDto()];
         var getReports = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
         getReports.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())
@@ -43,14 +42,10 @@ public class ReportsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        // Act
         using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert (a) — no Button in the visual tree has the old text-label content for the action buttons.
-        // The old content was the value of Reports_Button_ViewFilings / Reports_Button_Delete strings.
-        // We check that no button has exactly those strings as Content.
         var buttons = window.GetVisualDescendants().OfType<Button>().ToList();
         var viewFilingsTextButton = buttons.FirstOrDefault(b =>
             b.Content is string s && s == Rentier.Desktop.Resources.Strings.Reports_Button_ViewFilings);
@@ -61,7 +56,6 @@ public class ReportsViewHeadlessTests
         deleteTextButton.Should().BeNull(
             because: "Delete action button must be icon-only, not text-labelled");
 
-        // Assert (b) — the action column contains exactly two PathIcon descendants per row
         var pathIcons = window.GetVisualDescendants().OfType<PathIcon>().ToList();
         pathIcons.Count.Should().BeGreaterThanOrEqualTo(2,
             because: "each report row should render two PathIcon elements (View Filings + Delete)");
@@ -94,15 +88,12 @@ public class ReportsViewHeadlessTests
     [AvaloniaFact]
     public void ReportsView_WhenCreated_RendersWithoutError()
     {
-        // Arrange
         var vm = CreateMinimalReportsViewModel();
         var view = new ReportsView { DataContext = vm };
         var window = new Window { Content = view, Width = 800, Height = 600 };
 
-        // Act
         window.Show();
 
-        // Assert
         view.Should().NotBeNull();
         window.IsVisible.Should().BeTrue();
 
@@ -112,18 +103,15 @@ public class ReportsViewHeadlessTests
     [AvaloniaFact]
     public void ReportsView_WhenNoReports_EmptyStateIsVisible()
     {
-        // Arrange
         var vm = CreateMinimalReportsViewModel(CreateEmptyReportsHandler());
         var view = new ReportsView { DataContext = vm };
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        // Act — activation triggers WhenActivated → LoadReportsCommand.Execute()
         using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert
         vm.IsEmpty.Should().BeTrue();
         vm.Rows.Should().BeEmpty();
 
@@ -151,7 +139,6 @@ public class ReportsViewHeadlessTests
     [AvaloniaFact]
     public void ReportsView_WhenReportsLoaded_DataGridHasCorrectRowCount()
     {
-        // Arrange
         IReadOnlyList<ReportRowDto> rows = [MakeReportRowDto(), MakeReportRowDto(), MakeReportRowDto()];
         var getReports = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
         getReports.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())
@@ -163,16 +150,13 @@ public class ReportsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        // Act
         using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert — ViewModel state
         vm.HasItems.Should().BeTrue();
         vm.Rows.Should().HaveCount(3);
 
-        // Assert — DataGrid reflects ItemsSource
         var grid = window.GetVisualDescendants().OfType<DataGrid>().First();
         ((IEnumerable)grid.ItemsSource!).Cast<object>().Count().Should().Be(3);
 
@@ -228,7 +212,6 @@ public class ReportsViewHeadlessTests
     [AvaloniaFact]
     public void ReportsView_WhenLoadFails_ErrorMessageIsSet()
     {
-        // Arrange
         var getReports = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
         getReports.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<ReportsPageResult, Error>.Failure(
@@ -239,12 +222,10 @@ public class ReportsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        // Act
         using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert
         vm.ErrorMessage.Should().NotBeNullOrEmpty();
         vm.ErrorMessage.Should().Contain("Load failed");
 
@@ -254,7 +235,6 @@ public class ReportsViewHeadlessTests
     [AvaloniaFact]
     public void ReportsView_WhenIsLoading_ProgressBarIsVisible()
     {
-        // Arrange — a stuck TCS keeps LoadReportsAsync suspended so IsLoading stays true
         var tcs = new TaskCompletionSource<Result<ReportsPageResult, Error>>();
         var getReports = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
         getReports.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())
@@ -265,20 +245,16 @@ public class ReportsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        // Act — trigger load manually (not via activation) so we control timing
         vm.LoadReportsCommand.Execute().Subscribe();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert
         vm.IsLoading.Should().BeTrue();
 
-        // The indeterminate ProgressBar (Height=4) is bound to IsLoading
         var progressBar = window.GetVisualDescendants().OfType<ProgressBar>()
             .First(pb => pb.IsIndeterminate);
         progressBar.IsVisible.Should().BeTrue();
 
-        // Cleanup — cancel the pending task to unblock the command
         tcs.TrySetCanceled();
         window.Close();
     }
@@ -286,27 +262,21 @@ public class ReportsViewHeadlessTests
     [AvaloniaFact]
     public void ReportsView_WhenLoadCompletes_IsLoadingIsFalse()
     {
-        // Arrange
         var vm = CreateMinimalReportsViewModel(CreateEmptyReportsHandler());
         var view = new ReportsView { DataContext = vm };
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        // Act
         using var activation = vm.ActivateAndPump();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        // Assert — after load completes, IsLoading returns to false (import button re-enabled)
         vm.IsLoading.Should().BeFalse();
 
         window.Close();
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────────
-
     /// <summary>Creates a <see cref="ReportsViewModel"/> with all dependencies mocked.</summary>
-    // ── State shown after a load completes (bindings must refresh once IsLoading turns false) ──
 
     [AvaloniaFact]
     public void ReportsView_LoadReturnsNoRows_ShowsEmptyStateText()
@@ -400,7 +370,6 @@ public class ReportsViewHeadlessTests
             Avalonia.Styling.ThemeVariant.Default, out var localizer) == true
             && localizer is Rentier.Desktop.Services.ILocalizationService loc)
             return loc[key];
-        // Fallback: use English strings via reflection
         return typeof(Rentier.Desktop.Resources.Strings)
             .GetProperty(key, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
             ?.GetValue(null) as string ?? $"[{key}]";

@@ -30,11 +30,8 @@ public sealed class DeleteMailboxCommandHandler
         var credResult = await _credentials.DeleteCredentialAsync(
             CredentialKeys.MailboxPassword(command.Id), ct);
 
-        // CREDENTIAL_NOT_FOUND is idempotent — password was never saved, nothing to clean up.
-        // Any other failure is unexpected and warrants a warning, but must not block DB deletion.
         if (!credResult.IsSuccess && credResult.Error.Code != ErrorCodes.CREDENTIAL_NOT_FOUND)
         {
-            // Code only: the credential-store message can include platform and account details.
             _logger.MailboxCredentialDeleteFailed(command.Id, credResult.Error.Code);
         }
 

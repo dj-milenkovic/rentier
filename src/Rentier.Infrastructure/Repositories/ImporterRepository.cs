@@ -51,11 +51,6 @@ public sealed class ImporterRepository : IImporterRepository
         var attachmentRegex = importer.AttachmentRegex;
         var paymentNotes = importer.PaymentNotes;
 
-        // One statement, so a sync cannot save a cursor between the check and the write. The
-        // cursor is compared against the stored row, not against `importer`: that copy may have
-        // been loaded before a sync moved the cursor (or before a UIDVALIDITY change), and writing
-        // its value back would make the next sync trust a stale UID. SQL evaluates every SET
-        // expression against the row as it was before this UPDATE.
         await db.Importers
             .Where(i => i.Id == importer.Id)
             .ExecuteUpdateAsync(s => s
@@ -91,9 +86,6 @@ public sealed class ImporterRepository : IImporterRepository
         var subjectFilter = importer.SubjectFilter;
         var attachmentRegex = importer.AttachmentRegex;
 
-        // A single conditional UPDATE: the cursor is written only if the importer and its
-        // mailbox connection still match what was searched, so a concurrent edit (which cleared
-        // the cursor) is never undone.
         var updated = await db.Importers
             .Where(i => i.Id == importer.Id
                 && i.MailboxId == mailboxId

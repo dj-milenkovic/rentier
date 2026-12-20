@@ -25,8 +25,6 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
             {
                 rows = await ReadRowsAsync(csvStream, cancellationToken);
             }
-            // Boundary translation: any read/CSV failure on a user-supplied file is an expected
-            // parse failure; only caller cancellation propagates.
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 _logger.StatementUnreadable(ex);
@@ -56,16 +54,10 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
             var (interest, interestRows, intErrors) = ParseInterest(rows);
             allErrors.AddRange(intErrors);
 
-            // Withholding is paired onto the income events here, in one place, so consumers never
-            // re-match it. Unpaired withholding is an Error diagnostic, never silently dropped.
             allErrors.AddRange(PairWithholdingTax(rows, dividends, interest));
 
-            // Only after pairing are the net amounts final: a reversal row (negative dividend,
-            // positive withholding) may cancel an earlier row of the same event.
             allErrors.AddRange(RejectInvalidNetAmounts(dividends, dividendRows, interest, interestRows));
 
-            // FX rates only feed the cross-rate fallback; a bad row there loses no income (an
-            // event that then lacks a rate fails visibly on its own), so these are warnings.
             var (fxRates, fxErrors) = ParseExchangeRates(rows);
             allErrors.AddRange(fxErrors.Select(e => e with { Severity = ParseSeverity.Warning }));
 
@@ -77,9 +69,6 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
                 fxRates,
                 allErrors.AsReadOnly()));
         }
-        // Boundary translation: a malformed statement must surface as a Result failure the
-        // report-processing handler can record, never as an exception; only caller cancellation
-        // propagates.
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _logger.StatementParseFailed(ex);
@@ -226,19 +215,16 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
             rowIndex++;
             if (!IsDataRow(record, "Interest")) continue;
             if (record.Length < 6)
-                continue; // silently skip short rows in Interest section
+                continue;
 
             var currency = record[2].Trim();
             var description = record[4].Trim();
 
-            if (!TryClassifyInterestType(description, out var type)) continue; // silently skip non-standard interest rows
+            if (!TryClassifyInterestType(description, out var type)) continue;
 
             if (!TryParseDate(record[3].Trim(), rowIndex, "interest ", errors, out var date)) continue;
             if (!TryParseDecimal(record[5].Trim(), rowIndex, ROW_AMOUNT_INVALID, "interest amount", errors, out var rawAmount)) continue;
 
-            // Credit interest keeps its sign: a negative row is a reversal or adjustment that nets
-            // against the month's income, validated in RejectInvalidNetAmounts. Debit interest is a
-            // cost, never filed, and is stored as a magnitude.
             var amount = type == InterestType.Credit ? rawAmount : Math.Abs(rawAmount);
             var key = (currency, date, type);
 
@@ -384,7 +370,7 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
             rowIndex++;
             if (!IsDataRow(record, "Base Currency Exchange Rate")) continue;
             if (record.Length < 7)
-                continue; // silently skip short rows — custom statements use a 4-column FX format
+                continue;
 
             var fromCurrency = record[2].Trim();
             var toCurrency = record[5].Trim();

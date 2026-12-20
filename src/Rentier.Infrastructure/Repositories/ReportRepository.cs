@@ -31,8 +31,6 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
 
     public async Task<Report?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        // Staging: served from the shared context first, so a change staged earlier in the same
-        // unit of work is visible. Standalone: a fresh context, so always the current row.
         await using var lease = await OpenAsync(ct);
         var db = lease.Db;
         return await db.Reports.FindAsync([id], ct);
@@ -40,8 +38,6 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
 
     public async Task<IReadOnlyList<Guid>> GetPendingIdsAsync(CancellationToken ct = default)
     {
-        // Deliberately no ORDER BY: the table's storage order, because processing
-        // order decides which statement a repeated income event is attributed to.
         await using var lease = await OpenAsync(ct);
         var db = lease.Db;
         var ids = await db.Reports
@@ -137,8 +133,6 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
         var wanted = ids.ToHashSet();
         var staged = false;
 
-        // Staging: a report already tracked by this unit of work is removed through its entry, so an
-        // insert staged earlier is cancelled rather than sent and deleted.
         foreach (var entry in TrackedEntriesWithoutDetectingChanges<Report>(db))
         {
             if (!wanted.Remove(entry.Entity.Id))
@@ -151,7 +145,6 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
         if (wanted.Count == 0)
             return staged;
 
-        // Read only the keys that exist; the attachment column is never selected.
         var wantedIds = wanted.ToList();
         var existing = await db.Reports
             .AsNoTracking()
@@ -161,7 +154,6 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
 
         foreach (var id in existing)
         {
-            // A key-only stand-in: EF issues DELETE ... WHERE Id = @id and needs no other column.
             var stub = (Report)Activator.CreateInstance(typeof(Report), nonPublic: true)!;
             db.Entry(stub).Property(r => r.Id).CurrentValue = id;
             db.Reports.Remove(stub);
@@ -186,7 +178,6 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
         {
             if (!string.IsNullOrWhiteSpace(filter.NameContains))
             {
-                // LIKE (not Contains/instr) so the match is case-insensitive, like the Filings page.
                 var term = filter.NameContains;
                 query = query.Where(r => EF.Functions.Like(r.ReportName, $"%{term}%"));
             }
@@ -207,12 +198,9 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
             if (filter.StatusFilters is { Count: > 0 })
                 query = query.Where(r => filter.StatusFilters.Contains(r.Status));
 
-            // null = no importer filter; an empty list = the importer filter matched no importer,
-            // so no report can match (it must not fall through to "all reports").
             if (filter.ImporterIds is not null)
                 query = query.Where(r => filter.ImporterIds.Contains(r.ImporterId));
 
-            // Filtered in SQL (correlated count) so TotalCount and paging reflect the filter.
             if (filter.FilingCountValue is { } filingCount)
                 query = query.Where(r => db.Filings.Count(f => f.ReportId == r.Id) == filingCount);
         }
@@ -226,7 +214,6 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
                    .ThenBy(r => r.Id);
 
         var totalCount = await query.CountAsync(ct);
-        // Project before paging so the SELECT never names the attachment BLOB column (#191).
         var items = await query
             .Select(r => new ReportListItem(r.Id, r.ReportName, r.ImportDate, r.EmailDate, r.ImporterId, r.Status))
             .Skip(skip).Take(take)

@@ -163,16 +163,25 @@ public void NavigateToFilingsCommand_Executed_CallsDelegate()
 
 ### Derived and Formatted Properties
 
-Test computed/display properties explicitly:
+Test computed/display properties explicitly. Amounts and dates on screen follow the user's region
+format (OS region or Settings → Appearance → Region format), so pin the culture with `CultureScope`
+(`Rentier.Tests.Common.Globalization`) whenever a test asserts separators or a date. It also takes a
+`CultureInfo`, such as a Region format culture:
+`new CultureScope(DesktopTestDoubles.RegionFormat().CultureFor(RegionFormatPreference.Serbian))`
+shows dates as 15.03.2026. Dates use `DateDisplay`, which falls back to ISO 2026-03-15 when the
+culture's calendar is not Gregorian.
 
 ```csharp
-[Fact]
-public void TotalUnpaidDisplay_WithAmount_FormatsAsRsd()
+[Theory]
+[InlineData("en-US", "1,234.56 RSD")]
+[InlineData("sr-Latn-RS", "1.234,56 RSD")]
+public void TotalUnpaidDisplay_WithAmount_FormatsInUserNumberFormat(string culture, string expected)
 {
+    using var scope = new CultureScope(culture);
     var vm = CreateVm(handler: MakeHandler(dto: new DashboardDto(totalUnpaid: 1234.56m)));
     using var _ = vm.Activator.Activate();
 
-    vm.TotalUnpaidDisplay.Should().Be("1,234.56 RSD");
+    vm.TotalUnpaidDisplay.Should().Be(expected);
 }
 
 [Fact]
@@ -211,15 +220,20 @@ call `probe.Capture()` from the handler substitute, start the command with
 
 ### Value Converter Tests
 
-Test `IValueConverter` implementations as plain `[Fact]` — no Avalonia runtime needed:
+Test `IValueConverter` implementations as plain tests — no Avalonia runtime needed. Pass the
+culture explicitly: Avalonia hands converters the current culture, and a formatting converter
+must use it:
 
 ```csharp
-[Fact]
-public void DateOnlyToStringConverter_ValidDate_FormatsAsIso()
+[Theory]
+[InlineData("en-US", "7/15/2024")]
+[InlineData("sr-Latn-RS", "15.7.2024.")]
+public void Convert_ValidDate_FormatsInGivenCulture(string culture, string expected)
 {
-    var converter = new DateOnlyToStringConverter();
-    var result = converter.Convert(new DateOnly(2024, 7, 15), typeof(string), null, null);
-    result.Should().Be("2024-07-15");
+    var result = DateOnlyToStringConverter.Instance.Convert(
+        new DateOnly(2024, 7, 15), typeof(string), null, CultureInfo.GetCultureInfo(culture));
+
+    result.Should().Be(expected);
 }
 ```
 
@@ -239,21 +253,24 @@ public class FilingsViewHeadlessTests : AvaloniaTest
     [AvaloniaFact]
     public void FilingsDataGrid_WhenViewModelHasRows_ShowsRows()
     {
-        // Arrange
         var vm = FilingsViewModelFactory.WithTwoFilings();
         var view = new FilingsView { DataContext = vm };
 
-        // Act — open in headless window
         using var window = new HeadlessWindow();
         window.Show(view);
-        window.Pulse();   // lets Avalonia process bindings
+        window.Pulse();
 
-        // Assert
         var grid = view.FindControl<DataGrid>("FilingsGrid")!;
         grid.ItemsSource.Should().HaveCount(2);
     }
 }
 ```
+
+Separate Arrange / Act / Assert with blank lines, not `// Arrange` comments: comments
+inside method bodies are banned (`docs/adr/0001-code-comments.md`). `window.Pulse()` lets
+Avalonia process bindings before the assertions.
+
+Configure every substitute that returns a `Result` explicitly: a bare NSubstitute substitute returns a null `Result`, the fault lands on a thread-pool thread after the test has settled, and Avalonia then makes that pool thread the UI thread of the next headless test, which fails or flakes far from the cause.
 
 Run headless tests with: `dotnet test --filter "Category=UI"`
 

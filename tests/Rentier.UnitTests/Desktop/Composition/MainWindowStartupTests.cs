@@ -82,8 +82,6 @@ public class MainWindowStartupTests
     [AvaloniaFact]
     public void Open_CloseRequestedWhileInitializing_KeepsWindowOpen()
     {
-        // Closing now would end the process mid-migration and can leave EF Core's SQLite migration
-        // lock behind, which blocks every later launch.
         var desktop = Lifetime();
         var pending = new TaskCompletionSource<MainWindowViewModel>();
         _ = MainWindowStartup.Open(desktop, () => pending.Task);
@@ -92,7 +90,6 @@ public class MainWindowStartupTests
 
         var closed = CloseWindowAndReport(window);
 
-        // Finish startup so the held close goes through: no window or animation outlives the test.
         pending.SetResult(null!);
         Dispatcher.UIThread.RunJobs();
         closed.Should().BeFalse();

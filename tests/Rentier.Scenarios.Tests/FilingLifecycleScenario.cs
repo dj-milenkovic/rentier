@@ -9,10 +9,6 @@ using Xunit;
 
 namespace Rentier.Scenarios.Tests;
 
-/// <summary>
-/// Scenario tests for Filing lifecycle state transitions using real infrastructure.
-/// Tests the Init → Filed → Paid state machine via UpdateFilingStatusCommandHandler.
-/// </summary>
 [Trait("Category", "Integration")]
 public sealed class FilingLifecycleScenario : IAsyncLifetime
 {

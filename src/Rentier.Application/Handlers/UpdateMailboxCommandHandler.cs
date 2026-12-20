@@ -35,8 +35,6 @@ public sealed class UpdateMailboxCommandHandler
             return Result<VoidResult, Error>.Failure(new Error(ErrorCodes.MAILBOX_VALIDATION_FAILED, ex.Message));
         }
 
-        // Save credential before persisting to DB so a credential failure does not
-        // leave the DB with updated connection details but no matching password.
         if (!string.IsNullOrEmpty(command.Password))
         {
             var credResult = await _credentials.SaveCredentialAsync(

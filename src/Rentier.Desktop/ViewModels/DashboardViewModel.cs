@@ -27,7 +27,7 @@ public sealed class DashboardViewModel : BusyViewModelBase, IActivatableViewMode
     private int _initCount;
     private int _filedCount;
     private int _paidCount;
-    private string _totalUnpaidDisplay = string.Empty;
+    private decimal? _totalUnpaidRsd;
     private DateOnly? _lastSyncDate;
 
     public bool HasData
@@ -72,14 +72,16 @@ public sealed class DashboardViewModel : BusyViewModelBase, IActivatableViewMode
         private set => this.RaiseAndSetIfChanged(ref _paidCount, value);
     }
 
-    public string TotalUnpaidDisplay
-    {
-        get => _totalUnpaidDisplay;
-        private set => this.RaiseAndSetIfChanged(ref _totalUnpaidDisplay, value);
-    }
+    /// <summary>
+    /// Total unpaid tax in the user's number format, empty until loaded. Formatted on every get:
+    /// this ViewModel outlives its views, and each newly opened page must follow the current format (#262).
+    /// </summary>
+    public string TotalUnpaidDisplay => _totalUnpaidRsd is { } total
+        ? total.ToString("N2", CultureInfo.CurrentCulture) + " RSD"
+        : string.Empty;
 
     public string LastSyncDisplay => _lastSyncDate.HasValue
-        ? _lastSyncDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+        ? DateDisplay.Format(_lastSyncDate.Value)
         : T(nameof(Strings.Dashboard_LastSyncNever));
 
     public bool HasOverdueFilings => _overdueFilings.Count > 0;
@@ -109,7 +111,6 @@ public sealed class DashboardViewModel : BusyViewModelBase, IActivatableViewMode
 
         this.WhenActivated((MultipleDisposable disposables) =>
         {
-            // Subscribe before the first Execute so an exception thrown by the initial load is shown.
             LoadCommand.ThrownExceptions
                 .Subscribe(ex => ErrorMessage = ex.Message)
                 .DisposeWith(disposables);
@@ -139,7 +140,8 @@ public sealed class DashboardViewModel : BusyViewModelBase, IActivatableViewMode
         InitCount = dto.InitCount;
         FiledCount = dto.FiledCount;
         PaidCount = dto.PaidCount;
-        TotalUnpaidDisplay = dto.TotalUnpaidRsd.ToString("N2", CultureInfo.InvariantCulture) + " RSD";
+        _totalUnpaidRsd = dto.TotalUnpaidRsd;
+        this.RaisePropertyChanged(nameof(TotalUnpaidDisplay));
         _lastSyncDate = dto.LastSyncDate;
         this.RaisePropertyChanged(nameof(LastSyncDisplay));
         HasData = true;

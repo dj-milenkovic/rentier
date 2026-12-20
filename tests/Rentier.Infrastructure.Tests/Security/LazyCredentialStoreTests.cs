@@ -134,8 +134,6 @@ public class LazyCredentialStoreTests
 
         await sut.GetCredentialAsync(Key, ct);
 
-        // The factory runs via Task.Run, so a busy runner can let the 50 ms timeout fire before it
-        // has even started; wait for it to be entered before counting.
         await factory.Called.WaitAsync(TimeSpan.FromSeconds(30), ct);
         factory.Calls.Should().Be(1, "the choice is made once per session, as the startup probe was");
     }

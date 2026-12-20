@@ -43,8 +43,8 @@ public class HolidaySettingsViewModelFetchTests
         var existing = new List<HolidayEntryDto> { new(new DateOnly(2025, 1, 1), "Nova godina") };
         var fetched = new List<HolidayEntryDto>
         {
-            new(new DateOnly(2025, 1, 1), "Nova godina"),   // duplicate — should be skipped
-            new(new DateOnly(2025, 2, 15), "Sretenje")       // new — should be added
+            new(new DateOnly(2025, 1, 1), "Nova godina"),
+            new(new DateOnly(2025, 2, 15), "Sretenje")
         };
 
         var fetchHandler = MockFetchHandler();
@@ -100,7 +100,7 @@ public class HolidaySettingsViewModelFetchTests
         await vm.FetchFromWebCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
         vm.SuccessMessage.Should().NotBeNullOrEmpty();
-        vm.SuccessMessage.Should().Contain("2");  // 2 holidays added
+        vm.SuccessMessage.Should().Contain("2");
         vm.ErrorMessage.Should().BeNull();
     }
 
@@ -120,7 +120,7 @@ public class HolidaySettingsViewModelFetchTests
 
         vm.ErrorMessage.Should().NotBeNullOrEmpty();
         vm.SuccessMessage.Should().BeNull();
-        vm.Entries.Count.Should().Be(initialCount); // existing data preserved
+        vm.Entries.Count.Should().Be(initialCount);
     }
 
     [Fact]
@@ -130,8 +130,8 @@ public class HolidaySettingsViewModelFetchTests
         var existing = new List<HolidayEntryDto> { new(existingDate, "Nova godina") };
         var fetched = new List<HolidayEntryDto>
         {
-            new(existingDate, "Nova godina"),    // same date — must not be added again
-            new(new DateOnly(2025, 5, 1), "Praznik rada")  // new date
+            new(existingDate, "Nova godina"),
+            new(new DateOnly(2025, 5, 1), "Praznik rada")
         };
 
         var fetchHandler = MockFetchHandler();

@@ -21,8 +21,6 @@ internal sealed class ReportImportDialogService : IReportImportDialogService
 
     public async Task<ReportImportSelection?> PickReportAsync()
     {
-        // Safe to hold for the session (ReportsViewModel keeps this service): the repository behind
-        // the handler opens a short-lived context per call, so every import reads current importers.
         var importersResult = await _getImporters.HandleAsync(new GetImportersQuery());
         IReadOnlyList<ImporterDto> importers = importersResult.IsSuccess ? importersResult.Value : [];
 

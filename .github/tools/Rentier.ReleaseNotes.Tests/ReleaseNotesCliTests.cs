@@ -71,8 +71,6 @@ public class ReleaseNotesCliTests
         Check("fix(ci): x", "## Release note\nEN: Only English\n").ExitCode.Should().Be(1);
     }
 
-    // ── build: a release without user-facing changes ────────────────────────────
-
     private static readonly Version[] Versions = [new(1, 6, 0), new(1, 5, 0)];
 
     private static IEnumerable<PrBody> Prs(params string[] bodies) => bodies.Select((b, i) => new PrBody(i + 1, b));
@@ -106,7 +104,6 @@ public class ReleaseNotesCliTests
     [Fact]
     public void BuildDocument_OlderVersionWithoutNotes_DoesNotStopTheRelease()
     {
-        // An older version without notes was itself released with the override.
         var exitCode = Cli.BuildDocument(Versions, v => v == new Version(1, 6, 0) ? Prs("## Release note\nEN: Six\nSR: Šest\n") : [],
             allowNoUserChanges: false, new StringWriter(), out var document);
 

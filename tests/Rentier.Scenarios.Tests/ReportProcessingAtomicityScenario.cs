@@ -130,8 +130,6 @@ public sealed class ReportProcessingAtomicityScenario : IAsyncLifetime
         report!.Status.Should().Be(ReportStatus.Processed);
     }
 
-    // ── Unexpected failure: the report stays Init and the next run retries it ──
-
     private Task<Result<ProcessReportsResult, Error>> ProcessWithFailingParserAsync() =>
         new ProcessReportsCommandHandler(
                 _fixture.Get<IReportRepository>(),

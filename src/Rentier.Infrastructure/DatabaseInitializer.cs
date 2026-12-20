@@ -86,7 +86,6 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
                 await db.Database.MigrateAsync(timeoutCts.Token);
             }
         }
-        // Only our timeout is translated; a caller's cancellation propagates unchanged.
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
             _logger.MigrationTimedOut((int)_timeout.TotalSeconds, pending);
@@ -119,8 +118,6 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
     /// </summary>
     private async Task RemoveStaleMigrationLockAsync(AppDbContext db, CancellationToken ct)
     {
-        // The table EF Core's SQLite provider creates for its lock (SqliteHistoryRepository); it
-        // exists only once some migration ran with a lock-taking EF Core version.
         var tableExists = await db.Database
             .SqlQueryRaw<int>(
                 """SELECT COUNT(*) AS "Value" FROM sqlite_master WHERE type = 'table' AND name = '__EFMigrationsLock'""")

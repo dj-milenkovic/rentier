@@ -49,12 +49,9 @@ public class ReportRepositoryFilterTests : IAsyncLifetime
         await _connection.DisposeAsync();
     }
 
-    // ── ImportDateContains ──────────────────────────────────────────────────
-
     [Fact]
     public async Task GetPagedAsync_ImportDateContains_ImportYear_MatchesAllReports()
     {
-        // Both reports are imported on TestClock.TODAY; filtering by that year must match.
         await _repository.AddAsync(
             Report.Create(_importer.Id, "r1.csv", null, null, TestClock.TODAY),
             TestContext.Current.CancellationToken);
@@ -78,15 +75,12 @@ public class ReportRepositoryFilterTests : IAsyncLifetime
             Report.Create(_importer.Id, "report.csv", null, null, TestClock.TODAY),
             TestContext.Current.CancellationToken);
 
-        // Year "1900" will never match a report whose ImportDate is today
         var filter = new ReportColumnFilter(ImportDateContains: "1900");
         var (items, total) = await _repository.GetPagedAsync(filter, 0, 10, true, TestContext.Current.CancellationToken);
 
         total.Should().Be(0);
         items.Should().BeEmpty();
     }
-
-    // ── FilingCountValue ────────────────────────────────────────────────────
 
     /// <summary>Adds one report per entry in <paramref name="filingCounts"/>, with that many linked filings.</summary>
     private async Task SeedReportsWithFilingCountsAsync(params int[] filingCounts)
@@ -136,7 +130,6 @@ public class ReportRepositoryFilterTests : IAsyncLifetime
     [Fact]
     public async Task GetPagedAsync_FilingCountValue_PagesOverFilteredSet()
     {
-        // Matching reports are spread out; page 1 of size 1 must still return a match.
         await SeedReportsWithFilingCountsAsync(0, 0, 0, 3, 0, 3);
 
         var (items, _) = await _repository.GetPagedAsync(
@@ -145,12 +138,9 @@ public class ReportRepositoryFilterTests : IAsyncLifetime
         items.Should().ContainSingle().Which.ReportName.Should().BeOneOf("r3.csv", "r5.csv");
     }
 
-    // ── EmailDateContains ───────────────────────────────────────────────────
-
     [Fact]
     public async Task GetPagedAsync_EmailDateContains_MatchesSubstringOfEmailDate()
     {
-        // EmailDate is stored as DateOnly TEXT "yyyy-MM-dd"; "2024-01" matches January 2024 only.
         var janReport = Report.Create(_importer.Id, "jan.csv", null, null, TestClock.TODAY, new DateOnly(2024, 1, 15));
         var marReport = Report.Create(_importer.Id, "march.csv", null, null, TestClock.TODAY, new DateOnly(2024, 3, 20));
 
@@ -167,7 +157,6 @@ public class ReportRepositoryFilterTests : IAsyncLifetime
     [Fact]
     public async Task GetPagedAsync_EmailDateContains_NoEmailDate_NotReturned()
     {
-        // A report without an email date must not appear when an email-date filter is set.
         var noEmailDate = Report.Create(_importer.Id, "manual.csv", null, null, TestClock.TODAY);
         var withEmailDate = Report.Create(_importer.Id, "email.csv", null, null, TestClock.TODAY, new DateOnly(2024, 5, 1));
 
@@ -194,8 +183,6 @@ public class ReportRepositoryFilterTests : IAsyncLifetime
         total.Should().Be(0);
         items.Should().BeEmpty();
     }
-
-    // ── Sort ascending ──────────────────────────────────────────────────────
 
     [Fact]
     public async Task GetPagedAsync_SortAscending_OrdersByEmailDateAscending()
@@ -229,8 +216,6 @@ public class ReportRepositoryFilterTests : IAsyncLifetime
         items[1].ReportName.Should().Be("older.csv");
     }
 
-    // ── Status filter ───────────────────────────────────────────────────────
-
     [Fact]
     public async Task GetPagedAsync_StatusFilter_ReturnsOnlyMatchingStatus()
     {
@@ -251,7 +236,6 @@ public class ReportRepositoryFilterTests : IAsyncLifetime
     public async Task GetPagedAsync_StatusFilter_NoMatchingStatus_ReturnsEmpty()
     {
         var report = Report.Create(_importer.Id, "r.csv", null, null, TestClock.TODAY);
-        // Default status is Init; filtering for Processed returns nothing
         await _repository.AddAsync(report, TestContext.Current.CancellationToken);
 
         var filter = new ReportColumnFilter(StatusFilters: new HashSet<ReportStatus> { ReportStatus.Processed });

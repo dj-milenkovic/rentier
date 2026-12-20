@@ -50,6 +50,9 @@ jobs:
       - name: Check vulnerable packages
         run: dotnet list Rentier.slnx package --vulnerable --include-transitive 2>&1 | tee vuln-report.txt && ! grep -qi "has the following vulnerable packages" vuln-report.txt
 
+      - name: Check comment rule (ratchet)
+        run: dotnet run --project .github/tools/Rentier.CommentLint/Rentier.CommentLint.csproj -c Release -- check
+
   # ──────────────────────────────────────────────
   # Migration tests (fast-fail gate, Ubuntu only)
   # ──────────────────────────────────────────────

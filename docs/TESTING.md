@@ -17,6 +17,7 @@ rules, trait/CI contract, and the "when you add X, you add Y" checklist.
 | Integration — adapters | `Rentier.Infrastructure.Tests` | xUnit v3 + SQLite `:memory:` + Verify | `Category=Integration` | `integration-tests` |
 | E2E — scenarios | `Rentier.Scenarios.Tests` | xUnit v3 + production DI + fakes | `Category=Integration` | `integration-tests` |
 | Release tooling + workflow contracts | `Rentier.ReleaseNotes.Tests` (in `.github/tools/`; it and the tool are not in `Rentier.slnx`) | xUnit v3 + FluentAssertions | _(none)_ | `release-tools.yml` (when the tooling, release workflows or PR template change) |
+| Comment ratchet tool | `Rentier.CommentLint.Tests` (in `.github/tools/`; it and the tool are not in `Rentier.slnx`) | xUnit v3 + FluentAssertions | _(none)_ | `release-tools.yml` |
 | Mutation | _(Stryker.NET)_ | dotnet-stryker | _(n/a)_ | `stryker` (Domain PRs + weekly) |
 
 **Speed contract:** no-trait tests < 5 s total, zero I/O, zero threads blocked.
@@ -139,8 +140,9 @@ mutants, so a PR triggers it when it touches:
 - the mutation setup: `stryker-config.json`, `.config/dotnet-tools.json`, the workflow,
   `tests/Rentier.UnitTests/Rentier.UnitTests.csproj` and `Directory.{Build,Packages}.props`
   (test framework and MTP runner versions).
-A full run takes ~3.5 minutes. The PR check fails below the break threshold, and the score
-is posted as a PR comment that is updated on each push, next to the coverage one.
+A full run takes ~3.5 minutes. The PR check fails below the break threshold (92%,
+`thresholds.break` in `stryker-config.json`), and the score is posted as a PR comment that is
+updated on each push, next to the coverage one.
 
 The `Stryker.NET — Rentier.Domain` check is meant to be a **required** status check, so the
 workflow runs on *every* PR: a `Detect Domain changes` job skips mutation testing (skipped
@@ -367,6 +369,6 @@ it never runs evals. Assets without cases are not gated.
 ## Naming and structure
 
 - `MethodName_StateUnderTest_ExpectedBehavior`
-- Arrange-Act-Assert; one behavior per test.
+- Arrange-Act-Assert, separated by blank lines (no `// Arrange` marker comments: comments inside method bodies are banned, see `docs/adr/0001-code-comments.md`); one behavior per test.
 - Tests must be runnable in any order, in parallel (except `[AvaloniaFact]` which requires serialized context).
 - Bug fix → failing regression test first, then fix.
