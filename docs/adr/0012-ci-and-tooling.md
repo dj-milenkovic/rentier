@@ -20,6 +20,12 @@ that matches CI.
   fail with a cryptic `sonar.token=` error. Analysis is skipped when no coverage exists.
 - Untrusted PR fields (title, body) are passed through the environment, never
   interpolated into scripts.
+- Every `actions/checkout` sets `persist-credentials: false`, so later steps (build tools,
+  third-party actions, jobs holding `pull-requests: write`) cannot read `GITHUB_TOKEN` from
+  `.git/config`. The one exception is the `tag` job in `auto-release.yml`: it needs the
+  persisted credential for `git push origin <tag>`, runs only git commands and no third-party
+  code after checkout, and the push path cannot be exercised before a real release (`dry_run`
+  exits first), so it keeps the default rather than shipping an untested auth change (#298).
 - Release tooling in `.github/tools` (`Rentier.ReleaseNotes`, `Rentier.CommentLint` and their
   test projects) is not in `Rentier.slnx`; `release-tools.yml` restores, formats, checks for
   vulnerable packages and tests each project separately (formatting the test project does not

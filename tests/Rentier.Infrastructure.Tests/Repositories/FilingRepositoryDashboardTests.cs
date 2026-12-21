@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -205,6 +206,57 @@ public class FilingRepositoryDashboardTests : IAsyncLifetime
         var (_, _, _, totalUnpaid) = await _repository.GetFilingStatsAsync(TestContext.Current.CancellationToken);
 
         totalUnpaid.Should().Be(300m);
+    }
+
+    [Fact]
+    public async Task GetUpcomingAsync_DeadlineIsToday_IsIncludedAndNotOverdue()
+    {
+        var profile = await AddProfileAsync();
+        var today = new DateOnly(2024, 6, 1);
+        var dueToday = MakeFiling(profile.Id, today, FilingStatus.Init);
+        await _repository.AddAsync(dueToday, TestContext.Current.CancellationToken);
+
+        var upcoming = await _repository.GetUpcomingAsync(today, 30, TestContext.Current.CancellationToken);
+        var overdue = await _repository.GetOverdueAsync(today, TestContext.Current.CancellationToken);
+
+        upcoming.Should().ContainSingle().Which.Id.Should().Be(dueToday.Id);
+        overdue.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("2024-06-01", 30, "2024-07-01", true)]
+    [InlineData("2024-06-01", 30, "2024-07-02", false)]
+    [InlineData("2026-12-20", 30, "2027-01-19", true)]
+    [InlineData("2026-12-20", 30, "2027-01-20", false)]
+    [InlineData("2024-02-01", 29, "2024-03-01", true)]
+    [InlineData("2024-02-01", 29, "2024-03-02", false)]
+    public async Task GetUpcomingAsync_WindowEnd_IsInclusive(string todayIso, int days, string deadlineIso, bool expected)
+    {
+        var profile = await AddProfileAsync();
+        var today = DateOnly.ParseExact(todayIso, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var deadline = DateOnly.ParseExact(deadlineIso, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var filing = MakeFiling(profile.Id, deadline, FilingStatus.Init);
+        await _repository.AddAsync(filing, TestContext.Current.CancellationToken);
+
+        var result = await _repository.GetUpcomingAsync(today, days, TestContext.Current.CancellationToken);
+
+        (result.Count == 1).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task GetFilingStatsAsync_FractionalAmounts_SumsExactlyExcludingPaid()
+    {
+        var profile = await AddProfileAsync();
+        var deadline = new DateOnly(2024, 6, 30);
+        await _repository.AddAsync(MakeFiling(profile.Id, deadline, FilingStatus.Init, taxPayable: 0.10m), TestContext.Current.CancellationToken);
+        await _repository.AddAsync(MakeFiling(profile.Id, deadline.AddDays(1), FilingStatus.Init, taxPayable: 0.20m), TestContext.Current.CancellationToken);
+        await _repository.AddAsync(MakeFiling(profile.Id, deadline.AddDays(2), FilingStatus.Filed, taxPayable: 1234.56m), TestContext.Current.CancellationToken);
+        await _repository.AddAsync(MakeFiling(profile.Id, deadline.AddDays(3), FilingStatus.Filed, taxPayable: 999999999.99m), TestContext.Current.CancellationToken);
+        await _repository.AddAsync(MakeFiling(profile.Id, deadline.AddDays(4), FilingStatus.Paid, taxPayable: 5.55m), TestContext.Current.CancellationToken);
+
+        var (_, _, _, totalUnpaid) = await _repository.GetFilingStatsAsync(TestContext.Current.CancellationToken);
+
+        totalUnpaid.Should().Be(1000001234.85m);
     }
 
     [Fact]
