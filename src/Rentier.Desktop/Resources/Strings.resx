@@ -724,6 +724,12 @@
   <data name="RegionFormat_Note" xml:space="preserve">
     <value>How amounts and dates are shown and typed. Applies to pages you open from now on. The PP-OPO file for ePorezi always uses 1234.56 and 2026-03-15.</value>
   </data>
+  <data name="Language_SaveFailed" xml:space="preserve">
+    <value>The language could not be saved. It applies until you close Rentier.</value>
+  </data>
+  <data name="Language_ApplyFailed" xml:space="preserve">
+    <value>The language could not be changed. Try again.</value>
+  </data>
   <data name="RegionFormat_SaveFailed" xml:space="preserve">
     <value>The region format could not be saved. It applies until you close Rentier.</value>
   </data>

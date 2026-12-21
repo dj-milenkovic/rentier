@@ -1,4 +1,7 @@
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Rentier.Tests.Common.Async;
+using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Signals;
 using System.Globalization;
 using FluentAssertions;
@@ -43,6 +46,18 @@ public class AppearanceSettingsViewModelTests
         var vm = new AppearanceSettingsViewModel(
             themeService, locService, setHandler, regionFormat ?? DesktopTestDoubles.RegionFormat(), ImmediateSequencer.Instance);
         return (vm, locService, setHandler);
+    }
+
+    private static readonly Result<VoidResult, Error> SAVE_OK = Result<VoidResult, Error>.Success(VoidResult.Value);
+
+    private static void ThrowOnSetCulture(ILocalizationService loc, string code) =>
+        loc.When(x => x.SetCulture(code)).Do(_ => throw new InvalidOperationException("bad culture"));
+
+    private static List<bool> RecordSaveExecuting(AppearanceSettingsViewModel vm)
+    {
+        var states = new List<bool>();
+        vm.SaveLanguageCommand.IsExecuting.Subscribe(state => states.Add(state));
+        return states;
     }
 
     [Fact]
@@ -95,6 +110,442 @@ public class AppearanceSettingsViewModelTests
             () => handler.ReceivedCalls().Any(c => c.GetArguments()[0] is SetUserPreferenceCommand { Value: var v } && v == code),
             $"the language preference '{code}' to be saved",
             cancellationToken: TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task SelectLanguage_SaveReturnsFailure_ShowsSaveFailedMessage()
+    {
+        var (vm, _, _) = Build("sr-Latn", saveResult: Result<VoidResult, Error>.Failure(new Error("DB", "locked")));
+
+        vm.SelectedLanguage = "en";
+
+        await Eventually.UntilAsync(
+            () => vm.LanguageError == "Language_SaveFailed",
+            "the language save failure to be shown",
+            cancellationToken: TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task SelectLanguage_SaveThrows_ShowsSaveFailedMessage()
+    {
+        var (vm, _, handler) = Build("sr-Latn");
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<Result<VoidResult, Error>>(new InvalidOperationException("disk full")));
+
+        vm.SelectedLanguage = "en";
+
+        await Eventually.UntilAsync(
+            () => vm.LanguageError == "Language_SaveFailed",
+            "the language save exception to be shown",
+            cancellationToken: TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task SelectLanguage_PreviousSaveThrows_StillSavesNextChoice()
+    {
+        var (vm, _, handler) = Build("sr-Latn");
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => Task.FromException<Result<VoidResult, Error>>(new InvalidOperationException("disk full")),
+                _ => Task.FromResult(SAVE_OK));
+
+        vm.SelectedLanguage = "en";
+        vm.SelectedLanguage = "sr-Latn";
+
+        await WaitForSavedLanguageAsync(handler, "sr-Latn");
+    }
+
+    [Fact]
+    public async Task SelectLanguage_PickedWhilePreviousSaveRuns_SavesEveryChoiceInOrder()
+    {
+        var (vm, _, handler) = Build("sr-Latn");
+        var firstSave = new TaskCompletionSource<Result<VoidResult, Error>>();
+        var saved = new List<string>();
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => firstSave.Task,
+                _ => Task.FromResult(SAVE_OK));
+        handler.When(x => x.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>()))
+            .Do(ci => saved.Add(ci.Arg<SetUserPreferenceCommand>().Value));
+
+        vm.SelectedLanguage = "en";
+        vm.SelectedLanguage = "sr-Latn";
+        firstSave.SetResult(SAVE_OK);
+
+        await Eventually.UntilAsync(() => saved.Count >= 2, "both language saves to be sent",
+            cancellationToken: TestContext.Current.CancellationToken);
+        saved.Should().Equal("en", "sr-Latn");
+    }
+
+    [Fact]
+    public async Task SelectLanguage_SaveSucceedsAfterFailure_ClearsSaveFailedMessage()
+    {
+        var (vm, _, handler) = Build("sr-Latn");
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => Task.FromResult(Result<VoidResult, Error>.Failure(new Error("DB", "locked"))),
+                _ => Task.FromResult(SAVE_OK));
+
+        vm.SelectedLanguage = "en";
+        await Eventually.UntilAsync(
+            () => vm.LanguageError == "Language_SaveFailed",
+            "the language save failure to be shown",
+            cancellationToken: TestContext.Current.CancellationToken);
+        vm.SelectedLanguage = "sr-Latn";
+
+        await Eventually.UntilAsync(
+            () => vm.LanguageError is null,
+            "the save failure message to clear",
+            cancellationToken: TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task SelectLanguage_SaveFails_StillAppliesCulture()
+    {
+        var (vm, loc, _) = Build("sr-Latn", saveResult: Result<VoidResult, Error>.Failure(new Error("DB", "locked")));
+
+        vm.SelectedLanguage = "en";
+
+        await Eventually.UntilAsync(
+            () => vm.LanguageError == "Language_SaveFailed",
+            "the language save failure to be shown",
+            cancellationToken: TestContext.Current.CancellationToken);
+        loc.Received(1).SetCulture("en");
+    }
+
+    [Fact]
+    public async Task SelectLanguage_SecondPickWhileFirstSavePending_AppliesSecondCultureImmediately()
+    {
+        var (vm, loc, handler) = Build("sr-Latn");
+        var firstSave = new TaskCompletionSource<Result<VoidResult, Error>>();
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => firstSave.Task,
+                _ => Task.FromResult(SAVE_OK));
+
+        vm.SelectedLanguage = "en";
+        vm.SelectedLanguage = "sr-Latn";
+        await WaitForSavedLanguageAsync(handler, "en");
+
+        loc.Received(1).SetCulture("sr-Latn");
+        firstSave.SetResult(SAVE_OK);
+    }
+
+    [Fact]
+    public async Task SelectLanguage_SecondPickWhileFirstSavePending_DoesNotStartSecondSaveUntilFirstCompletes()
+    {
+        var (vm, _, handler) = Build("sr-Latn");
+        var firstSave = new TaskCompletionSource<Result<VoidResult, Error>>();
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => firstSave.Task,
+                _ => Task.FromResult(SAVE_OK));
+
+        vm.SelectedLanguage = "en";
+        vm.SelectedLanguage = "sr-Latn";
+        await WaitForSavedLanguageAsync(handler, "en");
+        var secondSaveStartedEarly = handler.ReceivedCalls().Count(c => c.GetArguments()[0] is SetUserPreferenceCommand { Value: "sr-Latn" });
+        firstSave.SetResult(SAVE_OK);
+        await WaitForSavedLanguageAsync(handler, "sr-Latn");
+
+        secondSaveStartedEarly.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SelectLanguage_FailureThenSuccessThenFailure_ShowsSaveFailedMessageAgain()
+    {
+        var (vm, _, handler) = Build("sr-Latn");
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => Task.FromResult(Result<VoidResult, Error>.Failure(new Error("DB", "locked"))),
+                _ => Task.FromResult(SAVE_OK),
+                _ => Task.FromResult(Result<VoidResult, Error>.Failure(new Error("DB", "locked"))));
+
+        vm.SelectedLanguage = "en";
+        await Eventually.UntilAsync(() => vm.LanguageError is not null, "the first failure",
+            cancellationToken: TestContext.Current.CancellationToken);
+        vm.SelectedLanguage = "sr-Latn";
+        await Eventually.UntilAsync(() => vm.LanguageError is null, "the success to clear the message",
+            cancellationToken: TestContext.Current.CancellationToken);
+        vm.SelectedLanguage = "en";
+
+        await Eventually.UntilAsync(() => vm.LanguageError == "Language_SaveFailed", "the message to reappear",
+            cancellationToken: TestContext.Current.CancellationToken);
+    }
+
+    [AvaloniaFact]
+    public void SelectLanguage_SetCultureThrows_ShowsApplyFailedMessage()
+    {
+        var (vm, loc, _) = Build("sr-Latn");
+        ThrowOnSetCulture(loc, "en");
+
+        vm.SelectedLanguage = "en";
+        Dispatcher.UIThread.RunJobs();
+
+        vm.LanguageError.Should().Be("Language_ApplyFailed");
+    }
+
+    [AvaloniaFact]
+    public void SelectLanguage_SetCultureThrows_DoesNotStartSave()
+    {
+        var (vm, loc, _) = Build("sr-Latn");
+        ThrowOnSetCulture(loc, "en");
+        var executing = RecordSaveExecuting(vm);
+
+        vm.SelectedLanguage = "en";
+        Dispatcher.UIThread.RunJobs();
+
+        executing.Should().NotContain(true);
+    }
+
+    [AvaloniaFact]
+    public void SelectLanguage_SetCultureThrows_RestoresPreviousCulture()
+    {
+        var (vm, loc, _) = Build("sr-Latn");
+        ThrowOnSetCulture(loc, "en");
+
+        vm.SelectedLanguage = "en";
+        var restoredBeforeRevertRan = loc.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(ILocalizationService.SetCulture) && c.GetArguments()[0] is "sr-Latn");
+        Dispatcher.UIThread.RunJobs();
+
+        restoredBeforeRevertRan.Should().Be(1);
+    }
+
+    [AvaloniaFact]
+    public void SelectLanguage_SetCultureThrows_RevertsSelectionToAppliedLanguage()
+    {
+        var (vm, loc, _) = Build("sr-Latn");
+        ThrowOnSetCulture(loc, "en");
+
+        vm.SelectedLanguage = "en";
+        Dispatcher.UIThread.RunJobs();
+
+        vm.SelectedLanguage.Should().Be("sr-Latn");
+    }
+
+    [AvaloniaFact]
+    public void SelectLanguage_SetCultureThrows_RaisesIsSrLatnOnRevert()
+    {
+        var (vm, loc, _) = Build("sr-Latn");
+        ThrowOnSetCulture(loc, "en");
+        var raised = new List<string?>();
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        vm.SelectedLanguage = "en";
+        raised.Clear();
+        Dispatcher.UIThread.RunJobs();
+
+        raised.Should().Contain(nameof(AppearanceSettingsViewModel.IsSrLatn));
+    }
+
+    [AvaloniaFact]
+    public void SelectLanguage_RevertedSelection_DoesNotApplyAgain()
+    {
+        var (vm, loc, _) = Build("sr-Latn");
+        ThrowOnSetCulture(loc, "en");
+
+        vm.SelectedLanguage = "en";
+        Dispatcher.UIThread.RunJobs();
+
+        loc.Received(1).SetCulture("sr-Latn");
+    }
+
+    [AvaloniaFact]
+    public void SelectLanguage_RetrySucceedsBeforeRevertRuns_KeepsRetriedLanguage()
+    {
+        var (vm, loc, _) = Build("sr-Latn");
+        var enCalls = 0;
+        loc.When(x => x.SetCulture("en")).Do(_ =>
+        {
+            if (enCalls++ == 0)
+                throw new InvalidOperationException("bad culture");
+        });
+
+        vm.SelectedLanguage = "en";
+        vm.SelectedLanguage = "sr-Latn";
+        vm.SelectedLanguage = "en";
+        Dispatcher.UIThread.RunJobs();
+
+        vm.SelectedLanguage.Should().Be("en");
+    }
+
+    [AvaloniaFact]
+    public void SelectLanguage_RestoreAlsoThrows_RevertsSelection()
+    {
+        var (vm, loc, _) = Build("sr-Latn");
+        loc.When(x => x.SetCulture(Arg.Any<string>())).Do(_ => throw new InvalidOperationException("bad culture"));
+
+        vm.SelectedLanguage = "en";
+        Dispatcher.UIThread.RunJobs();
+
+        vm.SelectedLanguage.Should().Be("sr-Latn");
+    }
+
+    [AvaloniaFact]
+    public void SelectLanguage_RestoreAlsoThrows_DoesNotStartSave()
+    {
+        var (vm, loc, _) = Build("sr-Latn");
+        loc.When(x => x.SetCulture(Arg.Any<string>())).Do(_ => throw new InvalidOperationException("bad culture"));
+        var executing = RecordSaveExecuting(vm);
+
+        vm.SelectedLanguage = "en";
+        Dispatcher.UIThread.RunJobs();
+
+        executing.Should().NotContain(true);
+    }
+
+    [AvaloniaFact]
+    public void SelectLanguage_ApplyFailsAfterSaveFailed_ShowsApplyFailedMessage()
+    {
+        var (vm, loc, handler) = Build("sr-Latn");
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<VoidResult, Error>.Failure(new Error("DB", "locked"))));
+        vm.SelectedLanguage = "en";
+        Eventually.UntilAsync(() => vm.LanguageError == "Language_SaveFailed", "the save failure to be shown",
+            cancellationToken: TestContext.Current.CancellationToken).PumpUntilCompleted();
+        ThrowOnSetCulture(loc, "sr-Latn");
+
+        vm.SelectedLanguage = "sr-Latn";
+        Dispatcher.UIThread.RunJobs();
+
+        vm.LanguageError.Should().Be("Language_ApplyFailed");
+    }
+
+    [AvaloniaFact]
+    public void SelectLanguage_SaveSucceedsWhileApplyFailed_KeepsApplyFailedMessage()
+    {
+        var (vm, loc, handler) = Build("sr-Latn");
+        var pendingSave = new TaskCompletionSource<Result<VoidResult, Error>>();
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(_ => pendingSave.Task);
+        vm.SelectedLanguage = "en";
+        ThrowOnSetCulture(loc, "sr-Latn");
+        vm.SelectedLanguage = "sr-Latn";
+
+        pendingSave.SetResult(SAVE_OK);
+        vm.SaveLanguageCommand.SettleAsync().PumpUntilCompleted();
+        Dispatcher.UIThread.RunJobs();
+
+        vm.LanguageError.Should().Be("Language_ApplyFailed");
+    }
+
+    [AvaloniaFact]
+    public void SelectLanguage_ApplySucceedsAfterApplyFailure_ShowsSaveFailedWhenSaveStillFailed()
+    {
+        var (vm, loc, handler) = Build("sr-Latn");
+        var secondSave = new TaskCompletionSource<Result<VoidResult, Error>>();
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => Task.FromResult(Result<VoidResult, Error>.Failure(new Error("DB", "locked"))),
+                _ => secondSave.Task);
+        var srCalls = 0;
+        loc.When(x => x.SetCulture("sr-Latn")).Do(_ =>
+        {
+            if (srCalls++ == 0)
+                throw new InvalidOperationException("bad culture");
+        });
+        vm.SelectedLanguage = "en";
+        Eventually.UntilAsync(() => vm.LanguageError == "Language_SaveFailed", "the save failure to be shown",
+            cancellationToken: TestContext.Current.CancellationToken).PumpUntilCompleted();
+        vm.SelectedLanguage = "sr-Latn";
+        Dispatcher.UIThread.RunJobs();
+
+        vm.SelectedLanguage = "sr-Latn";
+
+        vm.LanguageError.Should().Be("Language_SaveFailed");
+        secondSave.SetResult(SAVE_OK);
+        vm.SaveLanguageCommand.SettleAsync().PumpUntilCompleted();
+    }
+
+    [Fact]
+    public async Task SelectLanguage_ThreeRapidPicksMiddleSaveFails_SavesAllInPickOrder()
+    {
+        var (vm, _, handler) = Build("sr-Latn");
+        var firstSave = new TaskCompletionSource<Result<VoidResult, Error>>();
+        var saved = new List<string>();
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => firstSave.Task,
+                _ => Task.FromResult(Result<VoidResult, Error>.Failure(new Error("DB", "locked"))),
+                _ => Task.FromResult(SAVE_OK));
+        handler.When(x => x.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>()))
+            .Do(ci => saved.Add(ci.Arg<SetUserPreferenceCommand>().Value));
+
+        vm.SelectedLanguage = "en";
+        vm.SelectedLanguage = "sr-Latn";
+        vm.SelectedLanguage = "en";
+        firstSave.SetResult(SAVE_OK);
+
+        await Eventually.UntilAsync(() => saved.Count >= 3, "all three language saves to be sent",
+            cancellationToken: TestContext.Current.CancellationToken);
+        saved.Should().Equal("en", "sr-Latn", "en");
+    }
+
+    [Fact]
+    public async Task SelectLanguage_ThreeRapidPicksMiddleSaveFails_ClearsErrorWhenLastSaveSucceeds()
+    {
+        var (vm, _, handler) = Build("sr-Latn");
+        var firstSave = new TaskCompletionSource<Result<VoidResult, Error>>();
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => firstSave.Task,
+                _ => Task.FromResult(Result<VoidResult, Error>.Failure(new Error("DB", "locked"))),
+                _ => Task.FromResult(SAVE_OK));
+
+        vm.SelectedLanguage = "en";
+        vm.SelectedLanguage = "sr-Latn";
+        vm.SelectedLanguage = "en";
+        firstSave.SetResult(SAVE_OK);
+
+        await Eventually.UntilAsync(
+            () => handler.ReceivedCalls().Count() >= 3 && vm.LanguageError is null,
+            "the last save to clear the error",
+            cancellationToken: TestContext.Current.CancellationToken);
+    }
+
+    [AvaloniaFact]
+    public void SelectLanguage_ApplyFailsWhileEarlierSaveQueued_SavesNextChoiceButNotFailedOne()
+    {
+        var (vm, loc, handler) = Build("sr-Latn");
+        var firstSave = new TaskCompletionSource<Result<VoidResult, Error>>();
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => firstSave.Task,
+                _ => Task.FromResult(SAVE_OK));
+        vm.SelectedLanguage = "en";
+        ThrowOnSetCulture(loc, "sr-Latn");
+        vm.SelectedLanguage = "sr-Latn";
+        vm.SelectedLanguage = "fr";
+
+        firstSave.SetResult(SAVE_OK);
+        WaitForSavedLanguageAsync(handler, "fr").PumpUntilCompleted();
+        Dispatcher.UIThread.RunJobs();
+
+        handler.ReceivedCalls().Select(c => ((SetUserPreferenceCommand)c.GetArguments()[0]!).Value).Should().Equal("en", "fr");
+    }
+
+    [Fact]
+    public void SelectedLanguage_Set_RaisesIsEnglish()
+    {
+        var (vm, _, _) = Build("sr-Latn");
+        var raised = new List<string?>();
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        vm.SelectedLanguage = "en";
+
+        raised.Should().Contain(nameof(AppearanceSettingsViewModel.IsEnglish));
+    }
+
+    [Fact]
+    public void SelectedLanguage_Set_RaisesIsSrLatn()
+    {
+        var (vm, _, _) = Build("en");
+        var raised = new List<string?>();
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        vm.SelectedLanguage = "sr-Latn";
+
+        raised.Should().Contain(nameof(AppearanceSettingsViewModel.IsSrLatn));
+    }
 
     [Fact]
     public void LanguageOptions_ContainsExactlyTwoEntries()
