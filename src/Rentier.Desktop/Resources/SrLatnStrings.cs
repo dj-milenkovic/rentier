@@ -260,6 +260,8 @@ public static class SrLatnStrings
         ["RegionFormat_Serbian"] = "Srpski ({0} · {1})",
         ["RegionFormat_English"] = "Engleski ({0} · {1})",
         ["RegionFormat_Note"] = "Kako se iznosi i datumi prikazuju i unose. Važi za stranice koje otvorite od sada. PP-OPO fajl za ePorezi uvek koristi 1234.56 i 2026-03-15.",
+        ["Language_SaveFailed"] = "Jezik nije sačuvan. Važi dok ne zatvorite Rentier.",
+        ["Language_ApplyFailed"] = "Jezik nije promenjen. Pokušajte ponovo.",
         ["RegionFormat_SaveFailed"] = "Regionalni format nije sačuvan. Važi dok ne zatvorite Rentier.",
         ["Settings_Appearance_TabHeader"] = "Izgled",
         ["Appearance_Header"] = "Izgled",

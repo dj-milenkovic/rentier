@@ -45,6 +45,11 @@ unrelated hierarchies, and cancellation must stay distinguishable from failure.
   `App.ImportHolidaysAsync`, the startup holiday import, is not awaited and nothing observes
   its task, so it catches broadly and logs an unexpected failure (a storage error, say)
   instead of leaving an unobserved task exception.
+  `AppearanceSettingsViewModel.TrySetCulture` catches broadly: `SetCulture` runs every
+  `CultureChanged` and `PropertyChanged` subscriber synchronously, so the failure set is open,
+  and it is called from a property pipeline that has no caller to report to (an escaped
+  exception would end the language pipeline). The user is told through `LanguageError` and the
+  previous language is restored.
 - **No partial exports.** After a failed write, `FileSaveService` deletes the file and rethrows
   the write error. The stream is closed before the delete, because deleting a file that is
   still open fails on Windows and would mask the original error.

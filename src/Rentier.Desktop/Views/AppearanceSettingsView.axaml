@@ -64,6 +64,11 @@
                        IsChecked="{Binding IsSrLatn, Mode=TwoWay}"
                        GroupName="Language" />
         </StackPanel>
+        <TextBlock Text="{Binding LanguageError}"
+                   AutomationProperties.LiveSetting="Polite"
+                   Foreground="{DynamicResource RentierDangerForegroundBrush}"
+                   TextWrapping="Wrap"
+                   IsVisible="{Binding LanguageError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
     </Border>
 

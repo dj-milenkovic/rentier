@@ -78,6 +78,15 @@ steps, and keep UI state consistent under ReactiveUI's threading and command sem
   (on the UI thread) before it is saved, so pages opened afterwards follow it even if it
   cannot be remembered, and a failed save is shown through `ThrownExceptions` without ending
   the queue.
+- The Language choice on the same page is applied in the property pipeline, outside the
+  command (`AppearanceSettingsViewModel.TryApplyLanguage`), so it takes effect at once even
+  while an earlier save runs. Only saves are queued with `Execute` + `Concat`
+  (`SaveLanguageCommand`). When applying throws, the culture is set back once to the language
+  that was applied, the failed choice is never saved, and the selection is reverted on the
+  next dispatcher turn (`Dispatcher.UIThread.Post`), so Avalonia finishes the RadioButton
+  gesture before the radios are re-checked. The pipeline filters on the applied language
+  rather than `DistinctUntilChanged`, which drops both the revert and repeated picks. An apply
+  failure takes priority over a save failure in `LanguageError`.
 - Application use cases run on the thread pool through `BackgroundWork.RunAsync` (#190):
   `ReactiveCommand.CreateFromTask` starts its body on the UI thread and the
   Microsoft.Data.Sqlite async methods complete synchronously, so awaiting a handler directly
