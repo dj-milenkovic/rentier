@@ -689,4 +689,150 @@ public sealed class IbkrCsvParserTests
 
         result.Errors.Should().ContainSingle(e => e.Code == "ROW_AMOUNT_INVALID" && e.Severity == ParseSeverity.Warning);
     }
+
+    private sealed class ThrowingStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("disk unreadable");
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => throw new IOException("disk unreadable");
+
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task ParseAsync_DividendWithImpossibleDate_ReportsRowDateInvalidErrorAndCreatesNoDividend()
+    {
+        var csv = """
+            Dividends,Header,Currency,Date,Description,Amount
+            Dividends,Data,USD,2024-13-45,AAPL(US0378331005) Cash Dividend,10.00
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Dividends.Should().BeEmpty();
+        result.Errors.Should().ContainSingle()
+            .Which.Should().Match<ParseError>(e =>
+                e.Code == "ROW_DATE_INVALID" && e.Severity == ParseSeverity.Error && e.RowNumber == 2);
+    }
+
+    [Theory]
+    [InlineData("2024/03/01")]
+    [InlineData("03/01/2024")]
+    public async Task ParseAsync_DividendWithNonIsoDate_RejectsRowWithRowDateInvalid(string date)
+    {
+        var csv = $"""
+            Dividends,Header,Currency,Date,Description,Amount
+            Dividends,Data,USD,{date},AAPL(US0378331005) Cash Dividend,10.00
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Dividends.Should().BeEmpty();
+        result.Errors.Should().ContainSingle(e => e.Code == "ROW_DATE_INVALID" && e.RowNumber == 2);
+    }
+
+    [Fact]
+    public async Task ParseAsync_DividendRowWithFiveFields_ReportsRowTooShort()
+    {
+        var csv = """
+            Dividends,Header,Currency,Date,Description,Amount
+            Dividends,Data,USD,2024-03-01,AAPL
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Dividends.Should().BeEmpty();
+        result.Errors.Should().ContainSingle(e =>
+            e.Code == "ROW_TOO_SHORT" && e.Severity == ParseSeverity.Error && e.RowNumber == 2
+            && e.Message.StartsWith("Dividends row", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ParseAsync_WithholdingRowWithFiveFields_ReportsRowTooShortWithWhtPrefix()
+    {
+        var csv = """
+            Dividends,Header,Currency,Date,Description,Amount
+            Dividends,Data,USD,2024-03-01,AAPL(US0378331005) Cash Dividend,10.00
+            Withholding Tax,Header,Currency,Date,Description,Amount
+            Withholding Tax,Data,USD,2024-03-01,AAPL
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle(e =>
+            e.Code == "ROW_TOO_SHORT" && e.Severity == ParseSeverity.Error && e.RowNumber == 4
+            && e.Message.StartsWith("WHT row", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ParseAsync_WithholdingRowWithBadDate_ReportsWhtDateInvalidAndLeavesWithholdingZero()
+    {
+        var csv = """
+            Dividends,Header,Currency,Date,Description,Amount
+            Dividends,Data,USD,2024-03-01,AAPL(US0378331005) Cash Dividend,10.00
+            Withholding Tax,Header,Currency,Date,Description,Amount
+            Withholding Tax,Data,USD,2024-13-45,AAPL(US0378331005) Cash Dividend - US Tax,-1.50
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle(e =>
+            e.Code == "ROW_DATE_INVALID" && e.RowNumber == 4 && e.Message.StartsWith("Cannot parse WHT date", StringComparison.Ordinal));
+        result.Dividends.Should().ContainSingle().Which.Withholding.Should().Be(0m);
+    }
+
+    [Fact]
+    public async Task ParseAsync_StreamThrowsIOException_ReturnsParseExceptionFailure()
+    {
+        IStatementParser parser = new IbkrCsvParser(NullLogger<IbkrCsvParser>.Instance);
+        await using var stream = new ThrowingStream();
+
+        var result = await parser.ParseAsync(stream, TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("PARSE_EXCEPTION");
+    }
+
+    [Fact]
+    public async Task ParseAsync_TokenAlreadyCancelled_PropagatesOperationCanceledException()
+    {
+        IStatementParser parser = new IbkrCsvParser(NullLogger<IbkrCsvParser>.Instance);
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(Dividends("10.00")));
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        var act = () => parser.ParseAsync(stream, cts.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task ParseAsync_DuplicateFxRows_WarnsRateDuplicateAndLastValueWins()
+    {
+        var csv = """
+            Base Currency Exchange Rate,Header,FromCurrency,Date,Description,ToCurrency,ExchangeRate
+            Base Currency Exchange Rate,Data,EUR,2024-01-15,EUR.USD 01/15/2024,USD,1.0943
+            Base Currency Exchange Rate,Data,EUR,2024-01-15,EUR.USD 01/15/2024,USD,1.1000
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle(e =>
+            e.Code == "RATE_DUPLICATE" && e.Severity == ParseSeverity.Warning && e.RowNumber == 3);
+        result.EmbeddedRates.Should().ContainSingle().Which.Rate.Should().Be(1.1000m);
+    }
 }
