@@ -92,7 +92,7 @@ public class MacOsCredentialStoreTests
     }
 
     [Fact(Skip = "Requires macOS")]
-    public async Task Get_NonZeroExitCode_ReturnsCredentialWriteFailed()
+    public async Task Get_AbsentKey_ReturnsFailureWithMessage()
     {
         var store = new MacOsCredentialStore();
         var key = MakeTestKey();
