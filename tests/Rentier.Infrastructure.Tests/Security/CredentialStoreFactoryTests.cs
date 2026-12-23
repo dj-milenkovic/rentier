@@ -87,7 +87,7 @@ public class CredentialStoreFactoryTests
     }
 
     [Fact]
-    public void CreateAsync_UnsupportedPlatform_ErrorIncludesOsDescription()
+    public void UnsupportedPlatformError_WithOsDescription_ContainsDescription()
     {
         var error = Error.UnsupportedPlatform("FreeBSD 14.0");
 
