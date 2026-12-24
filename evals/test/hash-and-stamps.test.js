@@ -224,3 +224,28 @@ test('normalise_LongRunOfBlanksInsideALine_StaysFast', () => {
   normalise('a.md', `a${' '.repeat(200000)}b`);
   assert.ok(Date.now() - started < 1000);
 });
+
+test('normalise_BinaryContent_IsHashedByteForByte', () => {
+  const crlf = Buffer.from([0x89, 0x00, 0x0d, 0x0a]);
+  assert.deepEqual(normalise('a.png', crlf), crlf);
+});
+
+test('normalise_OtherTextFiles_OnlyLineEndingsAreIgnored', () => {
+  assert.deepEqual(normalise('a.cs', Buffer.from('a;  \r\n\r\n\r\nb;\r\n')), Buffer.from('a;  \n\n\nb;\n'));
+});
+
+test('computeHashes_CrlfCheckoutOfLfBlobs_IndexAndWorktreeAgree', () => {
+  const holdout = 'evals/cases/tax-1/holdout/tests/X/HoldoutTests.cs';
+  const { root, git } = gitRepo(stamped(baseFiles({ '.gitattributes': '* text=auto\n*.cs text eol=crlf\n', [holdout]: 'class A\n{\n}\n' })));
+  fs.rmSync(path.join(root, holdout));
+  git('checkout', '--', holdout);
+  const worktree = worktreeSnapshot(root);
+  const index = indexSnapshot(root);
+  assert.ok(worktree.read(holdout).includes('\r\n'), 'checked out as CRLF');
+  assert.ok(!index.read(holdout).includes('\r\n'), 'stored as LF');
+
+  const cases = loadCases(worktree);
+  assert.deepEqual(computeHashes(index, cases), computeHashes(worktree, cases));
+  assert.deepEqual(checkStamps(index, ['CLAUDE.md']).stale, []);
+  assert.deepEqual(checkStamps(worktree, ['CLAUDE.md']).stale, []);
+});
