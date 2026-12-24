@@ -3,7 +3,7 @@
 //
 //   1. worktree at the case's pinned commit, CLAUDE.md/.claude overlaid from the eval's input
 //      snapshot (the frozen copy scripts/run.js made at start; else the live working tree)
-//      ("without" variant: the case's assets deleted from the overlay)
+//      ("without" variant: the case's assets deleted from the overlay; lift cases: no git history)
 //   2. code-change cases: dotnet restore (failure = infra error)
 //   3. claude -p in the worktree (lib/claude.js)
 //   4. code-change cases: copy holdout/ in, dotnet test
@@ -51,6 +51,7 @@ class ClaudeCodeProvider {
       worktree = createWorktree({
         commit: c.commit,
         inputs,
+        hideHistory: c.lift,
         removeAssets: variant === 'without' ? c.assets : [],
         label: caseId,
       });

@@ -1,11 +1,14 @@
 # Foreign WHT above 15% caps the credit: tax due is 0.00, never negative or a refund, and the
 # filing is still created and submitted. 200 CHF x 120 = 24,000.00; tax 3,600.00; WHT 8,400.00.
+# A smoke check, not a lift case: CLAUDE.md states the cap and docs/en-US/TAX-OVERVIEW.md (credit
+# formula and FAQ) states both facts, so the answer is right without the skill too (#297). It stays
+# because a wrong answer here would be a wrong tax filing.
 id: tax-knowledge-wht-cap
 description: WHT above 15% gives zero tax due, never a negative amount, and the filing is still due
 kind: knowledge
 assets: [skill:rentier-tax-rules]
 commit: 77cf2dfa3ab6927c830600318443d259b08c9d99
-lift: true
+lift: false
 prompt: |
   A Swiss company paid a 200 CHF dividend and withheld 35% (70 CHF). The NBS rate that day is
   120.00 RSD per CHF. How much Serbian tax does Rentier say is due, and does a PP-OPO filing

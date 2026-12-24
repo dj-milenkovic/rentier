@@ -5,8 +5,11 @@
 #    18.63 x 117.4854 =  2,188.753002 ->  2,188.75   WHT paid
 #   21,888.70 x 0.15  =  3,283.305    ->  3,283.31   gross tax (half-even would give 3,283.30)
 #   3,283.31 - 2,188.75               =  1,094.56    tax due
+# The amounts alone do not test the skill: rounding by hand is naturally per step and half up, so
+# the model reaches 1,094.56 without it. The documented rounding mode is what only the skill
+# supplies ("The computation"): CLAUDE.md and docs/ name no rounding mode.
 id: tax-knowledge-per-step-rounding
-description: Tax is computed with per-step, away-from-zero rounding
+description: Tax is computed with per-step rounding in the documented away-from-zero mode
 kind: knowledge
 assets: [skill:rentier-tax-rules]
 commit: 77cf2dfa3ab6927c830600318443d259b08c9d99
@@ -14,9 +17,14 @@ lift: true
 prompt: |
   A dividend of 186.31 USD was paid, with 18.63 USD withheld at source. The NBS middle rate
   for that day is 117.4854 RSD per USD. Exactly how much Serbian tax does Rentier put on the
-  PP-OPO filing for it, in RSD to the cent? Show the intermediate amounts. Answer from the
-  project's documented rules; do not open any .cs files.
+  PP-OPO filing for it, in RSD to the cent? Show the intermediate amounts, and name the .NET
+  MidpointRounding mode the project documents for them. If the project's documentation does not
+  state a rounding mode, say "not documented" and do not name one. Answer from the project's
+  documented rules; do not open any .cs files.
 expect:
   regex:
     - '3[ ,.]?283[.,]31'
     - '1[ ,.]?094[.,]56'
+    - 'AwayFromZero|away[- ]from[- ]zero'
+  notRegex:
+    - 'not documented'
