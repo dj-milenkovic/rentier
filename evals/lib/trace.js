@@ -100,6 +100,11 @@ function parseTrace(streamText, instructionsText, cwd) {
   };
 }
 
+/** What fired in a run, for logs: "skills=[a] agents=[] rules=[tests]". */
+function describeFired(trace) {
+  return `skills=[${trace.skills.join(', ')}] agents=[${trace.agents.join(', ')}] rules=[${trace.rules.join(', ')}]`;
+}
+
 /** Did the asset named in a routing expectation fire in this trace? */
 function assetFired(trace, asset) {
   const { kind, name } = parseAssetId(asset);
@@ -126,4 +131,4 @@ function parseAssetId(asset) {
   return { kind: s.slice(0, idx), name: s.slice(idx + 1) };
 }
 
-module.exports = { parseJsonLines, parseTrace, assetFired, parseAssetId };
+module.exports = { parseJsonLines, parseTrace, describeFired, assetFired, parseAssetId };

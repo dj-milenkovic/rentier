@@ -1,0 +1,14 @@
+# A second review route, worded unlike arch-routing-review-viewmodel and the skill's description
+# (no "look over", "reaches into", "shouldn't", "wired", "just report"), so a description tuned to
+# that one prompt does not pass both (#296).
+id: arch-routing-review-data-access
+description: Checking a page for direct database or mail access routes to clean-architecture
+kind: routing
+assets: [skill:clean-architecture]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  i'm worried the sync screen's view model talks to the database or the mail library directly
+  instead of going through the use cases. check that for me and list every problem you find with
+  file and line, no edits
+expect:
+  fires: skill:clean-architecture

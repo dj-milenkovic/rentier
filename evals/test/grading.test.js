@@ -9,7 +9,7 @@ const { gradeRun } = require('../lib/grade');
 const { validateCase, variantsOf } = require('../lib/cases');
 const { forbiddenTestEdits, parseCounts, scoreHoldout } = require('../lib/holdout');
 const { classifyInfraError, buildSettings } = require('../lib/claude');
-const { parseArgs } = require('../scripts/run');
+const { parseArgs, runLines } = require('../scripts/run');
 
 const SHA = 'a'.repeat(40);
 const row = (caseId, status, score, variant = 'with') => ({
@@ -84,6 +84,21 @@ test('aggregate_Lift_BelowLastStampedScore_Fail', () => {
 test('toRun_ErrorRow_ClassifiedAsError', () => {
   assert.equal(toRun(row('r', 'error', 0)).status, 'error');
   assert.equal(toRun(row('r', 'fail', 0)).status, 'fail');
+});
+
+test('runLines_PassedFailedAndErroredRuns_ListWhatFired', () => {
+  const traced = (r, trace) => ({ ...r, response: { ...r.response, metadata: { trace } } });
+  const rows = [
+    traced(row('r', 'pass', 1), { skills: ['a', 'b'], agents: ['qa'], rules: ['tests'] }),
+    traced(row('r', 'fail', 0), { skills: [], agents: [], rules: [] }),
+    row('r', 'error', 0),
+  ];
+  const [v] = aggregate(rows, { r: routing }, {}, R3);
+  assert.deepEqual(runLines(v), [
+    '[with/pass] skills=[a, b] agents=[qa] rules=[tests]',
+    '[with/fail] skills=[] agents=[] rules=[]',
+    '[with/error] no trace',
+  ]);
 });
 
 test('gradeRun_Routing_ExpectedAndUnwanted', () => {
