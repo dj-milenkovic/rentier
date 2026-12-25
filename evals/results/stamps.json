@@ -147,9 +147,9 @@
     },
     "skill:delete-comment": {
       "hash": "f7ff3298229d6ee46615b79774ed2016359defb279948165ca8e4847da245a33",
-      "global": "a364464856526914ebc98afc12088d6cd40202d89f5d578e43e56c41bb456a89",
+      "global": "b552cac7f9f0e95c1c21c24cb2e505b8d9d52d182d6726b63f438fb29932aa9e",
       "model": "claude-opus-5-5",
-      "stampedAt": "2026-12-19T21:45:56.595Z",
+      "stampedAt": "2026-12-25T05:55:23.058Z",
       "cases": {
         "comment-routing-ratchet-failed": {
           "verdict": "pass",
