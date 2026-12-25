@@ -1,3 +1,4 @@
+using System.Text;
 using FluentAssertions;
 using Rentier.ReleaseNotes;
 using Xunit;
@@ -98,7 +99,7 @@ public class ReleaseNotesCliTests
         exitCode.Should().Be(0);
         var newest = Rentier.Application.ReleaseNotes.ReleaseNotesDocument.Parse(document)[0];
         newest.DisplayVersion.Should().Be("v1.6.0");
-        newest.Should().Be(ReleaseNotesBuilder.GenericEntry(new Version(1, 6, 0)));
+        newest.Should().BeEquivalentTo(ReleaseNotesBuilder.GenericEntry(new Version(1, 6, 0)));
     }
 
     [Fact]
@@ -137,5 +138,90 @@ public class ReleaseNotesCliTests
 
         Cli.Run(["check", "--title", "feat: x"], output).Should().Be(2);
         output.ToString().Should().Contain("Missing --body-file");
+    }
+
+    private static string Scratch() => Directory.CreateTempSubdirectory("rentier-relnotes-").FullName;
+
+    private static (int ExitCode, string Output, string Document) RunBuild(string root, string? datesContent, string prJson)
+    {
+        Directory.CreateDirectory(Path.Combine(root, "pr", "v1.6.0"));
+        File.WriteAllText(Path.Combine(root, "pr", "v1.6.0", "301.json"), prJson);
+        File.WriteAllText(Path.Combine(root, "tags.txt"), "v1.5.0\n");
+        var args = new List<string>
+        {
+            "build", "--since", "1.4.0", "--version", "1.6.0", "--tags-file", Path.Combine(root, "tags.txt"),
+            "--pr-bodies", Path.Combine(root, "pr"), "--out", Path.Combine(root, "out.md"),
+        };
+        if (datesContent is not null)
+        {
+            File.WriteAllText(Path.Combine(root, "dates.txt"), datesContent, Encoding.UTF8);
+            args.AddRange(["--dates-file", Path.Combine(root, "dates.txt")]);
+        }
+
+        var output = new StringWriter();
+        var exitCode = Cli.Run([.. args], output);
+        var outFile = Path.Combine(root, "out.md");
+        return (exitCode, output.ToString(), File.Exists(outFile) ? File.ReadAllText(outFile) : string.Empty);
+    }
+
+    private const string FEAT_JSON = "{\"title\":\"feat(filings): CSV export\",\"body\":\"## Release note\\nEN: Export filings to CSV.\\nSR: Izvoz prijava u CSV.\\n\"}";
+
+    [Fact]
+    public void Run_Build_ReadsJsonBodiesAndDatesFile()
+    {
+        var root = Scratch();
+
+        var (exitCode, _, document) = RunBuild(root, "v1.6.0 2026-12-25\nv1.5.0 2026-11-03\n", FEAT_JSON);
+
+        exitCode.Should().Be(0);
+        document.Should().Contain("<!-- published: 2026-12-25 -->").And.Contain("<!-- group: new -->");
+    }
+
+    [Fact]
+    public void Run_Build_MalformedDatesLine_WarnsAndContinues()
+    {
+        var root = Scratch();
+
+        var (exitCode, output, document) = RunBuild(root, "garbage\nv1.6.0 2026-02-30\nv1.6.0 2026-12-25\n", FEAT_JSON);
+
+        exitCode.Should().Be(0);
+        output.Should().Contain("::warning::");
+        document.Should().Contain("<!-- published: 2026-12-25 -->");
+    }
+
+    [Fact]
+    public void Run_Build_MalformedJson_FailsWithError()
+    {
+        var root = Scratch();
+
+        var (exitCode, output, _) = RunBuild(root, null, "{not json");
+
+        exitCode.Should().Be(2);
+        output.Should().Contain("::error::");
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("\"text\"")]
+    [InlineData("null")]
+    public void Run_Build_ValidJsonThatIsNotAnObject_FailsWithError(string json)
+    {
+        var root = Scratch();
+
+        var (exitCode, output, _) = RunBuild(root, null, json);
+
+        exitCode.Should().Be(2);
+        output.Should().Contain("::error::");
+    }
+
+    [Fact]
+    public void Run_Build_WithoutDatesFile_WritesNoPublishedMarkers()
+    {
+        var root = Scratch();
+
+        var (exitCode, _, document) = RunBuild(root, null, FEAT_JSON);
+
+        exitCode.Should().Be(0);
+        document.Should().NotContain("published:");
     }
 }

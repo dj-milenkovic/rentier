@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using Rentier.Application.ReleaseNotes;
 using Rentier.ReleaseNotes;
 
@@ -21,7 +23,7 @@ internal static class Cli
                 _ => Usage(output),
             };
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException)
+        catch (Exception ex) when (ex is ArgumentException or IOException or JsonException)
         {
             output.WriteLine($"::error::{ex.Message}");
             return 2;
@@ -81,21 +83,60 @@ internal static class Cli
         var allowNoUserChanges = options.TryGetValue("allow-no-user-changes", out var allow)
             && bool.TryParse(allow, out var allowed) && allowed;
 
+        var dates = options.TryGetValue("dates-file", out var datesFile)
+            ? ReadDates(File.ReadAllLines(datesFile), output)
+            : new Dictionary<Version, DateOnly>();
+
         var exitCode = BuildDocument(versions, version =>
         {
             var dir = Path.Combine(prDirectory, $"v{version}");
             return Directory.Exists(dir)
-                ? Directory.GetFiles(dir, "*.md")
-                    .Select(f => new PrBody(
-                        int.TryParse(Path.GetFileNameWithoutExtension(f), out var n) ? n : int.MaxValue,
-                        File.ReadAllText(f)))
+                ? Directory.GetFiles(dir, "*.json")
+                    .Select(ReadPr)
                     .OrderBy(p => p.Number)
                 : [];
-        }, allowNoUserChanges, output, out var document);
+        }, allowNoUserChanges, output, out var document, v => dates.TryGetValue(v, out var date) ? date : null);
 
         if (exitCode == 0)
             File.WriteAllText(Require(options, "out"), document);
         return exitCode;
+    }
+
+    /// <summary>
+    /// Reads <c>{"title": "...", "body": "..."}</c>; the file name is the PR number. Throws
+    /// <see cref="JsonException"/> for malformed JSON, which stops the release like an unreadable description.
+    /// </summary>
+    private static PrBody ReadPr(string file)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(file));
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+            throw new JsonException($"{Path.GetFileName(file)} must hold a JSON object with \"title\" and \"body\".");
+        var title = root.TryGetProperty("title", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+        var body = root.TryGetProperty("body", out var b) && b.ValueKind == JsonValueKind.String ? b.GetString() ?? string.Empty : string.Empty;
+        var number = int.TryParse(Path.GetFileNameWithoutExtension(file), CultureInfo.InvariantCulture, out var n) ? n : int.MaxValue;
+        return new PrBody(number, body, title);
+    }
+
+    /// <summary>
+    /// Reads lines of <c>v&lt;version&gt; &lt;yyyy-MM-dd&gt;</c>. A malformed line is reported as a
+    /// warning and ignored: a missing date never stops a release.
+    /// </summary>
+    internal static Dictionary<Version, DateOnly> ReadDates(IEnumerable<string> lines, TextWriter output)
+    {
+        var dates = new Dictionary<Version, DateOnly>();
+        foreach (var line in lines.Where(l => l.Trim().Length > 0))
+        {
+            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (parts.Length == 2
+                && ReleaseNotesDocument.TryParseVersion(parts[0], out var version)
+                && DateOnly.TryParseExact(parts[1], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+                dates[version] = date;
+            else
+                output.WriteLine("::warning::Ignored a malformed line in the dates file; the version is shown without a date.");
+        }
+
+        return dates;
     }
 
     /// <summary>The decision part of <c>build</c>, without file access.</summary>
@@ -104,9 +145,10 @@ internal static class Cli
         Func<Version, IEnumerable<PrBody>> prBodies,
         bool allowNoUserChanges,
         TextWriter output,
-        out string document)
+        out string document,
+        Func<Version, DateOnly?>? publishedOn = null)
     {
-        var result = ReleaseNotesBuilder.Build(versions, prBodies);
+        var result = ReleaseNotesBuilder.Build(versions, prBodies, publishedOn);
         document = string.Empty;
 
         var newest = versions[0];
@@ -156,7 +198,7 @@ internal static class Cli
 
     private static int Usage(TextWriter output)
     {
-        output.WriteLine("Usage: check --title <t> --body-file <f> | plan|build --since <v> --version <v> --tags-file <f> [--pr-bodies <dir> --out <f>]");
+        output.WriteLine("Usage: check --title <t> --body-file <f> | plan|build --since <v> --version <v> --tags-file <f> [--pr-bodies <dir> --dates-file <f> --out <f>]");
         return 2;
     }
 }

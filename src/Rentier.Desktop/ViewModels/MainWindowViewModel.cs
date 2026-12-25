@@ -323,9 +323,7 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
     private async Task ShowUpdateReleaseNotesAsync()
     {
         var culture = _localizationService.CurrentCultureCode;
-        var notes = UpdateReleaseNotes
-            .Select(e => new ReleaseNoteDto(e.DisplayVersion, e.For(culture)))
-            .ToList();
+        var notes = ReleaseNoteCards.From(UpdateReleaseNotes.Select(e => e.ToDto(culture)), _localizationService);
         var subheader = string.Format(
             _localizationService["ReleaseNotesDialog_Subheader"], AppVersionText, $"v{AvailableVersion}");
 

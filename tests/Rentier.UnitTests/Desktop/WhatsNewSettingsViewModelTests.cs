@@ -17,8 +17,8 @@ public class WhatsNewSettingsViewModelTests
 {
     private static readonly ReleaseNoteDto[] Notes =
     [
-        new("v1.4.0", "- New"),
-        new("v1.3.1", "- Old"),
+        ReleaseNoteTestData.Note("v1.4.0", "- New"),
+        ReleaseNoteTestData.Note("v1.3.1", "- Old"),
     ];
 
     private sealed record Harness(
@@ -47,13 +47,13 @@ public class WhatsNewSettingsViewModelTests
     }
 
     [Fact]
-    public async Task LoadCommand_Success_FillsNotesNewestFirst()
+    public async Task LoadCommand_Success_FillsCardsNewestFirst()
     {
         var h = Build();
 
         await h.Vm.LoadCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
-        h.Vm.Notes.Should().Equal(Notes);
+        h.Vm.Notes.Select(n => (n.Version, n.Groups.Single().Markdown)).Should().Equal(("v1.4.0", "- New"), ("v1.3.1", "- Old"));
         h.Vm.HasItems.Should().BeTrue();
         h.Vm.IsEmpty.Should().BeFalse();
         h.Vm.IsLoading.Should().BeFalse();

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Rentier.Application.ReleaseNotes;
 
 namespace Rentier.ReleaseNotes;
 
@@ -33,6 +34,22 @@ public static partial class PrTitle
             .Split([',', '/'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return scopes.Length == 0 || !scopes.All(InternalScopes.Contains);
     }
+
+    /// <summary>
+    /// The What's new group a PR's note belongs under: <c>feat</c> is New, <c>fix</c> is Fixed,
+    /// <c>perf</c> is Improved, and any other type or an unparsable title is Other. Scopes and
+    /// the breaking <c>!</c> do not matter, because a note on a PR was written on purpose.
+    /// </summary>
+    public static ReleaseNoteGroupKind GroupOf(string? title) =>
+        Header().Match(title ?? string.Empty) is { Success: true } match
+            ? match.Groups["type"].Value switch
+            {
+                "feat" => ReleaseNoteGroupKind.New,
+                "fix" => ReleaseNoteGroupKind.Fixed,
+                "perf" => ReleaseNoteGroupKind.Improved,
+                _ => ReleaseNoteGroupKind.Other,
+            }
+            : ReleaseNoteGroupKind.Other;
 
     [GeneratedRegex(@"^(?<type>[a-z]+)(\((?<scope>[^)]*)\))?!?:", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Header();

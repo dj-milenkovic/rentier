@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Rentier.Application.ReleaseNotes;
 using Rentier.ReleaseNotes;
 using Xunit;
 
@@ -40,5 +41,20 @@ public class PrTitleTests
     public void IsUserFacing_InternalTypesAndScopes_IsFalse(string? title)
     {
         PrTitle.IsUserFacing(title).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("feat: x", ReleaseNoteGroupKind.New)]
+    [InlineData("feat(ci): x", ReleaseNoteGroupKind.New)]
+    [InlineData("fix(ui)!: x", ReleaseNoteGroupKind.Fixed)]
+    [InlineData("perf: x", ReleaseNoteGroupKind.Improved)]
+    [InlineData("refactor: x", ReleaseNoteGroupKind.Other)]
+    [InlineData("chore: Bump x", ReleaseNoteGroupKind.Other)]
+    [InlineData("", ReleaseNoteGroupKind.Other)]
+    [InlineData(null, ReleaseNoteGroupKind.Other)]
+    [InlineData("Feat: x", ReleaseNoteGroupKind.Other)]
+    public void GroupOf_MapsType(string? title, ReleaseNoteGroupKind expected)
+    {
+        PrTitle.GroupOf(title).Should().Be(expected);
     }
 }

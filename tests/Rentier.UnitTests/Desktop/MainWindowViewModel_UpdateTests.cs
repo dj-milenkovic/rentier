@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using ReactiveUI.Primitives.Concurrency;
@@ -551,8 +552,29 @@ public class MainWindowViewModel_UpdateTests
             r.OfferUpdate
             && r.Subheader == $"From {vm.AppVersionText} to v2.1.0"
             && r.Notes.Select(n => n.Version).SequenceEqual(new[] { "v2.1.0", "v2.0.0" })
-            && r.Notes[0].Markdown == newest
-            && r.Notes[1].Markdown == older));
+            && r.Notes[0].Groups.Single().Markdown == newest
+            && r.Notes[1].Groups.Single().Markdown == older));
+    }
+
+    [Fact]
+    public async Task ShowUpdateReleaseNotesCommand_PassesGroupedDatedCards()
+    {
+        var dialog = Dialog(updateNow: false);
+        var entry = new ReleaseNotesEntry(
+            new Version(2, 1, 0),
+            [
+                new ReleaseNotesGroup(ReleaseNoteGroupKind.Other, "- Other", ""),
+                new ReleaseNotesGroup(ReleaseNoteGroupKind.New, "- Feature", ""),
+            ],
+            new DateOnly(2026, 12, 25));
+        var vm = CreateVm(BuildUpdateService(new UpdateCheckResult(true, "2.1.0", [entry])), dialog, "en");
+        await vm.CheckForUpdateCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        await vm.ShowUpdateReleaseNotesCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        await dialog.Received(1).ShowAsync(Arg.Is<ReleaseNotesDialogRequest>(r =>
+            r.Notes.Single().PublishedText == DateDisplay.Format(new DateOnly(2026, 12, 25), CultureInfo.CurrentCulture)
+            && r.Notes.Single().Groups.Select(g => g.Markdown).SequenceEqual(new[] { "- Feature", "- Other" })));
     }
 
     [Fact]

@@ -84,8 +84,8 @@ public class VelopackUpdateServiceTests
         var result = await service.CheckForUpdatesAsync(TestContext.Current.CancellationToken);
 
         result.Notes.Select(n => n.DisplayVersion).Should().Equal("v1.6.0", "v1.5.0");
-        result.Notes[0].For("sr-Latn").Should().Be("- Šest");
-        result.Notes[1].For("sr-Latn").Should().Be("- Five", "a version without Serbian notes falls back to English");
+        result.Notes[0].Groups.Single().For("sr-Latn").Should().Be("- Šest");
+        result.Notes[1].Groups.Single().For("sr-Latn").Should().Be("- Five", "a version without Serbian notes falls back to English");
     }
 
     [Fact]

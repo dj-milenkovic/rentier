@@ -6,6 +6,7 @@ using Rentier.Application.Common;
 using Rentier.Application.Handlers;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Queries;
+using Rentier.Application.ReleaseNotes;
 using Xunit;
 
 namespace Rentier.UnitTests.Application.ReleaseNotes;
@@ -31,7 +32,7 @@ public class GetInstalledReleaseNotesQueryHandlerTests
             new GetInstalledReleaseNotesQuery("sr-Latn"), TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Select(n => (n.Version, n.Markdown)).Should().Equal(
+        result.Value.Select(n => (n.Version, n.Groups.Single().Markdown)).Should().Equal(
             ("v1.4.0", "- Novo"),
             ("v1.3.1", "- Old"));
     }
@@ -42,7 +43,22 @@ public class GetInstalledReleaseNotesQueryHandlerTests
         var result = await Build(Source(DOCUMENT)).HandleAsync(
             new GetInstalledReleaseNotesQuery("en"), TestContext.Current.CancellationToken);
 
-        result.Value[0].Markdown.Should().Be("- New");
+        result.Value[0].Groups.Single().Markdown.Should().Be("- New");
+    }
+
+    [Fact]
+    public async Task HandleAsync_GroupedDatedDocument_ReturnsGroupsInKindOrderWithDate()
+    {
+        const string grouped = "## v1.6.0\n<!-- published: 2026-12-25 -->\n### EN\n<!-- group: other -->\n- O\n<!-- group: new -->\n- N\n";
+
+        var result = await Build(Source(grouped)).HandleAsync(
+            new GetInstalledReleaseNotesQuery("en"), TestContext.Current.CancellationToken);
+
+        var note = result.Value.Single();
+        note.PublishedOn.Should().Be(new DateOnly(2026, 12, 25));
+        note.Groups.Select(g => (g.Kind, g.Markdown)).Should().Equal(
+            (ReleaseNoteGroupKind.New, "- N"),
+            (ReleaseNoteGroupKind.Other, "- O"));
     }
 
     [Fact]

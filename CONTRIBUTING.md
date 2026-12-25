@@ -195,6 +195,8 @@ on GitHub as part of the last English bullet. The note ends at the next `##` or 
   - a note has only one language.
 - Every other type (`chore`, `ci`, `refactor`, `test`, `docs`, Dependabot's `chore: Bump ...`)
   needs no note; leave the lines empty.
+- The PR title type decides where a note appears in What's new: `feat` → New, `fix` → Fixed,
+  `perf` → Improved, any other type → Other. You write the note as before.
 - You can still fix a note after merging, until the next release is made: the release workflow
   reads the PR descriptions then.
 - **Reverting a PR before it is released?** Keep the line `Reverts #N` in the revert PR's

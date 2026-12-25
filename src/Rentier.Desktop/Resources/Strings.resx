@@ -986,4 +986,19 @@
   <data name="ReleaseNotesDialog_Close" xml:space="preserve">
     <value>Close</value>
   </data>
+  <data name="ReleaseNotes_Group_New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="ReleaseNotes_Group_Fixed" xml:space="preserve">
+    <value>Fixed</value>
+  </data>
+  <data name="ReleaseNotes_Group_Improved" xml:space="preserve">
+    <value>Improved</value>
+  </data>
+  <data name="ReleaseNotes_Group_Other" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="ReleaseNotes_VersionWithDate_AccessibleName" xml:space="preserve">
+    <value>{0}, released {1}</value>
+  </data>
 </root>

@@ -24,7 +24,7 @@ public class EmbeddedReleaseNotesSourceTests
 
         var entry = ReleaseNotesDocument.Parse(markdown).Should().ContainSingle().Subject;
         entry.DisplayVersion.Should().Be("v1.4.0");
-        entry.Serbian.Should().Be("- Četiri");
+        entry.Groups.Single().Serbian.Should().Be("- Četiri");
     }
 
     [Fact]

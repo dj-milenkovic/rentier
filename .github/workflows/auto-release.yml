@@ -155,7 +155,8 @@ jobs:
   # 2. User-facing release notes (last 10 versions), shipped inside the app
   #    (Settings > What's new) and inside each update (vpk --releaseNotes).
   #    Built from the "## Release note" section of each merged PR's description
-  #    (versions after RELEASE_NOTES_SINCE); the file is never committed.
+  #    (versions after RELEASE_NOTES_SINCE), with each version's publish date and its
+  #    notes grouped by PR type; the file is never committed.
   #    Runs before the tag: a release with no user-facing change stops here
   #    unless "Release without user-facing changes" is ticked.
   # ──────────────────────────────────────────────────────────────────
@@ -188,8 +189,26 @@ jobs:
             --since "${RELEASE_NOTES_SINCE}" --version "${VERSION}" --tags-file tags.txt > versions.txt
           echo "Versions that take their notes from PR descriptions:"; cat versions.txt
 
+          : > dates.txt
           while read -r ver; do
             [ -n "$ver" ] || continue
+            # The date is cosmetic: the version being released gets today's UTC date, an older one
+            # its GitHub release's UTC publish date. A date that cannot be read only warns.
+            if [ "$ver" = "v${VERSION}" ]; then
+              echo "${ver} $(date -u +%F)" >> dates.txt
+            else
+              published=""
+              for try in 1 2 3; do
+                published=$(gh api "repos/${REPO}/releases/tags/${ver}" --jq '(.published_at // "")[0:10]') && break
+                published=""
+                sleep 5
+              done
+              if [ -n "$published" ]; then
+                echo "${ver} ${published}" >> dates.txt
+              else
+                echo "::warning::No published date for ${ver}; What's new shows it without a date."
+              fi
+            fi
             # The PRs of a version: squash commits "(#N)" since the tag before it. The version
             # being released has no tag yet (or only a local one on a dry run), so it ends at HEAD.
             prev=$( (git tag --list 'v*'; echo "$ver") | sort -uV | grep -B1 -x "$ver" | head -n1 )
@@ -202,8 +221,8 @@ jobs:
                   # A missing description would read as "no release note", so a fetch that keeps
                   # failing stops the release instead of dropping that PR's note.
                   for try in 1 2 3; do
-                    gh api "repos/${REPO}/pulls/${pr}" --jq '.body // ""' > "pr-bodies/${ver}/${pr}.md" && break
-                    rm -f "pr-bodies/${ver}/${pr}.md"
+                    gh api "repos/${REPO}/pulls/${pr}" --jq '{title: (.title // ""), body: (.body // "")}' > "pr-bodies/${ver}/${pr}.json" && break
+                    rm -f "pr-bodies/${ver}/${pr}.json"
                     if [ "$try" -eq 3 ]; then
                       echo "::error::Could not read the description of PR #${pr}; the release stops here. Run it again."
                       exit 1
@@ -222,7 +241,7 @@ jobs:
           mkdir -p release-notes-app
           dotnet run --project .github/tools/Rentier.ReleaseNotes -c Release -- build \
             --since "${RELEASE_NOTES_SINCE}" --version "${VERSION}" --tags-file tags.txt \
-            --pr-bodies pr-bodies --out release-notes-app/release-notes.md \
+            --pr-bodies pr-bodies --dates-file dates.txt --out release-notes-app/release-notes.md \
             --allow-no-user-changes "${ALLOW_NO_USER_CHANGES:-false}"
           cat release-notes-app/release-notes.md
 

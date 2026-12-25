@@ -59,7 +59,7 @@ Dok je ažuriranje ponuđeno, dok se preuzima ili kada je spremno, na traci je i
 
 Ako preuzimanje ili instalacija ne uspe, crvena traka prikazuje **„Ažuriranje nije uspelo: <razlog>”** sa dugmićima **Pokušaj ponovo** i **Zatvori**. **Pokušaj ponovo** ponovo preuzima ažuriranje; kada se preuzimanje završi, ponovo se pojavljuje traka „Ažuriranje je spremno”. Ako razlog kaže da ažuriranje nije moglo da se instalira, možete i da zatvorite i ponovo otvorite Rentier: preuzeto ažuriranje se instalira pri pokretanju. Ako Rentier ne može da pristupi Releases stranici, na primer kada niste povezani na internet, ne prikazuje nikakvu traku i jednostavno ponovo proverava pri sledećem pokretanju.
 
-Izmene u verziji koju imate, i u devet verzija pre nje, pročitajte u **Podešavanja → Šta je novo**. Starije verzije su navedene na stranici [GitHub Releases](https://github.com/dj-milenkovic/rentier/releases).
+Izmene u verziji koju imate, i u devet verzija pre nje, pročitajte u **Podešavanja → Šta je novo**. Uz svaku verziju je datum izdavanja, a izmene su grupisane pod Novo, Ispravljeno, Poboljšano i Ostalo. Starije verzije su navedene na stranici [GitHub Releases](https://github.com/dj-milenkovic/rentier/releases).
 
 ### Prelazak sa paketa koji se ne ažurira sam
 

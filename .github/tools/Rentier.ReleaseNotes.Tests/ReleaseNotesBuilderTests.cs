@@ -76,8 +76,8 @@ public class ReleaseNotesBuilderTests
             : Prs(Body("Five", "Pet")));
 
         result.Entries.Select(e => e.DisplayVersion).Should().Equal("v1.6.0", "v1.5.0");
-        result.Entries[0].English.Should().Be("- Six A\n- Six B");
-        result.Entries[0].Serbian.Should().Be("- Šest A\n- Šest B");
+        result.Entries[0].Groups.Single().English.Should().Be("- Six A\n- Six B");
+        result.Entries[0].Groups.Single().Serbian.Should().Be("- Šest A\n- Šest B");
         result.WithoutUserFacingChanges.Should().BeEmpty();
     }
 
@@ -87,7 +87,7 @@ public class ReleaseNotesBuilderTests
         var result = ReleaseNotesBuilder.Build([new Version(1, 6, 0), new Version(1, 5, 0)],
             v => v == new Version(1, 6, 0) ? Prs("chore: bump") : Prs(Body("Five", "Pet")));
 
-        result.Entries[0].Should().Be(ReleaseNotesBuilder.GenericEntry(new Version(1, 6, 0)));
+        result.Entries[0].Should().BeEquivalentTo(ReleaseNotesBuilder.GenericEntry(new Version(1, 6, 0)));
         result.WithoutUserFacingChanges.Should().Equal(new Version(1, 6, 0));
     }
 
@@ -100,7 +100,7 @@ public class ReleaseNotesBuilderTests
         var result = ReleaseNotesBuilder.Build([V160],
             _ => Prs(Body("Reverted feature", "Vraćena funkcija"), Body("Kept", "Zadržano"), revertBody));
 
-        result.Entries[0].English.Should().Be("- Kept");
+        result.Entries[0].Groups.Single().English.Should().Be("- Kept");
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public class ReleaseNotesBuilderTests
             ? [new PrBody(2, Body("Six", "Šest")), new PrBody(3, "Reverts #1")]
             : [new PrBody(1, Body("Five", "Pet"))]);
 
-        result.Entries[1].English.Should().Be("- Five");
+        result.Entries[1].Groups.Single().English.Should().Be("- Five");
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public class ReleaseNotesBuilderTests
         var result = ReleaseNotesBuilder.Build([V160],
             _ => Prs(Body("Feature", "Funkcija"), "## Summary\nThis PR fixes what PR 7 did; it neither reverts #1 nor anything else."));
 
-        result.Entries[0].English.Should().Be("- Feature");
+        result.Entries[0].Groups.Single().English.Should().Be("- Feature");
     }
 
     [Fact]
@@ -135,8 +135,93 @@ public class ReleaseNotesBuilderTests
     {
         var entry = ReleaseNotesBuilder.GenericEntry(new Version(2, 0, 0));
 
-        entry.English.Should().NotBeNullOrWhiteSpace();
-        entry.Serbian.Should().NotBeNullOrWhiteSpace();
+        entry.Groups.Single().English.Should().NotBeNullOrWhiteSpace();
+        entry.Groups.Single().Serbian.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public void GenericEntry_IsInOtherGroup()
+    {
+        ReleaseNotesBuilder.GenericEntry(new Version(2, 0, 0)).Groups.Single().Kind.Should().Be(ReleaseNoteGroupKind.Other);
+    }
+
+    [Fact]
+    public void GenericEntry_WithDate_CarriesIt()
+    {
+        ReleaseNotesBuilder.GenericEntry(new Version(2, 0, 0), new DateOnly(2026, 1, 2)).PublishedOn.Should().Be(new DateOnly(2026, 1, 2));
+    }
+
+    private static readonly PrBody[] Section5Prs =
+    [
+        new(301, Body("Export filings to CSV.", "Izvoz prijava u CSV."), "feat(filings): CSV export"),
+        new(302, Body("The deadline label shows the right date.", "Oznaka roka prikazuje tačan datum."), "fix: deadline label"),
+        new(303, Body("The app starts faster.", "Program se brže pokreće."), "refactor: startup"),
+        new(304, Body("Reports import faster.", "Izveštaji se brže uvoze."), "perf(import): parallel parse"),
+        new(305, "Bump Avalonia", "chore: Bump Avalonia"),
+    ];
+
+    [Fact]
+    public void Build_GroupsNotesByPrTitleType_InKindOrder()
+    {
+        var result = ReleaseNotesBuilder.Build([V160, V150], v => v == V160 ? Section5Prs : [],
+            v => v == V160 ? new DateOnly(2026, 12, 25) : new DateOnly(2026, 11, 3));
+
+        ReleaseNotesDocument.Format(result.Entries.Take(1)).Should().Be(
+            "## v1.6.0\n<!-- published: 2026-12-25 -->\n\n" +
+            "### EN\n<!-- group: new -->\n- Export filings to CSV.\n<!-- group: fixed -->\n- The deadline label shows the right date.\n" +
+            "<!-- group: improved -->\n- Reports import faster.\n<!-- group: other -->\n- The app starts faster.\n\n" +
+            "### SR\n<!-- group: new -->\n- Izvoz prijava u CSV.\n<!-- group: fixed -->\n- Oznaka roka prikazuje tačan datum.\n" +
+            "<!-- group: improved -->\n- Izveštaji se brže uvoze.\n<!-- group: other -->\n- Program se brže pokreće.\n");
+    }
+
+    [Fact]
+    public void Build_PrOrderPreservedInsideGroup()
+    {
+        var result = ReleaseNotesBuilder.Build([V160], _ =>
+        [
+            new PrBody(1, Body("One", "Jedan"), "fix: a"),
+            new PrBody(2, Body("Two", "Dva"), "fix: b"),
+        ]);
+
+        result.Entries[0].Groups.Single().English.Should().Be("- One\n- Two");
+    }
+
+    [Fact]
+    public void Build_RevertedPrLeftOut_StillGrouped()
+    {
+        var result = ReleaseNotesBuilder.Build([V160], _ =>
+        [
+            new PrBody(1, Body("Gone", "Nema"), "feat: a"),
+            new PrBody(2, Body("Kept", "Ostaje"), "fix: b"),
+            new PrBody(3, "Reverts #1", "revert: a"),
+        ]);
+
+        result.Entries[0].Groups.Select(g => (g.Kind, g.English)).Should().Equal((ReleaseNoteGroupKind.Fixed, "- Kept"));
+    }
+
+    [Fact]
+    public void Build_AppliesPublishedDate()
+    {
+        var result = ReleaseNotesBuilder.Build([V160], _ => Prs(Body("A", "B")), _ => new DateOnly(2026, 12, 25));
+
+        result.Entries[0].PublishedOn.Should().Be(new DateOnly(2026, 12, 25));
+    }
+
+    [Fact]
+    public void Build_VersionWithoutDate_HasNullPublishedOn()
+    {
+        var result = ReleaseNotesBuilder.Build([V160], _ => Prs(Body("A", "B")), _ => null);
+
+        result.Entries[0].PublishedOn.Should().BeNull();
+    }
+
+    [Fact]
+    public void Build_VersionWithoutNotes_GenericLineIsDatedAndInOther()
+    {
+        var result = ReleaseNotesBuilder.Build([V160], _ => Prs("chore: x"), _ => new DateOnly(2026, 12, 25));
+
+        result.Entries[0].PublishedOn.Should().Be(new DateOnly(2026, 12, 25));
+        result.Entries[0].Groups.Single().Kind.Should().Be(ReleaseNoteGroupKind.Other);
     }
 
     [Fact]

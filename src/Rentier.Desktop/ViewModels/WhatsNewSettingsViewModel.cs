@@ -50,7 +50,7 @@ public sealed class WhatsNewSettingsViewModel : BusyViewModelBase, IActivatableV
     public ViewModelActivator Activator { get; } = new();
 
     /// <summary>One entry per version, newest first.</summary>
-    public ObservableCollection<ReleaseNoteDto> Notes { get; } = [];
+    public ObservableCollection<ReleaseNoteCard> Notes { get; } = [];
 
     public ReactiveCommand<RxVoid, RxVoid> LoadCommand { get; }
 
@@ -77,8 +77,8 @@ public sealed class WhatsNewSettingsViewModel : BusyViewModelBase, IActivatableV
             Notes.Clear();
             if (result.IsSuccess)
             {
-                foreach (var note in result.Value)
-                    Notes.Add(note);
+                foreach (var card in ReleaseNoteCards.From(result.Value, _localization))
+                    Notes.Add(card);
             }
             else
             {

@@ -357,4 +357,9 @@ public static class Strings
     public static string ReleaseNotesDialog_Title => "What's new";
     public static string ReleaseNotesDialog_Subheader => "Changes from {0} to {1}";
     public static string ReleaseNotesDialog_Close => "Close";
+    public static string ReleaseNotes_Group_New => "New";
+    public static string ReleaseNotes_Group_Fixed => "Fixed";
+    public static string ReleaseNotes_Group_Improved => "Improved";
+    public static string ReleaseNotes_Group_Other => "Other";
+    public static string ReleaseNotes_VersionWithDate_AccessibleName => "{0}, released {1}";
 }

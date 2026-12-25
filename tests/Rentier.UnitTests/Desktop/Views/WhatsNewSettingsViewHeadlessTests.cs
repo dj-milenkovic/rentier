@@ -28,7 +28,7 @@ public class WhatsNewSettingsViewHeadlessTests
     [AvaloniaFact]
     public void WhatsNewSettingsView_WithNotes_RendersOneMarkdownViewPerVersion()
     {
-        var window = Show([new("v1.4.0", "- New"), new("v1.3.1", "- Old")]);
+        var window = Show([ReleaseNoteTestData.Note("v1.4.0", "- New"), ReleaseNoteTestData.Note("v1.3.1", "- Old")]);
 
         window.GetVisualDescendants().OfType<MarkdownView>().Select(m => m.Markdown)
             .Should().Equal("- New", "- Old");
@@ -41,7 +41,7 @@ public class WhatsNewSettingsViewHeadlessTests
     [AvaloniaFact]
     public void WhatsNewSettingsView_WithNotes_LinksToReleasesPage()
     {
-        var window = Show([new("v1.4.0", "- New")]);
+        var window = Show([ReleaseNoteTestData.Note("v1.4.0", "- New")]);
 
         window.GetVisualDescendants().OfType<HyperlinkButton>()
             .Should().Contain(b => b.NavigateUri != null && b.NavigateUri.AbsolutePath.EndsWith("/releases"));
