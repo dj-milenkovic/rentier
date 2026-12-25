@@ -6,6 +6,7 @@ using Rentier.Application.Common;
 using Rentier.Application.Repositories;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.ExchangeRates;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.Infrastructure.Tests.ExchangeRates;
@@ -235,5 +236,39 @@ public class NbsWebScraperTests
         fromXml.IsSuccess.Should().BeTrue();
         fromHtml.IsSuccess.Should().BeTrue();
         fromHtml.Value.RateToRsd.Should().Be(fromXml.Value.RateToRsd);
+    }
+
+    [Fact]
+    public async Task FetchRateAsync_Http500UnderThaiCulture_MessageQuotesGregorianDate()
+    {
+        using var _ = new CultureScope("th-TH");
+
+        var result = await Make(new HttpResponseMessage(HttpStatusCode.InternalServerError))
+            .FetchRateAsync(TestDate, "USD", TestContext.Current.CancellationToken);
+
+        result.Error.Message.Should().Be("NBS web app returned 500 for 2024-01-15.");
+    }
+
+    [Fact]
+    public async Task FetchRateAsync_EmptyTableUnderThaiCulture_MessageQuotesGregorianDate()
+    {
+        using var _ = new CultureScope("th-TH");
+        const string html = "<html><body><table><thead><tr><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr></thead><tbody></tbody></table></body></html>";
+
+        var result = await Make(new HttpResponseMessage(HttpStatusCode.OK)
+        { Content = new StringContent(html) }).FetchRateAsync(TestDate, "USD", TestContext.Current.CancellationToken);
+
+        result.Error.Message.Should().Be("No exchange rates published for 2024-01-15 (NBS web app).");
+    }
+
+    [Fact]
+    public async Task FetchRateAsync_CurrencyNotInTableUnderThaiCulture_MessageQuotesGregorianDate()
+    {
+        using var _ = new CultureScope("th-TH");
+
+        var result = await Make(new HttpResponseMessage(HttpStatusCode.OK)
+        { Content = new StringContent(ValidHtmlTable) }).FetchRateAsync(TestDate, "CHF", TestContext.Current.CancellationToken);
+
+        result.Error.Message.Should().Be("Currency 'CHF' not found in NBS web app for 2024-01-15.");
     }
 }

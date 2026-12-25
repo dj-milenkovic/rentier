@@ -3,6 +3,7 @@ using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Domain.Exceptions;
 using Rentier.Domain.ValueObjects;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -381,5 +382,16 @@ public sealed class ImporterTests
         importer.UpdateDetails(new ImporterDetails("Test", ReportType.IbkrCsv, null, null, "", "", @".*\.csv", ""));
 
         importer.HasAttachmentRegex.Should().BeTrue();
+    }
+
+    [Fact]
+    public void RecordSyncedUid_NegativeUidUnderSwedishCulture_MessageUsesAsciiMinus()
+    {
+        using var _ = new CultureScope("sv-SE");
+        var importer = Importer.Create("My Importer");
+
+        var act = () => importer.RecordSyncedUid(-5);
+
+        act.Should().Throw<DomainException>().Which.Message.Should().Be("LastSyncedUid must not be negative, got -5");
     }
 }

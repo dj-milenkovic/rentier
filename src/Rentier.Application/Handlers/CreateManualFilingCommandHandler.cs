@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.Filings;
@@ -56,9 +57,10 @@ public sealed class CreateManualFilingCommandHandler
 
             FilingOutcome.CorrectionDetected correction => Result<Guid, Error>.Failure(
                 new Error(ErrorCodes.FILING_CORRECTION_DETECTED,
-                    $"A filing for '{incomeEvent.Value.PayingEntity}' on {incomeEvent.Value.Date:yyyy-MM-dd} already " +
-                    $"exists with gross {correction.Existing.GrossIncomeRsd} RSD (this entry: " +
-                    $"{correction.NewGrossIncomeRsd} RSD). Edit or delete that filing instead of adding a second one.")),
+                    string.Create(CultureInfo.InvariantCulture,
+                        $"A filing for '{incomeEvent.Value.PayingEntity}' on {incomeEvent.Value.Date:yyyy-MM-dd} already " +
+                        $"exists with gross {correction.Existing.GrossIncomeRsd} RSD (this entry: " +
+                        $"{correction.NewGrossIncomeRsd} RSD). Edit or delete that filing instead of adding a second one."))),
 
             FilingOutcome.Failed failed => Result<Guid, Error>.Failure(failed.Error),
 

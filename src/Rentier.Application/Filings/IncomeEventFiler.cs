@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Application.Common;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Repositories;
@@ -81,9 +82,10 @@ public sealed class IncomeEventFiler
 
             return new FilingOutcome.CorrectionDetected(existing[0], info.GrossIncomeRsd,
                 new Error(ErrorCodes.FILING_CORRECTION_DETECTED,
-                    $"A {incomeEvent.Currency} filing for '{incomeEvent.PayingEntity}' on {incomeEvent.Date:yyyy-MM-dd} already exists " +
-                    $"with gross {existing[0].GrossIncomeRsd} RSD; this event yields {info.GrossIncomeRsd} RSD " +
-                    "(e.g. a broker correction). Review and adjust the filing manually."));
+                    string.Create(CultureInfo.InvariantCulture,
+                        $"A {incomeEvent.Currency} filing for '{incomeEvent.PayingEntity}' on {incomeEvent.Date:yyyy-MM-dd} already exists " +
+                        $"with gross {existing[0].GrossIncomeRsd} RSD; this event yields {info.GrossIncomeRsd} RSD " +
+                        $"(e.g. a broker correction). Review and adjust the filing manually.")));
         }
 
         try

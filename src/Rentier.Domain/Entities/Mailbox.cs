@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Domain.Exceptions;
 using Rentier.Domain.ValueObjects;
 
@@ -38,7 +39,7 @@ public sealed class Mailbox
         if (string.IsNullOrWhiteSpace(host))
             throw new DomainException("Host must not be null or whitespace");
         if (port < 1 || port > 65535)
-            throw new DomainException($"Port must be in range 1-65535, got {port}");
+            throw new DomainException(string.Create(CultureInfo.InvariantCulture, $"Port must be in range 1-65535, got {port}"));
         if (string.IsNullOrWhiteSpace(username))
             throw new DomainException("Username must not be null or whitespace");
         if (cursor is null) throw new DomainException("Cursor must not be null");
@@ -83,7 +84,7 @@ public sealed class Mailbox
         if (string.IsNullOrWhiteSpace(host))
             throw new DomainException("Host must not be null or whitespace");
         if (port < 1 || port > 65535)
-            throw new DomainException($"Port must be in range 1-65535, got {port}");
+            throw new DomainException(string.Create(CultureInfo.InvariantCulture, $"Port must be in range 1-65535, got {port}"));
         if (string.IsNullOrWhiteSpace(username))
             throw new DomainException("Username must not be null or whitespace");
 

@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Rentier.Domain.Exceptions;
 using Rentier.Domain.ValueObjects;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -101,5 +102,27 @@ public class MoneyTests
         var b = new Money(100m, "USD");
 
         a.Should().Be(b);
+    }
+
+    [Fact]
+    public void Constructor_NegativeAmountUnderSerbianCulture_MessageUsesInvariantAmount()
+    {
+        using var _ = new CultureScope("sr-Latn-RS");
+
+        var act = () => new Money(-1234.56m, "USD");
+
+        act.Should().Throw<DomainException>().Which.Message.Should().Be("Amount must not be negative, got -1234.56");
+    }
+
+    [Theory]
+    [InlineData("ar-SA")]
+    [InlineData("fa-IR")]
+    public void Constructor_NegativeAmountUnderArabicOrPersianCulture_MessageUsesAsciiMinusAndPoint(string culture)
+    {
+        using var _ = new CultureScope(culture);
+
+        var act = () => new Money(-1234.56m, "USD");
+
+        act.Should().Throw<DomainException>().Which.Message.Should().Be("Amount must not be negative, got -1234.56");
     }
 }

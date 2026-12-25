@@ -312,20 +312,23 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
 
         if (amount < 0)
             return new ParseError($"{codePrefix}_NET_NEGATIVE",
-                $"{label} rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to {amount}: " +
-                $"a reversal of {what} from an earlier statement. Correct the original filing manually.");
+                string.Create(CultureInfo.InvariantCulture,
+                    $"{label} rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to {amount}: " +
+                    $"a reversal of {what} from an earlier statement. Correct the original filing manually."));
 
         if (withholding < 0)
             return WhtNetRefund(entity, date, currency, rowNumber: null);
 
         if (amount == 0 && withholding > 0)
             return new ParseError("WHT_WITHOUT_INCOME",
-                $"{label} rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to zero, " +
-                $"but {withholding} withholding remains on them.");
+                string.Create(CultureInfo.InvariantCulture,
+                    $"{label} rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to zero, " +
+                    $"but {withholding} withholding remains on them."));
 
         if (amount == 0)
             return new ParseError($"{codePrefix}_NET_ZERO",
-                $"{label} rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to zero (fully reversed); no filing is needed.",
+                string.Create(CultureInfo.InvariantCulture,
+                    $"{label} rows for '{entity}' on {date:yyyy-MM-dd} ({currency}) net to zero (fully reversed); no filing is needed."),
                 Severity: ParseSeverity.Warning);
 
         return null;
@@ -333,8 +336,9 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
 
     private static ParseError WhtNetRefund(string entity, DateOnly date, string currency, int? rowNumber)
         => new("WHT_NET_REFUND",
-            $"Withholding for '{entity}' on {date:yyyy-MM-dd} ({currency}) nets to a refund: " +
-            "more was reversed than withheld. Correct the original filing manually.", rowNumber);
+            string.Create(CultureInfo.InvariantCulture,
+                $"Withholding for '{entity}' on {date:yyyy-MM-dd} ({currency}) nets to a refund: " +
+                $"more was reversed than withheld. Correct the original filing manually."), rowNumber);
 
     /// <summary>
     /// Classifies an Interest section row description as Credit or Debit interest.
@@ -387,7 +391,7 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
             var key = (date, fromCurrency, toCurrency);
             if (dict.ContainsKey(key))
                 errors.Add(new ParseError("RATE_DUPLICATE",
-                    $"Duplicate FX rate for {fromCurrency}/{toCurrency} on {date:yyyy-MM-dd}. Last value wins.", rowIndex));
+                    string.Create(CultureInfo.InvariantCulture, $"Duplicate FX rate for {fromCurrency}/{toCurrency} on {date:yyyy-MM-dd}. Last value wins."), rowIndex));
 
             dict[key] = new IbkrExchangeRate(date, fromCurrency, toCurrency, rate);
         }
@@ -466,7 +470,7 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
         }
 
         errors.Add(new ParseError("WHT_UNMATCHED",
-            $"No credit interest found for interest WHT entry: date={key.Date:yyyy-MM-dd}, currency='{key.Currency}'.", rowIndex));
+            string.Create(CultureInfo.InvariantCulture, $"No credit interest found for interest WHT entry: date={key.Date:yyyy-MM-dd}, currency='{key.Currency}'."), rowIndex));
     }
 
     private static void PairDividendWithholding(
@@ -483,10 +487,10 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
             bool sameDateEntity = dividends.Keys.Any(k => k.Entity == key.Entity && k.Date == key.Date);
             if (sameDateEntity)
                 errors.Add(new ParseError("WHT_CURRENCY_MISMATCH",
-                    $"WHT currency '{key.Currency}' does not match dividend currency for '{key.Entity}' on {key.Date:yyyy-MM-dd}.", rowIndex));
+                    string.Create(CultureInfo.InvariantCulture, $"WHT currency '{key.Currency}' does not match dividend currency for '{key.Entity}' on {key.Date:yyyy-MM-dd}."), rowIndex));
             else
                 errors.Add(new ParseError("WHT_UNMATCHED",
-                    $"No dividend found for WHT entry: entity='{key.Entity}', date={key.Date:yyyy-MM-dd}, currency='{key.Currency}'.", rowIndex));
+                    string.Create(CultureInfo.InvariantCulture, $"No dividend found for WHT entry: entity='{key.Entity}', date={key.Date:yyyy-MM-dd}, currency='{key.Currency}'."), rowIndex));
         }
     }
 }

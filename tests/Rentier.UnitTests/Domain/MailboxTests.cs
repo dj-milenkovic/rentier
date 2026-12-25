@@ -2,6 +2,7 @@ using FluentAssertions;
 using Rentier.Domain.Entities;
 using Rentier.Domain.Exceptions;
 using Rentier.Domain.ValueObjects;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 using Rentier.Tests.Common.Fakes;
 
@@ -224,5 +225,26 @@ public class MailboxTests
         mailbox.UpdateCursor(cursor);
 
         mailbox.Cursor.Should().Be(cursor);
+    }
+
+    [Fact]
+    public void Constructor_NegativePortUnderSwedishCulture_MessageUsesAsciiMinus()
+    {
+        using var _ = new CultureScope("sv-SE");
+
+        var act = () => new Mailbox(Guid.NewGuid(), "imap.example.com", -1, "user@example.com", MailboxCursor.NeverSynced.Instance);
+
+        act.Should().Throw<DomainException>().Which.Message.Should().Be("Port must be in range 1-65535, got -1");
+    }
+
+    [Fact]
+    public void UpdateDetails_NegativePortUnderSwedishCulture_MessageUsesAsciiMinus()
+    {
+        using var _ = new CultureScope("sv-SE");
+        var mailbox = Mailbox.Create("imap.example.com", 993, "user@example.com", TestClock.TODAY);
+
+        var act = () => mailbox.UpdateDetails("imap.example.com", -1, "user@example.com");
+
+        act.Should().Throw<DomainException>().Which.Message.Should().Be("Port must be in range 1-65535, got -1");
     }
 }

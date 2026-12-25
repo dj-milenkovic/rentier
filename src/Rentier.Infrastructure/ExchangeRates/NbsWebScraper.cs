@@ -54,7 +54,7 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
                 _logger.NbsHttpError((int)response.StatusCode, date);
                 return Result<ExchangeRate, Error>.Failure(
                     new Error(ErrorCodes.NBS_HTTP_ERROR,
-                        $"NBS web app returned {(int)response.StatusCode} for {date:yyyy-MM-dd}."));
+                        string.Create(CultureInfo.InvariantCulture, $"NBS web app returned {(int)response.StatusCode} for {date:yyyy-MM-dd}.")));
             }
 
             html = await response.Content.ReadAsStringAsync(ct);
@@ -80,7 +80,7 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
             if (allRates.Count == 0)
                 return Result<ExchangeRate, Error>.Failure(
                     new Error(ErrorCodes.RATE_NOT_FOUND,
-                        $"No exchange rates published for {date:yyyy-MM-dd} (NBS web app)."));
+                        string.Create(CultureInfo.InvariantCulture, $"No exchange rates published for {date:yyyy-MM-dd} (NBS web app).")));
 
             try
             {
@@ -98,7 +98,7 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
                 ? Result<ExchangeRate, Error>.Success(result)
                 : Result<ExchangeRate, Error>.Failure(
                     new Error(ErrorCodes.RATE_NOT_FOUND,
-                        $"Currency '{upperCurrency}' not found in NBS web app for {date:yyyy-MM-dd}."));
+                        string.Create(CultureInfo.InvariantCulture, $"Currency '{upperCurrency}' not found in NBS web app for {date:yyyy-MM-dd}.")));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
