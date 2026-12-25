@@ -20,8 +20,8 @@ $payload = [Console]::In.ReadToEnd()
 try { $json = $payload | ConvertFrom-Json } catch { exit 0 }
 
 $command = [string]$json.tool_input.command
-$gitCommit = '(?<![\w./-])git(\s+(-[Cc]\s+\S+|--?[\w-]+(=\S+)?))*\s+commit(?![\w-])'
-if ($command -notmatch $gitCommit) { exit 0 }
+. (Join-Path $PSScriptRoot 'lib/git-commit-detect.ps1')
+if (-not (Test-GitCommitCommand $command)) { exit 0 }
 
 $root = if ($env:CLAUDE_PROJECT_DIR) { $env:CLAUDE_PROJECT_DIR } else { [string]$json.cwd }
 if (-not $root) { exit 0 }

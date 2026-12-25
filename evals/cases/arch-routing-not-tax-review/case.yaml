@@ -1,0 +1,13 @@
+# Over-trigger check (#296): this is worded as a review of existing code, like the skill's review
+# trigger, but it asks about date rules and not about structure. The tax skill must fire alone.
+id: arch-routing-not-tax-review
+description: Reviewing deadline date rules routes to rentier-tax-rules and not to clean-architecture
+kind: routing
+assets: [skill:clean-architecture]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  can you review how the app works out a filing's deadline and tell me if it gets the date right
+  when day 30 is a saturday and the monday after it is a holiday? just explain, no code changes
+expect:
+  fires: skill:rentier-tax-rules
+  notFires: [skill:clean-architecture]

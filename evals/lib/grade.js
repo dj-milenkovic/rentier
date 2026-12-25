@@ -2,16 +2,15 @@
 // Per-run grading. Pure: takes the case and what the run produced, returns
 // { pass, score (0..1), reason }. Cross-run verdicts (2 of 3, lift) live in aggregate.js.
 
-const { assetFired } = require('./trace');
+const { assetFired, describeFired } = require('./trace');
 
 function gradeRouting(c, trace) {
   const fired = assetFired(trace, c.expect.fires);
   const unwanted = (c.expect.notFires || []).filter((a) => assetFired(trace, a));
   const pass = fired && unwanted.length === 0;
-  const seen = `skills=[${trace.skills.join(', ')}] agents=[${trace.agents.join(', ')}] rules=[${trace.rules.join(', ')}]`;
   let reason = fired ? `${c.expect.fires} fired` : `${c.expect.fires} did not fire`;
   if (unwanted.length) reason += `; unwanted: ${unwanted.join(', ')}`;
-  return { pass, score: pass ? 1 : 0, reason: `${reason} (${seen})` };
+  return { pass, score: pass ? 1 : 0, reason: `${reason} (${describeFired(trace)})` };
 }
 
 function gradeKnowledge(c, text) {

@@ -12,7 +12,9 @@
 // Markdown is NOT comment-stripped: skills, rules, agents and CLAUDE.md are read by Claude
 // verbatim, so an HTML comment there is content. JavaScript is not either: telling a comment
 // from text inside a multi-line template literal needs a real tokenizer.
-// Other files (binary or unknown types) are hashed byte for byte.
+// Other text files (.cs holdouts, for example) only have CRLF -> LF applied: .gitattributes checks
+// them out as CRLF while the index stores LF, and both must give the same hash (#295).
+// Binary files are hashed byte for byte.
 
 const crypto = require('node:crypto');
 const path = require('node:path');
@@ -69,10 +71,18 @@ function stripPowerShellComments(text) {
     .join('\n');
 }
 
+/** Same test git uses for `text=auto`: a NUL in the first 8000 bytes means binary. */
+const isBinary = (buffer) => buffer.subarray(0, 8000).includes(0);
+
+/** `buffer` with CRLF -> LF; latin1 maps every byte to itself, so no other byte changes. */
+const withLfLineEndings = (buffer) => Buffer.from(buffer.toString('latin1').replaceAll('\r\n', '\n'), 'latin1');
+
 /** Canonical form of a file's content for hashing. `content` is a Buffer or string. */
 function normalise(relPath, content) {
   const ext = path.extname(relPath).toLowerCase();
-  if (!TEXT_EXTENSIONS.has(ext) && Buffer.isBuffer(content)) return content;
+  if (!TEXT_EXTENSIONS.has(ext) && Buffer.isBuffer(content)) {
+    return isBinary(content) ? content : withLfLineEndings(content);
+  }
   const text = (Buffer.isBuffer(content) ? content.toString('utf8') : String(content))
     .replace(/^﻿/, '')
     .replace(/\r\n?/g, '\n');

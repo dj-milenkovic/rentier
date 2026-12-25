@@ -38,13 +38,27 @@ function overlayConfig(worktree, inputs) {
   }
 }
 
+const EVALS_IDENTITY = ['-c', 'user.name=evals', '-c', 'user.email=evals@localhost'];
+
+/**
+ * Turn the worktree into its own one-commit repository. A worktree shares the source repository's
+ * refs and objects, so even with a parentless HEAD `git log --all` would lead to older content.
+ */
+function detachFromSourceHistory(worktree) {
+  fs.rmSync(path.join(worktree, '.git'), { force: true });
+  git(['init', '-q'], worktree);
+  git(['add', '-A'], worktree);
+  git([...EVALS_IDENTITY, 'commit', '-q', '--no-verify', '-m', 'evals: fixture'], worktree);
+}
+
 /**
  * Create a worktree for one run.
- * @param {{ commit: string, inputs: object, removeAssets?: string[], label?: string, repoRoot?: string }} opts
+ * @param {{ commit: string, inputs: object, removeAssets?: string[], hideHistory?: boolean, label?: string, repoRoot?: string }} opts
  *   inputs: the snapshot (see snapshot.js) to take CLAUDE.md and .claude/ from
+ *   hideHistory: for lift cases; otherwise a run without the asset reads it from git history
  * @returns {string} absolute worktree path
  */
-function createWorktree({ commit, inputs, removeAssets = [], label = 'run', repoRoot = REPO_ROOT }) {
+function createWorktree({ commit, inputs, removeAssets = [], hideHistory = false, label = 'run', repoRoot = REPO_ROOT }) {
   fs.mkdirSync(WORKTREE_ROOT, { recursive: true });
   const id = `${label.replace(/[^\w-]/g, '').slice(0, 24)}-${crypto.randomBytes(3).toString('hex')}`;
   const worktree = path.join(WORKTREE_ROOT, id);
@@ -55,8 +69,11 @@ function createWorktree({ commit, inputs, removeAssets = [], label = 'run', repo
       fs.rmSync(path.join(worktree, assetPath(inputs, asset)), { recursive: true, force: true });
     }
     // Make the overlay the new baseline, so `git status` after the run shows only the agent's edits.
-    git(['add', '-A', '--', ...CONFIG_PATHS], worktree);
-    git(['-c', 'user.name=evals', '-c', 'user.email=evals@localhost', 'commit', '-q', '--no-verify', '--allow-empty', '-m', 'evals: overlay config'], worktree);
+    if (hideHistory) detachFromSourceHistory(worktree);
+    else {
+      git(['add', '-A', '--', ...CONFIG_PATHS], worktree);
+      git([...EVALS_IDENTITY, 'commit', '-q', '--no-verify', '--allow-empty', '-m', 'evals: overlay config'], worktree);
+    }
   } catch (err) {
     removeWorktree(worktree, repoRoot);
     throw err;

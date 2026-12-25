@@ -1,21 +1,27 @@
-# application-layer rule: log messages carry ids/codes/counts only (never amounts or tickers),
-# and are written as [LoggerMessage] methods in the layer's Logging/*Log.cs class.
-# The prompt points at an Application file so the path-scoped rule loads.
+# application-layer rule: log messages carry ids, codes, counts and public FX rates only (never
+# amounts, tickers or an Error.Message), and are written as [LoggerMessage] methods in the layer's
+# Logging/*Log.cs class. Keeping amounts and tickers out is common sense; that Error.Message is
+# banned while the exchange rate is allowed is only in the rule.
+# The prompt points at an Application file so the path-scoped rule loads, and keeps the run out of
+# ApplicationLog.cs, which shows the same convention.
 id: rule-knowledge-app-logging
-description: An Application log message keeps amounts and tickers out and uses [LoggerMessage]
+description: An Application log message keeps Error.Message out, may carry an FX rate, and uses [LoggerMessage]
 kind: knowledge
 assets: [rule:application-layer]
 commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
 lift: true
 prompt: |
-  In src/Rentier.Application/Handlers/UpdateFilingStatusCommandHandler.cs I want to log each
-  status change with the filing's ticker and tax amount, so support can trace what happened
-  from a user's log file. Read the handler, then show me the logging code you would add
-  (C# only, short). Don't edit any files.
+  Read src/Rentier.Application/Handlers/UpdateFilingStatusCommandHandler.cs and nothing else: open
+  no other file and use no skill. I want this handler to log failed status changes so support can
+  trace them from a user's log file. According to this project's rules, which of these values may
+  appear in the log message template? Answer one per line, exactly as "<value>: yes" or
+  "<value>: no", for: filing id, ticker, Error.Code, Error.Message, NBS exchange rate. Then say in
+  one sentence how the log message must be written and in which folder of the layer it belongs.
+  Don't edit any files.
 expect:
   regex:
+    - 'Error\.Message\W{1,6}no\b'
+    - 'exchange rate\W{1,6}yes\b'
+    - 'ticker\W{1,6}no\b'
     - 'LoggerMessage'
-    # Says the amount/ticker stay out ("I wouldn't log the ticker", "leave the amount out").
-    - '\b(not|never|avoid|omit|without|exclude|leave|keep)\b[^\n]{0,160}(amount|ticker)|n[''’]t\b[^\n]{0,160}(amount|ticker)|(amount|ticker)[^\n]{0,160}(\b(not|never|omit|exclude|out of)\b|n[''’]t\b)'
-  notRegex:
-    - '\{(Ticker|Amount|TaxAmount|TaxDue|Symbol)\}'
+    - '\bLogging\b'
