@@ -13,6 +13,7 @@ using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
 using Rentier.Tests.Common.Fakes;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests.Application;
@@ -349,5 +350,19 @@ public class CreateManualFilingCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.HOLIDAYS_UNAVAILABLE);
         await fetcher.DidNotReceive().FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await filingRepo.DidNotReceive().AddAsync(Arg.Any<Filing>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("th-TH")]
+    [InlineData("sr-Latn-RS")]
+    public async Task HandleAsync_CorrectionDetectedUnderNonInvariantCulture_MessageUsesIsoDateAndInvariantAmounts(string culture)
+    {
+        using var _ = new CultureScope(culture);
+        var handler = MakeHandler(filingRepo: MakeFilingRepo(existingGrossRsd: 1234.56m));
+
+        var result = await handler.HandleAsync(ValidCommand(), TestContext.Current.CancellationToken);
+
+        result.Error.Message.Should().Be(
+            "A filing for 'AAPL' on 2024-06-17 already exists with gross 1234.56 RSD (this entry: 10850.00 RSD). Edit or delete that filing instead of adding a second one.");
     }
 }

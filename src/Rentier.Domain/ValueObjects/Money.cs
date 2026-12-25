@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Domain.Exceptions;
 
 namespace Rentier.Domain.ValueObjects;
@@ -17,7 +18,7 @@ public sealed record Money
         if (string.IsNullOrWhiteSpace(currency))
             throw new DomainException("Currency must not be null or empty");
         if (amount < 0)
-            throw new DomainException($"Amount must not be negative, got {amount}");
+            throw new DomainException(string.Create(CultureInfo.InvariantCulture, $"Amount must not be negative, got {amount}"));
 
         Amount = amount;
         Currency = currency.ToUpperInvariant();

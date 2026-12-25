@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Domain.Enums;
 using Rentier.Domain.Exceptions;
 using Rentier.Domain.ValueObjects;
@@ -90,7 +91,7 @@ public sealed class Importer
     public void RecordSyncedUid(long? uid)
     {
         if (uid < 0)
-            throw new DomainException($"LastSyncedUid must not be negative, got {uid}");
+            throw new DomainException(string.Create(CultureInfo.InvariantCulture, $"LastSyncedUid must not be negative, got {uid}"));
         LastSyncedUid = uid;
     }
 }

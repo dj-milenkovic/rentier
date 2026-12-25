@@ -62,8 +62,11 @@ moves deadlines and loses or repeats emails around midnight.
   [The computation](../../.claude/skills/rentier-tax-rules/SKILL.md#the-computation-order-and-rounding-are-load-bearing).
 - **Stored text and exports stay ISO and invariant.** Filters, stored text and exported files
   use `yyyy-MM-dd` and invariant numbers (`PpOpoXmlSerializer` writes with
-  `CultureInfo.InvariantCulture`; #255), and error text quotes ISO dates, so a Thai or Hijri
-  calendar cannot shift the year (#225). The suggested export file name's `yyyy-MM`
+  `CultureInfo.InvariantCulture`; #255), and error and exception message text is built with
+  `string.Create(CultureInfo.InvariantCulture, ...)`, so it quotes ISO dates and invariant
+  amounts (`1234.56`): a Thai or Hijri calendar cannot shift the year (#225), and a Serbian
+  Region format cannot turn the decimal point into a comma (#264). The suggested
+  export file name's `yyyy-MM`
   (`ExportFilingCommandHandler.BuildFileName`) is formatted with the invariant culture too,
   so it matches the XML inside. A version before #225 may have saved a mailbox report's name
   under a non-Gregorian year (Thai 2569), so `ImapMailboxSyncService` also checks the legacy

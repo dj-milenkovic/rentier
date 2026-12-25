@@ -3,6 +3,7 @@ using Rentier.Domain.Enums;
 using Rentier.Domain.Exceptions;
 using Rentier.Domain.Services;
 using Rentier.Domain.ValueObjects;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests.Domain.Services;
@@ -256,5 +257,16 @@ public class TaxCalculationServiceTests
         var result = TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, "AAPL", TestDate, 100m, "usd", 0m, "usd"), Rate(117m, "USD"));
 
         result.GrossIncomeRsd.Should().Be(11700m);
+    }
+
+    [Fact]
+    public void Calculate_NullRateUnderThaiCulture_MessageQuotesIsoDate()
+    {
+        using var _ = new CultureScope("th-TH");
+
+        var act = () => TaxCalculationService.Calculate(new IncomeTaxInput(IncomeType.Dividend, "AAPL", TestDate, 100m, "USD", 0m, "USD"), null!);
+
+        act.Should().Throw<DomainException>().Which.Message
+            .Should().Be("Exchange rate not found for currency 'USD' on 2024-01-15");
     }
 }

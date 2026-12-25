@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Rentier.Domain.Entities;
 using Rentier.Domain.Exceptions;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -71,5 +72,15 @@ public class HolidayYearRangeTests
     {
         var act = () => new HolidayYearRange(2025, 2025);
         act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void Constructor_NegativeYearUnderSwedishCulture_MessageUsesAsciiMinus()
+    {
+        using var _ = new CultureScope("sv-SE");
+
+        var act = () => new HolidayImportedYear(-1);
+
+        act.Should().Throw<DomainException>().Which.Message.Should().Be("Year -1 is out of range.");
     }
 }

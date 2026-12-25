@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Domain.Enums;
 using Rentier.Domain.Exceptions;
 using Rentier.Domain.Services;
@@ -71,7 +72,7 @@ public sealed class Filing
         var expectedTaxPayable = Math.Max(info.GrossTaxPayableRsd - info.WhtPaidRsd, 0m);
         if (info.TaxPayableRsd != expectedTaxPayable)
             throw new DomainException(
-                $"TaxPayableRsd ({info.TaxPayableRsd}) must equal Math.Max(GrossTaxPayable - WhtPaid, 0) = {expectedTaxPayable}.");
+                string.Create(CultureInfo.InvariantCulture, $"TaxPayableRsd ({info.TaxPayableRsd}) must equal Math.Max(GrossTaxPayable - WhtPaid, 0) = {expectedTaxPayable}."));
 
         var trimmedEntity = info.PayingEntity.Trim();
         if (trimmedEntity.Length > 200)
