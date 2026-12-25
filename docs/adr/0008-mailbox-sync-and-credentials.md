@@ -51,15 +51,24 @@ liability. Passwords never go into SQLite (CLAUDE.md rule 3).
   covers a server reading the From differently than MimeKit; without one (none, temperror,
   permerror) an aligned DKIM signature decides.
 - Isolation: one bad message is recorded and the rest continue; one importer's failure
-  (invalid regex, failed search) is recorded and the other importers continue.
+  (missing From filter or attachment regex, invalid regex, failed search) is recorded and the other importers continue.
 - Search (`BuildBaseQuery`): a full replay with no date fetches everything; an incremental run
   searches the UIDs above the trusted cursor, and an importer without one is caught up by
   date; a replay from a date searches by date.
 - The attachment regex (`AttachmentPattern`, the single definition used for validation
   and matching) is built once per importer with a match timeout, so a catastrophically
-  backtracking user pattern becomes a per-message error instead of a hang. An empty
-  pattern means "no attachment filter" for validation and "skip all attachments" when
-  matching. Known gap, tracked in #288: whether those two readings should agree.
+  backtracking user pattern becomes a per-message error instead of a hang.
+- An importer linked to a mailbox must have an attachment regex (#288). A blank one (empty or
+  whitespace only, `Importer.HasAttachmentRegex`) would import nothing, so
+  `Importer.UpdateDetails` rejects it like a missing From filter. Sync treats an importer stored
+  with one before this rule as failed as a whole: no search, its cursor and the mailbox date are
+  kept, and the sync log says how to fix it. Without a mailbox (manual import only) it may stay
+  blank. `AttachmentPattern.Validate` checks syntax only. Setting the regex clears the
+  importer's UID cursor like any filter change, so the next sync catches up by date and finds
+  the statements earlier runs passed over again, back to `DEFAULT_LOOKBACK_DAYS` or the mailbox
+  cursor date, whichever is earlier. The mailbox date is held while an importer fails as a whole
+  so that this window does not shrink past mail the importer never searched; older mail needs a
+  replay from date.
 - Nothing about message content (subject, attachment name) is put in exception or log
   messages.
 

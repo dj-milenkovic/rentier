@@ -44,7 +44,7 @@ public sealed class AddImporterCommandHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_EmptyRegex_Succeeds()
+    public async Task HandleAsync_NoMailboxAndEmptyRegex_Succeeds()
     {
         var cmd = new AddImporterCommand("My Importer", ReportType.IbkrCsv, null, null, "", "", "", "");
 
@@ -52,6 +52,18 @@ public sealed class AddImporterCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         await _repo.Received(1).AddAsync(Arg.Any<Rentier.Domain.Entities.Importer>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HandleAsync_MailboxLinkedAndEmptyRegex_ReturnsDomainError()
+    {
+        var cmd = new AddImporterCommand("My Importer", ReportType.IbkrCsv, null, Guid.NewGuid(), "example.com", "", "", "");
+
+        var result = await _sut.HandleAsync(cmd, TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("DOMAIN_ERROR");
+        await _repo.DidNotReceive().AddAsync(Arg.Any<Rentier.Domain.Entities.Importer>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

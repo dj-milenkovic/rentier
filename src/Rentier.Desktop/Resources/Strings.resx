@@ -277,6 +277,9 @@
   <data name="Importers_AttachmentRegex_Label" xml:space="preserve">
     <value>Attachment Regex</value>
   </data>
+  <data name="Importers_AttachmentRegex_Hint" xml:space="preserve">
+    <value>Regex for the attachment file name, e.g. .*\.csv</value>
+  </data>
   <data name="Importers_PaymentNotes_Label" xml:space="preserve">
     <value>Payment Notes</value>
   </data>

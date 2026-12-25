@@ -226,9 +226,10 @@ public class ImapMailboxSyncService(
     /// </param>
     /// <remarks>
     /// <list type="bullet">
-    /// <item>A date replay, or an importer that failed as a whole (invalid regex, failed search),
-    /// leaves the cursor as it was (cleared when it was discarded): what is still unsearched is
-    /// unknown, so the next incremental run searches it.</item>
+    /// <item>A date replay, or an importer that failed as a whole (missing From filter or
+    /// attachment regex, invalid regex, failed search), leaves the cursor as it was (cleared when
+    /// it was discarded): what is still unsearched is unknown, so the next incremental run
+    /// searches it.</item>
     /// <item>A failed message caps the cursor just below it, so the next incremental run retries
     /// it. Messages above it that did succeed are re-scanned but skipped as already imported
     /// (reports are de-duplicated by importer and name).</item>
@@ -277,9 +278,9 @@ public class ImapMailboxSyncService(
 
     /// <summary>
     /// Searches the inbox for messages matching a single importer's filters and processes
-    /// their attachments. An importer whose From filter is not a domain or address fails as a whole
-    /// before any search. Any failure (regex compile, search, or a specific message) is
-    /// captured in <see cref="ImporterSyncResult.Errors"/> rather than thrown, so one bad
+    /// their attachments. An importer whose From filter is not a domain or address, or whose
+    /// attachment regex is blank, fails as a whole before any search. Any failure (regex compile,
+    /// search, or a specific message) is captured in <see cref="ImporterSyncResult.Errors"/> rather than thrown, so one bad
     /// importer or message never aborts the rest of the sync.
     /// </summary>
     private async Task<ImporterSyncResult> ProcessImporterAsync(
@@ -304,12 +305,20 @@ public class ImapMailboxSyncService(
             return new ImporterSyncResult(0, null, errors, null, Incomplete: true);
         }
 
+        if (!importer.HasAttachmentRegex)
+        {
+            _logger.ImporterAttachmentRegexMissing(importer.Id);
+            errors.Add($"Importer {importer.Id}: nothing imported. Set its attachment regex to match the " +
+                "statement file name (e.g. .*\\.csv).");
+            return new ImporterSyncResult(0, null, errors, null, Incomplete: true);
+        }
+
         try
         {
             var match = new ImporterMatch(
                 importer,
                 sender,
-                string.IsNullOrEmpty(importer.AttachmentRegex) ? null : AttachmentPattern.Create(importer.AttachmentRegex));
+                AttachmentPattern.Create(importer.AttachmentRegex));
 
             var importerQuery = ComposeImporterQuery(baseQuery, sender, importer.SubjectFilter);
             var uids = await inbox.SearchAsync(importerQuery, ct);
@@ -367,11 +376,10 @@ public class ImapMailboxSyncService(
     private readonly record struct Candidate(UniqueId Uid, long? Size, string Position);
 
     /// <summary>
-    /// What one importer accepts: its sender and its attachment pattern (null: no attachment is
-    /// imported). The pattern is built once per importer; its match timeout turns a pathological
-    /// user pattern into a per-message error instead of a hang.
+    /// What one importer accepts: its sender and its attachment pattern. The pattern is built once per importer;
+    /// its match timeout turns a pathological user pattern into a per-message error instead of a hang.
     /// </summary>
-    private sealed record ImporterMatch(Importer Importer, SenderFilter Sender, Regex? AttachmentRegex);
+    private sealed record ImporterMatch(Importer Importer, SenderFilter Sender, Regex AttachmentRegex);
 
     /// <summary>
     /// <see cref="ProcessMessageAsync"/> with per-message isolation: a failure is logged and
@@ -470,7 +478,7 @@ public class ImapMailboxSyncService(
         Importer importer,
         UniqueId uid,
         string subject,
-        Regex? attachmentRegex,
+        Regex attachmentRegex,
         Action onReportCreated,
         CancellationToken ct)
     {
@@ -483,7 +491,7 @@ public class ImapMailboxSyncService(
             if (string.IsNullOrEmpty(filename))
                 continue;
 
-            if (attachmentRegex is null || !attachmentRegex.IsMatch(filename))
+            if (!attachmentRegex.IsMatch(filename))
                 continue;
 
             var rawDate = message.Date;

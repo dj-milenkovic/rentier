@@ -454,32 +454,72 @@ public class ImapMailboxSyncServiceTests
         await reportRepository.Received(expectedAdds).AddAsync(Arg.Any<Report>(), Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task SyncAsync_EmptyAttachmentRegex_SkipsAllAttachments()
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task SyncAsync_BlankAttachmentRegex_DoesNotSearch(string attachmentRegex)
     {
         var mailbox = MakeMailbox();
-        var importer = MakeImporter(attachmentRegex: string.Empty);
 
-        var reportRepository = Substitute.For<IReportRepository>();
-        var mailboxRepository = Substitute.For<IMailboxRepository>();
-        var credentialStore = MakeCredentialStore();
+        var (inbox, _, _) = await SyncWithNoNewMailAsync(mailbox, serverUidValidity: 7, MakeImporter(attachmentRegex));
+
+        await inbox.DidNotReceive().SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task SyncAsync_BlankAttachmentRegex_ReportsHowToFixIt(string attachmentRegex)
+    {
+        var mailbox = MakeMailbox();
+        var (client, _) = MakeConnectedClient(mailbox);
+        var svc = new TestableImapMailboxSyncService(
+            Substitute.For<IReportRepository>(), SavingMailboxRepository(), MakeCredentialStore(), client);
+
+        var result = await svc.SyncAsync(mailbox, new[] { MakeImporter(attachmentRegex) }, SyncParameters.Default, null, CancellationToken.None);
+
+        result.Value.Errors.Should().ContainSingle().Which.Should().Contain("Set its attachment regex");
+    }
+
+    [Fact]
+    public async Task SyncAsync_BlankAttachmentRegex_KeepsTheImporterCursor()
+    {
+        var mailbox = MakeMailbox();
+        mailbox.UpdateCursor(new MailboxCursor.SyncedTo(LAST_SYNC, 48_000, UidValidity: 7));
+
+        var (importers, _) = await SyncWithOneMessageAsync(mailbox, serverUidValidity: 7, uid: 48_010, SyncParameters.Default, MakeSyncedImporter(48_000, attachmentRegex: string.Empty));
+
+        await importers.DidNotReceive().UpdateSyncedUidAsync(Arg.Any<Importer>(), Arg.Any<Mailbox>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncAsync_BlankAttachmentRegex_KeepsTheMailboxDate()
+    {
+        var mailbox = MakeMailbox();
+        mailbox.UpdateCursor(new MailboxCursor.SyncedTo(LAST_SYNC, 48_000, UidValidity: 7));
+
+        await SyncWithNoNewMailAsync(mailbox, serverUidValidity: 7, MakeSyncedImporter(48_000, attachmentRegex: string.Empty));
+
+        mailbox.Cursor.Should().Be(new MailboxCursor.SyncedTo(LAST_SYNC, 48_000, 7));
+    }
+
+    [Fact]
+    public async Task SyncAsync_BlankAttachmentRegexOnOneImporter_OtherImporterStillImports()
+    {
+        var mailbox = MakeMailbox();
         var (client, inbox) = MakeConnectedClient(mailbox);
-
         var uid = new UniqueId(1);
         var message = MakeMessageWithAttachment("Dividend statement", "statement.csv");
-
         inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IList<UniqueId>>(new[] { uid }));
         inbox.GetMessageAsync(uid, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(message));
+        var svc = new TestableImapMailboxSyncService(
+            Substitute.For<IReportRepository>(), SavingMailboxRepository(), MakeCredentialStore(), client);
 
-        var svc = new TestableImapMailboxSyncService(reportRepository, mailboxRepository, credentialStore, client);
+        var result = await svc.SyncAsync(mailbox, new[] { MakeImporter(string.Empty), MakeImporter() }, SyncParameters.Default, null, CancellationToken.None);
 
-        var result = await svc.SyncAsync(mailbox, new[] { importer }, SyncParameters.Default, null, CancellationToken.None);
-
-        result.IsSuccess.Should().BeTrue();
-        result.Value.ReportsCreated.Should().Be(0);
-        await reportRepository.DidNotReceive().AddAsync(Arg.Any<Report>(), Arg.Any<CancellationToken>());
+        result.Value.ReportsCreated.Should().Be(1);
     }
 
     [Fact]
@@ -765,9 +805,9 @@ public class ImapMailboxSyncServiceTests
 
     private static bool IsOr(SearchQuery query) => query is BinarySearchQuery { Term: SearchTerm.Or };
 
-    private static Importer MakeSyncedImporter(long uid)
+    private static Importer MakeSyncedImporter(long uid, string attachmentRegex = @".*\.csv")
     {
-        var importer = MakeImporter();
+        var importer = MakeImporter(attachmentRegex);
         importer.RecordSyncedUid(uid);
         return importer;
     }

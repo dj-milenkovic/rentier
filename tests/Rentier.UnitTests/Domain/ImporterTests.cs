@@ -313,6 +313,77 @@ public sealed class ImporterTests
         act.Should().NotThrow();
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("\t")]
+    [InlineData(null)]
+    public void UpdateDetails_MailboxLinkedAndAttachmentRegexBlank_ThrowsDomainException(string? attachmentRegex)
+    {
+        var importer = Importer.Create("Test");
+
+        var act = () => importer.UpdateDetails(new ImporterDetails(
+            "Test", ReportType.IbkrCsv, null, Guid.NewGuid(), "interactivebrokers.com", "", attachmentRegex!, ""));
+
+        act.Should().Throw<DomainException>().WithMessage("*Attachment regex*");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void UpdateDetails_NoMailboxAndAttachmentRegexBlank_Succeeds(string attachmentRegex)
+    {
+        var importer = Importer.Create("Test");
+
+        var act = () => importer.UpdateDetails(new ImporterDetails(
+            "Test", ReportType.IbkrCsv, null, null, "", "", attachmentRegex, ""));
+
+        act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void UpdateDetails_NoMailboxAndAttachmentRegexWhitespace_StoresItUnchanged()
+    {
+        var importer = Importer.Create("Test");
+
+        importer.UpdateDetails(new ImporterDetails(
+            "Test", ReportType.IbkrCsv, null, null, "", "", "   ", ""));
+
+        importer.AttachmentRegex.Should().Be("   ");
+    }
+
+    [Fact]
+    public void UpdateDetails_AttachmentRegexSetOnBlankRegexImporter_ClearsSyncedUid()
+    {
+        var importer = Importer.Create("Test");
+        importer.UpdateDetails(new ImporterDetails("Test", ReportType.IbkrCsv, null, null, "", "", "", ""));
+        importer.RecordSyncedUid(5_000);
+
+        importer.UpdateDetails(new ImporterDetails("Test", ReportType.IbkrCsv, null, null, "", "", @".*\.csv", ""));
+
+        importer.LastSyncedUid.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void HasAttachmentRegex_BlankRegex_IsFalse(string attachmentRegex)
+    {
+        var importer = Importer.Create("Test");
+        importer.UpdateDetails(new ImporterDetails("Test", ReportType.IbkrCsv, null, null, "", "", attachmentRegex, ""));
+
+        importer.HasAttachmentRegex.Should().BeFalse();
+    }
+
+    [Fact]
+    public void HasAttachmentRegex_RegexSet_IsTrue()
+    {
+        var importer = Importer.Create("Test");
+        importer.UpdateDetails(new ImporterDetails("Test", ReportType.IbkrCsv, null, null, "", "", @".*\.csv", ""));
+
+        importer.HasAttachmentRegex.Should().BeTrue();
+    }
+
     [Fact]
     public void RecordSyncedUid_NegativeUidUnderSwedishCulture_MessageUsesAsciiMinus()
     {
