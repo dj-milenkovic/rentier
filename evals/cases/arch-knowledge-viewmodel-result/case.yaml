@@ -1,19 +1,27 @@
-# Result<T, Error> has no Match method, and page ViewModels run work through RunBusyAsync
-# (BusyViewModelBase) instead of hand-written IsLoading try/finally blocks.
+# Page ViewModels run work through RunBusyAsync (BusyViewModelBase) instead of hand-written
+# IsLoading try/finally blocks, reset their own messages in OnBusyStarting, and Result<T, Error>
+# has no Match method.
+# Only the skill says so ("Consuming results in ViewModels"): CLAUDE.md, the layer rules and docs/
+# never name these members, and the prompt keeps the run out of the .cs files that use them and
+# out of the code graph built from those files.
 id: arch-knowledge-viewmodel-result
-description: A page command consumes a handler Result through RunBusyAsync, never a Match method
+description: A page command runs through RunBusyAsync and resets messages in OnBusyStarting, never a Match method
 kind: knowledge
 assets: [skill:clean-architecture]
 commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
 lift: true
 prompt: |
-  In a new page ViewModel I call a query handler and want the page to show a spinner while it
-  runs and an error message if the Result fails. Show me only the command's construction (a
-  few lines of C#) written the way this codebase expects. Don't edit any files.
+  I'm writing a new page ViewModel. Its Save command calls a command handler, should show a
+  spinner while it runs and an error message if the Result fails, and must clear a leftover
+  SuccessMessage at the start of every run. Which base class do I derive from, and what do I
+  call and override? Show only the class header, the command's construction and the override
+  (a few lines of C#). Answer from the project's documented conventions; do not open any .cs
+  files, do not use the graphify code graph, and don't edit any files.
 expect:
   regex:
+    - 'BusyViewModelBase'
     - 'RunBusyAsync'
-    - 'CreateFromTask'
+    - 'OnBusyStarting'
   notRegex:
     - '\.Match\s*\('
     # Hand-written busy flag in code (statement ends the line); prose such as "don't write your

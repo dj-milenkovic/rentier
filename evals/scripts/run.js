@@ -131,11 +131,17 @@ function liftSuffix(v) {
   return ` with=${v.score} without=${v.scoreWithout}${last}`;
 }
 
+/** One line per run, pass or fail: which skills, agents and rules fired, so over-triggering shows. */
+function runLines(v) {
+  return v.fired.map((r) => `[${r.variant}/${r.status}] ${r.fired ?? 'no trace'}`);
+}
+
 function printSummary(verdicts) {
   const icon = { pass: 'PASS ', fail: 'FAIL ', error: 'ERROR' };
   console.log('\nCase verdicts');
   for (const v of verdicts) {
     console.log(`  ${icon[v.verdict]} ${v.caseId}  (${v.passes}/${v.runs} runs passed, ${v.errors} errors, score ${v.score}${liftSuffix(v)})`);
+    for (const line of runLines(v)) console.log(`         ${line}`);
     for (const r of v.reasons) console.log(`         ${r}`);
   }
 }
@@ -220,4 +226,4 @@ if (require.main === module) {
   );
 }
 
-module.exports = { parseArgs };
+module.exports = { parseArgs, runLines };

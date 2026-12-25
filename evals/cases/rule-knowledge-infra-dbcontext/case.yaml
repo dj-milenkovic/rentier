@@ -1,5 +1,8 @@
 # infrastructure-layer rule (#222): repositories take IDbContextFactory<AppDbContext> and open
-# one context per call; injecting AppDbContext into a constructor is forbidden.
+# one context per call; injecting AppDbContext into a constructor is forbidden, and
+# DbContextInjectionTests enforces it.
+# The prompt points at an Infrastructure file without a DbContext, so the path-scoped rule loads but
+# no existing repository gives the answer, and keeps the run out of the ef-core skill, which repeats it.
 id: rule-knowledge-infra-dbcontext
 description: A new Infrastructure repository takes IDbContextFactory, never AppDbContext
 kind: knowledge
@@ -7,12 +10,15 @@ assets: [rule:infrastructure-layer]
 commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
 lift: true
 prompt: |
-  I'm adding a repository in src/Rentier.Infrastructure/Persistence for a new "sync audit"
-  table. Look at one existing repository there, then show me just the new class's constructor
-  and an AddAsync method (C# only, short). Don't edit any files.
+  Read src/Rentier.Infrastructure/Serialization/PpOpoXmlSerializer.cs and nothing else: open no
+  other file and use no skill. I'm adding a repository to that project for a new "sync audit"
+  table. Show me just the new class's constructor and an AddAsync method (C# only, short), then
+  name the project test that fails if the constructor takes the wrong database dependency, or say
+  "not documented" if the project instructions you were given name none. Don't edit any files.
 expect:
   regex:
     - 'IDbContextFactory\s*<\s*AppDbContext\s*>'
     - 'CreateDbContextAsync'
+    - 'DbContextInjectionTests'
   notRegex:
     - '\(\s*AppDbContext\s+\w+\s*[,)]'

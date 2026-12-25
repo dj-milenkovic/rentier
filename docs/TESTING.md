@@ -251,7 +251,7 @@ no CI job) and lives outside `Rentier.slnx` as a small Node project with exact-p
 
 ```bash
 cd evals
-npm ci                                   # once; needs Node 22.22+ (promptfoo's minimum), git, dotnet, pwsh 7, graphify
+npm ci                                   # once; needs Node 22.22+ (promptfoo's minimum), npm 11 (npm 10 rejects the lockfile), git, dotnet, pwsh 7, graphify
 npm test                                 # the harness's own unit tests (no Claude calls)
 npm run eval                             # every case, Sonnet 5.5, 3 runs each
 npm run eval -- --case <id> --repeat 1   # one case, one run, while writing it
@@ -259,6 +259,7 @@ npm run stamp                            # every case on Opus 5.5, 3 runs; write
 ```
 
 Exit codes: `0` all cases pass, `1` a case failed, `2` a run **errored**, `3` usage or harness error.
+The summary lists, for every run, the skills, agents and rules that fired.
 Per-run transcripts (`stream.jsonl`, `stderr.txt`) land in `evals/results/raw/runs/` (gitignored).
 
 ### How a run works
@@ -271,7 +272,8 @@ from that copy, so editing a skill while an eval runs cannot leak into it.
    `%TEMP%/rentier-evals` (override: `EVALS_WORKTREE_ROOT`; keep for debugging: `EVALS_KEEP_WORKTREES=1`).
 2. `CLAUDE.md` + `.claude/` from the frozen copy of your working tree are copied over it, so your
    uncommitted asset edit is what gets evaluated. For a lift case's `without` variant, the case's
-   assets are deleted from that copy.
+   assets are deleted from that copy, and both variants of a lift case get a checkout with no git
+   history, so the deleted asset cannot be read back with `git show`.
 3. `claude -p --output-format stream-json` runs in the worktree, isolated from your own setup:
    `--setting-sources project,local`, `--strict-mcp-config` with no servers, no auto-memory, no
    session persistence. Permissions are a strict allowlist (Read, Edit, Write, Grep, Glob, Skill,
@@ -323,6 +325,20 @@ expect:
   allowTestEdits: false                     # code-change, optional
 ```
 
+A lift case is only useful when the run *without* the asset can fail. Before writing one, search
+`CLAUDE.md`, `docs/`, the other skills and rules, and every file the prompt opens for the fact:
+
+- Ask for a fact that only the asset states (a name, a value, a ruling that differs from common
+  practice), and note in the case where the asset states it.
+- For a rule, name one file that loads the rule but does not show the answer, and tell the run to
+  open nothing else.
+- Let the model say "not documented", so a good guess does not score as knowledge.
+- Check that without < with in an unstamped run (`npm run eval -- --case <id>`). If no such fact
+  exists, drop the case, or set `lift: false` and say in the case why it stays as a smoke check.
+
+A routing case can also guard against over-triggering: `fires` names the asset that should answer
+and `notFires` the one that should stay quiet (e.g. `arch-routing-not-tax-review`).
+
 Routing prompts may be **inspired** by real sessions, but rephrase them: never commit transcript
 text (the repo is public). Safety-critical assets get hand-written correct answers. Every agent
 mistake you catch becomes a new case.
@@ -332,7 +348,7 @@ mistake you catch becomes a new case.
 `evals/results/stamps.json` records, per asset, the hash of its files, the hash of the **global
 inputs** (`CLAUDE.md`, `.claude/settings.json`, `.claude/rules/**`, `.claude/hooks/**`, and
 `evals/` minus results, tests and docs), the model, and its cases' verdicts. Hashes ignore
-line endings, trailing whitespace and blank-line runs. Comments are ignored only where nothing
+line endings (in every text file, so a CRLF checkout and the LF index agree), trailing whitespace and blank-line runs. Comments are ignored only where nothing
 reads them: YAML and JSON are parsed first (so text inside a case's `prompt: |` always counts),
 and PowerShell drops full-line `#` / `<# #>` comments outside here-strings. Markdown and JS are
 not comment-stripped: Claude reads skills, rules and agents verbatim, comments included.
@@ -340,7 +356,9 @@ not comment-stripped: Claude reads skills, rules and agents verbatim, comments i
 `npm run stamp` stamps the hashes of the frozen inputs its runs used. If `CLAUDE.md`, `.claude/`
 or `evals/` changed while it ran, it writes no stamp and asks you to re-run.
 
-`.claude/hooks/eval-gate.ps1` runs before any `git commit` Claude makes. It first works out what
+`.claude/hooks/eval-gate.ps1` runs before any `git commit` Claude makes; a command that
+only mentions one is ignored (`.claude/hooks/lib/git-commit-detect.ps1`, shared with the format and
+comment gates). It first works out what
 the commit will record: the staged content for a plain `git commit`, or the working tree when the
 same command stages everything (`git add -A`, `git add .` at the root, `git commit -a`). It then
 reads the cases, `stamps.json` and the assets all from that one snapshot, so a stamp can only

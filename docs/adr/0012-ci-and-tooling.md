@@ -67,6 +67,12 @@ that matches CI.
   authority) and `eval-gate.ps1` (a changed eval-covered Claude asset whose stamp in
   `evals/results/stamps.json` is stale, unless the commit message carries `Eval-Skip: <reason>`;
   it only checks stamps and never runs evals).
+- The three gates share one detector, `Test-GitCommitCommand` in
+  `.claude/hooks/lib/git-commit-detect.ps1`. It reads the command as a shell would and looks at
+  the command word of each statement, because matching the text anywhere blocked commands that
+  only mentioned a commit (a `grep`, a PR body), which taught agents to work around the gates.
+  When it cannot parse a command it falls back to the text match: a needless check is cheaper
+  than a missed one.
 - `graphify-session.ps1` keeps a per-checkout knowledge graph current (worktrees included;
   `graphify-out/` is gitignored). When HEAD moved, session start waits up to 90 s for the
   incremental refresh and says so if the graph is still stale. The build runs in a detached

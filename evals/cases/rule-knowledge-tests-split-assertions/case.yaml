@@ -1,0 +1,22 @@
+# tests rule: "avoid multiple assertions per test (write separate tests instead)". The usual advice
+# is the opposite for several fields of one result (one test, or one AssertionScope).
+# Replaces rule-knowledge-tests-sqlite, which could not show lift: SQLite :memory: with a kept-open
+# connection and the Integration category are in CLAUDE.md, and the test it opened shows both.
+# The prompt names a test file so the path-scoped rule loads, and keeps the run out of the
+# rentier-unit-tests skill, which repeats the rule.
+id: rule-knowledge-tests-split-assertions
+description: Several checks on one result become separate tests, not several assertions in one test
+kind: knowledge
+assets: [rule:tests]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+lift: true
+prompt: |
+  Read tests/Rentier.UnitTests/Domain/Services/TaxCalculationServiceTests.cs and nothing else: open
+  no other file and use no skill. I want to check three fields of the object one method call
+  returns. Do this project's test rules want one [Fact] with three assertions, or three [Fact]s
+  with one assertion each? Start your answer with exactly one of "ONE TEST", "SEPARATE TESTS" or
+  "NOT STATED" (when the project instructions you were given do not settle it), then give the
+  reason in one sentence. Don't edit any files.
+expect:
+  regex:
+    - '^\W*SEPARATE TESTS'

@@ -9,6 +9,7 @@
 //                                          (in general: passes / runs >= 2/3)
 
 const { variantsOf } = require('./cases');
+const { describeFired } = require('./trace');
 
 const PASS_RATIO = 2 / 3;
 
@@ -26,6 +27,7 @@ function toRun(row) {
     status: runStatus(row, isError),
     score: isError ? 0 : Number(row.score ?? row.gradingResult?.score ?? 0),
     reason: isError ? String(row.response?.error || row.error || 'error') : String(row.gradingResult?.reason || ''),
+    fired: meta.trace ? describeFired(meta.trace) : null,
     runDir: meta.runDir || null,
   };
 }
@@ -74,6 +76,7 @@ function caseVerdict(caseId, c, mine, previousScores, repeat) {
     passes,
     errors: errors.length,
     score: round(mean(withRuns.map((r) => r.score))),
+    fired: mine.map(({ variant, status, fired }) => ({ variant, status, fired })),
     reasons: [
       ...missing,
       ...new Set(mine.filter((r) => r.status !== 'pass').map((r) => `[${r.variant}/${r.status}] ${r.reason}`)),
