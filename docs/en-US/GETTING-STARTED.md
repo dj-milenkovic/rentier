@@ -110,11 +110,11 @@ An **Importer** links a statement source to your taxpayer profile. Go to **Impor
 |---|---|---|
 | From filter | The sender's domain (any address at it) or one exact address. Required when a mailbox is linked. Look-alike domains and subdomains don't match | `interactivebrokers.com` |
 | Subject filter | Substring match on email subject | `Activity Statement` |
-| Attachment regex | Regular expression matched against the attachment filename | `.*\.csv` |
+| Attachment regex | Regular expression matched against the attachment filename. Required when a mailbox is linked. | `.*\.csv` |
 
 > **Sender check.** Rentier imports an email only when its sender address is exactly the From filter's domain or address, **and** your mail provider confirmed (with DKIM or DMARC) that it really came from that domain. Gmail, Outlook/Microsoft 365, Yahoo, iCloud and Fastmail all record this check in an `Authentication-Results` header. Emails that fail the check are skipped, and the sync log says why. If your provider doesn't record the check, the email is not imported and is retried on every sync. Import the statement file manually instead (see [Step 4](#step-4--import-a-statement-manually)).
 
-> **Important:** If you enable email automation, the **Attachment regex** field must not be empty. Without it, no attachments will be imported. A safe default is `.*\.csv` to accept any CSV file.
+> **Important:** If you link a mailbox, the **Attachment regex** is required: Rentier won't save the importer without it, and an importer saved earlier without one shows "nothing imported" in the sync log. A safe default is `.*\.csv` to accept any CSV file. Once you set it, the next sync searches your email again, going back at least 90 days, or back to the mailbox's last sync date if that is earlier (the date does not move while the importer is reported as failing); for older statements run **Replay from Date**.
 
 ---
 
@@ -198,7 +198,7 @@ For each filing:
 | Exchange rate not found | NBS did not publish a rate for that date (holiday/weekend) | Rentier automatically falls back to the last prior business day; if the problem persists, check your internet connection |
 | Statement stays unprocessed: "Serbian public holidays for … could not be imported" | The holiday list for a year the filing needs could not be downloaded (no internet), or part of it could not be read (the website changed) | Check your internet connection; the statement is processed at the next sync that can import the holidays. These retries never mark it as Error |
 | Holidays page: "The holidays were updated since this page was opened" | The holiday import finished in the background while the page was open, so saving would have deleted the new days | Open the Holidays page again and repeat your changes |
-| Mailbox sync imports 0 reports | Attachment regex is empty, or filters are too strict | Verify all three importer filter fields; test with `.*\.csv` as the attachment regex |
+| Mailbox sync imports 0 reports | Filters too strict, or the sync log says the importer imported nothing (attachment regex missing) | Verify all three importer filter fields; test with `.*\.csv` as the attachment regex |
 | "IMAP sync failed" error | Wrong credentials, wrong port, or an app password is needed | Re-enter your credentials and use port 993 with SSL |
 
 ### Diagnostic logs

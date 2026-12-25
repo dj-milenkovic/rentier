@@ -10,6 +10,7 @@ using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
 using Rentier.Tests.Common.Fakes;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests.Application.Filings;
@@ -305,5 +306,30 @@ public class IncomeEventFilerTests
             IncomeType.Dividend, "AAPL", TestClock.TODAY, "USD", 100m, 85m, TestClock.TODAY);
 
         result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public void FromManualEntry_FutureDateUnderThaiCulture_MessageQuotesGregorianToday()
+    {
+        using var _ = new CultureScope("th-TH");
+
+        var result = IncomeEvent.FromManualEntry(
+            IncomeType.Dividend, "AAPL", TestClock.TODAY.AddDays(1), "USD", 100m, 85m, TestClock.TODAY);
+
+        result.Error.Message.Should().Be("Income date cannot be in the future (today is 2025-06-16)");
+    }
+
+    [Theory]
+    [InlineData("th-TH")]
+    [InlineData("sr-Latn-RS")]
+    public async Task FileAsync_CorrectionDetectedUnderNonInvariantCulture_MessageUsesIsoDateAndInvariantAmounts(string culture)
+    {
+        using var _ = new CultureScope(culture);
+        var filings = FilingsWith(1234.56m);
+
+        var outcome = await MakeFiler().FileAsync(Dividend, Context(), filings, ct: TestContext.Current.CancellationToken);
+
+        outcome.Should().BeOfType<FilingOutcome.CorrectionDetected>().Which.Error.Message.Should().Be(
+            "A USD filing for 'AAPL' on 2024-03-01 already exists with gross 1234.56 RSD; this event yields 10850.00 RSD (e.g. a broker correction). Review and adjust the filing manually.");
     }
 }

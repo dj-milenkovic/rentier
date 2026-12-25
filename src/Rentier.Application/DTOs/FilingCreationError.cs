@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Application.Parsing;
 
 namespace Rentier.Application.DTOs;
@@ -24,5 +25,5 @@ public sealed record FilingCreationError(
     public string ToLogMessage()
         => string.IsNullOrEmpty(EntityName)
             ? $"Statement row {RowNumber?.ToString() ?? "?"}: {ErrorCode} - {Message}"
-            : $"{EntityName} {IncomeDate:yyyy-MM-dd}: {ErrorCode} - {Message}";
+            : string.Create(CultureInfo.InvariantCulture, $"{EntityName} {IncomeDate:yyyy-MM-dd}: {ErrorCode} - {Message}");
 }

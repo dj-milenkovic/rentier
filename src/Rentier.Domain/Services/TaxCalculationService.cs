@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Domain.Exceptions;
 using Rentier.Domain.ValueObjects;
 
@@ -34,7 +35,7 @@ public static class TaxCalculationService
             throw new DomainException("WHT amount must not be negative");
         if (rate is null)
             throw new DomainException(
-                $"Exchange rate not found for currency '{input.IncomeCurrency}' on {input.IncomeDate}");
+                string.Create(CultureInfo.InvariantCulture, $"Exchange rate not found for currency '{input.IncomeCurrency}' on {input.IncomeDate:yyyy-MM-dd}"));
 
         var upperIncome = input.IncomeCurrency.ToUpperInvariant();
         var upperWht = input.WhtCurrency.ToUpperInvariant();

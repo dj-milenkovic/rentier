@@ -3,6 +3,7 @@ using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Domain.Exceptions;
 using Rentier.Domain.ValueObjects;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -310,5 +311,87 @@ public sealed class ImporterTests
             "Test", ReportType.IbkrCsv, null, null, "IBKR", "", "", ""));
 
         act.Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("\t")]
+    [InlineData(null)]
+    public void UpdateDetails_MailboxLinkedAndAttachmentRegexBlank_ThrowsDomainException(string? attachmentRegex)
+    {
+        var importer = Importer.Create("Test");
+
+        var act = () => importer.UpdateDetails(new ImporterDetails(
+            "Test", ReportType.IbkrCsv, null, Guid.NewGuid(), "interactivebrokers.com", "", attachmentRegex!, ""));
+
+        act.Should().Throw<DomainException>().WithMessage("*Attachment regex*");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void UpdateDetails_NoMailboxAndAttachmentRegexBlank_Succeeds(string attachmentRegex)
+    {
+        var importer = Importer.Create("Test");
+
+        var act = () => importer.UpdateDetails(new ImporterDetails(
+            "Test", ReportType.IbkrCsv, null, null, "", "", attachmentRegex, ""));
+
+        act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void UpdateDetails_NoMailboxAndAttachmentRegexWhitespace_StoresItUnchanged()
+    {
+        var importer = Importer.Create("Test");
+
+        importer.UpdateDetails(new ImporterDetails(
+            "Test", ReportType.IbkrCsv, null, null, "", "", "   ", ""));
+
+        importer.AttachmentRegex.Should().Be("   ");
+    }
+
+    [Fact]
+    public void UpdateDetails_AttachmentRegexSetOnBlankRegexImporter_ClearsSyncedUid()
+    {
+        var importer = Importer.Create("Test");
+        importer.UpdateDetails(new ImporterDetails("Test", ReportType.IbkrCsv, null, null, "", "", "", ""));
+        importer.RecordSyncedUid(5_000);
+
+        importer.UpdateDetails(new ImporterDetails("Test", ReportType.IbkrCsv, null, null, "", "", @".*\.csv", ""));
+
+        importer.LastSyncedUid.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void HasAttachmentRegex_BlankRegex_IsFalse(string attachmentRegex)
+    {
+        var importer = Importer.Create("Test");
+        importer.UpdateDetails(new ImporterDetails("Test", ReportType.IbkrCsv, null, null, "", "", attachmentRegex, ""));
+
+        importer.HasAttachmentRegex.Should().BeFalse();
+    }
+
+    [Fact]
+    public void HasAttachmentRegex_RegexSet_IsTrue()
+    {
+        var importer = Importer.Create("Test");
+        importer.UpdateDetails(new ImporterDetails("Test", ReportType.IbkrCsv, null, null, "", "", @".*\.csv", ""));
+
+        importer.HasAttachmentRegex.Should().BeTrue();
+    }
+
+    [Fact]
+    public void RecordSyncedUid_NegativeUidUnderSwedishCulture_MessageUsesAsciiMinus()
+    {
+        using var _ = new CultureScope("sv-SE");
+        var importer = Importer.Create("My Importer");
+
+        var act = () => importer.RecordSyncedUid(-5);
+
+        act.Should().Throw<DomainException>().Which.Message.Should().Be("LastSyncedUid must not be negative, got -5");
     }
 }

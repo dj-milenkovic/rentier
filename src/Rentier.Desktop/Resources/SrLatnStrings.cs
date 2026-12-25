@@ -84,6 +84,7 @@ public static class SrLatnStrings
         ["Importers_FromFilter_Hint"] = "Domen ili adresa pošiljaoca, npr. interactivebrokers.com",
         ["Importers_SubjectFilter_Label"] = "Filter predmeta",
         ["Importers_AttachmentRegex_Label"] = "Regex za prilog",
+        ["Importers_AttachmentRegex_Hint"] = @"Regex za naziv fajla priloga, npr. .*\.csv",
         ["Importers_PaymentNotes_Label"] = "Napomene o uplati",
         ["Importers_AddNew_Button"] = "Dodaj novi",
         ["Importers_Save_Button"] = "Sačuvaj",

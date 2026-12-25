@@ -110,11 +110,11 @@ Pri prvom pokretanju otvorite **Podešavanja → Profil** i popunite sledeća po
 |---|---|---|
 | Filter pošiljaoca | Domen pošiljaoca (bilo koja adresa na njemu) ili jedna tačna adresa. Obavezan kada je povezano sanduče. Slični domeni i poddomeni se ne poklapaju | `interactivebrokers.com` |
 | Filter predmeta | Podudaranje podniza u predmetu e-pošte | `Activity Statement` |
-| Regex za prilog | Regularni izraz koji se poredi sa nazivom fajla priloga email-a | `.*\.csv` |
+| Regex za prilog | Regularni izraz koji se poredi sa nazivom fajla priloga email-a. Obavezan kada je sanduče povezano. | `.*\.csv` |
 
 > **Provera pošiljaoca.** Rentier uvozi e-poruku samo ako je adresa pošiljaoca tačno domen ili adresa iz filtera pošiljaoca, **i** ako je vaš dobavljač e-pošte potvrdio (pomoću DKIM ili DMARC) da poruka zaista dolazi sa tog domena. Gmail, Outlook/Microsoft 365, Yahoo, iCloud i Fastmail beleže ovu proveru u zaglavlju `Authentication-Results`. Poruke koje ne prođu proveru se preskaču, a dnevnik sinhronizacije navodi razlog. Ako vaš dobavljač ne beleži ovu proveru, poruka se ne uvozi i pokušava se ponovo pri svakoj sinhronizaciji. U tom slučaju uvezite fajl izveštaja ručno (videti [Korak 4](#korak-4--ručni-uvoz-izjave)).
 
-> **Važno:** Ako uključite automatsku obradu e-pošte, polje **Regex za prilog** ne sme ostati prazno — bez njega se nijedan privitak neće uvesti. Bezbedna podrazumevana vrednost je `.*\.csv`, koja prihvata bilo koji CSV fajl.
+> **Važno:** Ako povežete sanduče, **Regex za prilog** je obavezan: Rentier neće sačuvati uvoznik bez njega, a uvoznik sačuvan ranije bez njega u dnevniku sinhronizacije prijavljuje "nothing imported" (ništa nije uvezeno). Bezbedna vrednost je `.*\.csv`, koja prihvata bilo koji CSV fajl. Kada ga podesite, sledeća sinhronizacija ponovo pretražuje e-poštu, najmanje 90 dana unazad, ili do datuma poslednje sinhronizacije sandučeta ako je on raniji (taj datum se ne pomera dok se uvoznik prijavljuje kao neispravan); za starije izveštaje pokrenite **Ponovi od datuma**.
 
 ---
 
@@ -198,7 +198,7 @@ Za svaki filing:
 | Kurs nije pronađen | NBS nije objavio kurs za taj datum (praznik/vikend) | Rentier automatski koristi poslednji prethodni radni dan; ako problem ostane, proverite internet konekciju |
 | Izveštaj ostaje neobrađen: „Serbian public holidays for … could not be imported" | Spisak praznika za godinu koja je potrebna za prijavu nije mogao da se preuzme (nema interneta) ili deo spiska nije mogao da se pročita (sajt se promenio) | Proverite internet konekciju; izveštaj se obrađuje pri prvoj sinhronizaciji koja uspe da preuzme praznike. Ovi ponovni pokušaji ga nikada ne označavaju kao Greška |
 | Stranica Praznici: „The holidays were updated since this page was opened" | Preuzimanje praznika se završilo u pozadini dok je stranica bila otvorena, pa bi čuvanje obrisalo nove dane | Ponovo otvorite stranicu Praznici i ponovite izmene |
-| Sinhronizacija sandučeta uvozi 0 izveštaja | Attachment regex je prazan ili su filteri previše strogi | Proverite sva tri polja filtera na importer-u; testirajte sa `.*\.csv` kao attachment regex |
+| Sinhronizacija sandučeta uvozi 0 izveštaja | Filteri su previše strogi, ili dnevnik sinhronizacije kaže da uvoznik nije ništa uvezao (nedostaje regex za prilog) | Proverite sva tri polja filtera na importer-u; testirajte sa `.*\.csv` kao regex za prilog |
 | Greška "IMAP sync failed" | Pogrešni kredencijali, pogrešan port ili je potrebna aplikacijska lozinka | Ponovo unesite kredencijale i koristite port 993 sa SSL-om |
 
 ### Dijagnostički dnevnici

@@ -75,7 +75,7 @@ public sealed class NbsExchangeRateFetcher : IExchangeRateFetcher
         if (allRates.Count == 0)
             return Result<ExchangeRate, Error>.Failure(
                 new Error(ErrorCodes.RATE_NOT_FOUND,
-                    $"No NBS exchange rate published for {date:yyyy-MM-dd}."));
+                    string.Create(CultureInfo.InvariantCulture, $"No NBS exchange rate published for {date:yyyy-MM-dd}.")));
 
         try { await _cache.SaveBatchAsync(allRates, ct); }
         catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or InvalidOperationException)
@@ -90,7 +90,7 @@ public sealed class NbsExchangeRateFetcher : IExchangeRateFetcher
             ? Result<ExchangeRate, Error>.Success(result)
             : Result<ExchangeRate, Error>.Failure(
                 new Error(ErrorCodes.RATE_NOT_FOUND,
-                    $"Currency '{upperCurrency}' not found in NBS response for {date:yyyy-MM-dd}."));
+                    string.Create(CultureInfo.InvariantCulture, $"Currency '{upperCurrency}' not found in NBS response for {date:yyyy-MM-dd}.")));
     }
 
     private static List<ExchangeRate> ParseRatesFromXml(XDocument doc, DateOnly date)

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Application.Common;
 using Rentier.Domain.Enums;
 
@@ -45,7 +46,7 @@ public sealed record IncomeEvent(
             return Fail(ErrorCodes.DATE_REQUIRED, "Income date is required");
 
         if (incomeDate > today)
-            return Fail(ErrorCodes.DATE_IN_FUTURE, $"Income date cannot be in the future (today is {today:yyyy-MM-dd})");
+            return Fail(ErrorCodes.DATE_IN_FUTURE, string.Create(CultureInfo.InvariantCulture, $"Income date cannot be in the future (today is {today:yyyy-MM-dd})"));
 
         if (netReceived > grossAmount)
             return Fail(ErrorCodes.NET_EXCEEDS_GROSS, "Net received cannot exceed gross amount");

@@ -3,6 +3,7 @@ using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Domain.Exceptions;
 using Rentier.Domain.ValueObjects;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -227,5 +228,18 @@ public class FilingCreateFromIncomeTests
 
         filing.ExchangeRateSourceDate.Should().Be(fallbackDate);
         filing.ExchangeRateSourceType.Should().Be(ExchangeRateSourceType.Fallback);
+    }
+
+    [Fact]
+    public void CreateFromIncome_TaxPayableMismatchUnderSerbianCulture_MessageUsesInvariantAmounts()
+    {
+        using var _ = new CultureScope("sr-Latn-RS");
+
+        var act = () => Filing.CreateFromIncome(
+            new FilingInfo(IncomeType.Dividend, "ACME", TestDate, 1234.56m, 0m, 185.18m, 100.50m),
+            ProfileId, Deadline, new FilingProvenance());
+
+        act.Should().Throw<DomainException>().Which.Message
+            .Should().Be("TaxPayableRsd (100.50) must equal Math.Max(GrossTaxPayable - WhtPaid, 0) = 185.18.");
     }
 }

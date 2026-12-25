@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Domain.Exceptions;
 
 namespace Rentier.Domain.Entities;
@@ -16,7 +17,7 @@ public sealed class HolidayImportedYear
     public HolidayImportedYear(int year)
     {
         if (year is < 1 or > 9999)
-            throw new DomainException($"Year {year} is out of range.");
+            throw new DomainException(string.Create(CultureInfo.InvariantCulture, $"Year {year} is out of range."));
         Year = year;
     }
 }

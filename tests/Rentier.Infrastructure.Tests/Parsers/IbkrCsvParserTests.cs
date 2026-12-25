@@ -4,6 +4,7 @@ using FluentAssertions;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Parsing;
 using Rentier.Infrastructure.Parsing;
+using Rentier.Tests.Common.Globalization;
 
 namespace Rentier.Infrastructure.Tests.Parsers;
 
@@ -688,5 +689,279 @@ public sealed class IbkrCsvParserTests
         var result = await ParseAsync(csv);
 
         result.Errors.Should().ContainSingle(e => e.Code == "ROW_AMOUNT_INVALID" && e.Severity == ParseSeverity.Warning);
+    }
+
+    private sealed class ThrowingStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("disk unreadable");
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => throw new IOException("disk unreadable");
+
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task ParseAsync_DividendWithImpossibleDate_ReportsRowDateInvalidErrorAndCreatesNoDividend()
+    {
+        var csv = """
+            Dividends,Header,Currency,Date,Description,Amount
+            Dividends,Data,USD,2024-13-45,AAPL(US0378331005) Cash Dividend,10.00
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Dividends.Should().BeEmpty();
+        result.Errors.Should().ContainSingle()
+            .Which.Should().Match<ParseError>(e =>
+                e.Code == "ROW_DATE_INVALID" && e.Severity == ParseSeverity.Error && e.RowNumber == 2);
+    }
+
+    [Theory]
+    [InlineData("2024/03/01")]
+    [InlineData("03/01/2024")]
+    public async Task ParseAsync_DividendWithNonIsoDate_RejectsRowWithRowDateInvalid(string date)
+    {
+        var csv = $"""
+            Dividends,Header,Currency,Date,Description,Amount
+            Dividends,Data,USD,{date},AAPL(US0378331005) Cash Dividend,10.00
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Dividends.Should().BeEmpty();
+        result.Errors.Should().ContainSingle(e => e.Code == "ROW_DATE_INVALID" && e.RowNumber == 2);
+    }
+
+    [Fact]
+    public async Task ParseAsync_DividendRowWithFiveFields_ReportsRowTooShort()
+    {
+        var csv = """
+            Dividends,Header,Currency,Date,Description,Amount
+            Dividends,Data,USD,2024-03-01,AAPL
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Dividends.Should().BeEmpty();
+        result.Errors.Should().ContainSingle(e =>
+            e.Code == "ROW_TOO_SHORT" && e.Severity == ParseSeverity.Error && e.RowNumber == 2
+            && e.Message.StartsWith("Dividends row", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ParseAsync_WithholdingRowWithFiveFields_ReportsRowTooShortWithWhtPrefix()
+    {
+        var csv = """
+            Dividends,Header,Currency,Date,Description,Amount
+            Dividends,Data,USD,2024-03-01,AAPL(US0378331005) Cash Dividend,10.00
+            Withholding Tax,Header,Currency,Date,Description,Amount
+            Withholding Tax,Data,USD,2024-03-01,AAPL
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle(e =>
+            e.Code == "ROW_TOO_SHORT" && e.Severity == ParseSeverity.Error && e.RowNumber == 4
+            && e.Message.StartsWith("WHT row", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ParseAsync_WithholdingRowWithBadDate_ReportsWhtDateInvalidAndLeavesWithholdingZero()
+    {
+        var csv = """
+            Dividends,Header,Currency,Date,Description,Amount
+            Dividends,Data,USD,2024-03-01,AAPL(US0378331005) Cash Dividend,10.00
+            Withholding Tax,Header,Currency,Date,Description,Amount
+            Withholding Tax,Data,USD,2024-13-45,AAPL(US0378331005) Cash Dividend - US Tax,-1.50
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle(e =>
+            e.Code == "ROW_DATE_INVALID" && e.RowNumber == 4 && e.Message.StartsWith("Cannot parse WHT date", StringComparison.Ordinal));
+        result.Dividends.Should().ContainSingle().Which.Withholding.Should().Be(0m);
+    }
+
+    [Fact]
+    public async Task ParseAsync_StreamThrowsIOException_ReturnsParseExceptionFailure()
+    {
+        IStatementParser parser = new IbkrCsvParser(NullLogger<IbkrCsvParser>.Instance);
+        await using var stream = new ThrowingStream();
+
+        var result = await parser.ParseAsync(stream, TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("PARSE_EXCEPTION");
+    }
+
+    [Fact]
+    public async Task ParseAsync_TokenAlreadyCancelled_PropagatesOperationCanceledException()
+    {
+        IStatementParser parser = new IbkrCsvParser(NullLogger<IbkrCsvParser>.Instance);
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(Dividends("10.00")));
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        var act = () => parser.ParseAsync(stream, cts.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task ParseAsync_DuplicateFxRows_WarnsRateDuplicateAndLastValueWins()
+    {
+        var csv = """
+            Base Currency Exchange Rate,Header,FromCurrency,Date,Description,ToCurrency,ExchangeRate
+            Base Currency Exchange Rate,Data,EUR,2024-01-15,EUR.USD 01/15/2024,USD,1.0943
+            Base Currency Exchange Rate,Data,EUR,2024-01-15,EUR.USD 01/15/2024,USD,1.1000
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle(e =>
+            e.Code == "RATE_DUPLICATE" && e.Severity == ParseSeverity.Warning && e.RowNumber == 3);
+        result.EmbeddedRates.Should().ContainSingle().Which.Rate.Should().Be(1.1000m);
+    }
+
+    [Theory]
+    [InlineData("th-TH")]
+    [InlineData("sr-Latn-RS")]
+    public async Task ParseAsync_LoneDividendReversalUnderNonInvariantCulture_MessageUsesIsoDateAndInvariantAmount(string culture)
+    {
+        using var _ = new CultureScope(culture);
+
+        var result = await ParseAsync(Dividends("-1234.56"));
+
+        result.Errors.Should().ContainSingle(e => e.Code == "DIVIDEND_NET_NEGATIVE").Which.Message.Should().Be(
+            "Dividend rows for 'AAPL' on 2024-01-15 (USD) net to -1234.56: a reversal of a dividend from an earlier statement. Correct the original filing manually.");
+    }
+
+    [Theory]
+    [InlineData("th-TH")]
+    [InlineData("sr-Latn-RS")]
+    public async Task ParseAsync_WhtWithoutIncomeUnderNonInvariantCulture_MessageUsesIsoDateAndInvariantAmount(string culture)
+    {
+        using var _ = new CultureScope(culture);
+
+        var result = await ParseAsync(Dividends("24.00", "-24.00") + Withholding("-3.60"));
+
+        result.Errors.Should().ContainSingle(e => e.Code == "WHT_WITHOUT_INCOME").Which.Message.Should().Be(
+            "Dividend rows for 'AAPL' on 2024-01-15 (USD) net to zero, but 3.60 withholding remains on them.");
+    }
+
+    [Fact]
+    public async Task ParseAsync_DividendReversalSameDayUnderThaiCulture_NetZeroMessageQuotesGregorianDate()
+    {
+        using var _ = new CultureScope("th-TH");
+
+        var result = await ParseAsync(Dividends("10.00", "-10.00"));
+
+        result.Errors.Should().ContainSingle(e => e.Code == "DIVIDEND_NET_ZERO").Which.Message.Should().Be(
+            "Dividend rows for 'AAPL' on 2024-01-15 (USD) net to zero (fully reversed); no filing is needed.");
+    }
+
+    [Fact]
+    public async Task ParseAsync_WhtNetRefundUnderThaiCulture_MessageQuotesGregorianDate()
+    {
+        using var _ = new CultureScope("th-TH");
+        var csv = """
+            Dividends,Header,Currency,Date,Description,Amount
+            Dividends,Data,USD,2024-01-15,"AAPL(US0378331005) Cash Dividend",24.00
+            Dividends,Total,USD,,Total,24.00
+            Withholding Tax,Header,Currency,Date,Description,Amount
+            Withholding Tax,Data,USD,2024-01-15,"AAPL(US0378331005) Cash Dividend - Tax",3.60
+            Withholding Tax,Total,USD,,Total,3.60
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle(e => e.Code == "WHT_NET_REFUND").Which.Message.Should().Be(
+            "Withholding for 'AAPL' on 2024-01-15 (USD) nets to a refund: more was reversed than withheld. Correct the original filing manually.");
+    }
+
+    [Fact]
+    public async Task ParseAsync_DuplicateFxRateUnderThaiCulture_MessageQuotesGregorianDate()
+    {
+        using var _ = new CultureScope("th-TH");
+        var csv = """
+            Base Currency Exchange Rate,Header,FromCurrency,Date,Description,ToCurrency,ExchangeRate
+            Base Currency Exchange Rate,Data,EUR,2024-01-15,EUR.USD 01/15/2024,USD,1.0943
+            Base Currency Exchange Rate,Data,EUR,2024-01-15,EUR.USD 01/15/2024,USD,1.0943
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle(e => e.Code == "RATE_DUPLICATE").Which.Message.Should().Be(
+            "Duplicate FX rate for EUR/USD on 2024-01-15. Last value wins.");
+    }
+
+    [Fact]
+    public async Task ParseAsync_UnmatchedDividendWhtUnderThaiCulture_MessageQuotesGregorianDate()
+    {
+        using var _ = new CultureScope("th-TH");
+        var csv = Dividends("24.00") + """
+            Withholding Tax,Header,Currency,Date,Description,Amount
+            Withholding Tax,Data,USD,2024-01-15,"MSFT(US5949181045) Cash Dividend - US Tax",1.00
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle(e => e.Code == "WHT_UNMATCHED").Which.Message.Should().Be(
+            "No dividend found for WHT entry: entity='MSFT', date=2024-01-15, currency='USD'.");
+    }
+
+    [Fact]
+    public async Task ParseAsync_UnmatchedInterestWhtUnderThaiCulture_MessageQuotesGregorianDate()
+    {
+        using var _ = new CultureScope("th-TH");
+        var csv = """
+            Withholding Tax,Header,Currency,Date,Description,Amount
+            Withholding Tax,Data,USD,2024-01-31,Withholding @ 20% on Credit Interest for Jan-2024,-1.08
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle(e => e.Code == "WHT_UNMATCHED").Which.Message.Should().Be(
+            "No credit interest found for interest WHT entry: date=2024-01-31, currency='USD'.");
+    }
+
+    [Fact]
+    public async Task ParseAsync_WhtCurrencyMismatchUnderThaiCulture_MessageQuotesGregorianDate()
+    {
+        using var _ = new CultureScope("th-TH");
+        IStatementParser parser = new IbkrCsvParser(NullLogger<IbkrCsvParser>.Instance);
+        await using var stream = LoadFixture("wht_currency_mismatch.csv");
+
+        var result = await parser.ParseAsync(stream, TestContext.Current.CancellationToken);
+
+        result.Value.Errors.Should().ContainSingle(e => e.Code == "WHT_CURRENCY_MISMATCH").Which.Message.Should().Be(
+            "WHT currency 'EUR' does not match dividend currency for 'AAPL' on 2024-01-15.");
+    }
+
+    [Theory]
+    [InlineData("ar-SA")]
+    [InlineData("fa-IR")]
+    public async Task ParseAsync_LoneDividendReversalUnderHijriOrPersianCulture_MessageUsesGregorianDateAndAsciiMinus(string culture)
+    {
+        using var _ = new CultureScope(culture);
+
+        var result = await ParseAsync(Dividends("-1234.56"));
+
+        result.Errors.Should().ContainSingle(e => e.Code == "DIVIDEND_NET_NEGATIVE").Which.Message.Should().Be(
+            "Dividend rows for 'AAPL' on 2024-01-15 (USD) net to -1234.56: a reversal of a dividend from an earlier statement. Correct the original filing manually.");
     }
 }

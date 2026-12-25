@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Rentier.Domain.Exceptions;
 using Rentier.Domain.ValueObjects;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -58,5 +59,15 @@ public class ExchangeRateTests
         var rate = new ExchangeRate(TestDate, "USD", 117.21m);
 
         rate.RateToRsd.Should().Be(117.21m);
+    }
+
+    [Fact]
+    public void Constructor_NegativeRateUnderSerbianCulture_MessageUsesInvariantRate()
+    {
+        using var _ = new CultureScope("sr-Latn-RS");
+
+        var act = () => new ExchangeRate(TestDate, "USD", -117.1234m);
+
+        act.Should().Throw<DomainException>().Which.Message.Should().Be("RateToRsd must be positive, got -117.1234");
     }
 }

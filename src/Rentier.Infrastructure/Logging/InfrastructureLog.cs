@@ -120,6 +120,9 @@ internal static partial class InfrastructureLog
     [LoggerMessage(4015, LogLevel.Warning, "Importer {ImporterId}: From filter is not a domain or address; importer skipped")]
     public static partial void ImporterSenderFilterInvalid(this ILogger logger, Guid importerId);
 
+    [LoggerMessage(4016, LogLevel.Warning, "Importer {ImporterId}: attachment regex is blank; importer skipped")]
+    public static partial void ImporterAttachmentRegexMissing(this ILogger logger, Guid importerId);
+
     // ── Startup (5xxx) ───────────────────────────────────────────────────────
 
     [LoggerMessage(5001, LogLevel.Information, "Credential store provider: {Provider}")]
