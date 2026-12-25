@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Domain.Exceptions;
 using Rentier.Domain.ValueObjects;
 
@@ -50,6 +51,6 @@ public static class BusinessDayResolver
         var found = WalkBackward(date.AddDays(1), holidays)
             .Select(d => (DateOnly?)d)
             .FirstOrDefault();
-        return found ?? throw new DomainException($"No business day found within {DefaultMaxLookbackDays} calendar days before {date}");
+        return found ?? throw new DomainException(string.Create(CultureInfo.InvariantCulture, $"No business day found within {DefaultMaxLookbackDays} calendar days before {date:yyyy-MM-dd}"));
     }
 }

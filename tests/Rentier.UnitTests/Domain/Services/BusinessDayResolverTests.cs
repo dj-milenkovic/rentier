@@ -2,6 +2,7 @@ using FluentAssertions;
 using Rentier.Domain.Exceptions;
 using Rentier.Domain.Services;
 using Rentier.Domain.ValueObjects;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -215,5 +216,27 @@ public class BusinessDayResolverTests
         var from = new DateOnly(2024, 2, 18); // Sunday
         var first = BusinessDayResolver.WalkBackward(from, holidays).First();
         first.Should().Be(new DateOnly(2024, 2, 15));
+    }
+
+    [Fact]
+    public void FindPreviousBusinessDay_NoBusinessDayUnderThaiCulture_MessageQuotesIsoDate()
+    {
+        using var _ = new CultureScope("th-TH");
+        var saturday = new DateOnly(2024, 1, 13);
+        var holidays = new HolidayConf(new List<DateOnly>
+        {
+            new(2024, 1, 4),
+            new(2024, 1, 5),
+            new(2024, 1, 8),
+            new(2024, 1, 9),
+            new(2024, 1, 10),
+            new(2024, 1, 11),
+            new(2024, 1, 12),
+        });
+
+        var act = () => BusinessDayResolver.FindPreviousBusinessDay(saturday, holidays);
+
+        act.Should().Throw<DomainException>().Which.Message
+            .Should().Be("No business day found within 10 calendar days before 2024-01-13");
     }
 }

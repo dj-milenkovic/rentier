@@ -2,6 +2,7 @@ using FluentAssertions;
 using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Domain.Exceptions;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -62,5 +63,15 @@ public class PublicHolidayTests
         var act = () => PublicHoliday.Create(new DateOnly(2027, 4, 30), "Good Friday", (HolidaySource)7);
 
         act.Should().Throw<DomainException>().WithMessage("*source*");
+    }
+
+    [Fact]
+    public void Create_UndefinedSourceUnderSwedishCulture_MessageUsesAsciiMinus()
+    {
+        using var _ = new CultureScope("sv-SE");
+
+        var act = () => PublicHoliday.Create(new DateOnly(2024, 1, 1), "x", (HolidaySource)(-3));
+
+        act.Should().Throw<DomainException>().Which.Message.Should().Be("Unknown holiday source '-3'.");
     }
 }

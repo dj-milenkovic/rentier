@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Domain.Enums;
 using Rentier.Domain.Exceptions;
 
@@ -18,7 +19,7 @@ public sealed class PublicHoliday
         if (string.IsNullOrWhiteSpace(name))
             throw new DomainException("Holiday name must not be empty.");
         if (!Enum.IsDefined(source))
-            throw new DomainException($"Unknown holiday source '{source}'.");
+            throw new DomainException(string.Create(CultureInfo.InvariantCulture, $"Unknown holiday source '{(int)source}'."));
         Id = id;
         Date = date;
         Name = name;

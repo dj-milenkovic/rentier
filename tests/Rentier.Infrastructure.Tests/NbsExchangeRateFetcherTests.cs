@@ -5,6 +5,7 @@ using NSubstitute;
 using Rentier.Application.Repositories;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.ExchangeRates;
+using Rentier.Tests.Common.Globalization;
 using Xunit;
 
 namespace Rentier.Infrastructure.Tests;
@@ -217,6 +218,34 @@ public class NbsExchangeRateFetcherTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("RATE_NOT_FOUND");
+    }
+
+    [Fact]
+    public async Task FetchRateAsync_EmptyXmlUnderThaiCulture_MessageQuotesGregorianDate()
+    {
+        using var _ = new CultureScope("th-TH");
+        var repo = Substitute.For<IExchangeRateCacheRepository>();
+        repo.GetAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((ExchangeRate?)null);
+        var fetcher = CreateFetcher(new FakeHttpMessageHandler(EmptyXml), repo);
+
+        var result = await fetcher.FetchRateAsync(TestDate, "EUR", TestContext.Current.CancellationToken);
+
+        result.Error.Message.Should().Be("No NBS exchange rate published for 2024-01-15.");
+    }
+
+    [Fact]
+    public async Task FetchRateAsync_CurrencyNotInXmlUnderThaiCulture_MessageQuotesGregorianDate()
+    {
+        using var _ = new CultureScope("th-TH");
+        var repo = Substitute.For<IExchangeRateCacheRepository>();
+        repo.GetAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((ExchangeRate?)null);
+        var fetcher = CreateFetcher(new FakeHttpMessageHandler(ValidXml), repo);
+
+        var result = await fetcher.FetchRateAsync(TestDate, "CHF", TestContext.Current.CancellationToken);
+
+        result.Error.Message.Should().Be("Currency 'CHF' not found in NBS response for 2024-01-15.");
     }
 
     [Fact]
