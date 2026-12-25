@@ -99,6 +99,7 @@ public static class Strings
     public static string Importers_FromFilter_Hint => "Sender domain or address, e.g. interactivebrokers.com";
     public static string Importers_SubjectFilter_Label => "Subject Filter";
     public static string Importers_AttachmentRegex_Label => "Attachment Regex";
+    public static string Importers_AttachmentRegex_Hint => @"Regex for the attachment file name, e.g. .*\.csv";
     public static string Importers_PaymentNotes_Label => "Payment Notes";
     public static string Importers_AddNew_Button => "Add New";
     public static string Importers_Save_Button => "Save";

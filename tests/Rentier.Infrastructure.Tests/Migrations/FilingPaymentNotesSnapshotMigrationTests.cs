@@ -75,7 +75,7 @@ public sealed class FilingPaymentNotesSnapshotMigrationTests
     {
         var importer = Importer.Create(name);
         importer.UpdateDetails(new ImporterDetails(name, ReportType.IbkrCsv, profileId, mailboxId,
-            "example.com", "", "", notes));
+            "example.com", "", @".*\.csv", notes));
         return importer;
     }
 

@@ -27,6 +27,12 @@ public sealed class Importer
     /// </summary>
     public long? LastSyncedUid { get; private set; }
 
+    /// <summary>
+    /// False when the attachment regex is empty or whitespace only: such an importer matches no
+    /// attachment, so a mailbox sync imports nothing for it.
+    /// </summary>
+    public bool HasAttachmentRegex => !IsBlank(AttachmentRegex);
+
     private Importer() { }
 
     public static Importer Create(string displayName, ReportType reportType = ReportType.IbkrCsv)
@@ -49,7 +55,8 @@ public sealed class Importer
     /// Subject or attachment filter) clears <see cref="LastSyncedUid"/>: messages below the old
     /// cursor were only checked against the old filters, so the next sync catches up by date.
     /// An importer linked to a mailbox must have a From filter that parses as a
-    /// <see cref="SenderFilter"/> (a domain or an address).
+    /// <see cref="SenderFilter"/> (a domain or an address) and an attachment regex that is not
+    /// blank (empty or whitespace).
     /// </summary>
     public void UpdateDetails(ImporterDetails details)
     {
@@ -66,6 +73,9 @@ public sealed class Importer
         if (details.MailboxId is not null && SenderFilter.FromText(fromFilter) is null)
             throw new DomainException(
                 "From filter must be the sender's domain (e.g. interactivebrokers.com) or address when a mailbox is linked");
+        if (details.MailboxId is not null && IsBlank(details.AttachmentRegex))
+            throw new DomainException(
+                @"Attachment regex must not be empty when a mailbox is linked (e.g. .*\.csv matches every CSV file)");
         var subjectFilter = details.SubjectFilter ?? string.Empty;
         var attachmentRegex = details.AttachmentRegex ?? string.Empty;
         var matchingChanged = MailboxId != details.MailboxId
@@ -85,6 +95,8 @@ public sealed class Importer
         if (matchingChanged)
             LastSyncedUid = null;
     }
+
+    private static bool IsBlank(string? regex) => string.IsNullOrWhiteSpace(regex);
 
     /// <summary>Records how far this importer's mailbox search is complete (null = not synced).</summary>
     public void RecordSyncedUid(long? uid)

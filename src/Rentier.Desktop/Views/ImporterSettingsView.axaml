@@ -90,7 +90,8 @@
         <TextBox Text="{Binding SubjectFilter}" />
 
         <TextBlock Text="{Binding [Importers_AttachmentRegex_Label], Source={StaticResource Localizer}}" />
-        <TextBox Text="{Binding AttachmentRegex}" />
+        <TextBox Text="{Binding AttachmentRegex}"
+                 PlaceholderText="{Binding [Importers_AttachmentRegex_Hint], Source={StaticResource Localizer}}" />
 
         <TextBlock Text="{Binding [Importers_PaymentNotes_Label], Source={StaticResource Localizer}}" />
         <TextBox Text="{Binding PaymentNotes}"

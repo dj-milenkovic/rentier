@@ -65,6 +65,20 @@ public sealed class UpdateImporterCommandHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_MailboxLinkedAndEmptyRegex_ReturnsDomainError()
+    {
+        var existing = Importer.Create("Test");
+        _repo.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
+        var cmd = new UpdateImporterCommand(existing.Id, "Test", ReportType.IbkrCsv, null, Guid.NewGuid(), "example.com", "", "", "");
+
+        var result = await _sut.HandleAsync(cmd, TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("DOMAIN_ERROR");
+        await _repo.DidNotReceive().UpdateAsync(Arg.Any<Importer>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task HandleAsync_InvalidDisplayName_ReturnsDomainError()
     {
         var existing = Importer.Create("Test", ReportType.IbkrCsv);

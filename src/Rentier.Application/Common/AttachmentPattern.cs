@@ -24,8 +24,9 @@ public static class AttachmentPattern
     public static Regex Create(string pattern) => new(pattern, OPTIONS, MATCH_TIMEOUT);
 
     /// <summary>
-    /// Checks that <paramref name="pattern"/> is usable. Empty means "no attachment filter"
-    /// and is valid. Returns <c>null</c> when valid, otherwise the validation error.
+    /// Checks syntax only. Whether a blank pattern is allowed is the rule of
+    /// <c>Importer.UpdateDetails</c> (required when a mailbox is linked). Returns <c>null</c>
+    /// when valid, otherwise the validation error.
     /// </summary>
     public static Error? Validate(string? pattern)
     {

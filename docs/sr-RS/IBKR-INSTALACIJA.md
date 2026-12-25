@@ -82,9 +82,9 @@ Uređujte vaš Importer i postavite sledeća polja filtera da se poklapaju sa e-
 |---|---|---|
 | Filter pošiljaoca | `interactivebrokers.com` | Domen ili adresa pošiljaoca, poredi se tačno; poruka mora proći i DKIM/DMARC proveru vašeg dobavljača |
 | Filter predmeta | `Flex Statement` ili `Activity Statement` | Podudaranje podstringa na predmetu; prilagodite ako vaša Flex Query koristi prilagođeni predmet |
-| Regex za prilog | `.*\.csv` | Regex upoređen sa nazivom priloga; **ne sme biti prazan** |
+| Regex za prilog | `.*\.csv` | Regex upoređen sa nazivom priloga; **obavezan kada je sanduče povezano** |
 
-> **Regex za prilog je obavezan.** Ako je ostavljen prazan, nijedan izveštaj neće biti uvezen, čak i ako se pronađe odgovarajuća e-pošta.
+> **Regex za prilog je obavezan.** Rentier neće sačuvati uvoznik sa sandučetom a bez regex-a za prilog; uvoznik sačuvan ranije bez regex-a za prilog u dnevniku sinhronizacije prijavljuje da ništa nije uvezeno.
 
 ### Korak 4 — Pokrenite sinhronizaciju
 
@@ -177,7 +177,7 @@ Za jednu isplatu stornirano je više poreza po odbitku nego što je zadržano (n
 
 ### Prazan uvoz nakon sinhronizacije e-pošte
 Proverite sledeće redom:
-1. **Regex za prilog** nije prazan na Uvozniku
+1. Dnevnik sinhronizacije nema liniju "nothing imported" za uvoznik (nedostaje filter pošiljaoca ili regex za prilog)
 2. **Filter pošiljaoca** i **Filter predmeta** se poklapaju sa stvarnom e-poštom koju IBKR šalje. Filter pošiljaoca je domen pošiljaoca (`interactivebrokers.com`), a ne deo prikazanog imena
 3. Dnevnik sinhronizacije nema upozorenja "skipped" ili "not imported". Ona znače da poruka nije prošla proveru pošiljaoca (videti [Prvi koraci — Polja filtera e-pošte](PRVI-KORACI.md#polja-filtera-e-pošte-opciono--potrebna-samo-za-automatsku-obradu))
 4. Pristupni podaci za sandučića su ispravni (prvo pokušajte da se povežete sa standardnim IMAP klijentom)

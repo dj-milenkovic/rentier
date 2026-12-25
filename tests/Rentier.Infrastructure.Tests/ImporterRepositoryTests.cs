@@ -306,4 +306,19 @@ public sealed class ImporterRepositoryTests : IAsyncLifetime
 
         (await StoredUidAsync(importer.Id, ct)).Should().BeNull();
     }
+
+    [Fact]
+    public async Task UpdateAsync_AttachmentRegexChanged_ClearsTheStoredCursor()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var importer = MakeImporter();
+        importer.UpdateDetails(new ImporterDetails("Test", ReportType.IbkrCsv, null, null, "ibkr@example.com", "", "", ""));
+        importer.RecordSyncedUid(50);
+        await _repository.AddAsync(importer, ct);
+        importer.UpdateDetails(new ImporterDetails("Test", ReportType.IbkrCsv, null, null, "ibkr@example.com", "", @".*\.csv", ""));
+
+        await _repository.UpdateAsync(importer, ct);
+
+        (await StoredUidAsync(importer.Id, ct)).Should().BeNull();
+    }
 }
