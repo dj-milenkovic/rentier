@@ -121,7 +121,7 @@ Interest,Data,USD,2024-01-31,USD Credit Interest for Jan-2024,12.45,...
 Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-3.20,...
 ```
 
-> Rentier only processes rows whose description contains **"Credit Interest"** or **"Debit Interest"**. Other interest descriptions are ignored.
+> Rentier only processes rows whose description contains **"Credit Interest"** or **"Debit Interest"**. A row whose description contains neither phrase is reported as a row error (`INTEREST_TYPE_UNKNOWN`) and is not imported, so the statement ends **Partial Error** (or **Error** if nothing else in it could be filed). Check the row (for example interest from the stock-lending programme) and file it manually if it is taxable income. Total rows are ignored.
 >
 > Credit interest rows on the same date and currency are added up with their sign, so a negative "Credit Interest" row (an adjustment or reversal) lowers that month's taxable interest. Debit interest is always read as a positive amount.
 
@@ -141,6 +141,7 @@ Base Currency Exchange Rate,Data,USD,2024-03-15,...,EUR,0.91723,...
 | A matched `Withholding Tax,Data` row | WHT credit applied to the corresponding dividend filing |
 | An `Interest,Data` row with "Credit Interest" | A potential filing with income type **Interest** |
 | An `Interest,Data` row with "Debit Interest" | Imported but not used for tax filings (debit interest is not taxable income in Serbia — verify with your advisor) |
+| An `Interest,Data` row with any other description | Reported as a row error (`INTEREST_TYPE_UNKNOWN`); not imported — file it manually if it is taxable |
 | Unmatched WHT row (no corresponding dividend) | Reported as a row error on the report; no filing created |
 | Dividend or credit interest rows that net to zero (fully reversed) | No filing; noted in the log only |
 | Dividend or credit interest rows that net negative (a reversal on its own) | Reported as a row error; correct the original filing manually |
@@ -174,6 +175,12 @@ The dividend or credit interest was fully reversed, but withholding tax remains 
 
 ### "WHT_NET_REFUND"
 More withholding tax was reversed than was withheld for one payment (e.g. a refund of withholding from an earlier statement). No filing is created; adjust the original filing manually.
+
+### "INTEREST_TYPE_UNKNOWN"
+An `Interest,Data` row whose description contains neither "Credit Interest" nor "Debit Interest" was not imported. The report ends Partial Error (or Error if nothing else could be filed). Check that row of the statement and, if it is taxable income, file it manually.
+
+### "ROW_TOO_SHORT"
+A row has fewer columns than expected. This is usually a damaged or hand-edited file; re-export the statement from IBKR.
 
 ### Empty import after email sync
 Check the following in order:

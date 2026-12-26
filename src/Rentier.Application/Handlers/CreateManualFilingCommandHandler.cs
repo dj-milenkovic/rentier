@@ -59,8 +59,9 @@ public sealed class CreateManualFilingCommandHandler
                 new Error(ErrorCodes.FILING_CORRECTION_DETECTED,
                     string.Create(CultureInfo.InvariantCulture,
                         $"A filing for '{incomeEvent.Value.PayingEntity}' on {incomeEvent.Value.Date:yyyy-MM-dd} already " +
-                        $"exists with gross {correction.Existing.GrossIncomeRsd} RSD (this entry: " +
-                        $"{correction.NewGrossIncomeRsd} RSD). Edit or delete that filing instead of adding a second one."))),
+                        $"exists with gross {correction.Existing.GrossIncomeRsd:0.00} RSD and withholding " +
+                        $"{correction.Existing.WhtPaidRsd:0.00} RSD (this entry: gross {correction.NewGrossIncomeRsd:0.00} RSD, " +
+                        $"withholding {correction.NewWhtPaidRsd:0.00} RSD). Edit or delete that filing instead of adding a second one."))),
 
             FilingOutcome.Failed failed => Result<Guid, Error>.Failure(failed.Error),
 

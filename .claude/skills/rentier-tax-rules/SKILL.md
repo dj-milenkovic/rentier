@@ -159,7 +159,10 @@ Examples: income 2024-03-01 → raw 2024-03-31 (Sunday) → **2024-04-01**; inco
   currency symbols, exponents and trailing signs are `ROW_AMOUNT_INVALID`.
 - **Row diagnostics fail the event.** A parse diagnostic with `ParseSeverity.Error`
   (lost income: bad amount/date, unpaired WHT) counts as a failed event, so the report
-  ends `PartialError`/`Error`, never `Processed`. FX-rate rows are `Warning`s.
+  ends `PartialError`/`Error`, never `Processed`. FX-rate rows are `Warning`s. An `Interest,Data`
+  row is handled in this order: a total row (description starts with "Total") is skipped silently;
+  fewer than 6 fields → `ROW_TOO_SHORT` (Error); a description that is neither credit nor debit
+  interest → `INTEREST_TYPE_UNKNOWN` (Error, not imported, message quotes no statement content).
 - **Duplicate/correction guard** (`IncomeEventFiler.FileAsync`, used by statement
   imports *and* manual entry): before creating a filing, all existing filings for the
   same `IncomeEventKey` — `(taxpayer, income type, paying entity, income date, currency)` —
@@ -167,11 +170,12 @@ Examples: income 2024-03-01 → raw 2024-03-31 (Sunday) → **2024-04-01**; inco
   compared case-insensitively, ASCII). Currency is part of the key (issue #186): USD and EUR
   interest from IBKR on one date are two filings. `Filing.IncomeCurrency` is null on filings
   created before migration 0017; such a filing matches every currency, so re-imports of old
-  statements stay idempotent. Same gross RSD → already filed; an import skips silently (idempotent
+  statements stay idempotent. Same gross RSD **and same withholding RSD** → already filed; an import skips silently (idempotent
   re-import), a manual entry is refused as `FILING_CREATE_DUPLICATE`. Different gross
-  RSD → a correction (e.g. broker reversal + re-book); **no filing is created** and
+  **or withholding** RSD → a correction (e.g. broker reversal + re-book); **no filing is created** and
   `FILING_CORRECTION_DETECTED` is surfaced for manual review — never silently create a
-  second filing or mutate the existing one.
+  second filing or mutate the existing one. Any withholding change counts, even when tax payable is
+  unchanged: the withholding credit is a filed field.
 
 ## Filing lifecycle
 

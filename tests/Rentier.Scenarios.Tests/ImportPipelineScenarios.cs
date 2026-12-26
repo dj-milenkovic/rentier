@@ -8,6 +8,7 @@ using Rentier.Application.Repositories;
 using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
+using Rentier.Tests.Common.Fakes;
 using Xunit;
 
 namespace Rentier.Scenarios.Tests;
@@ -308,6 +309,86 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
         filings.Should().HaveCount(1);
         filings[0].FilingDeadline.Should().Be(new DateOnly(2024, 2, 19),
             because: "02-15 (holiday) → 02-16 (holiday) → 02-17 (Sat) → 02-19 (Mon)");
+    }
+
+    private async Task<(ProcessReportsResult Result, Report Report)> ProcessNewReportAsync(
+        string fileName, byte[] csv, CancellationToken ct)
+    {
+        var report = Report.Create(_importerId, fileName, csv, null, TestClock.TODAY);
+        await _fixture.Get<IReportRepository>().AddAsync(report, ct);
+
+        var result = await _fixture.Get<ICommandHandler<ProcessReportsCommand, Result<ProcessReportsResult, Error>>>()
+            .HandleAsync(new ProcessReportsCommand(), ct);
+
+        result.IsSuccess.Should().BeTrue(because: result.IsSuccess ? string.Empty : result.Error.Message);
+        var stored = await _fixture.Get<IReportRepository>().GetByIdAsync(report.Id, ct);
+        return (result.Value, stored!);
+    }
+
+    /// <summary>
+    /// Issue #280. Rate 108.50 RSD/USD on 2024-01-31. Credit interest 5.42 USD:
+    ///   gross = Round(5.42 × 108.50, 2) = Round(588.07, 2) = 588.07
+    ///   grossTax = Round(588.07 × 0.15, 2) = Round(88.2105, 2) = 88.21; WHT 0; taxPayable = 88.21.
+    /// The SYEP row (0.37 USD) is neither credit nor debit interest and sits on CSV row 3:
+    /// it is reported as an Error diagnostic, not filed, and the report is PartialError.
+    /// Total rows (rows 4-8) produce no diagnostics.
+    /// </summary>
+    [Fact]
+    public async Task ProcessReports_UnrecognisedInterestRow_FilesCreditAndEndsPartialErrorWithRowDiagnostic()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await SeedRateAsync(new DateOnly(2024, 1, 31), 108.50m, ct);
+        var csv = Encoding.UTF8.GetBytes(
+            "Interest,Header,Currency,Date,Description,Amount\n" +
+            "Interest,Data,USD,2024-01-31,USD Credit Interest for Jan-2024,5.42\n" +
+            "Interest,Data,USD,2024-01-31,USD IBKR Managed Securities (SYEP) Interest for Jan-2024,0.37\n" +
+            "Interest,Data,Total,,,5.79\n" +
+            "Interest,Data,Total in EUR,,,5.33\n" +
+            "Interest,Data,Total Interest in EUR,,,5.33\n" +
+            "Interest,Data,Total\n" +
+            "Interest,Total,USD,,Total,5.79\n");
+
+        var (result, report) = await ProcessNewReportAsync("interest_syep.csv", csv, ct);
+
+        report.Status.Should().Be(ReportStatus.PartialError);
+        result.ReportsPartialError.Should().Be(1);
+        result.EventErrors.Should().ContainSingle().Which.Should().Match<FilingCreationError>(e =>
+            e.ErrorCode == "INTEREST_TYPE_UNKNOWN" && e.RowNumber == 3);
+        var filing = (await _fixture.Get<IFilingRepository>().GetAllAsync(ct)).Should().ContainSingle().Subject;
+        filing.GrossIncomeRsd.Should().Be(588.07m);
+        filing.GrossTaxPayableRsd.Should().Be(88.21m);
+        filing.TaxPayableRsd.Should().Be(88.21m);
+    }
+
+    /// <summary>
+    /// Issue #308. Rate 108.50: dividend 100 USD gross = 10850.00 RSD. Statement 1 has no withholding
+    /// (WHT 0.00, tax payable 1627.50). Statement 2, same payment, shows 10 USD withheld (1085.00 RSD).
+    /// The gross is equal but withholding differs, so it is a correction: nothing is added or changed.
+    /// </summary>
+    [Fact]
+    public async Task ProcessReports_SamePaymentLaterStatementAddsWithholding_FlagsCorrectionAndKeepsFiling()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await SeedRateAsync(new DateOnly(2024, 3, 1), 108.50m, ct);
+        var withoutWht = Encoding.UTF8.GetBytes(
+            "Dividends,Header,Currency,Date,Description,Amount\n" +
+            "Dividends,Data,USD,2024-03-01,\"AAPL(US0378331005) Cash Dividend USD 1.00 per Share\",100.00\n");
+        var withWht = Encoding.UTF8.GetBytes(
+            "Dividends,Header,Currency,Date,Description,Amount\n" +
+            "Dividends,Data,USD,2024-03-01,\"AAPL(US0378331005) Cash Dividend USD 1.00 per Share\",100.00\n" +
+            "Withholding Tax,Header,Currency,Date,Description,Amount\n" +
+            "Withholding Tax,Data,USD,2024-03-01,\"AAPL(US0378331005) Cash Dividend USD 1.00 per Share - US Tax\",-10.00\n");
+        var (first, _) = await ProcessNewReportAsync("without_wht.csv", withoutWht, ct);
+
+        var (second, secondReport) = await ProcessNewReportAsync("with_wht.csv", withWht, ct);
+
+        first.FilingsCreated.Should().Be(1);
+        second.EventErrors.Should().ContainSingle().Which.ErrorCode.Should().Be("FILING_CORRECTION_DETECTED");
+        secondReport.Status.Should().Be(ReportStatus.Error);
+        var filing = (await _fixture.Get<IFilingRepository>().GetAllAsync(ct)).Should().ContainSingle().Subject;
+        filing.GrossIncomeRsd.Should().Be(10850.00m);
+        filing.WhtPaidRsd.Should().Be(0.00m);
+        filing.TaxPayableRsd.Should().Be(1627.50m);
     }
 
     private static byte[] DividendCsv(string date) => Encoding.UTF8.GetBytes(

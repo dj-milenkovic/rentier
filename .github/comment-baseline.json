@@ -20,7 +20,7 @@
   "tests/Rentier.UnitTests/Application/Common/PaginationValidatorTests.cs": 1,
   "tests/Rentier.UnitTests/Application/CrossRateSynthesisTests.cs": 1,
   "tests/Rentier.UnitTests/Application/ExportFilingCommandHandlerTests.cs": 2,
-  "tests/Rentier.UnitTests/Application/Filings/IncomeEventFilerTests.cs": 2,
+  "tests/Rentier.UnitTests/Application/Filings/IncomeEventFilerTests.cs": 1,
   "tests/Rentier.UnitTests/Application/GetFilingsQueryHandlerTests.cs": 1,
   "tests/Rentier.UnitTests/Application/GetReportAttachmentQueryHandlerTests.cs": 2,
   "tests/Rentier.UnitTests/Application/Handlers/GetDashboardQueryHandlerTests.cs": 6,

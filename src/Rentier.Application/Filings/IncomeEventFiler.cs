@@ -55,7 +55,9 @@ public sealed class IncomeEventFiler
     /// <summary>
     /// Assesses <paramref name="incomeEvent"/> and adds its filing to <paramref name="filings"/>
     /// unless a filing for the same income event (<see cref="IncomeEventKey"/>: taxpayer, income
-    /// type, paying entity, income date and currency) already exists. Inside a unit of work,
+    /// type, paying entity, income date and currency) already exists. A filing counts as the same
+    /// only when both its gross RSD and its withholding RSD match; any other existing filing is a
+    /// correction and nothing is added or changed. Inside a unit of work,
     /// filings staged earlier in the same operation count.
     /// Storage failures are not caught: they are not a property of the event.
     /// </summary>
@@ -76,15 +78,17 @@ public sealed class IncomeEventFiler
 
         if (existing.Count > 0)
         {
-            var sameGross = existing.FirstOrDefault(f => f.GrossIncomeRsd == info.GrossIncomeRsd);
-            if (sameGross is not null)
-                return new FilingOutcome.AlreadyFiled(sameGross);
+            var sameAmounts = existing.FirstOrDefault(f => RecordsSameAmounts(f, info));
+            if (sameAmounts is not null)
+                return new FilingOutcome.AlreadyFiled(sameAmounts);
 
-            return new FilingOutcome.CorrectionDetected(existing[0], info.GrossIncomeRsd,
+            var quoted = existing.FirstOrDefault(f => f.GrossIncomeRsd == info.GrossIncomeRsd) ?? existing[0];
+            return new FilingOutcome.CorrectionDetected(quoted, info.GrossIncomeRsd, info.WhtPaidRsd,
                 new Error(ErrorCodes.FILING_CORRECTION_DETECTED,
                     string.Create(CultureInfo.InvariantCulture,
                         $"A {incomeEvent.Currency} filing for '{incomeEvent.PayingEntity}' on {incomeEvent.Date:yyyy-MM-dd} already exists " +
-                        $"with gross {existing[0].GrossIncomeRsd} RSD; this event yields {info.GrossIncomeRsd} RSD " +
+                        $"with gross {quoted.GrossIncomeRsd:0.00} RSD and withholding {quoted.WhtPaidRsd:0.00} RSD; " +
+                        $"this event yields gross {info.GrossIncomeRsd:0.00} RSD and withholding {info.WhtPaidRsd:0.00} RSD " +
                         $"(e.g. a broker correction). Review and adjust the filing manually.")));
         }
 
@@ -108,4 +112,7 @@ public sealed class IncomeEventFiler
             return new FilingOutcome.Failed(new Error(ErrorCodes.DOMAIN_ERROR, ex.Message));
         }
     }
+
+    private static bool RecordsSameAmounts(Filing filing, FilingInfo info) =>
+        filing.GrossIncomeRsd == info.GrossIncomeRsd && filing.WhtPaidRsd == info.WhtPaidRsd;
 }
