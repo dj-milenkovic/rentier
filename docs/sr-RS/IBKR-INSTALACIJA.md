@@ -121,7 +121,7 @@ Interest,Data,USD,2024-01-31,USD Credit Interest for Jan-2024,12.45,...
 Interest,Data,USD,2024-01-31,USD Debit Interest for Jan-2024,-3.20,...
 ```
 
-> Rentier obrađuje samo redove čiji opis sadrži **"Credit Interest"** ili **"Debit Interest"**. Drugi opisi kamata se ignorišu.
+> Rentier obrađuje samo redove čiji opis sadrži **"Credit Interest"** ili **"Debit Interest"**. Red čiji opis ne sadrži nijednu od te dve fraze prijavljuje se kao greška reda (`INTEREST_TYPE_UNKNOWN`) i ne uvozi se, pa izveštaj dobija status **Delimična greška** (ili **Greška** ako ništa drugo iz njega nije moglo da se prijavi). Proverite taj red (na primer kamata iz programa pozajmljivanja akcija) i ručno ga prijavite ako je oporeziv prihod. Redovi sa ukupnim iznosima (Total) se ignorišu.
 >
 > Redovi pripisane kamate (Credit Interest) za isti datum i valutu sabiraju se sa svojim predznakom, pa negativan red "Credit Interest" (korekcija ili storno) umanjuje oporezivu kamatu za taj mesec. Odbitna kamata (Debit Interest) uvek se čita kao pozitivan iznos.
 
@@ -141,6 +141,7 @@ Base Currency Exchange Rate,Data,USD,2024-03-15,...,EUR,0.91723,...
 | Upoređeni red `Withholding Tax,Data` | WHT kredit primenjuje se na odgovarajuću prijavu dividende |
 | Red `Interest,Data` sa "Credit Interest" | Moguća prijava sa vrstom dohodka **Interest** |
 | Red `Interest,Data` sa "Debit Interest" | Uvezeno ali nije korišćeno za poreske prijave (debit kamate nisu oporezivi dohodak u Srbiji — proverite sa savetnikom) |
+| Red `Interest,Data` sa bilo kojim drugim opisom | Prijavljeno kao greška reda (`INTEREST_TYPE_UNKNOWN`); nije uvezeno — ručno prijavite ako je oporezivo |
 | Neupoređeni WHT red (nema odgovarajuće dividende) | Prijavljeno kao greška reda u izveštaju; nije kreirana prijava |
 | Redovi dividende ili pripisane kamate čiji je zbir nula (potpuni storno) | Nema prijave; samo zabeleženo u logu |
 | Redovi dividende ili pripisane kamate čiji je zbir negativan (samostalan storno) | Prijavljeno kao greška reda; ručno ispravite prvobitnu prijavu |
@@ -174,6 +175,12 @@ Dividenda ili pripisana kamata je potpuno stornirana, ali je na njoj ostao porez
 
 ### "WHT_NET_REFUND"
 Za jednu isplatu stornirano je više poreza po odbitku nego što je zadržano (npr. povraćaj poreza iz ranijeg izveštaja). Prijava se ne kreira; ručno prilagodite prvobitnu prijavu.
+
+### "INTEREST_TYPE_UNKNOWN"
+Red `Interest,Data` čiji opis ne sadrži ni "Credit Interest" ni "Debit Interest" nije uvezen. Izveštaj dobija status Delimična greška (ili Greška ako ništa drugo nije moglo da se prijavi). Proverite taj red izveštaja i, ako je oporeziv prihod, ručno ga prijavite.
+
+### "ROW_TOO_SHORT"
+Red ima manje kolona nego što se očekuje. Obično je datoteka oštećena ili ručno menjana; ponovo izvezite izveštaj iz IBKR-a.
 
 ### Prazan uvoz nakon sinhronizacije e-pošte
 Proverite sledeće redom:

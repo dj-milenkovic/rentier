@@ -779,6 +779,130 @@ public sealed class IbkrCsvParserTests
             && e.Message.StartsWith("WHT row", StringComparison.Ordinal));
     }
 
+    private const string INTEREST_UNKNOWN_MESSAGE =
+        "Interest row is neither credit nor debit interest; its amount was not imported. If it is taxable income, file it manually.";
+
+    /// <summary>Row 3 is the unclassifiable row; rows 4-8 are the total-row shapes of a real statement.</summary>
+    private const string INTEREST_WITH_UNKNOWN_ROW_CSV = """
+        Interest,Header,Currency,Date,Description,Amount
+        Interest,Data,USD,2024-01-31,USD Credit Interest for Jan-2024,5.42
+        Interest,Data,USD,2024-01-31,USD IBKR Managed Securities (SYEP) Interest for Jan-2024,0.37
+        Interest,Data,Total,,,5.79
+        Interest,Data,Total in EUR,,,5.33
+        Interest,Data,Total Interest in EUR,,,5.33
+        Interest,Data,Total
+        Interest,Total,USD,,Total,5.79
+        """;
+
+    [Fact]
+    public async Task ParseAsync_InterestRowWithFiveFields_ReportsRowTooShortWithInterestPrefix()
+    {
+        var csv = """
+            Interest,Header,Currency,Date,Description,Amount
+            Interest,Data,USD,2024-01-31,USD Credit Interest for Jan-2024
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle().Which.Should().Match<ParseError>(e =>
+            e.Code == "ROW_TOO_SHORT" && e.Severity == ParseSeverity.Error && e.RowNumber == 2
+            && e.Message == "Interest row has 5 fields, expected >=6.");
+    }
+
+    [Fact]
+    public async Task ParseAsync_InterestRowNeitherCreditNorDebit_ReportsInterestTypeUnknownErrorAtItsRow()
+    {
+        var result = await ParseAsync(INTEREST_WITH_UNKNOWN_ROW_CSV);
+
+        result.Errors.Should().ContainSingle().Which.Should().Match<ParseError>(e =>
+            e.Code == "INTEREST_TYPE_UNKNOWN" && e.Severity == ParseSeverity.Error && e.RowNumber == 3);
+    }
+
+    [Fact]
+    public async Task ParseAsync_InterestRowNeitherCreditNorDebit_KeepsCreditInterestOfOtherRows()
+    {
+        var result = await ParseAsync(INTEREST_WITH_UNKNOWN_ROW_CSV);
+
+        result.Interest.Should().ContainSingle().Which.Should().Match<InterestRecord>(i =>
+            i.Type == InterestType.Credit && i.Amount == 5.42m && i.Currency == "USD");
+    }
+
+    [Theory]
+    [InlineData("Interest,Data,Total,,,5.79")]
+    [InlineData("Interest,Data,Total in EUR,,,5.33")]
+    [InlineData("Interest,Data,Total Interest in EUR,,,5.33")]
+    [InlineData("Interest,Data,Total")]
+    [InlineData("Interest,Total,USD,,Total,5.79")]
+    public async Task ParseAsync_InterestTotalRow_ReportsNoDiagnostics(string totalRow)
+    {
+        var csv = "Interest,Header,Currency,Date,Description,Amount\n" +
+                  "Interest,Data,USD,2024-01-31,USD Credit Interest for Jan-2024,5.42\n" +
+                  totalRow;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_InterestRowNeitherCreditNorDebit_MessageQuotesNoStatementContent()
+    {
+        var result = await ParseAsync(INTEREST_WITH_UNKNOWN_ROW_CSV);
+
+        var message = result.Errors.Single().Message;
+        message.Should().Be(INTEREST_UNKNOWN_MESSAGE);
+        message.Should().NotContain("SYEP").And.NotContain("0.37");
+    }
+
+    [Theory]
+    [InlineData("Interest,Data", 2)]
+    [InlineData("Interest,Data,USD", 3)]
+    [InlineData("Interest,Data,USD,2024-01-31,USD Credit Interest for Jan-2024", 5)]
+    public async Task ParseAsync_InterestRowUnderSixFieldsAndNotTotal_ReportsRowTooShortWithFieldCount(string row, int fields)
+    {
+        var csv = "Interest,Header,Currency,Date,Description,Amount\n" + row;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle().Which.Message.Should().Be($"Interest row has {fields} fields, expected >=6.");
+    }
+
+    [Theory]
+    [InlineData("Interest,Data,USD,2024-01-31,,0.37")]
+    [InlineData("Interest,Data,USD,2024-01-31,Interest for Jan-2024,0.37")]
+    public async Task ParseAsync_InterestRowWithBlankOrGenericDescription_ReportsInterestTypeUnknown(string row)
+    {
+        var csv = "Interest,Header,Currency,Date,Description,Amount\n" + row;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle().Which.Code.Should().Be("INTEREST_TYPE_UNKNOWN");
+    }
+
+    [Fact]
+    public async Task ParseAsync_InterestTotalRowInLowerCase_ReportsNoDiagnostics()
+    {
+        var csv = "Interest,Header,Currency,Date,Description,Amount\n" +
+                  "Interest,Data,total in eur,,,5.33";
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_InterestRowTooShortAndUnknown_ReportsOneDiagnosticPerRow()
+    {
+        var csv = """
+            Interest,Header,Currency,Date,Description,Amount
+            Interest,Data,USD,2024-01-31,USD SYEP Interest for Jan-2024
+            """;
+
+        var result = await ParseAsync(csv);
+
+        result.Errors.Should().ContainSingle().Which.Code.Should().Be("ROW_TOO_SHORT");
+    }
+
     [Fact]
     public async Task ParseAsync_WithholdingRowWithBadDate_ReportsWhtDateInvalidAndLeavesWithholdingZero()
     {

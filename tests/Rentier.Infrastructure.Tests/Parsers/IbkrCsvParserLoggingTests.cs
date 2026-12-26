@@ -51,6 +51,17 @@ public sealed class IbkrCsvParserLoggingTests
     }
 
     [Fact]
+    public async Task ParseAsync_UnrecognisedInterestRow_LogsNoDescriptionOrAmount()
+    {
+        var log = await ParseAsync("""
+            Interest,Header,Currency,Date,Description,Amount
+            Interest,Data,USD,2024-01-31,USD IBKR Managed Securities (SYEP) Interest for Jan-2024,0.37
+            """);
+
+        log.AllMessages.Should().NotContain("SYEP").And.NotContain("0.37");
+    }
+
+    [Fact]
     public async Task ParseAsync_NoRecognisedSections_LogsWarningWithoutFileContent()
     {
         var log = await ParseAsync("Some,Other,Statement\nSECRETVALUE,1,2");

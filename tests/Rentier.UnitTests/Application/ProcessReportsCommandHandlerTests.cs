@@ -303,6 +303,46 @@ public partial class ProcessReportsCommandHandlerTests
         await filingRepo.DidNotReceive().AddAsync(Arg.Any<Filing>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>
+    /// Rate 117: gross = 100 × 117 = 11700.00 and withholding = 15 × 117 = 1755.00. The existing
+    /// filing has the same gross 11700.00 but withholding 0.00, so the import is a correction.
+    /// </summary>
+    [Fact]
+    public async Task HandleAsync_ExistingFilingSameGrossDifferentWithholding_FlagsCorrectionAndAddsNothing()
+    {
+        var importer = MakeImporter();
+        var report = MakeReportWithContent(importer.Id);
+
+        var reportRepo = Substitute.For<IReportRepository>();
+        reportRepo.StubPendingReports(report);
+
+        var importerRepo = Substitute.For<IImporterRepository>();
+        importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
+
+        var dividends = new[] { new DividendRecord(TestDate, "USD", "ACME Corp", 100m, 15m) };
+        var parser = Substitute.For<IStatementParser>();
+        parser.ParseAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
+            .Returns(Result<StatementParseResult, Error>.Success(new StatementParseResult(dividends, [], [], [])));
+
+        var rateFetcher = Substitute.For<IExchangeRateFetcher>();
+        rateFetcher.FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 117m)));
+
+        var filingRepo = Substitute.For<IFilingRepository>();
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { MakeExistingFiling("ACME Corp", 11700.00m) });
+
+        var handler = MakeHandler(
+            reportRepo: reportRepo, importerRepo: importerRepo,
+            filingRepo: filingRepo, rateFetcher: rateFetcher, parser: parser);
+
+        var result = await handler.HandleAsync(new ProcessReportsCommand(), TestContext.Current.CancellationToken);
+
+        result.Value.ReportsProcessed.Should().Be(0);
+        result.Value.EventErrors.Should().ContainSingle().Which.ErrorCode.Should().Be(ErrorCodes.FILING_CORRECTION_DETECTED);
+        await filingRepo.DidNotReceive().AddAsync(Arg.Any<Filing>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task HandleAsync_InterestCorrectionDetected_AddsErrorWithoutCreatingFiling()
     {
