@@ -115,6 +115,9 @@ steps, and keep UI state consistent under ReactiveUI's threading and command sem
 - Text built from resources is re-raised after a language switch, without a reload.
 - When the built-in release notes cannot be read, What's new shows a localized message, not
   the technical error (`WhatsNewSettingsViewModel`): the notes ship with the app.
+- Settings > What's new and the update dialog both render each version through
+  `ReleaseNoteCardView`, so they cannot drift. The release date uses `DateDisplay` and is
+  formatted when the notes load, so a Region format change shows after a reload.
 
 **Views**
 - `SyncView` code-behind auto-scrolls the log (accepted: Avalonia has no built-in

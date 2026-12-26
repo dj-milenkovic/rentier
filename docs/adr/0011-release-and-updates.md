@@ -28,8 +28,23 @@ decisions.
 - In-app notes (Settings > What's new, and `vpk --releaseNotes`) are built from each merged
   PR's `## Release note` section for the last 10 versions after `RELEASE_NOTES_SINCE`;
   older PRs have no such section. The file is never committed. The release-notes tool's
-  `build` reads the PR descriptions that `plan` listed from `<dir>/<version>/<pr number>.md`,
-  and the version tags from a file with one tag per line.
+  `build` reads the PR title and description that `plan` listed from
+  `<dir>/<version>/<pr number>.json` (`title`, `body`), the version tags from a file with one
+  tag per line, and optionally a `--dates-file` of `v<version> <yyyy-MM-dd>` lines.
+- Each version shows its release date and its notes grouped New, Fixed, Improved, Other. Both
+  are metadata in whole-line HTML comments (`<!-- published: yyyy-MM-dd -->` after the version
+  heading, `<!-- group: new|fixed|improved|other -->` inside a language section), written by
+  `ReleaseNotesDocument.Format` and read by `ReleaseNotesDocument.Parse`. A date in the version
+  heading is not possible: the heading regex of every installed app rejects trailing text. Comments
+  are stripped by those apps before parsing, so they read a grouped document as one flat list per
+  version, without a date, and a document without markers reads as one ungrouped group. A
+  contributor cannot inject a marker, because `PrReleaseNote` strips comments from the PR body.
+  An unknown group key maps to Other, so a newer tool's group still shows.
+- The group is the PR title's type (`PrTitle.GroupOf`: `feat` New, `fix` Fixed, `perf` Improved,
+  anything else Other; scopes ignored), and the no-user-facing-change generic line is in Other.
+  The date is the `published_at` UTC date of the version's GitHub release, or the UTC run date
+  for the version being released (`Cli.Build`). The date is cosmetic, so a date that cannot be
+  read warns and the version shows without one; it never stops the release.
 - Notes are built before tagging: a release with no user-facing change stops before
   anything is tagged unless explicitly allowed. A PR description that cannot be fetched
   stops the release rather than dropping that note.

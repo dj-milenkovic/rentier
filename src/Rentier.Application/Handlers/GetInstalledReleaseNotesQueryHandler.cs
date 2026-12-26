@@ -30,7 +30,7 @@ public sealed class GetInstalledReleaseNotesQueryHandler
                 IReadOnlyList<ReleaseNoteDto> notes =
                 [
                     .. ReleaseNotesDocument.Parse(markdown)
-                        .Select(e => new ReleaseNoteDto(e.DisplayVersion, e.For(query.CultureCode))),
+                        .Select(e => e.ToDto(query.CultureCode)),
                 ];
                 return Result<IReadOnlyList<ReleaseNoteDto>, Error>.Success(notes);
             },

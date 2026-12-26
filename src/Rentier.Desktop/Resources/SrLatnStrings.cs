@@ -344,5 +344,10 @@ public static class SrLatnStrings
         ["ReleaseNotesDialog_Title"] = STA_JE_NOVO,
         ["ReleaseNotesDialog_Subheader"] = "Izmene od {0} do {1}",
         ["ReleaseNotesDialog_Close"] = "Zatvori",
+        ["ReleaseNotes_Group_New"] = "Novo",
+        ["ReleaseNotes_Group_Fixed"] = "Ispravljeno",
+        ["ReleaseNotes_Group_Improved"] = "Poboljšano",
+        ["ReleaseNotes_Group_Other"] = "Ostalo",
+        ["ReleaseNotes_VersionWithDate_AccessibleName"] = "{0}, objavljeno {1}",
     };
 }

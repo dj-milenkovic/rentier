@@ -59,7 +59,7 @@ While an update is offered, downloading or ready, the bar also has a **What's ne
 
 If the download or the installation fails, a red bar shows **"Update failed: <reason>"** with **Retry** and **Dismiss**. **Retry** downloads the update again; when it is done, the "Update ready" bar appears again. If the reason says the update could not be installed, you can also close and reopen Rentier: it installs a downloaded update when it starts. If Rentier cannot reach the Releases page, for example when you are offline, it shows no bar and simply checks again on the next start.
 
-To read the changes in the version you have, and in the nine before it, open **Settings → What's new**. Older versions are listed on the [GitHub Releases](https://github.com/dj-milenkovic/rentier/releases) page.
+To read the changes in the version you have, and in the nine before it, open **Settings → What's new**. Each version shows the date it was released, with its changes grouped under New, Fixed, Improved and Other. Older versions are listed on the [GitHub Releases](https://github.com/dj-milenkovic/rentier/releases) page.
 
 ### Switching from a package that does not update itself
 

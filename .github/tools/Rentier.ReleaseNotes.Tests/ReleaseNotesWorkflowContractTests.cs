@@ -58,6 +58,48 @@ public class ReleaseNotesWorkflowContractTests
         step.Should().MatchRegex(@"::error::Could not read the description[^\n]*\n\s*exit 1");
     }
 
+    private static string CollectStep() =>
+        Regex.Match(ReleaseWorkflow(), @"- name: Collect PR descriptions\n(?<body>(?:        .*\n|\n)*)").Groups["body"].Value;
+
+    [Fact]
+    public void CollectPrDescriptions_FetchesTitleAndBodyAsJson()
+    {
+        var step = CollectStep();
+
+        step.Should().Contain("title: (.title // \"\")");
+        step.Should().Contain("\"pr-bodies/${ver}/${pr}.json\"");
+    }
+
+    [Fact]
+    public void CollectPrDescriptions_NewVersionDate_IsUtcRunDate()
+    {
+        CollectStep().Should().Contain("date -u +%F");
+    }
+
+    [Fact]
+    public void CollectPrDescriptions_PublishedDates_FromReleasesApi()
+    {
+        var step = CollectStep();
+
+        step.Should().Contain("releases/tags/");
+        step.Should().Contain("published_at");
+    }
+
+    [Fact]
+    public void CollectPrDescriptions_MissingDate_DoesNotStopTheRelease()
+    {
+        var step = CollectStep();
+        var afterWarning = step[step.IndexOf("::warning::No published date", StringComparison.Ordinal)..];
+
+        afterWarning.Split("prev=", 2)[0].Should().NotContain("exit 1");
+    }
+
+    [Fact]
+    public void BuildReleaseNotes_PassesTheDatesFile()
+    {
+        ReleaseWorkflow().Should().Contain("--dates-file dates.txt");
+    }
+
     [Theory]
     [InlineData("build-windows")]
     [InlineData("build-macos")]

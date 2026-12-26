@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Rentier.Desktop.ViewModels"
-             xmlns:dto="using:Rentier.Application.DTOs"
-             xmlns:md="using:Rentier.Desktop.Controls.Markdown"
+             xmlns:services="using:Rentier.Desktop.Services"
+             xmlns:rn="using:Rentier.Desktop.Controls.ReleaseNotes"
              x:Class="Rentier.Desktop.Views.WhatsNewSettingsView"
              x:DataType="vm:WhatsNewSettingsViewModel"
              x:CompileBindings="False">
@@ -41,19 +41,8 @@
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="dto:ReleaseNoteDto">
-            <Border Classes="card"
-                    BorderBrush="{DynamicResource RentierBorderBrush}"
-                    BorderThickness="1">
-              <StackPanel Spacing="8">
-                <TextBlock Text="{Binding Version}"
-                           FontSize="15" FontWeight="SemiBold"
-                           Foreground="{DynamicResource RentierTextPrimaryBrush}" />
-                <md:MarkdownView Markdown="{Binding Markdown}"
-                                 TextElement.Foreground="{DynamicResource RentierTextPrimaryBrush}"
-                                 TextElement.FontSize="13" />
-              </StackPanel>
-            </Border>
+          <DataTemplate x:DataType="services:ReleaseNoteCard">
+            <rn:ReleaseNoteCardView Card="{Binding}" />
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>

@@ -2,10 +2,9 @@ using System.Diagnostics.CodeAnalysis;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Rentier.Desktop.Controls.Markdown;
+using Rentier.Desktop.Controls.ReleaseNotes;
 using Rentier.Desktop.Services;
 
 namespace Rentier.Desktop.Dialogs;
@@ -29,25 +28,7 @@ internal static class ReleaseNotesDialogHelper
 
         var notes = new StackPanel { Spacing = 12 };
         foreach (var note in request.Notes)
-        {
-            var card = new Border
-            {
-                Classes = { "card" },
-                BorderThickness = new Thickness(1),
-                Child = new StackPanel
-                {
-                    Spacing = 8,
-                    Children =
-                    {
-                        Themed(new TextBlock { Text = note.Version, FontSize = 15, FontWeight = FontWeight.SemiBold },
-                            TextBlock.ForegroundProperty, "RentierTextPrimaryBrush"),
-                        Themed(new MarkdownView { Markdown = note.Markdown },
-                            TextElement.ForegroundProperty, "RentierTextPrimaryBrush"),
-                    },
-                },
-            };
-            notes.Children.Add(Themed(card, Border.BorderBrushProperty, "RentierBorderBrush"));
-        }
+            notes.Children.Add(new ReleaseNoteCardView { Card = note });
 
         if (releasesPage is not null)
             notes.Children.Add(new HyperlinkButton { Content = labels.OlderReleases, NavigateUri = releasesPage, Padding = new Thickness(0) });

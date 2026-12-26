@@ -35,19 +35,27 @@ public static partial class ReleaseNotesBuilder
     /// What a version without user-facing changes shows: such a release is only made on purpose,
     /// with the release workflow's override (e.g. a dependency security fix).
     /// </summary>
-    public static ReleaseNotesEntry GenericEntry(Version version) => new(
+    public static ReleaseNotesEntry GenericEntry(Version version, DateOnly? publishedOn = null) => new(
         version,
-        "- Stability and security improvements.",
-        "- Poboljšanja stabilnosti i bezbednosti.");
+        [new ReleaseNotesGroup(
+            ReleaseNoteGroupKind.Other,
+            "- Stability and security improvements.",
+            "- Poboljšanja stabilnosti i bezbednosti.")],
+        publishedOn);
 
     /// <summary>
     /// Builds the entries for <paramref name="versions"/>. <paramref name="prBodies"/> returns the
     /// descriptions of the PRs merged for a version, oldest PR first. A PR that another PR of the
     /// same version reverts (<see cref="RevertedPrs"/>) is left out. A version whose PRs carry
     /// no note gets <see cref="GenericEntry"/> and is listed in
-    /// <see cref="BuildResult.WithoutUserFacingChanges"/>.
+    /// <see cref="BuildResult.WithoutUserFacingChanges"/>. Notes are grouped by the PR title's type
+    /// (<see cref="PrTitle.GroupOf"/>), oldest PR first inside a group. <paramref name="publishedOn"/>
+    /// gives each version's release date, or <see langword="null"/> when unknown.
     /// </summary>
-    public static BuildResult Build(IReadOnlyList<Version> versions, Func<Version, IEnumerable<PrBody>> prBodies)
+    public static BuildResult Build(
+        IReadOnlyList<Version> versions,
+        Func<Version, IEnumerable<PrBody>> prBodies,
+        Func<Version, DateOnly?>? publishedOn = null)
     {
         var entries = new List<ReleaseNotesEntry>();
         var withoutChanges = new List<Version>();
@@ -58,13 +66,19 @@ public static partial class ReleaseNotesBuilder
             var reverted = RevertedPrs(prs.Select(p => p.Body));
             var notes = prs
                 .Where(p => !reverted.Contains(p.Number))
-                .Select(p => PrReleaseNote.Parse(p.Body))
-                .Where(n => !n.IsEmpty)
+                .Select(p => (Kind: PrTitle.GroupOf(p.Title), Note: PrReleaseNote.Parse(p.Body)))
+                .Where(n => !n.Note.IsEmpty)
                 .ToList();
-            var entry = new ReleaseNotesEntry(
-                version,
-                string.Join('\n', notes.Select(n => n.English).Where(t => t.Length > 0)),
-                string.Join('\n', notes.Select(n => n.Serbian).Where(t => t.Length > 0)));
+            var groups = notes
+                .GroupBy(n => n.Kind)
+                .OrderBy(g => g.Key)
+                .Select(g => new ReleaseNotesGroup(
+                    g.Key,
+                    string.Join('\n', g.Select(n => n.Note.English).Where(t => t.Length > 0)),
+                    string.Join('\n', g.Select(n => n.Note.Serbian).Where(t => t.Length > 0))))
+                .ToList();
+            var published = publishedOn?.Invoke(version);
+            var entry = new ReleaseNotesEntry(version, groups, published);
 
             if (entry.HasNotes)
             {
@@ -73,7 +87,7 @@ public static partial class ReleaseNotesBuilder
             else
             {
                 withoutChanges.Add(version);
-                entries.Add(GenericEntry(version));
+                entries.Add(GenericEntry(version, published));
             }
         }
 
@@ -95,8 +109,8 @@ public static partial class ReleaseNotesBuilder
     private static partial Regex RevertsLine();
 }
 
-/// <summary>The description of one merged PR.</summary>
-public sealed record PrBody(int Number, string Body);
+/// <summary>The description and title of one merged PR.</summary>
+public sealed record PrBody(int Number, string Body, string? Title = null);
 
 /// <summary>The built entries, and the versions that had no user-facing change.</summary>
 public sealed record BuildResult(IReadOnlyList<ReleaseNotesEntry> Entries, IReadOnlyList<Version> WithoutUserFacingChanges);

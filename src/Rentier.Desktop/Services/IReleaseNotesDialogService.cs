@@ -1,5 +1,3 @@
-using Rentier.Application.DTOs;
-
 namespace Rentier.Desktop.Services;
 
 /// <summary>What the release-notes dialog shows.</summary>
@@ -8,7 +6,7 @@ namespace Rentier.Desktop.Services;
 /// <param name="OfferUpdate">Whether to show an "Update Now" button next to Close.</param>
 public sealed record ReleaseNotesDialogRequest(
     string Subheader,
-    IReadOnlyList<ReleaseNoteDto> Notes,
+    IReadOnlyList<ReleaseNoteCard> Notes,
     bool OfferUpdate);
 
 public interface IReleaseNotesDialogService
