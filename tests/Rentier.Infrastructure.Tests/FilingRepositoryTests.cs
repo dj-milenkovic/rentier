@@ -802,7 +802,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         }
         using var _ = new CultureScope(culture);
 
-        var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, FilingSortColumn.TaxPayable, sortDescending: descending, ct: TestContext.Current.CancellationToken);
+        var (items, _) = await _repository.GetPagedAsync(0, 100, FilingSortColumn.TaxPayable, sortDescending: descending, ct: TestContext.Current.CancellationToken);
 
         items.Select(i => i.TaxPayableRsd).Should().Equal(
             descending ? new[] { 1000m, 100.5m, 10.25m, 9.5m, 2.75m } : new[] { 2.75m, 9.5m, 10.25m, 100.5m, 1000m });
