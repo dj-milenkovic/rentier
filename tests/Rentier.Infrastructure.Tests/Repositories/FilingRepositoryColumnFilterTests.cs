@@ -9,6 +9,7 @@ using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
 using Rentier.Infrastructure.Tests.Persistence;
+using Rentier.Tests.Common.Globalization;
 
 namespace Rentier.Infrastructure.Tests.Repositories;
 
@@ -171,6 +172,19 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
 
         total.Should().Be(1);
         items[0].PayingEntity.Should().Be("Co2024");
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_FilterByFilingDeadlineText_ThaiCulture_MatchesIsoDeadline()
+    {
+        using var _ = new CultureScope("th-TH");
+        await _repository.AddAsync(MakeDividend("Co", new DateOnly(2024, 1, 1)), TestContext.Current.CancellationToken);
+
+        var cf = new FilingColumnFilter(FilingDeadlineText: "2024-01-31");
+        var (_, total) = await _repository.GetPagedAsync(
+            FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+
+        total.Should().Be(1);
     }
 
     [Fact]

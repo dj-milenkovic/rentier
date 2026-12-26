@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Desktop.Services;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -151,7 +152,7 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
 
         var added = newHolidays.Count;
         if (added > 0) HasUnsavedChanges = true;
-        SuccessMessage = string.Format(T(nameof(Strings.Holidays_FetchFromWeb_Success)), added, EndYear - StartYear + 1);
+        SuccessMessage = string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.Holidays_FetchFromWeb_Success)), added, EndYear - StartYear + 1);
     }
 
     private void RegisterActivation(MultipleDisposable disposables)

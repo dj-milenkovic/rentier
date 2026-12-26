@@ -284,7 +284,7 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
 
         if (selectedIds.Count == 0) return;
 
-        var message = string.Format(T(nameof(Strings.BulkDelete_Filings_Confirmation_Message)), selectedIds.Count);
+        var message = string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.BulkDelete_Filings_Confirmation_Message)), selectedIds.Count);
         if (!await ConfirmDeleteAsync(T(nameof(Strings.Filings_Delete_Confirmation_Title)), message))
             return;
 

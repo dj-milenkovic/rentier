@@ -185,14 +185,18 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
             if (!string.IsNullOrWhiteSpace(filter.ImportDateContains))
             {
                 var term = filter.ImportDateContains;
+#pragma warning disable CA1305
                 query = query.Where(r => EF.Functions.Like(r.ImportDate.ToString(), $"%{term}%"));
+#pragma warning restore CA1305
             }
 
             if (!string.IsNullOrWhiteSpace(filter.EmailDateContains))
             {
                 var term = filter.EmailDateContains;
+#pragma warning disable CA1305
                 query = query.Where(r => r.EmailDate != null &&
                     EF.Functions.Like(r.EmailDate.Value.ToString(), $"%{term}%"));
+#pragma warning restore CA1305
             }
 
             if (filter.StatusFilters is { Count: > 0 })

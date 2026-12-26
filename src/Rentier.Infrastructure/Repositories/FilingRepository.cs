@@ -230,7 +230,9 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
         if (!string.IsNullOrEmpty(columnFilter.FilingDeadlineText))
         {
             var dlPattern = $"%{columnFilter.FilingDeadlineText}%";
+#pragma warning disable CA1305
             query = query.Where(f => EF.Functions.Like(f.FilingDeadline.ToString(), dlPattern));
+#pragma warning restore CA1305
         }
 
         return query;

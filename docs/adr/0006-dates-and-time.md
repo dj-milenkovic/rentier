@@ -71,6 +71,10 @@ moves deadlines and loses or repeats emails around midnight.
   so it matches the XML inside. A version before #225 may have saved a mailbox report's name
   under a non-Gregorian year (Thai 2569), so `ImapMailboxSyncService` also checks the legacy
   name (`BuildLegacyReportName`) before importing an attachment again.
+  Text shown to the user passes an explicit culture (normally `CultureInfo.CurrentCulture`, which
+  `RegionFormatService` sets). CA1305 is an error for `src/` (`.editorconfig`), so a call to an
+  overload that takes a format provider must pass one; it does not check interpolated strings
+  (#264), and the EF date filters are suppressed (ADR 0005) (#263).
 
 ## Consequences
 

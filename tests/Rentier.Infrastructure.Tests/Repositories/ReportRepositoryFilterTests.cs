@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,7 @@ using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
 using Rentier.Infrastructure.Tests.Persistence;
 using Rentier.Tests.Common.Fakes;
+using Rentier.Tests.Common.Globalization;
 
 namespace Rentier.Infrastructure.Tests.Repositories;
 
@@ -66,6 +68,34 @@ public class ReportRepositoryFilterTests : IAsyncLifetime
 
         total.Should().Be(2);
         items.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_ImportDateContains_ThaiCulture_MatchesIsoYear()
+    {
+        using var _ = new CultureScope("th-TH");
+        await _repository.AddAsync(
+            Report.Create(_importer.Id, "r1.csv", null, null, TestClock.TODAY),
+            TestContext.Current.CancellationToken);
+
+        var filter = new ReportColumnFilter(ImportDateContains: TestClock.TODAY.ToString("yyyy-MM", CultureInfo.InvariantCulture));
+        var (_, total) = await _repository.GetPagedAsync(filter, 0, 10, true, TestContext.Current.CancellationToken);
+
+        total.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_EmailDateContains_ThaiCulture_MatchesIsoDate()
+    {
+        using var _ = new CultureScope("th-TH");
+        await _repository.AddAsync(
+            Report.Create(_importer.Id, "jan.csv", null, null, TestClock.TODAY, new DateOnly(2024, 1, 15)),
+            TestContext.Current.CancellationToken);
+
+        var filter = new ReportColumnFilter(EmailDateContains: "2024-01-15");
+        var (_, total) = await _repository.GetPagedAsync(filter, 0, 10, true, TestContext.Current.CancellationToken);
+
+        total.Should().Be(1);
     }
 
     [Fact]

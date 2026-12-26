@@ -58,6 +58,11 @@ atomically.
 - A filing without a recorded income currency (created before migration 0017) matches any
   currency; treating it as a different event would re-file every re-imported legacy event.
 - Text search uses `LIKE` so matching is case-insensitive, like the Filings page.
+- Date column filters (`FilingRepository.ApplyColumnFilters`, `ReportRepository.GetPagedAsync`) match
+  `LIKE` against the column's parameterless `ToString()`, which the SQLite provider translates to
+  the stored `yyyy-MM-dd` text, so no .NET culture is involved. The provider does not translate
+  `ToString(IFormatProvider)`, so CA1305 is suppressed around exactly these statements with
+  `#pragma warning disable/restore CA1305` (#263). The th-TH filter tests pin it.
 - Report filters run in SQL (correlated counts) so `TotalCount` and paging reflect the
   filter. An importer filter that matched no importer narrows to nothing; it must not fall
   through to "all reports".

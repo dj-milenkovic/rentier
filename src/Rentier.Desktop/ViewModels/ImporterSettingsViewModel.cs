@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.ObjectModel;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
@@ -255,7 +256,7 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
 
         var confirmed = await _confirmation.ConfirmAsync(new ConfirmationRequest(
             T(nameof(Strings.Importer_Delete_Title)),
-            string.Format(T(nameof(Strings.Importer_Delete_Message)), SelectedImporter.DisplayName),
+            string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.Importer_Delete_Message)), SelectedImporter.DisplayName),
             T(nameof(Strings.Common_Delete)),
             T(nameof(Strings.Common_Cancel))));
         if (!confirmed) return;
