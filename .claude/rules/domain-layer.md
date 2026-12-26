@@ -13,8 +13,6 @@ paths:
 - **`Filing` status transitions** are enforced here: `init → filed → paid`. Any
   invalid transition must throw `DomainException` — never allow silent no-ops or
   generic exceptions for business-rule violations.
-- **`Money`** is the canonical value object: `(decimal Amount, string Currency)`.
-  Reuse it; do not introduce parallel money representations.
 - **`MailboxCursor`** is a discriminated union via `abstract record` with sealed
   derived records. Follow the same pattern for any new discriminated-union-style
   domain concept.

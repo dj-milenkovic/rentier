@@ -35,7 +35,7 @@
   "tests/Rentier.UnitTests/Desktop/Composition/AppPathsTests.cs": 1,
   "tests/Rentier.UnitTests/Desktop/Converters/DateOnlyToStringConverterTests.cs": 2,
   "tests/Rentier.UnitTests/Desktop/FilingRowViewModelTests.cs": 1,
-  "tests/Rentier.UnitTests/Desktop/FilingsViewModelTests.cs": 4,
+  "tests/Rentier.UnitTests/Desktop/FilingsViewModelTests.cs": 3,
   "tests/Rentier.UnitTests/Desktop/Logging/DailyLogFileTests.cs": 1,
   "tests/Rentier.UnitTests/Desktop/MainWindowViewModelSmokeTests.cs": 1,
   "tests/Rentier.UnitTests/Desktop/MainWindowViewModelTests.cs": 1,
