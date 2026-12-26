@@ -17,7 +17,7 @@ Rentier.Desktop         → Avalonia UI, ReactiveUI ViewModels
 **Key patterns:**
 - **CQRS** – Commands (`*Command`) and Queries (`*Query`) with corresponding handlers
 - **Result pattern** – Infrastructure returns `Result<T, Error>` (no exception-as-control-flow)
-- **Value objects** – `Money`, `MailboxCursor`, `HolidayConf` enforce domain invariants
+- **Value objects** – `MailboxCursor`, `HolidayConf` enforce domain invariants
 - **Dependency injection** – Composition root in `Rentier.Desktop/Composition/`
 
 ## Clone & Build

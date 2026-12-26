@@ -27,12 +27,6 @@ public sealed class AppearanceSettingsViewModel : ReactiveObject
     private bool _languageApplyFailed;
     private bool _languageSaveFailed;
 
-    public static IReadOnlyList<(string Code, string DisplayName)> LanguageOptions { get; } =
-    [
-        ("en", "English"),
-        ("sr-Latn", "Srpski"),
-    ];
-
     public AppearanceSettingsViewModel(
         IThemeService themeService,
         ILocalizationService localizationService,

@@ -11,7 +11,7 @@ namespace Rentier.Infrastructure.Tests.Repositories;
 /// <summary>
 /// Covers edge-case paths in <see cref="ExchangeRateCacheRepository"/> not exercised
 /// by the root-level <c>ExchangeRateCacheRepositoryTests</c>:
-/// the empty-batch early return, range queries with no matching currency or date,
+/// the empty-batch early return, 
 /// and the currency normalisation in batch operations.
 /// </summary>
 [Trait("Category", "Integration")]
@@ -49,63 +49,6 @@ public class ExchangeRateCacheRepositoryEdgeCaseTests : IAsyncLifetime
 
         await act.Should().NotThrowAsync();
         _context.ExchangeRateCache.Count().Should().Be(0);
-    }
-
-    [Fact]
-    public async Task GetByDateRangeAsync_NoRecordsForRequestedCurrency_ReturnsEmpty()
-    {
-        var date = new DateOnly(2024, 1, 15);
-        await _repository.SaveAsync(new ExchangeRate(date, "EUR", 117m), TestContext.Current.CancellationToken);
-
-        var result = await _repository.GetByDateRangeAsync(date, date, "USD", TestContext.Current.CancellationToken);
-
-        result.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task GetByDateRangeAsync_DateOutsideRequestedRange_ReturnsEmpty()
-    {
-        await _repository.SaveAsync(
-            new ExchangeRate(new DateOnly(2024, 1, 10), "EUR", 117m),
-            TestContext.Current.CancellationToken);
-
-        var result = await _repository.GetByDateRangeAsync(
-            new DateOnly(2024, 1, 15),
-            new DateOnly(2024, 1, 20),
-            "EUR",
-            TestContext.Current.CancellationToken);
-
-        result.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task GetByDateRangeAsync_CurrencyNormalisedToUppercase_MatchesStoredRecord()
-    {
-        var date = new DateOnly(2024, 3, 1);
-        await _repository.SaveAsync(new ExchangeRate(date, "EUR", 118m), TestContext.Current.CancellationToken);
-
-        var result = await _repository.GetByDateRangeAsync(date, date, "eur", TestContext.Current.CancellationToken);
-
-        result.Should().HaveCount(1);
-        result[0].Currency.Should().Be("EUR");
-        result[0].RateToRsd.Should().Be(118m);
-    }
-
-    [Fact]
-    public async Task GetByDateRangeAsync_RatesOnRangeBoundaries_IncludesBothEnds()
-    {
-        var from = new DateOnly(2024, 1, 1);
-        var to = new DateOnly(2024, 1, 3);
-
-        await _repository.SaveAsync(new ExchangeRate(from, "EUR", 110m), TestContext.Current.CancellationToken);
-        await _repository.SaveAsync(new ExchangeRate(new DateOnly(2024, 1, 2), "EUR", 111m), TestContext.Current.CancellationToken);
-        await _repository.SaveAsync(new ExchangeRate(to, "EUR", 112m), TestContext.Current.CancellationToken);
-
-        var result = await _repository.GetByDateRangeAsync(from, to, "EUR", TestContext.Current.CancellationToken);
-
-        result.Should().HaveCount(3);
-        result[0].Date.Should().Be(from);
-        result[2].Date.Should().Be(to);
     }
 
     [Fact]

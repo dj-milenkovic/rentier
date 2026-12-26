@@ -79,58 +79,6 @@ public static class SeedDataBuilder
         return rates;
     }
 
-    public static IReadOnlyList<Report> Reports(Guid importerId)
-    {
-        var content = "Id,ActivityCode,Symbol,Date,Description,Amount,Currency\n"u8.ToArray();
-        return
-        [
-            Report.Create(importerId, "U12345678_20240301.csv", content, 1001, TestClock.TODAY,
-                emailDate: new DateOnly(2024, 3, 1)),
-            Report.Create(importerId, "U12345678_20240401.csv", content, 1002, TestClock.TODAY,
-                emailDate: new DateOnly(2024, 4, 1)),
-            Report.Create(importerId, "U12345678_20240501.csv", content, 1003, TestClock.TODAY,
-                emailDate: null),
-        ];
-    }
-
-    /// <summary>
-    /// Returns filings across both taxpayer profiles covering all status values and
-    /// decimal amounts chosen to detect precision corruption after schema migration.
-    /// </summary>
-    public static IReadOnlyList<Filing> Filings(Guid primaryProfileId, Guid secondaryProfileId)
-    {
-        var incomeDate = new DateOnly(2024, 3, 15);
-        return
-        [
-            Filing.CreateFromIncome(
-                new FilingInfo(IncomeType.Dividend, "Apple Inc", incomeDate,
-                    grossIncomeRsd: 123456.78m, whtPaidRsd: 18518.52m,
-                    grossTaxPayableRsd: 18518.52m, taxPayableRsd: 0m),
-                primaryProfileId, incomeDate.AddDays(30), new FilingProvenance()),
-
-            FiledFiling(primaryProfileId, "Microsoft Corp",
-                new DateOnly(2024, 4, 10), 87654.32m),
-
-            PaidFiling(primaryProfileId, "Alphabet Inc",
-                new DateOnly(2024, 5, 20), 56789.01m),
-
-            Filing.CreateFromIncome(
-                new FilingInfo(IncomeType.Interest, "Interactive Brokers LLC", new DateOnly(2024, 6, 1),
-                    grossIncomeRsd: 9876.54m, whtPaidRsd: 0m,
-                    grossTaxPayableRsd: 1481.48m, taxPayableRsd: 1481.48m),
-                secondaryProfileId, new DateOnly(2024, 7, 1), new FilingProvenance()),
-
-            FilingWithReference(primaryProfileId, "Amazon.com Inc",
-                new DateOnly(2024, 7, 5), 44321.67m, "97-123456789-12"),
-
-            Filing.CreateFromIncome(
-                new FilingInfo(IncomeType.Dividend, "NIS AD Novi Sad", new DateOnly(2024, 8, 15),
-                    grossIncomeRsd: 33000.00m, whtPaidRsd: 0m,
-                    grossTaxPayableRsd: 4950.00m, taxPayableRsd: 4950.00m),
-                secondaryProfileId, new DateOnly(2024, 9, 14), new FilingProvenance()),
-        ];
-    }
-
     /// <summary>
     /// The exact GrossIncomeRsd values seeded by <see cref="Filings"/>, sorted ascending.
     /// Used by upgrade tests to verify no data loss or precision corruption.
@@ -139,40 +87,4 @@ public static class SeedDataBuilder
     [
         9876.54m, 33000.00m, 44321.67m, 56789.01m, 87654.32m, 123456.78m,
     ];
-
-    public static IReadOnlyList<UserPreference> UserPreferences() =>
-    [
-        new("Language", "sr-Latn"),
-        new("Theme", "Dark"),
-        new("LastOpenedTab", "Filings"),
-    ];
-
-    private static Filing FiledFiling(Guid profileId, string entity, DateOnly date, decimal gross)
-    {
-        var filing = Filing.CreateFromIncome(
-            new FilingInfo(IncomeType.Dividend, entity, date, gross, gross * 0.15m, gross * 0.15m, 0m),
-            profileId, date.AddDays(30), new FilingProvenance());
-        filing.AdvanceStatus(FilingStatus.Filed);
-        return filing;
-    }
-
-    private static Filing PaidFiling(Guid profileId, string entity, DateOnly date, decimal gross)
-    {
-        var filing = Filing.CreateFromIncome(
-            new FilingInfo(IncomeType.Dividend, entity, date, gross, gross * 0.15m, gross * 0.15m, 0m),
-            profileId, date.AddDays(30), new FilingProvenance());
-        filing.AdvanceStatus(FilingStatus.Filed);
-        filing.AdvanceStatus(FilingStatus.Paid);
-        return filing;
-    }
-
-    private static Filing FilingWithReference(
-        Guid profileId, string entity, DateOnly date, decimal gross, string reference)
-    {
-        var filing = Filing.CreateFromIncome(
-            new FilingInfo(IncomeType.Dividend, entity, date, gross, gross * 0.15m, gross * 0.15m, 0m),
-            profileId, date.AddDays(30), new FilingProvenance());
-        filing.SetPaymentReference(reference);
-        return filing;
-    }
 }

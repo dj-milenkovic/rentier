@@ -548,38 +548,6 @@ public class AppearanceSettingsViewModelTests
     }
 
     [Fact]
-    public void LanguageOptions_ContainsExactlyTwoEntries()
-    {
-        AppearanceSettingsViewModel.LanguageOptions.Should().HaveCount(2);
-    }
-
-    [Fact]
-    public void LanguageOptions_ContainsEnglishEntry()
-    {
-        AppearanceSettingsViewModel.LanguageOptions
-            .Should().Contain(opt => opt.Code == "en" && opt.DisplayName == "English");
-    }
-
-    [Fact]
-    public void LanguageOptions_ContainsSrLatnEntry()
-    {
-        AppearanceSettingsViewModel.LanguageOptions
-            .Should().Contain(opt => opt.Code == "sr-Latn" && opt.DisplayName == "Srpski");
-    }
-
-    [Fact]
-    public void LanguageOptions_LabelsAreInOwnLanguage_NotLocalizerBound()
-    {
-        var englishOption = AppearanceSettingsViewModel.LanguageOptions
-            .First(o => o.Code == "en");
-        englishOption.DisplayName.Should().Be("English");
-
-        var serbianOption = AppearanceSettingsViewModel.LanguageOptions
-            .First(o => o.Code == "sr-Latn");
-        serbianOption.DisplayName.Should().Be("Srpski");
-    }
-
-    [Fact]
     public void Constructor_RegionFormatAlreadyApplied_SelectsIt()
     {
         var regionFormat = DesktopTestDoubles.RegionFormat();

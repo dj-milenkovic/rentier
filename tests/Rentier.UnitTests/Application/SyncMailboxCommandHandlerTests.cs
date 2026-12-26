@@ -16,19 +16,6 @@ namespace Rentier.UnitTests.Application;
 
 public class SyncMailboxCommandHandlerTests
 {
-    private static Importer MakeImporterWithMailbox(Guid mailboxId)
-    {
-        var importer = Importer.Create("Test Importer");
-        importer.UpdateDetails(new ImporterDetails("Test Importer", ReportType.IbkrCsv,
-            Guid.NewGuid(), mailboxId, "example.com", "", @".*\.csv", ""));
-        return importer;
-    }
-
-    private static Mailbox MakeMailbox(Guid id)
-    {
-        return Mailbox.Create("imap.example.com", 993, "user@test.com", TestClock.TODAY);
-    }
-
     [Fact]
     public async Task HandleAsync_NoImportersWithMailbox_ReturnsZeroCreated()
     {

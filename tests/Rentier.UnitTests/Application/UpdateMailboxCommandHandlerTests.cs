@@ -17,8 +17,6 @@ public class UpdateMailboxCommandHandlerTests
     private readonly FakeCredentialStore _fakeCredentials = new();
     private readonly UpdateMailboxCommandHandler _handler;
 
-    private static readonly DateOnly TestDate = new(2024, 1, 1);
-
     public UpdateMailboxCommandHandlerTests()
     {
         _handler = new UpdateMailboxCommandHandler(_repo, _fakeCredentials);
