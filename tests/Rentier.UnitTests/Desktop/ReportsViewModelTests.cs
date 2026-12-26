@@ -113,7 +113,7 @@ public class ReportsViewModelTests
     }
 
     [Fact]
-    public async Task OnActivation_TriggersLoadReportsCommand()
+    public async Task OnActivation_TriggersLoadPageCommand()
     {
         var getReports = MakeGetReports();
         var vm = CreateVm(getReports: getReports);

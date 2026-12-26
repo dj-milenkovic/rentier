@@ -22,17 +22,6 @@ public sealed class ExchangeRateCacheRepository : IExchangeRateCacheRepository
             .FindAsync(new object[] { date, currency.ToUpperInvariant() }, ct);
     }
 
-    public async Task<IReadOnlyList<ExchangeRate>> GetByDateRangeAsync(
-        DateOnly from, DateOnly to, string currency, CancellationToken ct = default)
-    {
-        await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        var upper = currency.ToUpperInvariant();
-        return await db.ExchangeRateCache.AsNoTracking()
-            .Where(e => e.Currency == upper && e.Date >= from && e.Date <= to)
-            .OrderBy(e => e.Date)
-            .ToListAsync(ct);
-    }
-
     public async Task SaveAsync(ExchangeRate rate, CancellationToken ct = default)
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);

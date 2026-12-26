@@ -61,15 +61,4 @@ public sealed class MailboxItemViewModel : ReactiveObject
         vm.LastUid = dto.LastUid;
         return vm;
     }
-
-    public void UpdateFrom(MailboxDto dto)
-    {
-        Id = dto.Id;
-        Host = dto.Host;
-        Port = dto.Port;
-        Username = dto.Username;
-        LastSyncDate = dto.LastSyncDate;
-        LastUid = dto.LastUid;
-        this.RaisePropertyChanged(nameof(DisplayName));
-    }
 }

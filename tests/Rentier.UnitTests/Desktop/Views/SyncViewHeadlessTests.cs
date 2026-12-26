@@ -172,7 +172,7 @@ public class SyncViewHeadlessTests
                 Arg.Any<IProgress<SyncProgressEntry>>(),
                 Arg.Any<CancellationToken>())
             .Returns(Result<SyncAllResult, Error>.Success(
-                new SyncAllResult(0, 0, 0, 0, 0, 0, 0, [])));
+                new SyncAllResult(0, 0, 0, 0, [])));
 
         return new SyncViewModel(
             handler,

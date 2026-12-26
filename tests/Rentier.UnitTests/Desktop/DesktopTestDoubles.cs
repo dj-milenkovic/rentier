@@ -50,22 +50,6 @@ internal static class DesktopTestDoubles
     }
 
     /// <summary>
-    /// Registers the Desktop UI services the way <c>CompositionRoot</c> does, but with
-    /// substitutes for the dialog-backed ones (which need a real Avalonia window) and the
-    /// real <see cref="NavigationService"/> so shell navigation can be exercised.
-    /// </summary>
-    public static IServiceCollection AddUiServiceDoubles(IServiceCollection services)
-    {
-        services.AddSingleton(_ => Confirmation());
-        services.AddSingleton(_ => FileSave());
-        services.AddSingleton(_ => ImportDialog());
-        services.AddSingleton<NavigationService>();
-        services.AddSingleton<INavigationService>(sp => sp.GetRequiredService<NavigationService>());
-        services.AddSingleton<INavigationRequestSource>(sp => sp.GetRequiredService<NavigationService>());
-        return services;
-    }
-
-    /// <summary>
     /// An update service that reports "no update available". The shell checks for updates as soon
     /// as it activates, so a bare substitute (whose check returns a null result) is not enough.
     /// </summary>

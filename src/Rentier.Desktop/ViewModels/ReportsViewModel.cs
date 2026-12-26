@@ -56,8 +56,6 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
     public ReactiveCommand<RxVoid, RxVoid> BulkDeleteCommand { get; }
     public ReactiveCommand<Guid, RxVoid> DownloadCommand { get; }
 
-    public ReactiveCommand<RxVoid, RxVoid> LoadReportsCommand => LoadPageCommand;
-
     public ReportsViewModel(
         ReportsHandlers handlers,
         IConfirmationService confirmation,

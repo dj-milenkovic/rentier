@@ -100,35 +100,11 @@
   <data name="Sync_CancelButton" xml:space="preserve">
     <value>⬛ Cancel</value>
   </data>
-  <data name="Sync_Title" xml:space="preserve">
-    <value>Sync</value>
-  </data>
-  <data name="Sync_Starting" xml:space="preserve">
-    <value>Starting mailbox sync...</value>
-  </data>
-  <data name="Sync_ProcessingReports" xml:space="preserve">
-    <value>Processing reports...</value>
-  </data>
-  <data name="Sync_NoNewReports" xml:space="preserve">
-    <value>No new reports to process.</value>
-  </data>
   <data name="Sync_Complete" xml:space="preserve">
     <value>Sync complete: {0} filing(s) created, {1} error(s).</value>
   </data>
   <data name="Sync_Failed" xml:space="preserve">
     <value>Sync failed: {0}</value>
-  </data>
-  <data name="Sync_MailboxComplete" xml:space="preserve">
-    <value>Mailbox sync complete. {0} attachment(s) downloaded.</value>
-  </data>
-  <data name="Sync_NavLabel" xml:space="preserve">
-    <value>Sync</value>
-  </data>
-  <data name="ComingSoon" xml:space="preserve">
-    <value>Coming soon</value>
-  </data>
-  <data name="Settings_Profile_TabHeader" xml:space="preserve">
-    <value>Profile</value>
   </data>
   <data name="Profile_Jmbg_Label" xml:space="preserve">
     <value>JMBG (13 digits)</value>
@@ -160,9 +136,6 @@
   <data name="Profile_JmbgValidation_Error" xml:space="preserve">
     <value>JMBG must be exactly 13 digits.</value>
   </data>
-  <data name="Profile_RequiredField_Error" xml:space="preserve">
-    <value>This field is required.</value>
-  </data>
   <data name="Settings_Holidays_TabHeader" xml:space="preserve">
     <value>Holidays</value>
   </data>
@@ -181,12 +154,6 @@
   <data name="Holidays_FetchFromWeb_Success" xml:space="preserve">
     <value>Fetched {0} holidays for {1} year(s)</value>
   </data>
-  <data name="Holidays_FetchFromWeb_PartialFailure" xml:space="preserve">
-    <value>Fetched {0} holidays; failed to fetch {1} year(s)</value>
-  </data>
-  <data name="Holidays_FetchSuccess" xml:space="preserve">
-    <value>Added {0} holiday(s). {1} duplicate(s) skipped.</value>
-  </data>
   <data name="Holidays_Date_Column" xml:space="preserve">
     <value>Date</value>
   </data>
@@ -202,20 +169,8 @@
   <data name="Holidays_Saved_Confirmation" xml:space="preserve">
     <value>Changes saved successfully.</value>
   </data>
-  <data name="Holidays_ImportError_Prefix" xml:space="preserve">
-    <value>Import failed: </value>
-  </data>
-  <data name="Holidays_ImportYear_Prompt" xml:space="preserve">
-    <value>Enter year to import:</value>
-  </data>
-  <data name="Holidays_InvalidDate_Error" xml:space="preserve">
-    <value>Invalid date format.</value>
-  </data>
   <data name="Holidays_UnsavedChanges_Label" xml:space="preserve">
     <value>Unsaved changes</value>
-  </data>
-  <data name="Settings_Mailboxes_TabHeader" xml:space="preserve">
-    <value>Mailboxes</value>
   </data>
   <data name="Mailboxes_Host_Label" xml:space="preserve">
     <value>IMAP Host</value>
@@ -232,9 +187,6 @@
   <data name="Mailboxes_Password_Hint" xml:space="preserve">
     <value>Leave blank to keep existing</value>
   </data>
-  <data name="Mailboxes_InitialSyncDate_Label" xml:space="preserve">
-    <value>Sync From Date</value>
-  </data>
   <data name="Mailboxes_AddNew_Button" xml:space="preserve">
     <value>Add New</value>
   </data>
@@ -244,14 +196,8 @@
   <data name="Mailboxes_Delete_Button" xml:space="preserve">
     <value>Delete</value>
   </data>
-  <data name="Mailboxes_ErrorMessage_Label" xml:space="preserve">
-    <value>Error</value>
-  </data>
   <data name="Mailboxes_SuccessMessage_Label" xml:space="preserve">
     <value>Saved successfully</value>
-  </data>
-  <data name="Settings_Importers_TabHeader" xml:space="preserve">
-    <value>Importers</value>
   </data>
   <data name="Importers_DisplayName_Label" xml:space="preserve">
     <value>Display Name</value>
@@ -319,12 +265,6 @@
   <data name="Filings_Col_PaymentRef" xml:space="preserve">
     <value>Payment Ref.</value>
   </data>
-  <data name="Filings_Filter_Unpaid" xml:space="preserve">
-    <value>Unpaid</value>
-  </data>
-  <data name="Filings_Filter_All" xml:space="preserve">
-    <value>All</value>
-  </data>
   <data name="Filings_FilterChip_Report" xml:space="preserve">
     <value>Filtered by report</value>
   </data>
@@ -349,26 +289,11 @@
   <data name="Filings_Delete_Confirmation_Message" xml:space="preserve">
     <value>Are you sure you want to delete this filing? This action cannot be undone.</value>
   </data>
-  <data name="Filings_Delete_Action_Button" xml:space="preserve">
-    <value>Delete</value>
-  </data>
   <data name="Filings_Delete_Confirm_Button" xml:space="preserve">
     <value>Delete</value>
   </data>
   <data name="Filings_Delete_Cancel_Button" xml:space="preserve">
     <value>Cancel</value>
-  </data>
-  <data name="Filings_Error_NotFound" xml:space="preserve">
-    <value>Filing not found.</value>
-  </data>
-  <data name="Filings_Error_InvalidTransition" xml:space="preserve">
-    <value>Invalid status transition.</value>
-  </data>
-  <data name="Filings_Error_PaymentRefTooLong" xml:space="preserve">
-    <value>Payment reference must not exceed 200 characters.</value>
-  </data>
-  <data name="Filings_Error_LoadFailed" xml:space="preserve">
-    <value>Failed to load filings. Please try again.</value>
   </data>
   <data name="Filings_Error_Dismiss" xml:space="preserve">
     <value>✕</value>
@@ -388,26 +313,11 @@
   <data name="IncomeType_Interest" xml:space="preserve">
     <value>Interest</value>
   </data>
-  <data name="Filings_Export_Button" xml:space="preserve">
-    <value>Export</value>
-  </data>
   <data name="Filings_Export_SaveDialog_Title" xml:space="preserve">
     <value>Save PP-OPO XML</value>
   </data>
   <data name="Filings_Export_Filter_Xml" xml:space="preserve">
     <value>XML Files (*.xml)</value>
-  </data>
-  <data name="Filings_Export_Error_NoProfile" xml:space="preserve">
-    <value>Taxpayer profile is required before exporting.</value>
-  </data>
-  <data name="Filings_Export_Error_NotFound" xml:space="preserve">
-    <value>Filing not found.</value>
-  </data>
-  <data name="Filings_Export_Error_WriteFailed" xml:space="preserve">
-    <value>Failed to write export file.</value>
-  </data>
-  <data name="Filings_Export_Success" xml:space="preserve">
-    <value>Export saved successfully.</value>
   </data>
   <data name="Reports_Col_Name" xml:space="preserve">
     <value>Report Name</value>
@@ -478,21 +388,6 @@
   <data name="Reports_Import_FilePickerFilter" xml:space="preserve">
     <value>CSV Files</value>
   </data>
-  <data name="Reports_Error_ImportFailed" xml:space="preserve">
-    <value>Import failed. Please check the file format and try again.</value>
-  </data>
-  <data name="Reports_Error_DuplicateReport" xml:space="preserve">
-    <value>A report with this name already exists for the selected importer.</value>
-  </data>
-  <data name="Reports_Error_InvalidCsv" xml:space="preserve">
-    <value>The selected file is not a valid IBKR CSV export.</value>
-  </data>
-  <data name="Reports_Error_DeleteFailed" xml:space="preserve">
-    <value>Failed to delete the report. Please try again.</value>
-  </data>
-  <data name="Reports_Error_LoadFailed" xml:space="preserve">
-    <value>Failed to load reports. Please try again.</value>
-  </data>
   <data name="ReportStatus_Init" xml:space="preserve">
     <value>Init</value>
   </data>
@@ -532,9 +427,6 @@
   <data name="Dashboard_ViewAllFilings" xml:space="preserve">
     <value>View All Filings</value>
   </data>
-  <data name="Dashboard_LoadError" xml:space="preserve">
-    <value>Failed to load dashboard data.</value>
-  </data>
   <data name="Dashboard_NoData" xml:space="preserve">
     <value>No data yet. Run a sync to get started.</value>
   </data>
@@ -549,9 +441,6 @@
   </data>
   <data name="Sync_Mode_FullReplay" xml:space="preserve">
     <value>Full Replay</value>
-  </data>
-  <data name="Sync_ReplayDate_Watermark" xml:space="preserve">
-    <value>Select replay start date</value>
   </data>
   <data name="Sync_Validation_DateRequired" xml:space="preserve">
     <value>Replay date is required for this mode</value>
@@ -568,17 +457,8 @@
   <data name="Holidays_EmptyForRange" xml:space="preserve">
     <value>No holidays configured for this range.</value>
   </data>
-  <data name="BulkDelete_SelectAll_Button" xml:space="preserve">
-    <value>Select All</value>
-  </data>
-  <data name="BulkDelete_ClearSelection_Button" xml:space="preserve">
-    <value>Clear Selection</value>
-  </data>
   <data name="BulkDelete_Button_Template" xml:space="preserve">
     <value>Delete Selected ({0})</value>
-  </data>
-  <data name="BulkDelete_Filings_Confirmation_Title" xml:space="preserve">
-    <value>Delete Selected Filings</value>
   </data>
   <data name="BulkDelete_Filings_Confirmation_Message" xml:space="preserve">
     <value>Delete {0} filing(s)? This cannot be undone.</value>
@@ -588,12 +468,6 @@
   </data>
   <data name="BulkDelete_Reports_Confirmation_Message" xml:space="preserve">
     <value>Delete {0} report(s) and all their linked filings? This cannot be undone.</value>
-  </data>
-  <data name="BulkDelete_Confirm_Button" xml:space="preserve">
-    <value>Delete</value>
-  </data>
-  <data name="BulkDelete_Cancel_Button" xml:space="preserve">
-    <value>Cancel</value>
   </data>
   <data name="BulkDelete_Error_Failed" xml:space="preserve">
     <value>Bulk delete failed. Please try again.</value>
@@ -697,12 +571,6 @@
   <data name="ManualFiling_Preview_RateSource" xml:space="preserve">
     <value>Rate Source</value>
   </data>
-  <data name="ManualFiling_Error_TickerRequired" xml:space="preserve">
-    <value>Ticker is required</value>
-  </data>
-  <data name="ManualFiling_Error_GrossRequired" xml:space="preserve">
-    <value>Gross amount must be greater than zero</value>
-  </data>
   <data name="ManualFiling_Error_AmountFormat" xml:space="preserve">
     <value>Enter the amount in the format {0}. You can change the region format in Settings → Appearance.</value>
   </data>
@@ -736,23 +604,8 @@
   <data name="RegionFormat_SaveFailed" xml:space="preserve">
     <value>The region format could not be saved. It applies until you close Rentier.</value>
   </data>
-  <data name="ManualFiling_Error_DateRequired" xml:space="preserve">
-    <value>Income date is required</value>
-  </data>
-  <data name="ManualFiling_Error_NetExceedsGross" xml:space="preserve">
-    <value>Net received cannot exceed gross amount</value>
-  </data>
-  <data name="ManualFiling_Error_RateNotFound" xml:space="preserve">
-    <value>Exchange rate not available for {0} on {1}</value>
-  </data>
-  <data name="ManualFiling_Error_DuplicateFiling" xml:space="preserve">
-    <value>A filing with the same details already exists</value>
-  </data>
   <data name="ManualFiling_Error_NoProfile" xml:space="preserve">
     <value>Please configure your taxpayer profile in Settings before creating a filing</value>
-  </data>
-  <data name="ManualFiling_Error_NetworkFailure" xml:space="preserve">
-    <value>Could not reach NBS exchange rate service. Please check your connection.</value>
   </data>
   <data name="ManualFiling_IncomeType_Dividend" xml:space="preserve">
     <value>Dividend</value>
@@ -863,23 +716,8 @@
   <data name="Update_Error_Unknown" xml:space="preserve">
     <value>an unexpected error occurred.</value>
   </data>
-  <data name="Reports_Filter_Name_Watermark" xml:space="preserve">
-    <value>Filter by name...</value>
-  </data>
-  <data name="Reports_Filter_Importer_Watermark" xml:space="preserve">
-    <value>Filter by importer...</value>
-  </data>
   <data name="Reports_Filter_Clear" xml:space="preserve">
     <value>Clear filters</value>
-  </data>
-  <data name="Reports_Filter_Status_All" xml:space="preserve">
-    <value>All</value>
-  </data>
-  <data name="Filter_All" xml:space="preserve">
-    <value>All</value>
-  </data>
-  <data name="Filter_Placeholder" xml:space="preserve">
-    <value>Filter...</value>
   </data>
   <data name="Filter_ClearAll" xml:space="preserve">
     <value>Clear all filters</value>

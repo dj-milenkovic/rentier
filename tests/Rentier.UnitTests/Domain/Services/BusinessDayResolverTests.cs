@@ -132,68 +132,11 @@ public class BusinessDayResolverTests
     }
 
     [Fact]
-    public void FindPreviousBusinessDay_WhenHolidaysIsNull_ThrowsDomainException()
-    {
-        var act = () => BusinessDayResolver.FindPreviousBusinessDay(new DateOnly(2024, 1, 8), null!);
-
-        act.Should().Throw<DomainException>();
-    }
-
-    [Fact]
     public void WalkBackward_WhenMaxLookbackLessThanOne_ThrowsDomainException()
     {
         var act = () => BusinessDayResolver.WalkBackward(new DateOnly(2024, 1, 8), NoHolidays(), maxLookbackDays: 0).ToList();
 
         act.Should().Throw<DomainException>().WithMessage("*maxLookbackDays*");
-    }
-
-    [Fact]
-    public void FindPreviousBusinessDay_OnHolidayWeekday_WalksBackward()
-    {
-        // Monday Jan 8 is a holiday — should walk back to Friday Jan 5
-        var monday = new DateOnly(2024, 1, 8);
-        var holidays = new HolidayConf(new List<DateOnly> { monday });
-
-        var result = BusinessDayResolver.FindPreviousBusinessDay(monday, holidays);
-
-        result.Should().Be(new DateOnly(2024, 1, 5));
-    }
-
-    [Fact]
-    public void FindPreviousBusinessDay_WhenNoBusinessDayFound_ThrowsDomainException()
-    {
-        // Saturday Jan 13 + all weekdays Jan 4-12 blocked → no business day within 10 days
-        var saturday = new DateOnly(2024, 1, 13);
-        var holidays = new HolidayConf(new List<DateOnly>
-        {
-            new(2024, 1, 4),  // Thursday
-            new(2024, 1, 5),  // Friday
-            new(2024, 1, 8),  // Monday
-            new(2024, 1, 9),  // Tuesday
-            new(2024, 1, 10), // Wednesday
-            new(2024, 1, 11), // Thursday
-            new(2024, 1, 12), // Friday
-        });
-
-        var act = () => BusinessDayResolver.FindPreviousBusinessDay(saturday, holidays);
-
-        act.Should().Throw<DomainException>().WithMessage("*No business day found*");
-    }
-
-    [Fact]
-    public void FindPreviousBusinessDay_OnBusinessDay_ReturnsSameDay()
-    {
-        var wednesday = new DateOnly(2024, 1, 10);
-        var result = BusinessDayResolver.FindPreviousBusinessDay(wednesday, NoHolidays());
-        result.Should().Be(wednesday);
-    }
-
-    [Fact]
-    public void FindPreviousBusinessDay_OnWeekend_ReturnsPriorFriday()
-    {
-        var saturday = new DateOnly(2024, 1, 6);
-        var result = BusinessDayResolver.FindPreviousBusinessDay(saturday, NoHolidays());
-        result.Should().Be(new DateOnly(2024, 1, 5));
     }
 
     [Theory]
@@ -216,27 +159,5 @@ public class BusinessDayResolverTests
         var from = new DateOnly(2024, 2, 18); // Sunday
         var first = BusinessDayResolver.WalkBackward(from, holidays).First();
         first.Should().Be(new DateOnly(2024, 2, 15));
-    }
-
-    [Fact]
-    public void FindPreviousBusinessDay_NoBusinessDayUnderThaiCulture_MessageQuotesIsoDate()
-    {
-        using var _ = new CultureScope("th-TH");
-        var saturday = new DateOnly(2024, 1, 13);
-        var holidays = new HolidayConf(new List<DateOnly>
-        {
-            new(2024, 1, 4),
-            new(2024, 1, 5),
-            new(2024, 1, 8),
-            new(2024, 1, 9),
-            new(2024, 1, 10),
-            new(2024, 1, 11),
-            new(2024, 1, 12),
-        });
-
-        var act = () => BusinessDayResolver.FindPreviousBusinessDay(saturday, holidays);
-
-        act.Should().Throw<DomainException>().Which.Message
-            .Should().Be("No business day found within 10 calendar days before 2024-01-13");
     }
 }

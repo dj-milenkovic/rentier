@@ -48,7 +48,7 @@
   "tests/Rentier.UnitTests/Domain/FilingCreateFromIncomeTests.cs": 4,
   "tests/Rentier.UnitTests/Domain/HolidayConfWorkingDayTests.cs": 6,
   "tests/Rentier.UnitTests/Domain/Properties/FilingDeadlineProperties.cs": 5,
-  "tests/Rentier.UnitTests/Domain/Services/BusinessDayResolverTests.cs": 13,
+  "tests/Rentier.UnitTests/Domain/Services/BusinessDayResolverTests.cs": 4,
   "tests/Rentier.UnitTests/Domain/Services/FilingDeadlineCalculatorTests.cs": 22,
   "tests/Rentier.UnitTests/Domain/Services/HolidayCalendarCoverageTests.cs": 5,
   "tests/Rentier.UnitTests/Domain/Services/TaxCalculationServiceTests.cs": 19

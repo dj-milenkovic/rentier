@@ -46,22 +46,6 @@ public class SyncProgressEntryViewModelTests
     }
 
     [Fact]
-    public void Icon_CursorTransitionSeverity_ReturnsBullet()
-    {
-        var vm = Make(SyncProgressSeverity.CursorTransition);
-
-        vm.Icon.Should().Be("•");
-    }
-
-    [Fact]
-    public void Icon_DuplicateHandledSeverity_ReturnsBullet()
-    {
-        var vm = Make(SyncProgressSeverity.DuplicateHandled);
-
-        vm.Icon.Should().Be("•");
-    }
-
-    [Fact]
     public void Message_FromEntry_IsPassedThrough()
     {
         const string expectedMessage = "Synced 42 messages";
