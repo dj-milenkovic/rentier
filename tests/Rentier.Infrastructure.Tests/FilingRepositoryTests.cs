@@ -11,6 +11,7 @@ using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
 using Rentier.Infrastructure.Tests.Persistence;
 using Rentier.Tests.Common.Fakes;
+using Rentier.Tests.Common.Globalization;
 
 namespace Rentier.Infrastructure.Tests;
 
@@ -775,6 +776,36 @@ public class FilingRepositoryTests : IAsyncLifetime
 
         items[0].TaxPayableRsd.Should().Be(400m);
         items[1].TaxPayableRsd.Should().Be(100m);
+    }
+
+    [Theory]
+    [InlineData("sr-Latn-RS", false)]
+    [InlineData("sr-Latn-RS", true)]
+    [InlineData("fr-FR", false)]
+    [InlineData("fr-FR", true)]
+    [InlineData("ar-SA", false)]
+    [InlineData("ar-SA", true)]
+    [InlineData("fa-IR", false)]
+    [InlineData("fa-IR", true)]
+    public async Task GetPagedAsync_SortByTaxPayableUnderRegionCulture_ReturnsNumericOrder(string culture, bool descending)
+    {
+        var profile = MakeProfile();
+        await _context.TaxpayerProfiles.AddAsync(profile, TestContext.Current.CancellationToken);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        decimal[] payables = [9.5m, 100.5m, 10.25m, 1000m, 2.75m];
+        for (var i = 0; i < payables.Length; i++)
+        {
+            var filing = Filing.CreateFromIncome(
+                new FilingInfo(IncomeType.Dividend, $"Co{i}", new DateOnly(2024, 1, 1 + i), 10000m, 0m, payables[i], payables[i]),
+                profile.Id, new DateOnly(2024, 2, 1 + i), new FilingProvenance());
+            await _repository.AddAsync(filing, TestContext.Current.CancellationToken);
+        }
+        using var _ = new CultureScope(culture);
+
+        var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, FilingSortColumn.TaxPayable, sortDescending: descending, ct: TestContext.Current.CancellationToken);
+
+        items.Select(i => i.TaxPayableRsd).Should().Equal(
+            descending ? new[] { 1000m, 100.5m, 10.25m, 9.5m, 2.75m } : new[] { 2.75m, 9.5m, 10.25m, 100.5m, 1000m });
     }
 
     [Fact]
