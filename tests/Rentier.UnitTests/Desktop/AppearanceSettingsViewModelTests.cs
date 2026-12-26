@@ -667,6 +667,34 @@ public class AppearanceSettingsViewModelTests
         regionFormat.Preference.Should().Be(RegionFormatPreference.English);
     }
 
+    /// <summary>
+    /// The save command applies its choice synchronously before it hands the save to the thread pool, so the
+    /// applied format shows whether the second save has started without racing the pool.
+    /// </summary>
+    [Fact]
+    public async Task SelectedRegionFormat_SecondPickWhileFirstSavePending_DoesNotStartSecondSaveUntilFirstCompletes()
+    {
+        var regionFormat = DesktopTestDoubles.RegionFormat();
+        var (vm, _, handler) = Build(regionFormat: regionFormat);
+        var firstSave = new TaskCompletionSource<Result<VoidResult, Error>>();
+        handler.HandleAsync(Arg.Any<SetUserPreferenceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => firstSave.Task,
+                _ => Task.FromResult(SAVE_OK));
+
+        vm.SelectedRegionFormat = RegionFormatPreference.Serbian;
+        vm.SelectedRegionFormat = RegionFormatPreference.English;
+        var appliedWhileFirstSavePending = regionFormat.Preference;
+        firstSave.SetResult(SAVE_OK);
+        await Eventually.UntilAsync(
+            () => handler.ReceivedCalls().Any(c => c.GetArguments()[0] is SetUserPreferenceCommand { Value: "en" }),
+            "the second choice to be saved after the first save completed",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        appliedWhileFirstSavePending.Should().Be(
+            RegionFormatPreference.Serbian, "the second save must not start while the first is pending");
+    }
+
     [Fact]
     public async Task SelectedRegionFormat_PreviousSaveThrows_StillSavesNextChoice()
     {
