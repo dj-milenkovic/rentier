@@ -43,12 +43,8 @@ public static class InfrastructureServiceExtensions
         services.AddSingleton<ICredentialStore, LazyCredentialStore>();
 
         services.AddTransient<IExchangeRateCacheRepository, ExchangeRateCacheRepository>();
-        services.AddHttpClient<NbsExchangeRateFetcher>();
         services.AddHttpClient<NbsWebScraper>();
-        services.AddTransient<IExchangeRateFetcher>(sp =>
-            new CompositeExchangeRateFetcher(
-                sp.GetRequiredService<NbsExchangeRateFetcher>(),
-                sp.GetRequiredService<NbsWebScraper>()));
+        services.AddTransient<IExchangeRateFetcher>(sp => sp.GetRequiredService<NbsWebScraper>());
         services.AddTransient<IExchangeRateResolver, ExchangeRateResolver>();
         services.AddTransient<IStatementParser, IbkrCsvParser>();
         services.AddTransient<IReportRepository, ReportRepository>();

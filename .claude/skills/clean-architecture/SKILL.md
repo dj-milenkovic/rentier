@@ -52,7 +52,7 @@ Rentier.Application       (references Domain only)
 
 Rentier.Infrastructure    (implements Application interfaces; EF Core 10 + SQLite)
   └── Persistence/       AppDbContext, repositories, Migrations/ (forward-only, never edited)
-  └── ExchangeRates/     NbsExchangeRateFetcher, NbsWebScraper
+  └── ExchangeRates/     NbsWebScraper, NbsRatePage
   └── Parsing/           IbkrCsvParser        └── Serialization/  PpOpoXmlSerializer
   └── mail sync (MailKit), OS credential store
 

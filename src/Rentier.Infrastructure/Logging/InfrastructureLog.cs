@@ -33,8 +33,17 @@ internal static partial class InfrastructureLog
     [LoggerMessage(1007, LogLevel.Warning, "Failed to parse the NBS web app page for {Date}")]
     public static partial void NbsParseFailed(this ILogger logger, Exception exception, DateOnly date);
 
-    [LoggerMessage(1008, LogLevel.Warning, "Failed to write NBS rates to cache for {Date}. Rates will be re-fetched next time.")]
-    public static partial void NbsApiCacheWriteFailed(this ILogger logger, Exception exception, DateOnly date);
+    [LoggerMessage(1009, LogLevel.Warning, "NBS web app page for {Date} is not a readable rate list ({Problem})")]
+    public static partial void NbsPageUnreadable(this ILogger logger, DateOnly date, string problem);
+
+    [LoggerMessage(1010, LogLevel.Debug, "NBS web app refused {Date}")]
+    public static partial void NbsRefusedDate(this ILogger logger, DateOnly date);
+
+    [LoggerMessage(1011, LogLevel.Debug, "NBS formed no list on {Date}; the list in force was formed on {FormationDate}")]
+    public static partial void NbsNoListFormed(this ILogger logger, DateOnly date, DateOnly formationDate);
+
+    [LoggerMessage(1012, LogLevel.Warning, "NBS web app list for {Date} has no single readable {Currency} rate")]
+    public static partial void NbsRequestedRateUnreadable(this ILogger logger, DateOnly date, string currency);
 
     // ── IBKR statement parsing (2xxx) ────────────────────────────────────────
 

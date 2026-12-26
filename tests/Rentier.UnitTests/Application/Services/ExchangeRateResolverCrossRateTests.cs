@@ -197,6 +197,23 @@ public class ExchangeRateResolverCrossRateTests
         result.Error.Code.Should().Be(ErrorCodes.CROSS_RATE_DATE_MISMATCH);
     }
 
+    [Fact]
+    public async Task ResolveAsync_PivotSundayWalksBack_BrokerLegUsesFriday()
+    {
+        var sunday = new DateOnly(2024, 6, 16);
+        var saturday = new DateOnly(2024, 6, 15);
+        var friday = new DateOnly(2024, 6, 14);
+        var fetcher = WeekendFetcher(saturday, friday);
+        fetcher.FetchRateAsync(sunday, "USD", Arg.Any<CancellationToken>())
+            .Returns(Result<ExchangeRate, Error>.Failure(new Error(ErrorCodes.RATE_NOT_FOUND, "weekend")));
+        IReadOnlyList<IbkrExchangeRate> broker = [new(friday, "MXN", "USD", 0.05m)];
+
+        var result = await MakeResolver(fetcher).ResolveAsync(
+            sunday, "MXN", NoHolidays(), brokerRates: broker, ct: TestContext.Current.CancellationToken);
+
+        result.Value.Rate.RateToRsd.Should().Be(5m);
+    }
+
     /// <summary>MXN unsupported; USD has no list on <paramref name="saturday"/> and 100 on <paramref name="friday"/>.</summary>
     private static IExchangeRateFetcher WeekendFetcher(DateOnly saturday, DateOnly friday)
     {

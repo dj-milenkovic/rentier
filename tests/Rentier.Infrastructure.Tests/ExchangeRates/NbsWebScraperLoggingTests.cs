@@ -16,11 +16,7 @@ public class NbsWebScraperLoggingTests
 {
     private static readonly DateOnly TEST_DATE = new(2024, 1, 15);
 
-    private const string VALID_HTML = """
-        <html><body><table><tbody>
-        <tr><td>USD</td><td>Dollar</td><td>US</td><td>1</td><td>107,0539</td><td>107,0539</td></tr>
-        </tbody></table></body></html>
-        """;
+    private static readonly string VALID_HTML = NbsFixtures.Load(NbsFixtures.Middle20240115);
 
     private sealed class FakeHandler(Func<HttpResponseMessage> respond) : HttpMessageHandler
     {
@@ -40,7 +36,7 @@ public class NbsWebScraperLoggingTests
         var cache = Substitute.For<IExchangeRateCacheRepository>();
         cache.GetAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(cached);
         var log = new CapturingLogger<NbsWebScraper>();
-        return (new NbsWebScraper(new HttpClient(handler), cache, log), log, cache);
+        return (new NbsWebScraper(new HttpClient(handler), cache, TestClock.Provider(), log), log, cache);
     }
 
     private static FakeHandler Ok() =>
@@ -109,5 +105,39 @@ public class NbsWebScraperLoggingTests
         await scraper.FetchRateAsync(TEST_DATE, "USD", TestContext.Current.CancellationToken);
 
         log.Entries.Should().NotContain(e => e.Level >= LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task FetchRateAsync_RequestedRowUnreadable_LogsWarningWithoutCellText()
+    {
+        var html = VALID_HTML.Replace("<td>117,2320</td>", "<td>117.2320</td>");
+        var (scraper, log, _) = Build(new FakeHandler(() => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(html) }));
+
+        await scraper.FetchRateAsync(TEST_DATE, "EUR", TestContext.Current.CancellationToken);
+
+        log.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning);
+        log.AllMessages.Should().NotContain("117");
+    }
+
+    [Fact]
+    public async Task FetchRateAsync_ErrorPage_LogsWarning()
+    {
+        var html = NbsFixtures.Load(NbsFixtures.ErrorPage);
+        var (scraper, log, _) = Build(new FakeHandler(() => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(html) }));
+
+        await scraper.FetchRateAsync(TEST_DATE, "EUR", TestContext.Current.CancellationToken);
+
+        log.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning && e.Message.Contains("not-results-page"));
+    }
+
+    [Fact]
+    public async Task FetchRateAsync_NoListFormed_LogsDebugOnly()
+    {
+        var html = NbsFixtures.Load(NbsFixtures.Middle20240113);
+        var (scraper, log, _) = Build(new FakeHandler(() => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(html) }));
+
+        await scraper.FetchRateAsync(new DateOnly(2024, 1, 13), "EUR", TestContext.Current.CancellationToken);
+
+        log.Entries.Should().NotContain(e => e.Level >= LogLevel.Information);
     }
 }

@@ -73,11 +73,11 @@ Srpski porez = max(bruto srpski porez − WHT u RSD, 0)
 
 Svi iznosi se prijavljuju u **RSD**. Rentier koristi **srednji kurs NBS** na datum dohotka.
 
-- Ako kurs za taj dan nije objavljen (vikend/praznik), koristi se poslednji prethodni radni dan.  
+- Ako NBS tog dana nije formirala kursnu listu (vikend, praznik ili bilo koji drugi dan), primenjuje se kurs sa najbližeg ranijeg dana za koji je lista formirana; Rentier za svaki raniji dan proverava kod NBS umesto da pretpostavlja koji dani imaju listu.  
 - Taj raniji kurs se nikada ne koristi za datum koji tek može da dobije sopstveni kurs: datum dohotka u budućnosti prijavljuje grešku (ručni unos sa budućim datumom se odbija), a dohodak sa današnjim datumom čeka da NBS objavi današnju kursnu listu — izveštaj se ponovo obrađuje pri sledećoj sinhronizaciji, a ručni unos traži da pokušate ponovo kasnije.  
-- Kursevi se čuvaju u lokalnoj SQLite bazi radi optimizacije.  
+- Kursevi se čuvaju u lokalnoj SQLite bazi radi optimizacije. Kurs koji nije ispravan pozitivan broj nikada se ne koristi niti čuva.  
 - IBKR kursevi (`Base Currency Exchange Rate`) koriste se samo za valute koje NBS uopšte ne objavljuje: kurs iz izveštaja prema osnovnoj valuti računa × NBS kurs te osnovne valute, oba na isti datum — datum NBS kursa koji važi za datum dohotka. Takve prijave su označene kao obračunate unakrsnim kursom. Ako izveštaj nema IBKR kurs za taj datum (izveštaji često sadrže kurseve samo za kraj perioda), Rentier nikada ne pozajmljuje kurs sa drugog datuma: prijava prijavljuje grešku i podnosi se ručno. Valuta koju NBS objavljuje nikada ne prelazi na IBKR kurs — čak ni kada NBS kurs nije pronađen u periodu unazad; ta prijava tada prijavljuje grešku.
-- Ako NBS **nije dostupna** (prekid mreže ili servisa), Rentier nikada ne koristi kurs nekog ranijeg dana niti IBKR kurs — NBS kurs za taj dan možda postoji. Umesto toga, ništa iz tog izveštaja se ne čuva, a izveštaj se automatski ponovo obrađuje pri sledećoj sinhronizaciji. Posle 3 neuspela pokušaja označava se kao **Greška**, uz prikazan razlog, kako bi mogao da se pregleda.
+- Ako NBS **nije dostupna** (prekid mreže ili servisa) ili se njena kursna lista za taj dan ne može ispravno pročitati, Rentier nikada ne koristi kurs nekog ranijeg dana niti IBKR kurs — NBS kurs za taj dan možda postoji. Umesto toga, ništa iz tog izveštaja se ne čuva, a izveštaj se automatski ponovo obrađuje pri sledećoj sinhronizaciji. Posle 3 neuspela pokušaja označava se kao **Greška**, uz prikazan razlog, kako bi mogao da se pregleda.
 
 ---
 

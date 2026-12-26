@@ -36,6 +36,20 @@ public class ExchangeRateResolverTodayTests
         return fetcher;
     }
 
+    private static IExchangeRateFetcher FetcherWithoutListsOn(params DateOnly[] missing)
+    {
+        var fetcher = Substitute.For<IExchangeRateFetcher>();
+        fetcher.FetchRateAsync(Arg.Any<DateOnly>(), "USD", Arg.Any<CancellationToken>())
+            .Returns(ci => Result<ExchangeRate, Error>.Success(new ExchangeRate(ci.Arg<DateOnly>(), "USD", 108m)));
+        foreach (var day in missing)
+        {
+            fetcher.FetchRateAsync(day, "USD", Arg.Any<CancellationToken>())
+                .Returns(Result<ExchangeRate, Error>.Failure(new Error(ErrorCodes.RATE_NOT_FOUND, "no list")));
+        }
+
+        return fetcher;
+    }
+
     [Fact]
     public async Task ResolveAsync_FutureDate_DoesNotWalkBack()
     {
@@ -109,7 +123,9 @@ public class ExchangeRateResolverTodayTests
     {
         var holidays = new HolidayConf(new List<DateOnly> { Today });
 
-        var result = await MakeResolver(FetcherWithoutListOn(Today), Today).ResolveAsync(
+        var fetcher = FetcherWithoutListsOn(Today, new DateOnly(2025, 6, 15), new DateOnly(2025, 6, 14));
+
+        var result = await MakeResolver(fetcher, Today).ResolveAsync(
             Today, "USD", holidays, ct: TestContext.Current.CancellationToken);
 
         result.Value.SourceDate.Should().Be(PreviousFriday);
