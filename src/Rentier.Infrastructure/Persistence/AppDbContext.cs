@@ -5,8 +5,14 @@ using Rentier.Infrastructure.Persistence.Configurations;
 
 namespace Rentier.Infrastructure.Persistence;
 
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public sealed class AppDbContext : DbContext
 {
+    public AppDbContext(DbContextOptions<AppDbContext> options)
+        : base(options)
+    {
+        InvariantDecimalCollation.Register(Database.GetDbConnection());
+    }
+
     public DbSet<TaxpayerProfile> TaxpayerProfiles => Set<TaxpayerProfile>();
     public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
     public DbSet<HolidayYearRange> HolidayYearRange => Set<HolidayYearRange>();
