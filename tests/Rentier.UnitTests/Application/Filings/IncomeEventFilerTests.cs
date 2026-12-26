@@ -36,20 +36,27 @@ public class IncomeEventFilerTests
         return new IncomeEventFiler(new ExchangeRateResolver(fetcher, TestClock.Provider(), NullLogger<ExchangeRateResolver>.Instance));
     }
 
-    private static IFilingRepository FilingsWith(params decimal[] existingGrossRsd)
+    /// <summary>The <see cref="Dividend"/> event's gross in RSD: 100 × 108.50.</summary>
+    private const decimal DIVIDEND_GROSS_RSD = 10850.00m;
+
+    /// <summary>The <see cref="Dividend"/> event's withholding in RSD: 10 × 108.50.</summary>
+    private const decimal DIVIDEND_WHT_RSD = 1085.00m;
+
+    private static IFilingRepository FilingsWith(params Filing[] existing)
     {
         var repo = Substitute.For<IFilingRepository>();
-        IReadOnlyList<Filing> existing = existingGrossRsd.Select(ExistingFiling).ToList();
+        IReadOnlyList<Filing> list = existing.ToList();
         repo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(), Arg.Any<CancellationToken>())
-            .Returns(existing);
+            .Returns(list);
         return repo;
     }
 
-    private static Filing ExistingFiling(decimal grossRsd)
+    private static Filing ExistingFiling(decimal grossRsd, decimal whtRsd)
     {
         var grossTax = Math.Round(grossRsd * 0.15m, 2, MidpointRounding.AwayFromZero);
+        var taxPayable = Math.Max(grossTax - whtRsd, 0m);
         return Filing.CreateFromIncome(
-            new FilingInfo(IncomeType.Dividend, "AAPL", Date, grossRsd, 0m, grossTax, grossTax),
+            new FilingInfo(IncomeType.Dividend, "AAPL", Date, grossRsd, whtRsd, grossTax, taxPayable),
             TaxpayerId, Date.AddDays(31), new FilingProvenance(Ticker: "AAPL"));
     }
 
@@ -99,9 +106,9 @@ public class IncomeEventFilerTests
     }
 
     [Fact]
-    public async Task FileAsync_ExistingFilingSameGross_AlreadyFiledAndNothingAdded()
+    public async Task FileAsync_ExistingFilingSameGrossAndWithholding_AlreadyFiledAndNothingAdded()
     {
-        var filings = FilingsWith(10850m); // 100 × 108.50
+        var filings = FilingsWith(ExistingFiling(DIVIDEND_GROSS_RSD, DIVIDEND_WHT_RSD));
 
         var outcome = await MakeFiler().FileAsync(Dividend, Context(), filings, ct: TestContext.Current.CancellationToken);
 
@@ -110,9 +117,124 @@ public class IncomeEventFilerTests
     }
 
     [Fact]
+    public async Task FileAsync_ExistingFilingSameGrossDifferentWithholding_CorrectionDetected()
+    {
+        var filings = FilingsWith(ExistingFiling(DIVIDEND_GROSS_RSD, 0m));
+
+        var outcome = await MakeFiler().FileAsync(Dividend, Context(), filings, ct: TestContext.Current.CancellationToken);
+
+        outcome.Should().BeOfType<FilingOutcome.CorrectionDetected>()
+            .Which.Error.Code.Should().Be(ErrorCodes.FILING_CORRECTION_DETECTED);
+    }
+
+    [Fact]
+    public async Task FileAsync_ExistingFilingSameGrossDifferentWithholding_NothingAddedUpdatedOrDeleted()
+    {
+        var filings = FilingsWith(ExistingFiling(DIVIDEND_GROSS_RSD, 0m));
+
+        await MakeFiler().FileAsync(Dividend, Context(), filings, ct: TestContext.Current.CancellationToken);
+
+        await filings.DidNotReceive().AddAsync(Arg.Any<Filing>(), Arg.Any<CancellationToken>());
+        await filings.DidNotReceive().UpdateAsync(Arg.Any<Filing>(), Arg.Any<CancellationToken>());
+        await filings.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task FileAsync_ExistingFilingSameGrossDifferentWithholding_MessageQuotesBothWithholdings()
+    {
+        var filings = FilingsWith(ExistingFiling(DIVIDEND_GROSS_RSD, 0m));
+
+        var outcome = await MakeFiler().FileAsync(Dividend, Context(), filings, ct: TestContext.Current.CancellationToken);
+
+        outcome.Should().BeOfType<FilingOutcome.CorrectionDetected>().Which.Error.Message.Should().Be(
+            "A USD filing for 'AAPL' on 2024-03-01 already exists with gross 10850.00 RSD and withholding 0.00 RSD; this event yields gross 10850.00 RSD and withholding 1085.00 RSD (e.g. a broker correction). Review and adjust the filing manually.");
+    }
+
+    [Fact]
+    public async Task FileAsync_ExistingFilingSameGrossDifferentWithholding_OutcomeCarriesNewWithholding()
+    {
+        var filings = FilingsWith(ExistingFiling(DIVIDEND_GROSS_RSD, 0m));
+
+        var outcome = await MakeFiler().FileAsync(Dividend, Context(), filings, ct: TestContext.Current.CancellationToken);
+
+        outcome.Should().BeOfType<FilingOutcome.CorrectionDetected>().Which.NewWhtPaidRsd.Should().Be(DIVIDEND_WHT_RSD);
+    }
+
+    [Fact]
+    public async Task FileAsync_SeveralExistingFilingsOneMatchingGrossAndWithholding_AlreadyFiledReturnsTheMatchingOne()
+    {
+        var other = ExistingFiling(9000m, 0m);
+        var matching = ExistingFiling(DIVIDEND_GROSS_RSD, DIVIDEND_WHT_RSD);
+
+        var outcome = await MakeFiler().FileAsync(
+            Dividend, Context(), FilingsWith(other, matching), ct: TestContext.Current.CancellationToken);
+
+        outcome.Should().BeOfType<FilingOutcome.AlreadyFiled>().Which.Existing.Should().BeSameAs(matching);
+    }
+
+    [Fact]
+    public async Task FileAsync_SeveralExistingFilingsOneWithSameGrossOnly_CorrectionQuotesTheSameGrossFiling()
+    {
+        var other = ExistingFiling(9000m, 0m);
+        var sameGross = ExistingFiling(DIVIDEND_GROSS_RSD, 0m);
+
+        var outcome = await MakeFiler().FileAsync(
+            Dividend, Context(), FilingsWith(other, sameGross), ct: TestContext.Current.CancellationToken);
+
+        outcome.Should().BeOfType<FilingOutcome.CorrectionDetected>().Which.Existing.Should().BeSameAs(sameGross);
+    }
+
+    [Fact]
+    public async Task FileAsync_SeveralExistingFilingsNoneWithSameGross_CorrectionQuotesTheFirstFiling()
+    {
+        var first = ExistingFiling(9000m, 0m);
+        var second = ExistingFiling(9500m, 0m);
+
+        var outcome = await MakeFiler().FileAsync(
+            Dividend, Context(), FilingsWith(first, second), ct: TestContext.Current.CancellationToken);
+
+        outcome.Should().BeOfType<FilingOutcome.CorrectionDetected>().Which.Existing.Should().BeSameAs(first);
+    }
+
+    [Fact]
+    public async Task FileAsync_WithholdingDiffersByOnePara_CorrectionDetected()
+    {
+        var filings = FilingsWith(ExistingFiling(DIVIDEND_GROSS_RSD, 1084.99m));
+
+        var outcome = await MakeFiler().FileAsync(Dividend, Context(), filings, ct: TestContext.Current.CancellationToken);
+
+        outcome.Should().BeOfType<FilingOutcome.CorrectionDetected>();
+    }
+
+    /// <summary>
+    /// Event: 100 USD with 20 USD withholding at 108.50 gives withholding 2170.00 and tax payable 0.00.
+    /// Existing: withholding 1627.50 (15 USD) gives tax payable 0.00. Tax payable is equal; withholding is not.
+    /// </summary>
+    [Fact]
+    public async Task FileAsync_OverWithheldBothTaxPayableZeroButWithholdingDiffers_CorrectionDetected()
+    {
+        var filings = FilingsWith(ExistingFiling(DIVIDEND_GROSS_RSD, 1627.50m));
+
+        var outcome = await MakeFiler().FileAsync(
+            Dividend with { Withholding = 20m }, Context(), filings, ct: TestContext.Current.CancellationToken);
+
+        outcome.Should().BeOfType<FilingOutcome.CorrectionDetected>();
+    }
+
+    [Fact]
+    public async Task FileAsync_ExistingWithholdingStoredWithoutScale_AlreadyFiled()
+    {
+        var filings = FilingsWith(ExistingFiling(DIVIDEND_GROSS_RSD, 1085m));
+
+        var outcome = await MakeFiler().FileAsync(Dividend, Context(), filings, ct: TestContext.Current.CancellationToken);
+
+        outcome.Should().BeOfType<FilingOutcome.AlreadyFiled>();
+    }
+
+    [Fact]
     public async Task FileAsync_ExistingFilingDifferentGross_CorrectionDetectedAndNothingAdded()
     {
-        var filings = FilingsWith(9000m);
+        var filings = FilingsWith(ExistingFiling(9000m, 0m));
 
         var outcome = await MakeFiler().FileAsync(Dividend, Context(), filings, ct: TestContext.Current.CancellationToken);
 
@@ -325,11 +447,11 @@ public class IncomeEventFilerTests
     public async Task FileAsync_CorrectionDetectedUnderNonInvariantCulture_MessageUsesIsoDateAndInvariantAmounts(string culture)
     {
         using var _ = new CultureScope(culture);
-        var filings = FilingsWith(1234.56m);
+        var filings = FilingsWith(ExistingFiling(1234.56m, 0m));
 
         var outcome = await MakeFiler().FileAsync(Dividend, Context(), filings, ct: TestContext.Current.CancellationToken);
 
         outcome.Should().BeOfType<FilingOutcome.CorrectionDetected>().Which.Error.Message.Should().Be(
-            "A USD filing for 'AAPL' on 2024-03-01 already exists with gross 1234.56 RSD; this event yields 10850.00 RSD (e.g. a broker correction). Review and adjust the filing manually.");
+            "A USD filing for 'AAPL' on 2024-03-01 already exists with gross 1234.56 RSD and withholding 0.00 RSD; this event yields gross 10850.00 RSD and withholding 1085.00 RSD (e.g. a broker correction). Review and adjust the filing manually.");
     }
 }

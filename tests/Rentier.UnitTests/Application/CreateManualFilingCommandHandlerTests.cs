@@ -38,23 +38,29 @@ public class CreateManualFilingCommandHandlerTests
     // 100.00 USD at 108.50 (MakeResolver's default) = 10,850.00 RSD gross.
     private const decimal VALID_COMMAND_GROSS_RSD = 10850.00m;
 
+    /// <summary>ValidCommand withholds 100.00 - 85.00 = 15 USD, at 108.50 = 1,627.50 RSD.</summary>
+    private const decimal VALID_COMMAND_WHT_RSD = 1627.50m;
+
     /// <param name="existingGrossRsd">When set, a filing for the same income event already exists with this gross.</param>
-    private static IFilingRepository MakeFilingRepo(decimal? existingGrossRsd = null)
+    /// <param name="existingWhtRsd">The withholding of that existing filing.</param>
+    private static IFilingRepository MakeFilingRepo(
+        decimal? existingGrossRsd = null, decimal existingWhtRsd = VALID_COMMAND_WHT_RSD)
     {
         var repo = Substitute.For<IFilingRepository>();
         IReadOnlyList<Filing> existing = existingGrossRsd is { } gross
-            ? [ExistingFiling(gross)]
+            ? [ExistingFiling(gross, existingWhtRsd)]
             : [];
         repo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(), Arg.Any<CancellationToken>())
             .Returns(existing);
         return repo;
     }
 
-    private static Filing ExistingFiling(decimal grossRsd)
+    private static Filing ExistingFiling(decimal grossRsd, decimal whtRsd)
     {
         var grossTax = Math.Round(grossRsd * 0.15m, 2, MidpointRounding.AwayFromZero);
+        var taxPayable = Math.Max(grossTax - whtRsd, 0m);
         return Filing.CreateFromIncome(
-            new FilingInfo(IncomeType.Dividend, "AAPL", TestDate, grossRsd, 0m, grossTax, grossTax),
+            new FilingInfo(IncomeType.Dividend, "AAPL", TestDate, grossRsd, whtRsd, grossTax, taxPayable),
             ProfileId, TestDate.AddDays(30), new FilingProvenance(Ticker: "AAPL"));
     }
 
@@ -217,6 +223,27 @@ public class CreateManualFilingCommandHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_ExistingFilingSameGrossDifferentWithholding_ReturnsCorrectionDetectedError()
+    {
+        var handler = MakeHandler(filingRepo: MakeFilingRepo(VALID_COMMAND_GROSS_RSD, existingWhtRsd: 0m));
+
+        var result = await handler.HandleAsync(ValidCommand(), TestContext.Current.CancellationToken);
+
+        result.Error.Code.Should().Be(ErrorCodes.FILING_CORRECTION_DETECTED);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ExistingFilingSameGrossDifferentWithholding_AddAsyncNotCalled()
+    {
+        var filingRepo = MakeFilingRepo(VALID_COMMAND_GROSS_RSD, existingWhtRsd: 0m);
+        var handler = MakeHandler(filingRepo: filingRepo);
+
+        await handler.HandleAsync(ValidCommand(), TestContext.Current.CancellationToken);
+
+        await filingRepo.DidNotReceive().AddAsync(Arg.Any<Filing>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task HandleAsync_ExistingFilingWithDifferentGross_ReturnsCorrectionDetectedError()
     {
         var handler = MakeHandler(filingRepo: MakeFilingRepo(existingGrossRsd: 9000m));
@@ -358,11 +385,11 @@ public class CreateManualFilingCommandHandlerTests
     public async Task HandleAsync_CorrectionDetectedUnderNonInvariantCulture_MessageUsesIsoDateAndInvariantAmounts(string culture)
     {
         using var _ = new CultureScope(culture);
-        var handler = MakeHandler(filingRepo: MakeFilingRepo(existingGrossRsd: 1234.56m));
+        var handler = MakeHandler(filingRepo: MakeFilingRepo(existingGrossRsd: 1234.56m, existingWhtRsd: 0m));
 
         var result = await handler.HandleAsync(ValidCommand(), TestContext.Current.CancellationToken);
 
         result.Error.Message.Should().Be(
-            "A filing for 'AAPL' on 2024-06-17 already exists with gross 1234.56 RSD (this entry: 10850.00 RSD). Edit or delete that filing instead of adding a second one.");
+            "A filing for 'AAPL' on 2024-06-17 already exists with gross 1234.56 RSD and withholding 0.00 RSD (this entry: gross 10850.00 RSD, withholding 1627.50 RSD). Edit or delete that filing instead of adding a second one.");
     }
 }
