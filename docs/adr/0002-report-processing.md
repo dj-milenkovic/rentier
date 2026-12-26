@@ -58,8 +58,11 @@ all-or-nothing per report, keep going when one report fails, and never mark a re
   `Processed` with tax silently under- or over-stated.
 - The unit of work's filing repository includes filings staged earlier in the same
   report, so a repeated or corrected event inside one statement is detected before commit.
-- The same income event already filed with the same gross is an idempotent skip. With a
-  different gross (a broker correction) a second filing is never created silently.
+- The same income event already filed with the same gross and withholding is an idempotent
+  skip. With a different gross or withholding (a broker correction) a second filing is never
+  created silently. Withholding is compared because the credit is a filed field
+  (`PorezPlacenDrugojDrzavi`): a filing with stale withholding is wrong even when tax payable
+  is unchanged. The quoted filing is the same-gross one when there is one, else the first.
 - Storage failures while filing an event are not caught as a failed event (that would
   commit the rest as `PartialError` and lose the event for good); they fail the whole
   report, which is retried.

@@ -32,9 +32,10 @@ implementation decisions around them.
 - The ticker is the text before an ISIN (`AAPL(US0378331005) Cash Dividend`); the ISIN
   regex has a match timeout so a pathological description fails as `PARSE_EXCEPTION`
   instead of stalling the import.
-- Known gap, tracked in #280: Interest rows that are short or are neither credit nor debit are
-  skipped without a diagnostic, so lost income goes unreported. Do not read the
-  skip as a decision.
+- An Interest data row that is short or is neither credit nor debit is an Error diagnostic
+  (`ROW_TOO_SHORT`, `INTEREST_TYPE_UNKNOWN`), so lost income is never skipped silently. Total rows
+  are checked before length so short total rows stay silent. The message quotes no statement
+  content. Dividend and withholding row ordering is unchanged.
 - `IbkrExchangeRate` (FromCurrency → statement base currency) is deliberately separate from
   the domain `ExchangeRate` (rate to RSD from NBS).
 

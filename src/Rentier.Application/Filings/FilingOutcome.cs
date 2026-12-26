@@ -15,17 +15,19 @@ public abstract record FilingOutcome
 
     /// <summary>
     /// A filing for the same taxpayer, paying entity and income date with the same gross RSD
-    /// already exists: the event was filed before. Nothing was added.
+    /// and the same withholding RSD already exists: the event was filed before. Nothing was added.
     /// </summary>
     public sealed record AlreadyFiled(Filing Existing) : FilingOutcome;
 
     /// <summary>
     /// A filing for the same taxpayer, paying entity and income date exists with a different
-    /// gross RSD — e.g. a broker correction. A second filing is never created silently; nothing
-    /// was added and <see cref="Error"/> (<see cref="ErrorCodes.FILING_CORRECTION_DETECTED"/>)
-    /// explains what needs manual review.
+    /// gross RSD or withholding RSD — e.g. a broker correction. A second filing is never created
+    /// silently; nothing was added and <see cref="Error"/> (<see cref="ErrorCodes.FILING_CORRECTION_DETECTED"/>)
+    /// explains what needs manual review. <see cref="Existing"/> is the filing with the same gross
+    /// RSD when there is one, otherwise the first existing filing.
     /// </summary>
-    public sealed record CorrectionDetected(Filing Existing, decimal NewGrossIncomeRsd, Error Error) : FilingOutcome;
+    public sealed record CorrectionDetected(
+        Filing Existing, decimal NewGrossIncomeRsd, decimal NewWhtPaidRsd, Error Error) : FilingOutcome;
 
     /// <summary>
     /// The filing could not be computed: no exchange rate (<see cref="ErrorCodes.RATE_SOURCE_UNAVAILABLE"/>
