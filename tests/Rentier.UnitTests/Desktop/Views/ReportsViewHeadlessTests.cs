@@ -245,7 +245,7 @@ public class ReportsViewHeadlessTests
         var window = new Window { Content = view, Width = 800, Height = 600 };
         window.Show();
 
-        vm.LoadReportsCommand.Execute().Subscribe();
+        vm.LoadPageCommand.Execute().Subscribe();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 

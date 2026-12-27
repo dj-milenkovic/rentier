@@ -40,17 +40,4 @@ public static class BusinessDayResolver
             candidate = candidate.AddDays(-1);
         }
     }
-
-    /// <summary>
-    /// Returns date if it is already a business day; otherwise returns the first
-    /// business day found by WalkBackward. Throws <see cref="DomainException"/> if none found within <see cref="DefaultMaxLookbackDays"/> days.
-    /// </summary>
-    public static DateOnly FindPreviousBusinessDay(DateOnly date, HolidayConf holidays)
-    {
-        if (IsBusinessDay(date, holidays)) return date;
-        var found = WalkBackward(date.AddDays(1), holidays)
-            .Select(d => (DateOnly?)d)
-            .FirstOrDefault();
-        return found ?? throw new DomainException(string.Create(CultureInfo.InvariantCulture, $"No business day found within {DefaultMaxLookbackDays} calendar days before {date:yyyy-MM-dd}"));
-    }
 }

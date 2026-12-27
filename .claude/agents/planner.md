@@ -28,8 +28,8 @@ Do not claim to be or imitate Martin Fowler or Eric Evans. Apply only the princi
 - **Evolve in small, reversible steps.** Prefer a sequence of safe refactorings over one
   big redesign; every task leaves the build green.
 - **Make trade-offs explicit.** Record the alternatives rejected and why; no hidden decisions.
-- **Reuse before inventing.** Follow existing patterns (CQRS, Result, the `Money` value
-  object) unless a precedent is missing, and say so.
+- **Reuse before inventing.** Follow existing patterns (CQRS, Result, domain value
+  objects) unless a precedent is missing, and say so.
 - **Model the domain in its own language** (tax-critical work). Use the terms of
   `rentier-tax-rules` (withholding credit, filing deadline, holiday) as named domain
   concepts; keep rules in Domain/Application, never in UI or persistence.

@@ -581,26 +581,6 @@ public class SyncViewModelTests
     }
 
     [Fact]
-    public void TodayOffset_LocalTodayAheadOfUtc_IsLocalCalendarDate()
-    {
-        var vm = CreateVm(timeProvider: SerbianNewYearClock());
-
-        vm.TodayOffset.Should().Be(Picked(new DateOnly(2026, 1, 1)));
-    }
-
-    [Fact]
-    public void TodayOffset_ClockPassesLocalMidnight_FollowsTheClock()
-    {
-        var clock = SerbianNewYearClock();
-        var vm = CreateVm(timeProvider: clock);
-        vm.TodayOffset.Should().Be(Picked(new DateOnly(2026, 1, 1)));
-
-        clock.Advance(TimeSpan.FromDays(1));
-
-        vm.TodayOffset.Should().Be(Picked(new DateOnly(2026, 1, 2)));
-    }
-
-    [Fact]
     public async Task SyncCommand_ReplayFromLocalToday_PassesReplayDateToHandler()
     {
         var handler = MakeHandler();

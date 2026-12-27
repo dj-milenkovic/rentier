@@ -86,7 +86,7 @@ public class FilingsViewModelTests
     }
 
     [Fact]
-    public async Task OnActivation_TriggersLoadPageWithDefaultAllFilter()
+    public async Task OnActivation_TriggersLoadPage()
     {
         var getFilings = MockGetFilings();
         var vm = CreateVm(getFilings: getFilings);
@@ -94,7 +94,7 @@ public class FilingsViewModelTests
         using var _ = await vm.ActivateAsync();
 
         await getFilings.Received(1).HandleAsync(
-            Arg.Is<GetFilingsQuery>(q => q!.Filter == FilingFilterMode.All),
+            Arg.Any<GetFilingsQuery>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -245,26 +245,6 @@ public class FilingsViewModelTests
         await vm.DeleteCommand.RunAsync(Guid.NewGuid());
 
         vm.TotalPages.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task FilterToggle_ShowAllChange_ResetsPageToOneAndReloads()
-    {
-        var getFilings = MockGetFilings();
-        var vm = CreateVm(getFilings: getFilings);
-        using var _ = await vm.ActivateAsync();
-
-        vm.ShowAll = false;
-        await vm.LoadPageCommand.SettleAsync();
-        await vm.LoadPageCommand.SettleAsync();
-
-        // LoadPage: 1 activation + 1 filter change
-        await getFilings.Received(2).HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>());
-
-        await getFilings.Received(1).HandleAsync(
-            Arg.Is<GetFilingsQuery>(q =>
-                q!.Filter == FilingFilterMode.Unpaid && q.Page == 1),
-            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -983,23 +963,6 @@ public class FilingsViewModelTests
         getFilings.ClearReceivedCalls();
 
         vm.ReportIdFilter = null;
-
-        await vm.LoadPageCommand.SettleAsync();
-
-        await getFilings.Received(1).HandleAsync(
-            Arg.Is<GetFilingsQuery>(q => q!.Page == 1), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task ShowAll_ReassignedSameValueWhileActive_ReloadsFirstPage()
-    {
-        var getFilings = MockGetFilings(new FilingsPageResult([MakeDto()], 40, 2));
-        var vm = CreateVm(getFilings: getFilings);
-        using var _ = await vm.ActivateAsync();
-        await vm.NextPageCommand.RunAsync();
-        getFilings.ClearReceivedCalls();
-
-        vm.ShowAll = vm.ShowAll;
 
         await vm.LoadPageCommand.SettleAsync();
 

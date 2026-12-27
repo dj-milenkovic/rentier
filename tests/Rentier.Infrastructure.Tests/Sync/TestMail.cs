@@ -9,7 +9,6 @@ namespace Rentier.Infrastructure.Tests.Sync;
 /// </summary>
 internal static class TestMail
 {
-    public const string SENDER_DOMAIN = "example.com";
     public const string SENDER = "statements@example.com";
 
     /// <summary>What the user's mail provider would prepend for a message DKIM-signed by the sender's domain.</summary>

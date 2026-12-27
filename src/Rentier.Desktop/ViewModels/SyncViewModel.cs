@@ -88,14 +88,6 @@ public sealed class SyncViewModel : ReactiveObject, IActivatableViewModel
             ? DateOnly.FromDateTime(ReplayFromDateOffset.Value.DateTime)
             : null;
 
-    /// <summary>
-    /// Upper bound for the DatePicker — today's <b>local</b> calendar date (the picker shows a
-    /// local calendar), carried as a zero-offset value so its date part is never shifted.
-    /// Evaluated on every read so it never goes stale if the app stays open past midnight.
-    /// </summary>
-    public DateTimeOffset TodayOffset =>
-        new(_timeProvider.GetLocalToday().ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-
     private readonly ObservableAsPropertyHelper<bool> _isReplayFromDateMode;
     public bool IsReplayFromDateMode => _isReplayFromDateMode.Value;
 
