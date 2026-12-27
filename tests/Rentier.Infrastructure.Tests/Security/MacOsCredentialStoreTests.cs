@@ -8,11 +8,15 @@ namespace Rentier.Infrastructure.Tests.Security;
 [SupportedOSPlatform("osx")]
 public class MacOsCredentialStoreTests
 {
+    private const int TimeoutMs = 30_000;
+
     private static string MakeTestKey() => $"Rentier/Test/{Guid.NewGuid()}/password";
 
-    [Fact(Skip = "Requires macOS")]
+    [Fact(Timeout = TimeoutMs)]
     public async Task SaveAndGet_RoundTrip_ReturnsSameSecret()
     {
+        CredentialStoreSkip.RequireMacOs();
+
         var store = new MacOsCredentialStore();
         var key = MakeTestKey();
         const string secret = "macos-secret-value";
@@ -32,9 +36,11 @@ public class MacOsCredentialStoreTests
         }
     }
 
-    [Fact(Skip = "Requires macOS")]
+    [Fact(Timeout = TimeoutMs)]
     public async Task Save_Overwrites_ExistingCredential()
     {
+        CredentialStoreSkip.RequireMacOs();
+
         var store = new MacOsCredentialStore();
         var key = MakeTestKey();
 
@@ -53,9 +59,11 @@ public class MacOsCredentialStoreTests
         }
     }
 
-    [Fact(Skip = "Requires macOS")]
+    [Fact(Timeout = TimeoutMs)]
     public async Task Get_AbsentKey_ReturnsCredentialNotFound()
     {
+        CredentialStoreSkip.RequireMacOs();
+
         var store = new MacOsCredentialStore();
         var key = MakeTestKey();
 
@@ -65,24 +73,35 @@ public class MacOsCredentialStoreTests
         result.Error.Code.Should().Be("CREDENTIAL_NOT_FOUND");
     }
 
-    [Fact(Skip = "Requires macOS")]
+    [Fact(Timeout = TimeoutMs)]
     public async Task Delete_ExistingCredential_RemovesIt()
     {
+        CredentialStoreSkip.RequireMacOs();
+
         var store = new MacOsCredentialStore();
         var key = MakeTestKey();
 
-        await store.SaveCredentialAsync(key, "to-be-deleted", TestContext.Current.CancellationToken);
-        var deleteResult = await store.DeleteCredentialAsync(key, TestContext.Current.CancellationToken);
-        deleteResult.IsSuccess.Should().BeTrue();
+        try
+        {
+            await store.SaveCredentialAsync(key, "to-be-deleted", TestContext.Current.CancellationToken);
+            var deleteResult = await store.DeleteCredentialAsync(key, TestContext.Current.CancellationToken);
+            deleteResult.IsSuccess.Should().BeTrue();
 
-        var getResult = await store.GetCredentialAsync(key, TestContext.Current.CancellationToken);
-        getResult.IsSuccess.Should().BeFalse();
-        getResult.Error.Code.Should().Be("CREDENTIAL_NOT_FOUND");
+            var getResult = await store.GetCredentialAsync(key, TestContext.Current.CancellationToken);
+            getResult.IsSuccess.Should().BeFalse();
+            getResult.Error.Code.Should().Be("CREDENTIAL_NOT_FOUND");
+        }
+        finally
+        {
+            await store.DeleteCredentialAsync(key, TestContext.Current.CancellationToken);
+        }
     }
 
-    [Fact(Skip = "Requires macOS")]
+    [Fact(Timeout = TimeoutMs)]
     public async Task Delete_AbsentKey_ReturnsSuccess()
     {
+        CredentialStoreSkip.RequireMacOs();
+
         var store = new MacOsCredentialStore();
         var key = MakeTestKey();
 
@@ -91,9 +110,11 @@ public class MacOsCredentialStoreTests
         result.IsSuccess.Should().BeTrue();
     }
 
-    [Fact(Skip = "Requires macOS")]
+    [Fact(Timeout = TimeoutMs)]
     public async Task Get_AbsentKey_ReturnsFailureWithMessage()
     {
+        CredentialStoreSkip.RequireMacOs();
+
         var store = new MacOsCredentialStore();
         var key = MakeTestKey();
 
