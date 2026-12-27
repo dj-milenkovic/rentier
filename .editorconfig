@@ -59,6 +59,10 @@ csharp_new_line_before_finally = true
 # test: tests
 # chore: build/tooling
 
+# Culture: machine text uses the invariant culture, user text an explicit one (docs/adr/0006-dates-and-time.md).
+[src/**/*.cs]
+dotnet_diagnostic.CA1305.severity = error
+
 # EF Core migrations are tool-generated (dotnet ef) and must not be hand-edited once
 # shipped, so the class names (`_0001_InitialCreate`) and empty Down() bodies stay.
 # CI already excludes **/Migrations/** from SonarCloud issues; this silences the same

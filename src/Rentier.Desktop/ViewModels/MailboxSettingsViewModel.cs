@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Desktop.Services;
 using System.Collections.ObjectModel;
 using ReactiveUI.Primitives;
@@ -199,7 +200,7 @@ public sealed class MailboxSettingsViewModel : BusyViewModelBase, IActivatableVi
 
         var confirmed = await _confirmAction(
             T(nameof(Strings.Mailbox_Delete_Title)),
-            string.Format(T(nameof(Strings.Mailbox_Delete_Message)), SelectedMailbox.Host),
+            string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.Mailbox_Delete_Message)), SelectedMailbox.Host),
             T(nameof(Strings.Common_Delete)),
             T(nameof(Strings.Common_Cancel)));
         if (!confirmed) return;

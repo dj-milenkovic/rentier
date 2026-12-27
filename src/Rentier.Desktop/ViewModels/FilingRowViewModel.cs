@@ -64,7 +64,7 @@ public sealed class FilingRowViewModel : ReactiveObject, ISelectableRow
 
     /// <summary>Tooltip text for the advance-status button.</summary>
     public string AdvanceStatusTooltip => HasNextStatus
-        ? string.Format(_loc[nameof(Strings.Filings_Tooltip_AdvanceStatus)], StatusText(AvailableNextStatuses[0]))
+        ? string.Format(CultureInfo.CurrentCulture, _loc[nameof(Strings.Filings_Tooltip_AdvanceStatus)], StatusText(AvailableNextStatuses[0]))
         : _loc[nameof(Strings.Filings_Tooltip_AdvanceStatus_None)];
 
     /// <summary>Per-row command to advance this filing to its next status.</summary>

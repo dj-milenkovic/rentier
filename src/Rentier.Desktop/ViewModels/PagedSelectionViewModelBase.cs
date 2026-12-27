@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
@@ -57,7 +58,7 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
     public int TotalCount => Paging.TotalCount;
     public bool HasPreviousPage => Paging.HasPreviousPage && !IsLoading;
     public bool HasNextPage => Paging.HasNextPage && !IsLoading;
-    public string PageIndicator => string.Format(PageIndicatorFormat, CurrentPage, TotalPages);
+    public string PageIndicator => string.Format(CultureInfo.CurrentCulture, PageIndicatorFormat, CurrentPage, TotalPages);
 
     /// <summary>Localized "Page {0} of {1}" format for this list.</summary>
     protected abstract string PageIndicatorFormat { get; }
@@ -73,7 +74,7 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
     }
 
     public bool HasSelection => _hasSelection.Value;
-    public string DeleteSelectedLabel => string.Format(T(nameof(Strings.BulkDelete_Button_Template)), SelectedCount);
+    public string DeleteSelectedLabel => string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.BulkDelete_Button_Template)), SelectedCount);
     public bool HasItems => Rows.Count > 0;
     public bool IsEmpty => Rows.Count == 0 && !IsLoading;
     public bool IsEmptyWithFilters => IsEmpty && HasActiveFilters;

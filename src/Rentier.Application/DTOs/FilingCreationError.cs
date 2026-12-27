@@ -24,6 +24,6 @@ public sealed record FilingCreationError(
     /// <summary>One-line message for the sync log.</summary>
     public string ToLogMessage()
         => string.IsNullOrEmpty(EntityName)
-            ? $"Statement row {RowNumber?.ToString() ?? "?"}: {ErrorCode} - {Message}"
+            ? $"Statement row {RowNumber?.ToString(CultureInfo.InvariantCulture) ?? "?"}: {ErrorCode} - {Message}"
             : string.Create(CultureInfo.InvariantCulture, $"{EntityName} {IncomeDate:yyyy-MM-dd}: {ErrorCode} - {Message}");
 }

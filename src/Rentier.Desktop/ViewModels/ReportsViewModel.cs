@@ -201,7 +201,7 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         if (selectedIds.Count == 0) return;
 
         var message = string.Format(
-            T(nameof(Strings.BulkDelete_Reports_Confirmation_Message)), selectedIds.Count);
+            CultureInfo.CurrentCulture, T(nameof(Strings.BulkDelete_Reports_Confirmation_Message)), selectedIds.Count);
         if (!await ConfirmDeleteAsync(T(nameof(Strings.BulkDelete_Reports_Confirmation_Title)), message))
             return;
 
