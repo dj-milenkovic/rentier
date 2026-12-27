@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using FluentAssertions;
 using Rentier.Application.Common;
 using Rentier.Infrastructure.Security;
@@ -10,9 +10,10 @@ namespace Rentier.Infrastructure.Tests.Security;
 public class CredentialStoreFactoryTests
 {
     [Fact]
+    [SupportedOSPlatform("windows")]
     public async Task CreateAsync_OnWindows_ReturnsWindowsCredentialStore()
     {
-        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return;
+        CredentialStoreSkip.RequireWindows();
 
         var result = await CredentialStoreFactory.CreateAsync();
 
@@ -23,9 +24,10 @@ public class CredentialStoreFactoryTests
     }
 
     [Fact]
+    [SupportedOSPlatform("osx")]
     public async Task CreateAsync_OnMacOs_ReturnsMacOsCredentialStore()
     {
-        if (!RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) return;
+        CredentialStoreSkip.RequireMacOs();
 
         var result = await CredentialStoreFactory.CreateAsync();
 
@@ -36,32 +38,22 @@ public class CredentialStoreFactoryTests
     }
 
     [Fact]
+    [SupportedOSPlatform("linux")]
     public async Task CreateAsync_OnLinuxWithDaemon_ReturnsLinuxCredentialStore()
     {
-        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Linux)) return;
+        var result = await CredentialStoreSkip.RequireLinuxFactoryResultAsync();
+        Assert.SkipUnless(result.IsSuccess, "Requires a running Linux Secret Service daemon.");
 
-        var result = await CredentialStoreFactory.CreateAsync();
-
-        if (result.IsSuccess)
-        {
-            result.Value.Store.Should().BeOfType<LinuxCredentialStore>();
-            result.Value.Info.ProviderName.Should().Be("Linux Secret Service");
-            result.Value.Info.Platform.Should().Be("Linux");
-        }
-        else
-        {
-            result.Error.Code.Should().Be("PROVIDER_UNAVAILABLE");
-            result.Error.Message.Should().NotBeNullOrWhiteSpace();
-        }
+        result.Value.Store.Should().BeOfType<LinuxCredentialStore>();
+        result.Value.Info.ProviderName.Should().Be("Linux Secret Service");
+        result.Value.Info.Platform.Should().Be("Linux");
     }
 
     [Fact]
     public async Task CreateAsync_OnLinuxWithoutDaemon_ReturnsProviderUnavailable()
     {
-        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Linux)) return;
-
-        var result = await CredentialStoreFactory.CreateAsync();
-        if (result.IsSuccess) return;
+        var result = await CredentialStoreSkip.RequireLinuxFactoryResultAsync();
+        Assert.SkipWhen(result.IsSuccess, "Requires a Linux host without a Secret Service daemon.");
 
         result.Error.Code.Should().Be("PROVIDER_UNAVAILABLE");
         result.Error.Message.Should().Contain("Secret Service");
@@ -80,7 +72,7 @@ public class CredentialStoreFactoryTests
     {
         var result = await CredentialStoreFactory.CreateAsync();
 
-        if (!result.IsSuccess) return;
+        Assert.SkipUnless(result.IsSuccess, "Requires a platform with an available credential store.");
 
         result.Value.Info.ToString().Should()
             .MatchRegex(@"^.+ \(.+\)$");
