@@ -36,6 +36,43 @@ public class MacOsCredentialStoreTests
         }
     }
 
+    [Theory(Timeout = TimeoutMs)]
+    [InlineData("pässwörd-šđčćž-日本語")]
+    [InlineData("two words  and \"quotes\" \\ back\\slash")]
+    [InlineData("  leading and trailing whitespace  ")]
+    public async Task SaveAndGet_SpecialCharacters_ReturnsSameSecret(string secret)
+    {
+        CredentialStoreSkip.RequireMacOs();
+
+        var store = new MacOsCredentialStore();
+        var key = MakeTestKey();
+
+        try
+        {
+            var saveResult = await store.SaveCredentialAsync(key, secret, TestContext.Current.CancellationToken);
+            saveResult.IsSuccess.Should().BeTrue();
+
+            var getResult = await store.GetCredentialAsync(key, TestContext.Current.CancellationToken);
+            getResult.Value.Should().Be(secret);
+        }
+        finally
+        {
+            await store.DeleteCredentialAsync(key, TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact(Timeout = TimeoutMs)]
+    public async Task Save_KeyWithQuote_ReturnsWriteFailed()
+    {
+        CredentialStoreSkip.RequireMacOs();
+
+        var store = new MacOsCredentialStore();
+
+        var result = await store.SaveCredentialAsync("bad\"key", "secret", TestContext.Current.CancellationToken);
+
+        result.Error.Code.Should().Be("CREDENTIAL_WRITE_FAILED");
+    }
+
     [Fact(Timeout = TimeoutMs)]
     public async Task Save_Overwrites_ExistingCredential()
     {

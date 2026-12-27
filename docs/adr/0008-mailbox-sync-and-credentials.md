@@ -85,10 +85,17 @@ liability. Passwords never go into SQLite (CLAUDE.md rule 3).
   under `Task.Run`, because it may do blocking work before its first await and the first
   caller can be on the UI thread; a connect that misses `SelectionTimeout` is left to finish
   or fail on its own, and its result is ignored.
-- macOS: the `security` CLI is called with `ArgumentList` (no shell, no injection) and the
-  password is written to stdin, never passed as `-w <value>`, so it never appears in
-  `ps`. stdout and stderr are read concurrently to avoid a full-buffer deadlock. Exit code
-  44 means "item not found".
+- macOS: the `security` CLI is called with `ArgumentList` (no shell, no injection). A save
+  runs `security -i` and writes one `add-generic-password ... -U -X <hex>` line to stdin, so
+  the secret is never in argv (`ps`); `add-generic-password -w` with the value on stdin
+  stores an empty password (#324). The key must not contain a quote, backslash or control
+  character, and the line must fit `MacOsSecurityProtocol.MaxCommandLineBytes`, a
+  conservative margin under the interactive line buffer. `-i` exit codes are not trusted: the
+  save reads the item back and fails with `CredentialWriteFailed` on a mismatch, and `-i`
+  output is never put into an error because it may echo the command line. A read uses
+  `find-generic-password -g` and parses the `password:` line on stderr (quoted text, or
+  `0x` hex decoded as UTF-8), without trimming. stdout and stderr are read concurrently to
+  avoid a full-buffer deadlock and are never logged. Exit code 44 means "item not found".
 - Linux: any D-Bus failure (unset `DBUS_SESSION_BUS_ADDRESS` in headless CI, a rejected
   connection, an internal timeout) means "no Secret Service"; fall back to
   `NullCredentialStore`.

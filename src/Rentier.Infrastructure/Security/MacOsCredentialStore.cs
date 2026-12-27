@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.Versioning;
+using System.Text;
 using Rentier.Application.Common;
 using Rentier.Application.Interfaces;
 
@@ -15,41 +16,49 @@ public sealed class MacOsCredentialStore : ICredentialStore
     // macOS security CLI exit code for "item not found"
     private const int ExitCodeNotFound = 44;
 
+    private static readonly UTF8Encoding Utf8NoBom = new(false);
+
     public Task<Result<VoidResult, Error>> SaveCredentialAsync(
         string key, string secret, CancellationToken ct = default)
     {
         return Task.Run<Result<VoidResult, Error>>(async () =>
         {
-            var (exitCode, _, stderr) = await RunSecurityAsync(
-                ["add-generic-password", "-a", AccountName, "-s", key, "-U", "-w"],
-                stdinInput: secret);
+            var command = MacOsSecurityProtocol.BuildAddCommandLine(AccountName, key, secret);
+            if (!command.IsSuccess)
+                return Result<VoidResult, Error>.Failure(command.Error);
 
-            return exitCode == 0
+            var (exitCode, _, _) = await RunSecurityAsync(["-i"], stdinInput: command.Value);
+            if (exitCode != 0)
+                return Result<VoidResult, Error>.Failure(
+                    Error.CredentialWriteFailed($"security -i failed (exit {exitCode})."));
+
+            var stored = await ReadAsync(key);
+            return stored.IsSuccess && string.Equals(stored.Value, secret, StringComparison.Ordinal)
                 ? Result<VoidResult, Error>.Success(VoidResult.Value)
                 : Result<VoidResult, Error>.Failure(
-                    Error.CredentialWriteFailed(
-                        $"security add-generic-password failed (exit {exitCode}): {stderr.Trim()}"));
+                    Error.CredentialWriteFailed("Stored credential could not be verified after writing."));
         }, ct);
     }
 
     public Task<Result<string, Error>> GetCredentialAsync(
         string key, CancellationToken ct = default)
     {
-        return Task.Run<Result<string, Error>>(async () =>
-        {
-            var (exitCode, stdout, stderr) = await RunSecurityAsync(
-                ["find-generic-password", "-a", AccountName, "-s", key, "-w"]);
+        return Task.Run(() => ReadAsync(key), ct);
+    }
 
-            if (exitCode == 0)
-                return Result<string, Error>.Success(stdout.Trim());
+    private static async Task<Result<string, Error>> ReadAsync(string key)
+    {
+        var (exitCode, _, stderr) = await RunSecurityAsync(
+            ["find-generic-password", "-a", AccountName, "-s", key, "-g"]);
 
-            if (exitCode == ExitCodeNotFound)
-                return Result<string, Error>.Failure(Error.CredentialNotFound(key));
+        if (exitCode == 0)
+            return MacOsSecurityProtocol.ParsePassword(stderr);
 
-            return Result<string, Error>.Failure(
-                Error.CredentialReadFailed(
-                    $"security find-generic-password failed (exit {exitCode}): {stderr.Trim()}"));
-        }, ct);
+        if (exitCode == ExitCodeNotFound)
+            return Result<string, Error>.Failure(Error.CredentialNotFound(key));
+
+        return Result<string, Error>.Failure(
+            Error.CredentialReadFailed($"security find-generic-password failed (exit {exitCode})."));
     }
 
     public Task<Result<VoidResult, Error>> DeleteCredentialAsync(
@@ -78,6 +87,9 @@ public sealed class MacOsCredentialStore : ICredentialStore
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             RedirectStandardInput = stdinInput is not null,
+            StandardInputEncoding = stdinInput is null ? null : Utf8NoBom,
+            StandardOutputEncoding = Utf8NoBom,
+            StandardErrorEncoding = Utf8NoBom,
             UseShellExecute = false,
             CreateNoWindow = true
         };
