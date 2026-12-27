@@ -40,6 +40,7 @@ public class MacOsCredentialStoreTests
     [InlineData("pässwörd-šđčćž-日本語")]
     [InlineData("two words  and \"quotes\" \\ back\\slash")]
     [InlineData("  leading and trailing whitespace  ")]
+    [InlineData("pa\"ss word")]
     public async Task SaveAndGet_SpecialCharacters_ReturnsSameSecret(string secret)
     {
         CredentialStoreSkip.RequireMacOs();

@@ -10,6 +10,7 @@ internal static class MacOsSecurityProtocol
 
     private const string AddCommandPrefix = "add-generic-password -a ";
     private const string PasswordLinePrefix = "password: ";
+    private const string EmptyPasswordLine = "password:";
     private const string HexPasswordPrefix = "0x";
 
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
@@ -47,10 +48,16 @@ internal static class MacOsSecurityProtocol
         foreach (var rawLine in output.Split('\n'))
         {
             var line = rawLine.TrimEnd('\r');
+            if (line == EmptyPasswordLine)
+                return Result<string, Error>.Success(string.Empty);
+
             if (!line.StartsWith(PasswordLinePrefix, StringComparison.Ordinal))
                 continue;
 
             var value = line[PasswordLinePrefix.Length..];
+            if (value.Length == 0)
+                return Result<string, Error>.Success(string.Empty);
+
             return value.StartsWith(HexPasswordPrefix, StringComparison.Ordinal)
                 ? ParseHex(value[HexPasswordPrefix.Length..])
                 : ParseQuoted(value);

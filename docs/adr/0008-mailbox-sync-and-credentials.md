@@ -95,7 +95,8 @@ liability. Passwords never go into SQLite (CLAUDE.md rule 3).
   output is never put into an error because it may echo the command line. A read uses
   `find-generic-password -g` and parses the `password:` line on stderr (quoted text, or
   `0x` hex decoded as UTF-8), without trimming. stdout and stderr are read concurrently to
-  avoid a full-buffer deadlock and are never logged. Exit code 44 means "item not found".
+  avoid a full-buffer deadlock and are never logged. Exit code 44 means "item not found". An
+  empty stored password is reported the same way, because only the old save could write one.
 - Linux: any D-Bus failure (unset `DBUS_SESSION_BUS_ADDRESS` in headless CI, a rejected
   connection, an internal timeout) means "no Secret Service"; fall back to
   `NullCredentialStore`.

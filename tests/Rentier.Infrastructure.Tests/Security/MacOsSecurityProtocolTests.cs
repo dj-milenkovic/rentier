@@ -106,6 +106,17 @@ public class MacOsSecurityProtocolTests
         result.Value.Should().Be("šđ \"x\"");
     }
 
+    [Theory]
+    [InlineData("password: \n")]
+    [InlineData("password:\n")]
+    [InlineData("password: \"\"\n")]
+    public void ParsePassword_EmptyPassword_ReturnsEmptyString(string output)
+    {
+        var result = MacOsSecurityProtocol.ParsePassword(output);
+
+        result.Value.Should().BeEmpty();
+    }
+
     [Fact]
     public void ParsePassword_NoPasswordLine_ReturnsReadFailed()
     {

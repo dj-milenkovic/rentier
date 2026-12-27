@@ -52,7 +52,12 @@ public sealed class MacOsCredentialStore : ICredentialStore
             ["find-generic-password", "-a", AccountName, "-s", key, "-g"]);
 
         if (exitCode == 0)
-            return MacOsSecurityProtocol.ParsePassword(stderr);
+        {
+            var parsed = MacOsSecurityProtocol.ParsePassword(stderr);
+            return parsed.IsSuccess && parsed.Value.Length == 0
+                ? Result<string, Error>.Failure(Error.CredentialNotFound(key))
+                : parsed;
+        }
 
         if (exitCode == ExitCodeNotFound)
             return Result<string, Error>.Failure(Error.CredentialNotFound(key));
