@@ -169,6 +169,7 @@ public static class CompositionRoot
             ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>,
             CreateManualFilingCommandHandler>();
         services.AddTransient<ManualFilingHandlers>();
+        services.AddTransient<ManualFilingServices>();
 
         services.AddTransient<
             IQueryHandler<GetDashboardQuery, Result<DashboardDto, Error>>,

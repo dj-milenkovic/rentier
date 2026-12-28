@@ -11,7 +11,11 @@ namespace Rentier.Application.Interfaces;
 /// </summary>
 public interface IXmlFilingSerializer
 {
-    /// <summary>Returns the serialized XML bytes for the given filing context, or a failure if the filing cannot be serialized.</summary>
+    /// <summary>
+    /// Returns the serialized XML bytes for the given filing context, or a failure if the filing cannot be serialized.
+    /// Never throws for any text in the profile or the notes: a character XML 1.0 cannot carry is reported as the
+    /// field's <c>FILING_EXPORT_INVALID_CHARACTER_*</c> failure, and text is never stripped or altered.
+    /// </summary>
     /// <param name="filing">The filing aggregate root.</param>
     /// <param name="profile">The taxpayer profile (must not be null).</param>
     /// <param name="paymentNotes">Importer payment notes; empty string if unavailable.</param>

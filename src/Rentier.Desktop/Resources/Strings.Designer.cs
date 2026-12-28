@@ -110,6 +110,11 @@ public static class Strings
     public static string IncomeType_Interest => "Interest";
     public static string Filings_Export_SaveDialog_Title => "Save PP-OPO XML";
     public static string Filings_Export_Filter_Xml => "XML Files (*.xml)";
+    public static string Filings_Export_Error_InvalidCharacter_FullName => "The full name in your taxpayer profile contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the full name in Settings → Profile and export again.";
+    public static string Filings_Export_Error_InvalidCharacter_Address => "The address in your taxpayer profile contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the address in Settings → Profile and export again.";
+    public static string Filings_Export_Error_InvalidCharacter_PhoneNumber => "The phone number in your taxpayer profile contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the phone number in Settings → Profile and export again.";
+    public static string Filings_Export_Error_InvalidCharacter_Email => "The email address in your taxpayer profile contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the email address in Settings → Profile and export again.";
+    public static string Filings_Export_Error_InvalidCharacter_PaymentNotes => "The payment notes saved with this filing contain an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Delete the filing and enter it again with retyped notes. If it came from a statement, correct the payment notes in Settings → Importers, download the statement's CSV on the Reports page, then delete the statement and import the CSV again. This also deletes the statement's other filings and their status. If the import says the report already exists, rename the file and try again.";
     public static string Reports_Col_Name => "Report Name";
     public static string Reports_Col_ImportDate => "Import Date";
     public static string Reports_Col_EmailDate => "Email Date";
@@ -187,6 +192,7 @@ public static class Strings
     public static string ManualFiling_Error_AmountAmbiguous => "This amount can be read two ways. Type {0} for the whole number or {1} for the decimal.";
     public static string ManualFiling_Amount_Placeholder => "e.g. {0}";
     public static string ManualFiling_Error_NoProfile => "Please configure your taxpayer profile in Settings before creating a filing";
+    public static string ManualFiling_Error_ProfileLoadFailed => "Your taxpayer profile could not be loaded, so this filing cannot be saved. Open this page again to retry. If it keeps failing, Settings → Diagnostics has the log.";
     public static string ManualFiling_IncomeType_Dividend => "Dividend";
     public static string ManualFiling_IncomeType_Interest => "Interest";
     public static string ManualFiling_RateSource_Exact => "Exact ({0})";

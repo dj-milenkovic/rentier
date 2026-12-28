@@ -2,7 +2,6 @@
   "src/Rentier.Desktop/Composition/NavigationEntriesFactory.cs": 2,
   "src/Rentier.Desktop/Logging/GlobalExceptionLogging.cs": 1,
   "src/Rentier.Desktop/Services/ThemeService.cs": 2,
-  "src/Rentier.Desktop/ViewModels/ManualFilingViewModel.cs": 1,
   "src/Rentier.Infrastructure/Persistence/Migrations/20260408180904_0010_SyncReplayControls.cs": 1,
   "tests/Rentier.Infrastructure.Tests/DatabaseInitializerTests.cs": 2,
   "tests/Rentier.Infrastructure.Tests/ExchangeRates/NbsWebScraperTests.cs": 6,

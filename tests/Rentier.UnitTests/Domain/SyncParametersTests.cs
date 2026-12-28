@@ -27,6 +27,16 @@ public class SyncParametersTests
         act.Should().Throw<DomainException>().WithMessage("*ReplayFrom*");
     }
 
+    [Theory]
+    [InlineData(999)]
+    [InlineData(-1)]
+    public void Constructor_UndefinedMode_ThrowsDomainException(int mode)
+    {
+        var act = () => new SyncParameters((SyncMode)mode);
+
+        act.Should().Throw<DomainException>();
+    }
+
     [Fact]
     public void ReplayFrom_ValidDate_SetsModeAndDate()
     {
@@ -113,15 +123,5 @@ public class SyncParametersTests
         var result = p.GetEffectiveStartDate(cursor);
 
         result.Should().BeNull();
-    }
-
-    [Fact]
-    public void GetEffectiveStartDate_UnknownSyncMode_ThrowsInvalidOperationException()
-    {
-        var p = new SyncParameters((SyncMode)999);
-
-        var act = () => p.GetEffectiveStartDate(null);
-
-        act.Should().Throw<InvalidOperationException>().WithMessage("*Unknown SyncMode*");
     }
 }

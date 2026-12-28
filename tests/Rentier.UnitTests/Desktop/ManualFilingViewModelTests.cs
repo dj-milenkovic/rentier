@@ -3,6 +3,8 @@ using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Signals;
 using System.Globalization;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using ReactiveUI;
 using Rentier.Application.Commands;
@@ -58,6 +60,26 @@ public class ManualFilingViewModelTests
         return h;
     }
 
+    private static IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>
+        ProfileQueryAnswering(Task<Result<TaxpayerProfileDto?, Error>> answer)
+    {
+        var h = Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>();
+        h.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>()).Returns(answer);
+        return h;
+    }
+
+    private static IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>> NoProfile() =>
+        ProfileQueryAnswering(Task.FromResult(Result<TaxpayerProfileDto?, Error>.Success(null)));
+
+    private static IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>> ProfileQueryFailing() =>
+        ProfileQueryAnswering(Task.FromResult(Result<TaxpayerProfileDto?, Error>.Failure(
+            new Error(ErrorCodes.INFRASTRUCTURE_ERROR, "jmbg 1234567890123"))));
+
+    private static IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>> ProfileQueryThrowing(
+        Exception? exception = null) =>
+        ProfileQueryAnswering(Task.FromException<Result<TaxpayerProfileDto?, Error>>(
+            exception ?? new InvalidOperationException("jmbg 1234567890123")));
+
     private static ManualFilingPreviewDto MakePreviewDto()
         => new ManualFilingPreviewDto(
             GrossIncomeRsd: 10850.00m,
@@ -69,6 +91,7 @@ public class ManualFilingViewModelTests
             ExchangeRateSourceDate: TestDate,
             ExchangeRateSourceType: ExchangeRateSourceType.Exact);
 
+    /// <summary>Creates the page and activates it, as navigation does, so the taxpayer profile is loaded.</summary>
     private static ManualFilingViewModel CreateVm(
         ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>? calcHandler = null,
         ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>? createHandler = null,
@@ -76,17 +99,24 @@ public class ManualFilingViewModelTests
         INavigationService? navigation = null,
         IConfirmationService? confirmation = null,
         CultureInfo? culture = null,
-        ILocalizationService? localization = null)
-        => new ManualFilingViewModel(
+        ILocalizationService? localization = null,
+        ILogger<ManualFilingViewModel>? logger = null)
+    {
+        var vm = new ManualFilingViewModel(
             new ManualFilingHandlers(
                 calcHandler ?? MockCalculateHandler(),
                 createHandler ?? MockCreateHandler(),
                 profileQueryHandler ?? MockProfileQueryHandler()),
-            confirmation ?? DesktopTestDoubles.Confirmation(),
-            navigation ?? Substitute.For<INavigationService>(),
+            new ManualFilingServices(
+                confirmation ?? DesktopTestDoubles.Confirmation(),
+                navigation ?? Substitute.For<INavigationService>(),
+                logger ?? NullLogger<ManualFilingViewModel>.Instance),
             ImmediateSequencer.Instance,
             localization,
             culture: culture ?? CultureInfo.GetCultureInfo("en-US"));
+        vm.Activator.Activate();
+        return vm;
+    }
 
     private static ManualFilingViewModel CreateFilledVm(
         ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>? calcHandler = null,
@@ -110,7 +140,10 @@ public class ManualFilingViewModelTests
     {
         var vm = new ManualFilingViewModel(
             new ManualFilingHandlers(MockCalculateHandler(), MockCreateHandler(), MockProfileQueryHandler()),
-            DesktopTestDoubles.Confirmation(), Substitute.For<INavigationService>(),
+            new ManualFilingServices(
+                DesktopTestDoubles.Confirmation(),
+                Substitute.For<INavigationService>(),
+                NullLogger<ManualFilingViewModel>.Instance),
             ImmediateSequencer.Instance, timeProvider: TestClock.Provider());
 
         vm.IncomeDateMaxYear.Should().Be(new DateTimeOffset(TestClock.TODAY.Year, 12, 31, 0, 0, 0, TimeSpan.Zero));
@@ -428,16 +461,167 @@ public class ManualFilingViewModelTests
     }
 
     [Fact]
-    public void WhenActivated_NoProfile_SetsErrorMessage()
+    public void WhenActivated_NoProfile_SetsHasNoProfile()
     {
-        var profileHandler = Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>();
-        profileHandler.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result<TaxpayerProfileDto?, Error>.Success(null));
+        var vm = CreateVm(profileQueryHandler: NoProfile());
 
-        var vm = CreateVm(profileQueryHandler: profileHandler);
+        vm.HasNoProfile.Should().BeTrue();
+    }
 
-        using var _ = vm.Activator.Activate();
-        vm.ErrorMessage.Should().NotBeNull();
+    [Fact]
+    public void WhenActivated_NoProfile_LeavesErrorMessageNull()
+    {
+        var vm = CreateVm(profileQueryHandler: NoProfile());
+
+        vm.ErrorMessage.Should().BeNull();
+    }
+
+    [Fact]
+    public void WhenActivated_NoProfile_LeavesHasProfileLoadFailedFalse()
+    {
+        var vm = CreateVm(profileQueryHandler: NoProfile());
+
+        vm.HasProfileLoadFailed.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task WhenActivated_NoProfile_SaveCommandCannotExecute()
+    {
+        var vm = CreateFilledVm(profileQueryHandler: NoProfile());
+
+        await vm.CalculateCommand.Execute();
+
+        vm.Preview.Should().NotBeNull();
+        CanSave(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task WhenActivated_ProfileLoaded_SaveCommandCanExecuteAfterCalculate()
+    {
+        var vm = CreateFilledVm();
+
+        await vm.CalculateCommand.Execute();
+
+        CanSave(vm).Should().BeTrue();
+    }
+
+    [Fact]
+    public void WhenActivated_ProfileQueryThrows_SetsHasProfileLoadFailed()
+    {
+        var vm = CreateVm(profileQueryHandler: ProfileQueryThrowing());
+
+        vm.HasProfileLoadFailed.Should().BeTrue();
+    }
+
+    [Fact]
+    public void WhenActivated_ProfileQueryThrows_LogsErrorWithException()
+    {
+        var exception = new InvalidOperationException("boom");
+        var logger = new CapturingLogger<ManualFilingViewModel>();
+
+        CreateVm(profileQueryHandler: ProfileQueryThrowing(exception), logger: logger);
+
+        var entry = logger.Entries.Should().ContainSingle().Subject;
+        entry.Level.Should().Be(LogLevel.Error);
+        entry.Exception.Should().BeSameAs(exception);
+    }
+
+    [Fact]
+    public void WhenActivated_ProfileQueryThrows_LogMessageExcludesExceptionText()
+    {
+        var logger = new CapturingLogger<ManualFilingViewModel>();
+
+        CreateVm(profileQueryHandler: ProfileQueryThrowing(), logger: logger);
+
+        logger.Entries.Should().NotBeEmpty();
+        logger.AllMessages.Should().NotContain("1234567890123");
+    }
+
+    [Fact]
+    public async Task WhenActivated_ProfileQueryThrows_SaveCommandCannotExecute()
+    {
+        var vm = CreateFilledVm(profileQueryHandler: ProfileQueryThrowing());
+
+        await vm.CalculateCommand.Execute();
+
+        vm.Preview.Should().NotBeNull();
+        CanSave(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public void WhenActivated_ProfileQueryReturnsFailure_SetsHasProfileLoadFailed()
+    {
+        var vm = CreateVm(profileQueryHandler: ProfileQueryFailing());
+
+        vm.HasProfileLoadFailed.Should().BeTrue();
+    }
+
+    [Fact]
+    public void WhenActivated_ProfileQueryReturnsFailure_LogsWarningWithErrorCode()
+    {
+        var logger = new CapturingLogger<ManualFilingViewModel>();
+
+        CreateVm(profileQueryHandler: ProfileQueryFailing(), logger: logger);
+
+        var entry = logger.Entries.Should().ContainSingle().Subject;
+        entry.Level.Should().Be(LogLevel.Warning);
+        entry.Message.Should().Contain(ErrorCodes.INFRASTRUCTURE_ERROR).And.NotContain("1234567890123");
+    }
+
+    [Fact]
+    public async Task WhenActivated_ProfileQueryReturnsFailure_SaveCommandCannotExecute()
+    {
+        var vm = CreateFilledVm(profileQueryHandler: ProfileQueryFailing());
+
+        await vm.CalculateCommand.Execute();
+
+        vm.Preview.Should().NotBeNull();
+        CanSave(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public void WhenActivated_PageLeftBeforeProfileLoaded_LogsNothing()
+    {
+        var logger = new CapturingLogger<ManualFilingViewModel>();
+        var profileQuery = Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>();
+        profileQuery.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
+            .Returns(call => WaitForCancellationAsync(call.Arg<CancellationToken>()));
+        var vm = CreateVm(profileQueryHandler: profileQuery, logger: logger);
+
+        vm.Activator.Deactivate(ignoreRefCount: true);
+
+        vm.HasProfileLoadFailed.Should().BeFalse();
+        logger.Entries.Should().BeEmpty();
+    }
+
+    private static Task<Result<TaxpayerProfileDto?, Error>> WaitForCancellationAsync(CancellationToken ct)
+    {
+        var source = new TaskCompletionSource<Result<TaxpayerProfileDto?, Error>>();
+        ct.Register(() => source.TrySetCanceled(ct));
+        return source.Task;
+    }
+
+    [Fact]
+    public async Task CalculateCommand_AfterProfileLoadFailure_KeepsHasProfileLoadFailed()
+    {
+        var vm = CreateFilledVm(profileQueryHandler: ProfileQueryThrowing());
+
+        await vm.CalculateCommand.Execute();
+
+        vm.HasProfileLoadFailed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CalculateCommand_ErrorWhileNoProfile_ShowsActualError()
+    {
+        var calcHandler = Substitute.For<ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>>();
+        calcHandler.HandleAsync(Arg.Any<CalculateManualFilingCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<ManualFilingPreviewDto, Error>.Failure(new Error("RATE_NOT_FOUND", "No rate available")));
+        var vm = CreateFilledVm(calcHandler: calcHandler, profileQueryHandler: NoProfile());
+
+        await vm.CalculateCommand.Execute();
+
+        vm.HasActualError.Should().BeTrue();
     }
 
     [Fact]
@@ -602,6 +786,13 @@ public class ManualFilingViewModelTests
         handler.HandleAsync(Arg.Do<CalculateManualFilingCommand>(c => captured = c), Arg.Any<CancellationToken>())
             .Returns(Result<ManualFilingPreviewDto, Error>.Success(MakePreviewDto()));
         return (handler, () => captured);
+    }
+
+    private static bool CanSave(ManualFilingViewModel vm)
+    {
+        var canSave = false;
+        using var _ = vm.SaveCommand.CanExecute.Subscribe(x => canSave = x);
+        return canSave;
     }
 
     private static bool CanCalculate(ManualFilingViewModel vm)

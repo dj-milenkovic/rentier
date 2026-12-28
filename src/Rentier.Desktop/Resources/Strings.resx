@@ -319,6 +319,21 @@
   <data name="Filings_Export_Filter_Xml" xml:space="preserve">
     <value>XML Files (*.xml)</value>
   </data>
+  <data name="Filings_Export_Error_InvalidCharacter_FullName" xml:space="preserve">
+    <value>The full name in your taxpayer profile contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the full name in Settings → Profile and export again.</value>
+  </data>
+  <data name="Filings_Export_Error_InvalidCharacter_Address" xml:space="preserve">
+    <value>The address in your taxpayer profile contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the address in Settings → Profile and export again.</value>
+  </data>
+  <data name="Filings_Export_Error_InvalidCharacter_PhoneNumber" xml:space="preserve">
+    <value>The phone number in your taxpayer profile contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the phone number in Settings → Profile and export again.</value>
+  </data>
+  <data name="Filings_Export_Error_InvalidCharacter_Email" xml:space="preserve">
+    <value>The email address in your taxpayer profile contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the email address in Settings → Profile and export again.</value>
+  </data>
+  <data name="Filings_Export_Error_InvalidCharacter_PaymentNotes" xml:space="preserve">
+    <value>The payment notes saved with this filing contain an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Delete the filing and enter it again with retyped notes. If it came from a statement, correct the payment notes in Settings → Importers, download the statement's CSV on the Reports page, then delete the statement and import the CSV again. This also deletes the statement's other filings and their status. If the import says the report already exists, rename the file and try again.</value>
+  </data>
   <data name="Reports_Col_Name" xml:space="preserve">
     <value>Report Name</value>
   </data>
@@ -606,6 +621,9 @@
   </data>
   <data name="ManualFiling_Error_NoProfile" xml:space="preserve">
     <value>Please configure your taxpayer profile in Settings before creating a filing</value>
+  </data>
+  <data name="ManualFiling_Error_ProfileLoadFailed" xml:space="preserve">
+    <value>Your taxpayer profile could not be loaded, so this filing cannot be saved. Open this page again to retry. If it keeps failing, Settings → Diagnostics has the log.</value>
   </data>
   <data name="ManualFiling_IncomeType_Dividend" xml:space="preserve">
     <value>Dividend</value>
