@@ -22,6 +22,13 @@ steps, and keep UI state consistent under ReactiveUI's threading and command sem
   `--smoke-test-update` runs after `VelopackApp.Run()` on purpose and exits 0 only if
   Velopack recognises the copy as installed. Both are process boundaries: any failure is a
   non-zero exit code; they log to the console, not a log session.
+- The data root is resolved once (`AppPaths.ResolveRootDirectory`). When it is unavailable,
+  `Main` starts no file logging (`Program.StartFileLogging` is skipped), `App`'s first step
+  (`EnsureRootDirectory`) throws and `MainWindowStartup.StartupErrorText` shows the message
+  without a log-folder line, and `--smoke-test` exits 1 with the message. The resolution is a
+  captured value, not a throwing initializer: an initializer exception would be a
+  `TypeInitializationException` before any handler or window exists, and it would also break
+  the error window's own `AppPaths` read.
 - Logging starts in `Program`, not `App`: headless tests run `App` too and must not write
   into the developer's real logs folder. No `catch` around the app: a crash escaping
   `Main` is logged and flushed by the `AppDomain.UnhandledException` hook.

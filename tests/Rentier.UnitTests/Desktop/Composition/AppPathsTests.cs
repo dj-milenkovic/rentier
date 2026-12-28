@@ -118,6 +118,61 @@ public sealed class AppPathsTests : IDisposable
         act.Should().Throw<InvalidOperationException>();
     }
 
+    [Fact]
+    public void ResolveRootDirectory_FullyQualifiedFolder_ReturnsRentierSubfolder()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "share");
+
+        var result = AppPaths.ResolveRootDirectory(() => folder);
+
+        result.RootDirectory.Should().Be(Path.Combine(folder, "Rentier"));
+    }
+
+    [Fact]
+    public void ResolveRootDirectory_EmptyFolder_IsUnavailable()
+    {
+        AppPaths.ResolveRootDirectory(() => string.Empty).RootDirectory.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("share")]
+    [InlineData("./share")]
+    [InlineData("C:share")]
+    [InlineData(@"\share")]
+    public void ResolveRootDirectory_NotFullyQualifiedFolder_IsUnavailable(string folder)
+    {
+        AppPaths.ResolveRootDirectory(() => folder).RootDirectory.Should().BeNull();
+    }
+
+    [Fact]
+    public void ResolveRootDirectory_FolderCreationThrowsIOException_IsUnavailableWithFailure()
+    {
+        var failure = new IOException("not a directory");
+
+        var result = AppPaths.ResolveRootDirectory(() => throw failure);
+
+        result.RootDirectory.Should().BeNull();
+        result.Failure.Should().BeSameAs(failure);
+    }
+
+    [Fact]
+    public void ResolveRootDirectory_FolderCreationThrowsUnauthorizedAccess_IsUnavailableWithFailure()
+    {
+        var failure = new UnauthorizedAccessException("denied");
+
+        var result = AppPaths.ResolveRootDirectory(() => throw failure);
+
+        result.Failure.Should().BeSameAs(failure);
+    }
+
+    [Fact]
+    public void ResolveRootDirectory_UnexpectedException_Propagates()
+    {
+        var act = () => AppPaths.ResolveRootDirectory(() => throw new InvalidOperationException());
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
     public void Dispose()
     {
         try { _parent.Delete(recursive: true); }
