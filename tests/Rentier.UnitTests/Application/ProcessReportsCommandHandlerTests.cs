@@ -402,15 +402,78 @@ public partial class ProcessReportsCommandHandlerTests
         parser.ParseAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
             .Returns(Result<StatementParseResult, Error>.Success(parseResult));
 
+        var rateFetcher = Substitute.For<IExchangeRateFetcher>();
+        rateFetcher.FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 117m)));
+
         var filingRepo = Substitute.For<IFilingRepository>();
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Filing>());
         var handler = MakeHandler(
             reportRepo: reportRepo, importerRepo: importerRepo,
-            filingRepo: filingRepo, parser: parser);
+            filingRepo: filingRepo, rateFetcher: rateFetcher, parser: parser);
 
         var result = await handler.HandleAsync(new ProcessReportsCommand(), TestContext.Current.CancellationToken);
 
+        result.Value.ReportsProcessed.Should().Be(1);
+        result.Value.FailedAttempts.Should().BeEmpty();
         result.Value.FilingsCreated.Should().Be(0);
         await filingRepo.DidNotReceive().AddAsync(Arg.Any<Filing>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// Issue #339. Mon 2024-06-17, USD rate 117.3456, no withholding, no holidays. Credit 10.00 USD and
+    /// debit 7.00 USD from the same entity on the same day:
+    ///   gross = Round(10.00 × 117.3456, 2) = Round(1173.456, 2) = 1173.46
+    ///   grossTax = Round(1173.46 × 0.15, 2) = Round(176.019, 2) = 176.02; WHT 0.00; taxPayable = 176.02
+    ///   deadline = 2024-06-17 + 30 days = 2024-07-17 (Wednesday).
+    /// Only the credit is filed. A filed debit would be 821.42, netting would give 352.04 and summing 1994.88.
+    /// </summary>
+    [Fact]
+    public async Task HandleAsync_CreditAndDebitInterestSameDay_FilesOnlyTheCredit()
+    {
+        var importer = MakeImporter();
+        var report = MakeReportWithContent(importer.Id);
+
+        var reportRepo = Substitute.For<IReportRepository>();
+        reportRepo.StubPendingReports(report);
+
+        var importerRepo = Substitute.For<IImporterRepository>();
+        importerRepo.GetByIdAsync(importer.Id, Arg.Any<CancellationToken>()).Returns(importer);
+
+        var interests = new[]
+        {
+            new InterestRecord(TestDate, "USD", "Interactive Brokers", 10m, InterestType.Credit),
+            new InterestRecord(TestDate, "USD", "Interactive Brokers", 7m, InterestType.Debit),
+        };
+        var parser = Substitute.For<IStatementParser>();
+        parser.ParseAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
+            .Returns(Result<StatementParseResult, Error>.Success(new StatementParseResult([], interests, [], [])));
+
+        var rateFetcher = Substitute.For<IExchangeRateFetcher>();
+        rateFetcher.FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(TestDate, "USD", 117.3456m)));
+
+        var added = new List<Filing>();
+        var filingRepo = Substitute.For<IFilingRepository>();
+        filingRepo.GetByIncomeEventAsync(Arg.Any<IncomeEventKey>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Filing>());
+        filingRepo.When(r => r.AddAsync(Arg.Any<Filing>(), Arg.Any<CancellationToken>()))
+            .Do(c => added.Add(c.Arg<Filing>()));
+
+        var handler = MakeHandler(
+            reportRepo: reportRepo, importerRepo: importerRepo,
+            filingRepo: filingRepo, rateFetcher: rateFetcher, parser: parser);
+
+        var result = await handler.HandleAsync(new ProcessReportsCommand(), TestContext.Current.CancellationToken);
+
+        result.Value.ReportsProcessed.Should().Be(1);
+        var filing = added.Should().ContainSingle().Subject;
+        filing.IncomeType.Should().Be(IncomeType.Interest);
+        filing.GrossIncomeRsd.Should().Be(1173.46m);
+        filing.GrossTaxPayableRsd.Should().Be(176.02m);
+        filing.TaxPayableRsd.Should().Be(176.02m);
+        filing.FilingDeadline.Should().Be(new DateOnly(2024, 7, 17));
     }
 
     [Fact]

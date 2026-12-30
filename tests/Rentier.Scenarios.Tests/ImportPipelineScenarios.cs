@@ -361,6 +361,38 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
     }
 
     /// <summary>
+    /// Issue #339. Mirrors Rentier.Infrastructure.Tests Parsers/Fixtures/interest_debit_credit.csv.
+    /// Rate 117.5432 RSD/USD on 2024-01-31. Credit interest 5.42 USD and debit interest 1.20 USD:
+    ///   gross = Round(5.42 × 117.5432, 2) = Round(637.084144, 2) = 637.08
+    ///   grossTax = Round(637.08 × 0.15, 2) = Round(95.562, 2) = 95.56; WHT 0.00; taxPayable = 95.56
+    ///   deadline = 2024-01-31 + 30 days = 2024-03-01 (2024 is a leap year; Friday).
+    /// The debit is not income. Were it filed it would share the credit's income event, differ in gross
+    /// (Round(1.20 × 117.5432, 2) = 141.05) and end the report PartialError, so the status is asserted.
+    /// </summary>
+    [Fact]
+    public async Task ProcessReports_CsvWithCreditAndDebitInterestSameDay_FilesOnlyTheCredit()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await SeedRateAsync(new DateOnly(2024, 1, 31), 117.5432m, ct);
+        var csv = Encoding.UTF8.GetBytes(
+            "Interest,Header,Currency,Date,Description,Amount\n" +
+            "Interest,Data,USD,2024-01-31,Credit Interest for Jan-2024,5.42\n" +
+            "Interest,Data,USD,2024-01-31,Debit Interest for Jan-2024,-1.20\n" +
+            "Interest,Total,USD,,Total,4.22\n");
+
+        var (result, report) = await ProcessNewReportAsync("interest_debit_credit.csv", csv, ct);
+
+        report.Status.Should().Be(ReportStatus.Processed);
+        result.EventErrors.Should().BeEmpty();
+        var filing = (await _fixture.Get<IFilingRepository>().GetAllAsync(ct)).Should().ContainSingle().Subject;
+        filing.IncomeType.Should().Be(IncomeType.Interest);
+        filing.GrossIncomeRsd.Should().Be(637.08m);
+        filing.GrossTaxPayableRsd.Should().Be(95.56m);
+        filing.TaxPayableRsd.Should().Be(95.56m);
+        filing.FilingDeadline.Should().Be(new DateOnly(2024, 3, 1));
+    }
+
+    /// <summary>
     /// Issue #308. Rate 108.50: dividend 100 USD gross = 10850.00 RSD. Statement 1 has no withholding
     /// (WHT 0.00, tax payable 1627.50). Statement 2, same payment, shows 10 USD withheld (1085.00 RSD).
     /// The gross is equal but withholding differs, so it is a correction: nothing is added or changed.
