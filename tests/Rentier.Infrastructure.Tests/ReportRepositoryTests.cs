@@ -92,6 +92,20 @@ public class ReportRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ExistsByImporterAndNameAsync_SameNameOtherImporter_ReturnsFalse()
+    {
+        var importerA = MakeImporter();
+        var importerB = Importer.Create("Other Importer");
+        await _context.Importers.AddRangeAsync([importerA, importerB], TestContext.Current.CancellationToken);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await _repository.AddAsync(MakeReport(importerA.Id, "statement.csv"), TestContext.Current.CancellationToken);
+
+        var exists = await _repository.ExistsByImporterAndNameAsync(importerB.Id, "statement.csv", TestContext.Current.CancellationToken);
+
+        exists.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task AddAsync_DuplicateImporterAndName_ThrowsDbUpdateException()
     {
         var importer = MakeImporter();
