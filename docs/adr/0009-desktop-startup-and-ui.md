@@ -106,7 +106,7 @@ steps, and keep UI state consistent under ReactiveUI's threading and command sem
   initial load is shown.
 - Use `InvokeCommand` from property pipelines instead of `Subscribe` in setters (no
   undisposed subscriptions); while inactive nothing listens, and activation loads the page.
-- Progress uses scheduler-dispatched callbacks (`ImmediateScheduler` in tests,
+- Progress uses scheduler-dispatched callbacks (`ImmediateSequencer` in tests,
   `MainThreadScheduler` in production). `Progress<T>` posts through
   `SynchronizationContext.Post`, which raced on macOS (callback after the `await`).
 - Sorting cycles ascending → descending → unsorted. The same column keeps the page; a

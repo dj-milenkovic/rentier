@@ -5,7 +5,7 @@
 //   npm run eval                          all cases, Sonnet, 3 runs each
 //   npm run eval -- --case smoke-x        one case (comma-separate for several)
 //   npm run eval -- --repeat 1            quick iteration while authoring a case
-//   npm run stamp                         all cases on Opus, 3 runs, write stamps.json on success
+//   npm run stamp                         all cases on Opus, 3 runs, stamp each asset whose cases all pass
 //
 // The eval works from a FROZEN copy of its inputs (CLAUDE.md, .claude/, evals/) taken at start:
 // every run overlays its config from that copy and reads its case from it, and a stamp records
@@ -34,7 +34,7 @@ const {
 
 const INPUT_PATHS = ['CLAUDE.md', '.claude', 'evals'];
 
-const EVERYDAY_MODEL = 'claude-sonnet-5-5';
+const EVERYDAY_MODEL = 'claude-sonnet-5-6';
 const STAMP_REPEAT = 3;
 
 function takeValue(args, flag) {
@@ -187,6 +187,12 @@ async function evaluate(opts, inputs, inputDir) {
   return exitCodeFor(verdicts);
 }
 
+/** The stamp command for the assets left unstamped because a case errored, or null when there are none. */
+function resumeCommand(skipped) {
+  const ids = [...new Set(skipped.filter((s) => s.reason === 'a case errored').flatMap((s) => s.caseIds))];
+  return ids.length ? `npm run stamp -- --case ${ids.join(',')}` : null;
+}
+
 /** 2 when a case errored (infra), 1 when one failed, else 0. */
 function exitCodeFor(verdicts) {
   if (verdicts.some((v) => v.verdict === 'error')) return 2;
@@ -198,10 +204,6 @@ function exitCodeFor(verdicts) {
  * @returns {number|null} an exit code that replaces the verdict-based one, or null to keep it
  */
 function stampRun({ cases, hashesAtStart, verdicts, model }) {
-  if (verdicts.some((v) => v.verdict === 'error')) {
-    console.log('\nNo stamps written: at least one case errored (infra failure or missing runs). Re-run when the cause is fixed.');
-    return null;
-  }
   const live = worktreeSnapshot(REPO_ROOT);
   if (!sameHashes(computeHashes(live, cases), hashesAtStart)) {
     console.log('\nNo stamps written: CLAUDE.md, .claude/ or evals/ changed while the eval ran, so these results');
@@ -212,6 +214,8 @@ function stampRun({ cases, hashesAtStart, verdicts, model }) {
   writeStamps(result.stamps);
   console.log(`\nStamped: ${result.stamped.join(', ') || '(none)'}`);
   for (const s of result.skipped) console.log(`Not stamped: ${s.asset} - ${s.reason}`);
+  const resume = resumeCommand(result.skipped);
+  if (resume) console.log(`Cut off by errors? Once the cause is fixed, resume without editing anything in between:\n  ${resume}`);
   console.log('Commit evals/results/stamps.json together with the asset change.');
   return null;
 }
@@ -226,4 +230,4 @@ if (require.main === module) {
   );
 }
 
-module.exports = { parseArgs, runLines };
+module.exports = { parseArgs, resumeCommand, runLines };

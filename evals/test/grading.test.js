@@ -6,10 +6,10 @@ const os = require('node:os');
 const path = require('node:path');
 const { aggregate, toRun } = require('../lib/aggregate');
 const { gradeRun } = require('../lib/grade');
-const { validateCase, variantsOf } = require('../lib/cases');
+const { runOrder, validateCase, variantsOf } = require('../lib/cases');
 const { forbiddenTestEdits, parseCounts, scoreHoldout } = require('../lib/holdout');
 const { classifyInfraError, buildSettings } = require('../lib/claude');
-const { parseArgs, runLines } = require('../scripts/run');
+const { parseArgs, resumeCommand, runLines } = require('../scripts/run');
 
 const SHA = 'a'.repeat(40);
 const row = (caseId, status, score, variant = 'with') => ({
@@ -199,11 +199,22 @@ test('buildSettings_Permissions_StrictAllowAndDenyNetwork', () => {
 });
 
 test('parseArgs_Stamp_ForcesOpusAndThreeRuns', () => {
-  assert.equal(parseArgs(['--stamp']).model, 'claude-opus-5-5');
-  assert.equal(parseArgs([]).model, 'claude-sonnet-5-5');
+  assert.equal(parseArgs(['--stamp']).model, 'claude-opus-5-6');
+  assert.equal(parseArgs([]).model, 'claude-sonnet-5-6');
   assert.throws(() => parseArgs(['--stamp', '--repeat', '1']), /3 times/);
-  assert.throws(() => parseArgs(['--stamp', '--model', 'claude-sonnet-5-5']), /always runs on/);
+  assert.throws(() => parseArgs(['--stamp', '--model', 'claude-sonnet-5-6']), /always runs on/);
   assert.deepEqual(parseArgs(['--case', 'a,b', '--case', 'c']).cases, ['a', 'b', 'c']);
+});
+
+test('resumeCommand_ErroredAssets_NamesAllTheirCasesOnce', () => {
+  const errored = { asset: 'x', reason: 'a case errored', caseIds: ['a', 'b'] };
+  assert.equal(resumeCommand([errored, { ...errored, asset: 'y', caseIds: ['b'] }, { asset: 'z', reason: 'a case failed', caseIds: ['c'] }]), 'npm run stamp -- --case a,b');
+  assert.equal(resumeCommand([{ asset: 'z', reason: 'a case failed', caseIds: ['c'] }]), null);
+});
+
+test('runOrder_TaxCases_RunFirst', () => {
+  const cases = [{ id: 'a', assets: ['agent:qa'] }, { id: 't', assets: ['skill:rentier-tax-rules'] }, { id: 'z', assets: ['claude-md'] }];
+  assert.deepEqual(runOrder(cases).map((c) => c.id), ['t', 'a', 'z']);
 });
 
 test('logInstructionsHook_Payload_AppendedAsJsonLine', () => {

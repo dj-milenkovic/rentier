@@ -140,11 +140,20 @@ test('applyStamps_GuardRails_RefuseOrSkip', () => {
   const cases = loadCases(snap);
   const hashes = computeHashes(snap, cases);
   const base = { hashes, cases, stamps: emptyStamps() };
-  assert.throws(() => applyStamps({ ...base, verdicts: [], model: 'claude-sonnet-5-5' }), /can only be written/);
-  assert.throws(() => applyStamps({ ...base, verdicts: [{ caseId: 'tax-1', verdict: 'error', score: 0 }], model: STAMP_MODEL }), /errors/);
+  assert.throws(() => applyStamps({ ...base, verdicts: [], model: 'claude-sonnet-5-6' }), /can only be written/);
   const r = applyStamps({ ...base, verdicts: [{ caseId: 'tax-1', verdict: 'fail', score: 0 }], model: STAMP_MODEL });
   assert.deepEqual(r.stamped, []);
   assert.deepEqual(r.skipped.map((s) => s.reason).sort(), ['a case failed', 'not all of its cases ran']);
+});
+
+test('applyStamps_OneCaseErrored_StampsOnlyAssetsWhoseCasesAllPassed', () => {
+  const snap = mem(baseFiles());
+  const cases = loadCases(snap);
+  const verdicts = cases.map((c) => ({ caseId: c.id, verdict: c.id === 'tax-1' ? 'error' : 'pass', score: 1 }));
+  const r = applyStamps({ hashes: computeHashes(snap, cases), cases, stamps: emptyStamps(), verdicts, model: STAMP_MODEL });
+  assert.deepEqual(r.skipped, [{ asset: 'skill:rentier-tax-rules', caseIds: ['tax-1'], reason: 'a case errored' }]);
+  assert.deepEqual(Object.keys(r.stamps.assets), r.stamped);
+  assert.ok(r.stamped.length > 0 && !r.stamped.includes('skill:rentier-tax-rules'));
 });
 
 test('staleReason_CaseSetOrModelChanged_Stale', () => {
@@ -152,7 +161,7 @@ test('staleReason_CaseSetOrModelChanged_Stale', () => {
   const hashes = { global: 'g', assets: { x: 'h' } };
   assert.equal(staleReason(entry, 'x', hashes, ['a']), null);
   assert.equal(staleReason(entry, 'x', hashes, ['a', 'b']), 'its set of cases changed');
-  assert.match(staleReason({ ...entry, model: 'claude-sonnet-5-5' }, 'x', hashes, ['a']), /gate needs/);
+  assert.match(staleReason({ ...entry, model: 'claude-sonnet-5-6' }, 'x', hashes, ['a']), /gate needs/);
   assert.equal(staleReason(undefined, 'x', hashes, ['a']), 'never stamped');
 });
 

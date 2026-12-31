@@ -56,29 +56,29 @@ var paymentDate = new DateOnly(2024, 3, 15);
 var paymentDate = new DateTime(2024, 3, 15); // ❌
 ```
 
-When writing `[Theory]` + `[InlineData]` for decimal inputs, use the `m` suffix directly
-in the data attribute. Never use `double` parameters and cast:
+A `decimal` cannot be an attribute argument, so `[InlineData(100.00m)]` does not compile. Use
+`TheoryData<decimal, ...>` with `[MemberData]`, which keeps every value an exact decimal:
 
 ```csharp
-// CORRECT
-[Theory]
-[InlineData(100.00m, 10, 3.00m)]
-[InlineData(500.00m,  1, 1.50m)]
-public void Calculate_VariousInputs_ReturnsCorrectPenalty(
-    decimal originalTax, int daysLate, decimal expected) { ... }
+public static TheoryData<decimal, decimal, decimal> KnownRates => new()
+{
+    { 100.00m, 108.50m, 10850.00m },
+    { 0.01m, 117.4854m, 1.17m },
+};
 
-// WRONG — double in InlineData → precision risk
 [Theory]
-[InlineData(-0.01)]        // ❌ double literal
-public void Calculate_NegativeInput_Throws(double rawTax) // ❌
-    => PenaltyCalculator.Calculate((decimal)rawTax, 1);   // ❌ double cast
+[MemberData(nameof(KnownRates))]
+public void Calculate_KnownRate_ReturnsGrossIncomeRsd(decimal amount, decimal rate, decimal expected) { ... }
 ```
+
+Short literals such as `[InlineData(100.50)]` with a `decimal` parameter also work, because xUnit
+converts them. Never declare the parameter `double` and cast it in the test.
 
 ### Testing Domain Exceptions
 
 ```csharp
 // Synchronous throw
-var act = () => filing.MarkFiled();
+var act = () => filing.AdvanceStatus(FilingStatus.Paid);
 act.Should().Throw<DomainException>().WithMessage("*Invalid*");
 
 // Synchronous throw from a domain service
@@ -102,16 +102,16 @@ Every entity with a state machine (e.g. `Filing`: Init → Filed → Paid) needs
 ```csharp
 public class FilingStatusTransitionTests
 {
-    [Fact] public void MarkFiled_FromInitStatus_TransitionsToFiled() { ... }
-    [Fact] public void MarkPaid_FromFiledStatus_TransitionsToPaid() { ... }
-    [Fact] public void MarkFiled_FromPaidStatus_ThrowsDomainException() { ... }
-    [Fact] public void MarkPaid_FromInitStatus_ThrowsDomainException() { ... }
+    [Fact] public void AdvanceStatus_InitToFiled_SetsStatusToFiled() { ... }
+    [Fact] public void AdvanceStatus_FiledToPaid_SetsStatusToPaid() { ... }
+    [Fact] public void AdvanceStatus_PaidToFiled_ThrowsDomainException() { ... }
+    [Fact] public void AdvanceStatus_InitToPaid_ThrowsDomainException() { ... }
 }
 ```
 
 ### Namespace
 
-Use flat namespace: `Rentier.UnitTests.Domain` — not `Rentier.UnitTests.Domain.Services`.
+Domain tests use the flat namespace `Rentier.UnitTests`; the folder is not part of it.
 
 ---
 
@@ -132,16 +132,12 @@ Initialize substitutes in the constructor, not in a setup method.
 xUnit constructs a new instance per test — each gets clean substitutes automatically:
 
 ```csharp
-public class DeleteFilingCommandHandlerTests
+public class UpdateFilingStatusCommandHandlerTests
 {
-    private readonly IFilingRepository _repo;
-    private readonly DeleteFilingCommandHandler _handler;
+    private readonly IFilingRepository _repo = Substitute.For<IFilingRepository>();
+    private readonly UpdateFilingStatusCommandHandler _handler;
 
-    public DeleteFilingCommandHandlerTests()
-    {
-        _repo    = Substitute.For<IFilingRepository>();
-        _handler = new DeleteFilingCommandHandler(_repo);
-    }
+    public UpdateFilingStatusCommandHandlerTests() => _handler = new UpdateFilingStatusCommandHandler(_repo);
 }
 ```
 
@@ -155,38 +151,39 @@ public class DeleteFilingCommandHandlerTests
 
 ```csharp
 [Fact]
-public async Task HandleAsync_FilingExists_DeletesAndReturnsSuccess()
+public async Task HandleAsync_FilingExists_ReturnsSuccess()
 {
-    _repo.ExistsAsync(id, Arg.Any<CancellationToken>()).Returns(true);
+    var filing = MakeFiling();
+    _repo.GetByIdAsync(filing.Id, Arg.Any<CancellationToken>()).Returns(filing);
 
-    var result = await _handler.HandleAsync(new DeleteFilingCommand(id), CancellationToken.None);
+    var result = await _handler.HandleAsync(
+        new UpdateFilingStatusCommand(filing.Id, FilingStatus.Filed), TestContext.Current.CancellationToken);
 
     result.IsSuccess.Should().BeTrue();
-    await _repo.Received(1).DeleteAsync(id, Arg.Any<CancellationToken>());
 }
 
 [Fact]
-public async Task HandleAsync_FilingNotFound_ReturnsFailure()
+public async Task HandleAsync_FilingNotFound_ReturnsNotFoundError()
 {
-    _repo.ExistsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(false);
-
     var result = await _handler.HandleAsync(
-        new DeleteFilingCommand(Guid.NewGuid()), CancellationToken.None);
+        new UpdateFilingStatusCommand(Guid.NewGuid(), FilingStatus.Filed), TestContext.Current.CancellationToken);
 
-    result.IsFailure.Should().BeTrue();
-    result.Error.Code.Should().Be("FILING_NOT_FOUND");
+    result.Error.Code.Should().Be(ErrorCodes.NOT_FOUND);
 }
 ```
 
+Deletes are idempotent: `DeleteFilingCommandHandler` returns success for an id that does not exist.
+
 ### Async Rules
 
-Every test is `async Task`. Always pass `CancellationToken.None` — never omit it:
+Every test that awaits is `async Task`. Always pass `TestContext.Current.CancellationToken`, so a
+cancelled test run stops the call:
 
 ```csharp
 // CORRECT
-var result = await _handler.HandleAsync(command, CancellationToken.None);
+var result = await _handler.HandleAsync(command, TestContext.Current.CancellationToken);
 
-// WRONG — omitting the token silently allows the handler to ignore cancellation in tests
+// WRONG — the call cannot be cancelled
 var result = await _handler.HandleAsync(command); // ❌
 ```
 
@@ -197,8 +194,8 @@ Always test success and failure paths:
 ```csharp
 result.IsSuccess.Should().BeTrue();
 result.Value.Should().Be(expectedValue);
-// and
-result.IsFailure.Should().BeTrue();
+// and (`Result` has no `IsFailure`; `Value` throws on a failure, `Error` on a success)
+result.IsSuccess.Should().BeFalse();
 result.Error.Code.Should().Be("EXPECTED_ERROR_CODE");
 ```
 
@@ -224,7 +221,7 @@ MethodName_StateUnderTest_ExpectedBehavior
 | Layer | Examples |
 |---|---|
 | Domain | `Calculate_ZeroDaysLate_ReturnsZero` |
-| Domain | `MarkFiled_FromPaidStatus_ThrowsDomainException` |
+| Domain | `AdvanceStatus_PaidToFiled_ThrowsDomainException` |
 | Application | `HandleAsync_FilingNotFound_ReturnsFailure` |
 | Application | `HandleAsync_ValidCommand_PersistsFilingWithCorrectStatus` |
 
@@ -236,12 +233,12 @@ Use `[Theory]` + `[InlineData]` for boundary values and equivalent partitions:
 
 ```csharp
 [Theory]
-[InlineData(null)]
 [InlineData("")]
 [InlineData("   ")]
-public void Constructor_NullOrWhitespaceName_ThrowsDomainException(string? name)
+public void Constructor_BlankHost_ThrowsDomainException(string host)
 {
-    var act = () => new Mailbox(name!, "imap.example.com", 993);
+    var act = () => new Mailbox(Guid.NewGuid(), host, 993, "user", MailboxCursor.NeverSynced.Instance);
+
     act.Should().Throw<DomainException>();
 }
 ```
@@ -257,7 +254,7 @@ Use `[MemberData]` when data involves complex objects.
 | `Substitute.For<IRepo>()` in a domain test | Domain is pure — no repos |
 | `new DateTime(...)` for dates | `new DateOnly(y, m, d)` |
 | `(double)result.Amount` | Compare `decimal` directly |
-| `double` in `[InlineData]` for monetary params | Use `m` suffix: `117.21m` |
+| `double` test parameters for money | `decimal` parameters, fed by `TheoryData<decimal, ...>` |
 | Catching `DomainException` in `try/catch` | Use `.Should().Throw<DomainException>()` |
-| Omitting `CancellationToken.None` in handler calls | Always pass it explicitly |
+| Omitting the token, or `CancellationToken.None`, in handler calls | `TestContext.Current.CancellationToken` |
 | Multiple behaviors in one `[Fact]` | One behavior per test |

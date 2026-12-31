@@ -9,7 +9,7 @@ const lines = (...objs) => objs.map((o) => JSON.stringify(o)).join('\n');
 
 const stream = lines(
   { type: 'system', subtype: 'hook_started', hook_event: 'SessionStart' },
-  { type: 'system', subtype: 'init', model: 'claude-sonnet-5-5', skills: ['rentier-tax-rules'] },
+  { type: 'system', subtype: 'init', model: 'claude-sonnet-5-6', skills: ['rentier-tax-rules'] },
   {
     type: 'assistant',
     message: {
@@ -32,7 +32,7 @@ const instructions = lines(
 
 test('parseTrace_FullSession_ExtractsSkillsAgentsRulesAndResult', () => {
   const t = parseTrace(stream, instructions, cwd);
-  assert.equal(t.model, 'claude-sonnet-5-5');
+  assert.equal(t.model, 'claude-sonnet-5-6');
   assert.deepEqual(t.skills, ['rentier-tax-rules', 'superpowers:brainstorming']);
   assert.deepEqual(t.agents, ['csharp-expert']);
   assert.deepEqual(t.rules, ['domain-layer']);

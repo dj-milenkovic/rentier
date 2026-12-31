@@ -12,7 +12,7 @@ rules, trait/CI contract, and the "when you add X, you add Y" checklist.
 |------|---------|-----------|-------|--------|
 | Unit — Domain | `Rentier.UnitTests` | xUnit v3 + FluentAssertions + FsCheck | _(none)_ | `build` matrix |
 | Unit — Application | `Rentier.UnitTests` | xUnit v3 + FluentAssertions + NSubstitute | _(none)_ | `build` matrix |
-| UI — ViewModel | `Rentier.UnitTests` | xUnit v3 + FluentAssertions + `ImmediateScheduler` | _(none)_ | `build` matrix |
+| UI — ViewModel | `Rentier.UnitTests` | xUnit v3 + FluentAssertions + `ImmediateSequencer` | _(none)_ | `build` matrix |
 | UI — Headless view | `Rentier.UnitTests` | Avalonia.Headless.XUnit (`[AvaloniaFact]`) | `Category=UI` | `build` matrix |
 | Integration — adapters | `Rentier.Infrastructure.Tests` | xUnit v3 + SQLite `:memory:` + Verify | `Category=Integration` | `integration-tests` |
 | E2E — scenarios | `Rentier.Scenarios.Tests` | xUnit v3 + production DI + fakes | `Category=Integration` | `integration-tests` |
@@ -90,7 +90,7 @@ public sealed class FilingRepositoryTests : IAsyncLifetime
 ## 2.3 UI tests — ViewModels + headless views
 
 **ViewModel tests (no Avalonia needed):**
-- Inject `ImmediateScheduler.Instance` — a Reactive test with the real scheduler is a false green.
+- Inject `ImmediateSequencer.Instance` — a Reactive test with the real scheduler is a false green.
 - Activate via `using var _ = vm.Activator.Activate()`.
 - Per ViewModel: initial state / loaded state / failure state / command `CanExecute` gating /
   navigation via captured delegate.
@@ -261,9 +261,9 @@ no CI job) and lives outside `Rentier.slnx` as a small Node project with exact-p
 cd evals
 npm ci                                   # once; needs Node 22.22+ (promptfoo's minimum), npm 11 (npm 10 rejects the lockfile), git, dotnet, pwsh 7, graphify
 npm test                                 # the harness's own unit tests (no Claude calls)
-npm run eval                             # every case, Sonnet 5.5, 3 runs each
+npm run eval                             # every case, Sonnet 5.6, 3 runs each
 npm run eval -- --case <id> --repeat 1   # one case, one run, while writing it
-npm run stamp                            # every case on Opus 5.5, 3 runs; writes results/stamps.json
+npm run stamp                            # every case on Opus 5.6, 3 runs; writes results/stamps.json
 ```
 
 Exit codes: `0` all cases pass, `1` a case failed, `2` a run **errored**, `3` usage or harness error.
@@ -302,7 +302,7 @@ from that copy, so editing a skill while an eval runs cannot leak into it.
 
 A usage limit, timeout, crash, failed `dotnet restore`, a run where the eval settings were not
 applied, or a case/variant with fewer (or more) runs than requested is an **error**, not a fail:
-it says nothing about the asset. Any error means no stamp.
+it says nothing about the asset, so the assets that case covers are not stamped. The others still are.
 
 A code-change run only scores when `dotnet test` exits cleanly: a timeout, a build failure or a
 non-zero exit with no failing test scores 0, so a broken run can never earn lift credit.
@@ -361,10 +361,15 @@ reads them: YAML and JSON are parsed first (so text inside a case's `prompt: |` 
 and PowerShell drops full-line `#` / `<# #>` comments outside here-strings. Markdown and JS are
 not comment-stripped: Claude reads skills, rules and agents verbatim, comments included.
 
-`npm run stamp` stamps the hashes of the frozen inputs its runs used. If `CLAUDE.md`, `.claude/`
+`npm run stamp` stamps each asset whose cases all ran and passed, so one usage-limit error does not
+discard the run: it prints the `npm run stamp -- --case ...` command that finishes the rest. The tax
+cases run first, because a limit cuts off whatever runs last. Resuming works only while the inputs
+stay unchanged.
+
+It stamps the hashes of the frozen inputs its runs used. If `CLAUDE.md`, `.claude/`
 or `evals/` changed while it ran, it writes no stamp and asks you to re-run.
 
-`.claude/hooks/eval-gate.ps1` runs before any `git commit` Claude makes; a command that
+`.claude/hooks/eval-gate.ps1` runs before any `git commit` Claude makes, from the Bash or the PowerShell tool; a command that
 only mentions one is ignored (`.claude/hooks/lib/git-commit-detect.ps1`, shared with the format and
 comment gates). It first works out what
 the commit will record: the staged content for a plain `git commit`, or the working tree when the

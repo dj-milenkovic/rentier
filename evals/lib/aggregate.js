@@ -2,7 +2,7 @@
 // Cross-run verdicts, from promptfoo's output rows.
 //
 //   a variant has != `repeat` rows     -> "error" (missing runs must never count as passing)
-//   any run errored                    -> "error" (says nothing about the asset; blocks stamping)
+//   any run errored                    -> "error" (says nothing about the asset; its assets are not stamped)
 //   lift case                          -> pass iff mean(with) >= mean(without)
 //                                          AND mean(with) >= the score stored with the last stamp
 //   every other case                   -> pass iff at least 2 of 3 runs pass

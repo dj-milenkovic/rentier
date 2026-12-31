@@ -120,4 +120,13 @@ function casesByAsset(cases) {
   return map;
 }
 
-module.exports = { loadCase, loadCases, validateCase, variantsOf, casesByAsset, CASES_PREFIX };
+// A usage limit cuts off whatever runs last, so the cases that guard filed amounts run first.
+const SAFETY_CRITICAL_ASSETS = new Set(['skill:rentier-tax-rules']);
+
+/** The cases in run order: safety-critical first, otherwise unchanged. */
+function runOrder(cases) {
+  const isCritical = (c) => c.assets.some((a) => SAFETY_CRITICAL_ASSETS.has(a));
+  return [...cases.filter(isCritical), ...cases.filter((c) => !isCritical(c))];
+}
+
+module.exports = { runOrder, loadCase, loadCases, validateCase, variantsOf, casesByAsset, CASES_PREFIX };

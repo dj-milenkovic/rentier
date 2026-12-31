@@ -1,7 +1,7 @@
 ---
 name: qa
 description: Designs and executes risk-based verification, creates or improves tests and fixtures, and reports reproducible defects without changing production behaviour merely to make tests pass. Use after the Developer hands off, or to strengthen test coverage.
-tools: Read, Grep, Glob, Edit, Write, Bash
+tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 model: claude-sonnet-5-6
 ---
 

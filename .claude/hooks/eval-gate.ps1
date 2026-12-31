@@ -1,4 +1,4 @@
-# PreToolUse (Bash) hook: block a `git commit` that changes an eval-covered Claude Code asset
+# PreToolUse (Bash, PowerShell) hook: block a `git commit` that changes an eval-covered Claude Code asset
 # (skill, rule, agent, hook, CLAUDE.md, settings.json, or the eval cases/harness) while that
 # asset's stamp in evals/results/stamps.json is stale.
 #
@@ -35,7 +35,10 @@ if ($command -match '(?m)Eval-Skip:[ \t]*\S') { exit 0 }
 $root = if ($env:CLAUDE_PROJECT_DIR) { $env:CLAUDE_PROJECT_DIR } else { [string]$json.cwd }
 if (-not $root) { exit 0 }
 $check = Join-Path $root 'evals/scripts/check-stamps.js'
-if (-not (Test-Path -LiteralPath $check)) { exit 0 }
+if (-not (Test-Path -LiteralPath $check)) {
+    [Console]::Error.WriteLine("eval-gate skipped: evals/scripts/check-stamps.js not found in '$root'; eval stamps were not checked.")
+    exit 0
+}
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     [Console]::Error.WriteLine('eval-gate skipped: `node` was not found on PATH; eval stamps were not checked.')

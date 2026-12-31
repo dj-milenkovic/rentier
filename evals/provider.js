@@ -20,7 +20,7 @@ const { restore, gradeHoldout } = require('./lib/holdout');
 const { gradeRun } = require('./lib/grade');
 const { RESULTS_DIR, REPO_ROOT, INPUT_DIR_ENV } = require('./lib/paths');
 
-const DEFAULT_MODEL = 'claude-sonnet-5-5';
+const DEFAULT_MODEL = 'claude-sonnet-5-6';
 
 class ClaudeCodeProvider {
   constructor(options = {}) {

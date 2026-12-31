@@ -161,19 +161,20 @@ translation. New Domain logic gets its own no-mock tests under
 
 ## 5. ViewModel wiring (user-facing features)
 
-Inject the handler interface, expose a `ReactiveCommand.CreateFromTask`, and consume
-the result via `IsSuccess`/`Error` — `Result` has no `Match` method:
+Derive from `BusyViewModelBase`, inject the handler interface, and expose a
+`ReactiveCommand.CreateFromTask`. `RunBusyAsync` owns `IsLoading` and maps a failed `Result` to
+`ErrorMessage`; `BackgroundWork.RunAsync` keeps SQLite off the UI thread. `Result` has no `Match`
+method:
 
 ```csharp
-ArchiveCommand = ReactiveCommand.CreateFromTask<Guid>(async id =>
-{
-    var result = await _archiveHandler.HandleAsync(new ArchiveFilingCommand(id));
-    if (!result.IsSuccess)
-        ErrorMessage = result.Error.Message;
-});
+ArchiveCommand = ReactiveCommand.CreateFromTask<Guid>((id, ct) =>
+    RunBusyAsync(
+        () => BackgroundWork.RunAsync(
+            () => _archiveHandler.HandleAsync(new ArchiveFilingCommand(id), ct), ct),
+        _ => SuccessMessage = _loc["Filings_Archived"]));
 ```
 
-Standard state properties (`IsLoading`, `ErrorMessage`) and ViewModel tests are
+The full ViewModel pattern is in `.claude/skills/clean-architecture`; ViewModel tests are
 covered by `.claude/skills/rentier-ui-tests` — use it for any ViewModel change.
 
 ## 6. Verify before claiming done

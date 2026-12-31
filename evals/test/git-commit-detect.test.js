@@ -47,6 +47,9 @@ const RUNS_COMMIT = [
   "ls # don't stop here\ngit commit -m x",
   'cat <<EOF > notes.txt\nhello\nEOF\ngit commit -m x',
   'echo "unclosed && git commit -m x',
+  "git add -A; if ($?) { git commit -m 'x' }",
+  "git commit -m @'\nit's a subject\n'@",
+  '& git commit -m "a `"quoted`" word"',
 ];
 
 const ONLY_MENTIONS_COMMIT = [
@@ -139,6 +142,29 @@ for (const gate of GATES) {
     assert.deepEqual([ignored.status, ignored.stderr], [0, '']);
   });
 }
+
+test('evalGate_CheckScriptMissing_AllowsButWarns', () => {
+  const r = runGate('eval-gate', 'git commit -m x', fs.mkdtempSync(path.join(os.tmpdir(), 'evals-gates-')));
+  assert.equal(r.status, 0);
+  assert.match(r.stderr, /^eval-gate skipped/);
+});
+
+test('projectHooks_EveryScript_ResolvesFromAnyDirectory', () => {
+  const settings = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, '.claude', 'settings.json'), 'utf8'));
+  const scripts = Object.values(settings.hooks).flat().flatMap((m) => m.hooks).filter((h) => h.command.startsWith('pwsh'));
+  assert.ok(scripts.length > 0);
+  for (const hook of scripts) {
+    const file = hook.args?.at(-1) ?? hook.command;
+    assert.match(file, /^\$\{CLAUDE_PROJECT_DIR\}\//);
+    assert.ok(fs.existsSync(file.replace('${CLAUDE_PROJECT_DIR}', REPO_ROOT)), file);
+  }
+});
+
+test('commitGates_BothShellTools_AreMatched', () => {
+  const settings = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, '.claude', 'settings.json'), 'utf8'));
+  const matchersOf = (gate) => settings.hooks.PreToolUse.filter((m) => JSON.stringify(m.hooks).includes(gate)).map((m) => m.matcher);
+  for (const gate of GATES) assert.deepEqual(matchersOf(gate), ['Bash|PowerShell']);
+});
 
 test('evalGate_EvalSkipInQuotedMessage_Allowed', () => {
   const r = runGate('eval-gate', 'git commit -m "x\n\nEval-Skip: reason"', stubProject());

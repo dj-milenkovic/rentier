@@ -7,7 +7,7 @@
 //     "skill:rentier-tax-rules": {
 //       "hash": "<normalised hash of the asset's files>",
 //       "global": "<normalised hash of the global inputs at stamp time>",
-//       "model": "claude-opus-5-5",
+//       "model": "claude-opus-5-6",
 //       "stampedAt": "2026-12-03T10:00:00.000Z",
 //       "cases": { "<case id>": { "verdict": "pass", "score": 1 } }
 //     }
@@ -26,7 +26,7 @@ const { hashFiles } = require('./hash');
 const { byCodeUnit } = require('./compare');
 const { casesByAsset, loadCases } = require('./cases');
 
-const STAMP_MODEL = 'claude-opus-5-5';
+const STAMP_MODEL = 'claude-opus-5-6';
 const SCHEMA = 1;
 
 function emptyStamps() {
@@ -97,13 +97,13 @@ function checkStamps(snapshot, changed) {
 }
 
 /**
- * Stamp every asset whose cases ALL ran and passed in this run.
+ * Stamp every asset whose cases ALL ran and passed in this run. A case that errored (usage limit,
+ * timeout) leaves only its own assets unstamped: it says nothing about the others.
  * @param {object} args.hashes  computeHashes() of the frozen inputs the runs used
- * @returns {{ stamps, stamped: string[], skipped: { asset, reason }[] }}
+ * @returns {{ stamps, stamped: string[], skipped: { asset, reason, caseIds: string[] }[] }}
  */
 function applyStamps({ hashes, cases, stamps, verdicts, model, now = new Date() }) {
   if (model !== STAMP_MODEL) throw new Error(`stamps can only be written by a ${STAMP_MODEL} run (this run: ${model})`);
-  if (verdicts.some((v) => v.verdict === 'error')) throw new Error('the run had errors; no stamps written');
   const byCase = new Map(verdicts.map((v) => [v.caseId, v]));
   const next = { schema: SCHEMA, assets: { ...stamps.assets } };
   const stamped = [];
@@ -111,11 +111,15 @@ function applyStamps({ hashes, cases, stamps, verdicts, model, now = new Date() 
   for (const [asset, caseIds] of casesByAsset(cases)) {
     const results = caseIds.map((id) => byCase.get(id));
     if (results.some((r) => !r)) {
-      skipped.push({ asset, reason: 'not all of its cases ran' });
+      skipped.push({ asset, caseIds, reason: 'not all of its cases ran' });
+      continue;
+    }
+    if (results.some((r) => r.verdict === 'error')) {
+      skipped.push({ asset, caseIds, reason: 'a case errored' });
       continue;
     }
     if (results.some((r) => r.verdict !== 'pass')) {
-      skipped.push({ asset, reason: 'a case failed' });
+      skipped.push({ asset, caseIds, reason: 'a case failed' });
       continue;
     }
     next.assets[asset] = {
