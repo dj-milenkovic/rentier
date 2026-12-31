@@ -35,7 +35,7 @@ behavior changes.
 | Filing lifecycle | `src/Rentier.Domain/Services/FilingLifecycle.cs`, `Entities/Filing.cs`, `Enums/FilingStatus.cs` |
 | Computation result | `src/Rentier.Domain/ValueObjects/FilingInfo.cs` |
 | Exchange-rate policy (walk-back, cross-rate) | `src/Rentier.Application/Services/ExchangeRateResolver.cs` |
-| NBS exchange rates | `src/Rentier.Infrastructure/ExchangeRates/NbsExchangeRateFetcher.cs`, `NbsWebScraper.cs`; currency list `src/Rentier.Application/Common/NbsCurrencies.cs` |
+| NBS exchange rates | `src/Rentier.Infrastructure/ExchangeRates/NbsWebScraper.cs`, `NbsRatePage.cs`; walk-back window `src/Rentier.Domain/Services/RateLookback.cs`; currency list `src/Rentier.Application/Common/NbsCurrencies.cs` |
 | IBKR CSV parsing | `src/Rentier.Infrastructure/Parsing/IbkrCsvParser.cs` |
 | PP-OPO XML export | `src/Rentier.Infrastructure/Serialization/PpOpoXmlSerializer.cs` |
 | User documentation | `docs/en-US/TAX-OVERVIEW.md` |
@@ -82,7 +82,7 @@ created and must still be submitted (informational filing obligation).
   day**: Saturday → +2 days, Sunday → +1, configured holiday → +1, re-checking after
   each step (a shift can land on another holiday or weekend).
 - Working day = `HolidayConf.IsWorkingDay`: not Saturday, not Sunday, not a configured
-  holiday. The rate walk-back (`BusinessDayResolver`) uses the same predicate.
+  holiday. The rate walk-back does not use it: it asks NBS about every earlier calendar day (`RateLookback`).
 - Gives up after 14 iterations with `DomainException` (guard against a misconfigured
   calendar marking everything as holiday).
 - Serbian holidays are **imported from the web** (timeanddate.com, `IHolidayImporter`), never
@@ -108,9 +108,15 @@ Examples: income 2024-03-01 → raw 2024-03-31 (Sunday) → **2024-04-01**; inco
 ## Exchange rates
 
 - The **NBS middle rate for the income date** is authoritative. Rates are fetched
-  per-date, cached in SQLite, and a cached date is never refetched.
-- For dates without a published rate (weekends, holidays), the most recent prior
-  business-day NBS rate applies.
+  per-date, cached in SQLite, and a cached date is never refetched (rows stored before migration
+  `0020` are ignored and fetched once more).
+- For dates on which NBS formed no list, the rate from the nearest earlier date on which it did
+  applies; that date is found by asking NBS about each earlier calendar day, never from the
+  calendar. A list is used only for the date NBS formed it on.
+- Rates are read strictly from the NBS web app (list type 3, the official middle rate): a value
+  that is not a plain comma-decimal positive number is never used or stored, and neither is a
+  supported currency's row without its ISO numeric code in the second column.
+- An unreadable NBS page or rate means `RATE_SOURCE_UNAVAILABLE`: the report defers and retries.
 - **Walk-back only for dates that will never get their own list** (issue #201): a past
   date, or today when today is not a working day. A future date → `RATE_NOT_FOUND`
   (no walk-back); today on a working day with no list yet → `RATE_SOURCE_UNAVAILABLE`
@@ -123,7 +129,7 @@ Examples: income 2024-03-01 → raw 2024-03-31 (Sunday) → **2024-04-01**; inco
   currency, not necessarily USD), and the filing's provenance is
   `ExchangeRateSourceType.CrossRate`. **Both legs share one date** (issue #199): the
   broker row must be dated on the NBS pivot rate's `SourceDate` (the income date, or the
-  business day the walk-back reached). No such row → `CROSS_RATE_DATE_MISMATCH`; a
+  earlier date the walk-back reached). No such row → `CROSS_RATE_DATE_MISMATCH`; a
   broker rate from any other date is never used.
 - No rate available at all → a processing error surfaced to the user. Never
   substitute, guess, or interpolate a rate.

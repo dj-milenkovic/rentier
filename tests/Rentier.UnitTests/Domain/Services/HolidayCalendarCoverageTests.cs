@@ -43,7 +43,7 @@ public class HolidayCalendarCoverageTests
     [Fact]
     public void Window_MatchesTheCalculatorsLimits()
     {
-        BusinessDayResolver.DefaultMaxLookbackDays.Should().Be(10);
+        RateLookback.DefaultMaxLookbackDays.Should().Be(10);
         FilingDeadlineCalculator.FilingPeriodDays.Should().Be(30);
         FilingDeadlineCalculator.MaxShiftDays.Should().Be(28);
     }

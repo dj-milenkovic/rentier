@@ -33,6 +33,7 @@ public sealed class InfrastructureRegistrationSmokeTests : IAsyncLifetime
     [InlineData(typeof(ITaxpayerProfileRepository))]
     [InlineData(typeof(IHolidayRepository))]
     [InlineData(typeof(IExchangeRateCacheRepository))]
+    [InlineData(typeof(IExchangeRateFetcher))]
     [InlineData(typeof(IExchangeRateResolver))]
     [InlineData(typeof(IStatementParser))]
     [InlineData(typeof(IXmlFilingSerializer))]

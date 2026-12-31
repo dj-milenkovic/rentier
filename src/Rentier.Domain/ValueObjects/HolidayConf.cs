@@ -25,7 +25,7 @@ public sealed record HolidayConf
 
     /// <summary>
     /// The one definition of a Serbian working day, used for the filing deadline and the
-    /// exchange-rate walk-back: not Saturday, not Sunday, not a configured public holiday.
+    /// the exchange-rate today rule: not Saturday, not Sunday, not a configured public holiday.
     /// </summary>
     public bool IsWorkingDay(DateOnly date)
         => date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday) && !ContainsHoliday(date);

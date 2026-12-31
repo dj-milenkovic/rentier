@@ -29,17 +29,8 @@ public static class Program
         if (args.Contains("--smoke-test-update"))
             return RunUpdateLayoutSmokeTest();
 
-        var rootDirectoryIsPrivate = TryEnsureRootDirectory(out var rootDirectoryFailure);
-
-        var loggingSession = LoggingSession.Start(AppPaths.LogDirectory);
-        GlobalExceptionLogging.Attach();
-        LogStartupBanner();
-        if (!rootDirectoryIsPrivate)
-        {
-            Log.Warning(rootDirectoryFailure,
-                "Could not restrict the data folder to the current user; other local accounts may be able to read it");
-        }
-        SyncInstalledAppsEntry(loggingSession);
+        if (AppPaths.IsRootDirectoryAvailable)
+            StartFileLogging();
 
         try
         {
@@ -53,6 +44,21 @@ public static class Program
         }
     }
 
+    private static void StartFileLogging()
+    {
+        var rootDirectoryIsPrivate = TryEnsureRootDirectory(out var rootDirectoryFailure);
+
+        var loggingSession = LoggingSession.Start(AppPaths.LogDirectory);
+        GlobalExceptionLogging.Attach();
+        LogStartupBanner();
+        if (!rootDirectoryIsPrivate)
+        {
+            Log.Warning(rootDirectoryFailure,
+                "Could not restrict the data folder to the current user; other local accounts may be able to read it");
+        }
+        SyncInstalledAppsEntry(loggingSession);
+    }
+
     private static AppBuilder BuildAvaloniaApp()
     => AppBuilder.Configure<App>()
         .UsePlatformDetect()
@@ -62,6 +68,7 @@ public static class Program
     /// <summary>
     /// Creates the data root owner-only. Never throws: Main runs before logging exists, and if
     /// the folder cannot be created App retries and shows the startup error dialog.
+    /// Called only when the data root is available.
     /// </summary>
     private static bool TryEnsureRootDirectory(out Exception? failure)
     {
@@ -108,6 +115,13 @@ public static class Program
     {
         try
         {
+            if (!AppPaths.IsRootDirectoryAvailable)
+            {
+                var reason = AppPaths.RootDirectoryFailure?.Message ?? "no usable folder was returned";
+                Console.Error.WriteLine($"[SMOKE] FAILED: {AppPaths.RootDirectoryUnavailableMessage} ({reason})");
+                return 1;
+            }
+
             return Task.Run(SmokeTestAsync).GetAwaiter().GetResult();
         }
         catch (Exception ex)

@@ -13,7 +13,7 @@ paths:
 - **No passwords in SQLite.** Credentials always go through the OS credential store
   (`ICredentialStore`), never persisted in the SQLite database.
 - **All async.** No `.Result`/`.Wait()` on tasks; every I/O call is `async Task<T>`.
-- **NBS exchange rates** are fetched per-date via `NbsRateFetcher` and cached in
+- **NBS exchange rates** are fetched per-date via `NbsWebScraper` and cached in
   SQLite through `IExchangeRateCacheRepository` — never refetch a cached date.
 - **IBKR CSV parsing** (`IbkrCsvParser`) must only process "Dividends" and "Interest"
   activity sections — ignore all other sections.

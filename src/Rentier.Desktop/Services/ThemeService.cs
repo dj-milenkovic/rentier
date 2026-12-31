@@ -1,18 +1,17 @@
 using System.Text.Json;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Rentier.Desktop.Composition;
 
 namespace Rentier.Desktop.Services;
 
 /// <summary>
-/// Reads/writes the theme preference from <c>%LOCALAPPDATA%\Rentier\ui.json</c>
+/// Reads/writes the theme preference from <c>ui.json</c> under <see cref="AppPaths.RootDirectory"/>
 /// and applies it via <see cref="Avalonia.Application.RequestedThemeVariant"/>.
 /// </summary>
 public sealed class ThemeService : IThemeService
 {
-    private static readonly string SettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Rentier", "ui.json");
+    private static string SettingsPath => Path.Combine(AppPaths.RootDirectory, "ui.json");
 
     private ThemePreference _preference;
 

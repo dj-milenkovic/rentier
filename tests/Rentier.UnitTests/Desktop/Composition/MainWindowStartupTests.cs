@@ -127,4 +127,18 @@ public class MainWindowStartupTests
 
         closed.Should().BeTrue();
     }
+
+    [Fact]
+    public void StartupErrorText_WithLogDirectory_NamesLogFolder()
+    {
+        MainWindowStartup.StartupErrorText("boom", "/logs")
+            .Should().Contain("Details were written to the log folder:\n/logs");
+    }
+
+    [Fact]
+    public void StartupErrorText_NoLogDirectory_OmitsLogFolderLine()
+    {
+        MainWindowStartup.StartupErrorText("boom", null)
+            .Should().Be("Rentier failed to start:\n\nboom");
+    }
 }

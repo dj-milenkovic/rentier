@@ -366,6 +366,11 @@ namespace Rentier.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("FromDatedList")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<decimal>("RateToRsd")
                         .HasPrecision(18, 6)
                         .HasColumnType("TEXT");

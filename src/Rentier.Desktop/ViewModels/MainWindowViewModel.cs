@@ -135,6 +135,21 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         _updateReleaseNotes.Count > 0
         && _currentUpdateState is UpdateState.UpdateAvailable or UpdateState.Downloading or UpdateState.Downloaded;
 
+    private readonly StrayDataFolder _strayDataFolder;
+    private bool _strayDataFolderDismissed;
+
+    public bool StrayDataFolderWarningVisible =>
+        _strayDataFolder.StrayPath is not null && !_strayDataFolderDismissed;
+
+    public string StrayDataFolderWarningText => string.Format(
+        CultureInfo.CurrentCulture, _localizationService["StrayData_Warning_Message"],
+        _strayDataFolder.StrayPath, _strayDataFolder.DataPath);
+
+    public string StrayDataFolderDismissText => _localizationService["Update_Dismiss_Button"];
+
+    /// <summary>Hides the old-data warning until the next start.</summary>
+    public ReactiveCommand<RxVoid, RxVoid> DismissStrayDataFolderWarningCommand { get; }
+
     public ReactiveCommand<RxVoid, RxVoid> CheckForUpdateCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> DismissUpdateCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> BeginUpdateCommand { get; }
@@ -156,8 +171,10 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         IAppVersionService appVersionService,
         INavigationRequestSource navigationRequests,
         IReleaseNotesDialogService releaseNotesDialog,
-        ISequencer? outputScheduler = null)
+        ISequencer? outputScheduler = null,
+        StrayDataFolder? strayDataFolder = null)
     {
+        _strayDataFolder = strayDataFolder ?? StrayDataFolder.None;
         _updateService = updateService;
         _releaseNotesDialog = releaseNotesDialog;
         _localizationService = localizationService;
@@ -206,6 +223,9 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         ShowUpdateReleaseNotesCommand = ReactiveCommand.CreateFromTask(
             ShowUpdateReleaseNotesAsync, canShowNotes, outputScheduler: _outputScheduler);
 
+        DismissStrayDataFolderWarningCommand = ReactiveCommand.Create(
+            DismissStrayDataFolderWarning, outputScheduler: _outputScheduler);
+
         NavigationEntries = navigation.Entries;
         _createManualFiling = navigation.CreateManualFiling;
 
@@ -236,6 +256,12 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
                 SelectedEntry = new NavigationEntry(string.Empty, manualVm, IsVisible: false);
                 break;
         }
+    }
+
+    private void DismissStrayDataFolderWarning()
+    {
+        _strayDataFolderDismissed = true;
+        this.RaisePropertyChanged(nameof(StrayDataFolderWarningVisible));
     }
 
     private async Task OnDismissUpdateAsync()
@@ -298,6 +324,8 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
                 this.RaisePropertyChanged(nameof(DownloadingText));
                 this.RaisePropertyChanged(nameof(UpdateErrorMessage));
                 this.RaisePropertyChanged(nameof(UpdateFailedText));
+                this.RaisePropertyChanged(nameof(StrayDataFolderWarningText));
+                this.RaisePropertyChanged(nameof(StrayDataFolderDismissText));
             })
             .DisposeWith(disposables);
 
