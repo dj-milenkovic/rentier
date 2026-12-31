@@ -18,6 +18,7 @@ using Rentier.Desktop.ViewModels;
 using Rentier.Desktop.Views;
 using Rentier.Tests.Common.Fakes;
 using Xunit;
+using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Signals;
 
 namespace Rentier.UnitTests;
@@ -39,7 +40,8 @@ public class MainWindowViewHeadlessTests
         return svc;
     }
 
-    private static MainWindowViewModel CreateVm(UpdateCheckResult? updateCheck = null)
+    private static MainWindowViewModel CreateVm(UpdateCheckResult? updateCheck = null, StrayDataFolder? strayDataFolder = null,
+        ILocalizationService? localizer = null)
     {
         var updateService = DesktopTestDoubles.UpdateService();
         if (updateCheck is not null)
@@ -49,9 +51,44 @@ public class MainWindowViewHeadlessTests
         }
 
         var navigation = new NavigationService();
-        var localization = ShellTestPages.Localization();
+        var localization = localizer ?? ShellTestPages.Localization();
         return new(ShellTestPages.Navigation(localization, navigation), localization, updateService,
-            BuildAppVersionService(), navigation, Substitute.For<IReleaseNotesDialogService>());
+            BuildAppVersionService(), navigation, Substitute.For<IReleaseNotesDialogService>(),
+            strayDataFolder: strayDataFolder);
+    }
+
+    private static Border StrayDataBar(MainWindow window) => window.GetVisualDescendants().OfType<Border>()
+        .Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Old Data Folder Warning");
+
+    [AvaloniaFact]
+    public void MainWindow_NoStrayDataFolder_HidesWarning()
+    {
+        var window = new MainWindow(CreateVm());
+
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        StrayDataBar(window).IsVisible.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_StrayDataFolder_ShowsWarningWithBothPathsUntilDismissed()
+    {
+        var vm = CreateVm(
+            strayDataFolder: new StrayDataFolder("/old/Rentier", "/new/Rentier"),
+            localizer: LocalizationService.CreateEnglish());
+        var window = new MainWindow(vm);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var bar = StrayDataBar(window);
+
+        bar.IsVisible.Should().BeTrue();
+        vm.StrayDataFolderWarningText.Should().Contain("/old/Rentier").And.Contain("/new/Rentier");
+
+        vm.DismissStrayDataFolderWarningCommand.Execute().Subscribe(_ => { });
+        Dispatcher.UIThread.RunJobs();
+
+        bar.IsVisible.Should().BeFalse();
     }
 
     [AvaloniaFact]
