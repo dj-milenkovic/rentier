@@ -18,6 +18,7 @@ decided, why, and where it applies. Code comments are banned inside member bodie
 | [0010](0010-logging-and-privacy.md) | Diagnostic logging and privacy |
 | [0011](0011-release-and-updates.md) | Release pipeline, installers and self-updates |
 | [0012](0012-ci-and-tooling.md) | CI, dependency updates, mutation testing and Claude Code hooks |
+| [0013](0013-claude-code-asset-evals.md) | Claude Code asset evals: why we keep our own harness instead of Microsoft Vally |
 
 ## Writing a new ADR
 
