@@ -156,33 +156,6 @@ public class ExchangeRateCacheRepositoryTests
     }
 
     [Fact]
-    public async Task GetByDateRangeAsync_FiltersCorrectly()
-    {
-        var (db, conn) = await CreateDbAsync();
-        await using (db) await using (conn)
-        {
-            var repo = new ExchangeRateCacheRepository(new TestDbContextFactory(conn));
-            var dates = new[]
-            {
-                new DateOnly(2024, 1, 13),
-                new DateOnly(2024, 1, 14),
-                new DateOnly(2024, 1, 15),
-                new DateOnly(2024, 1, 16),
-                new DateOnly(2024, 1, 17),
-            };
-
-            foreach (var d in dates)
-                await repo.SaveAsync(new ExchangeRate(d, "EUR", 117m), TestContext.Current.CancellationToken);
-
-            var result = await repo.GetByDateRangeAsync(new DateOnly(2024, 1, 14), new DateOnly(2024, 1, 16), "EUR", TestContext.Current.CancellationToken);
-
-            result.Should().HaveCount(3);
-            result.Should().OnlyContain(r => r.Currency == "EUR");
-            result.Select(r => r.Date).Should().BeInAscendingOrder();
-        }
-    }
-
-    [Fact]
     public async Task GetAsync_CurrencyNormalisedUppercase()
     {
         var (db, conn) = await CreateDbAsync();

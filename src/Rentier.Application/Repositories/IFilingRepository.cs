@@ -30,7 +30,6 @@ public interface IFilingRepository
     Task DeleteAsync(Guid id, CancellationToken ct = default);
 
     Task<(IReadOnlyList<Filing> Items, int TotalCount)> GetPagedAsync(
-        FilingFilterMode filter,
         int skip,
         int take,
         FilingSortColumn sortColumn = FilingSortColumn.FilingDeadline,

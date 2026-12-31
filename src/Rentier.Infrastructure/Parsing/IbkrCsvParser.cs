@@ -110,6 +110,9 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
     }
 
     private const string ROW_AMOUNT_INVALID = "ROW_AMOUNT_INVALID";
+    private const string INTEREST_TYPE_UNKNOWN = "INTEREST_TYPE_UNKNOWN";
+    private const string INTEREST_TYPE_UNKNOWN_MESSAGE =
+        "Interest row is neither credit nor debit interest; its amount was not imported. If it is taxable income, file it manually.";
     private const int ISIN_MATCH_TIMEOUT_MS = 250;
 
     // ISIN pattern: (XX0000000000) — 2 letter country + 9 alphanumeric + 1 digit.
@@ -213,14 +216,13 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
         foreach (var record in rows)
         {
             rowIndex++;
-            if (!IsDataRow(record, "Interest")) continue;
-            if (record.Length < 6)
+            if (!TryReadInterestRow(record, rowIndex, errors, out var currency, out var description)) continue;
+
+            if (!TryClassifyInterestType(description, out var type))
+            {
+                errors.Add(new ParseError(INTEREST_TYPE_UNKNOWN, INTEREST_TYPE_UNKNOWN_MESSAGE, rowIndex));
                 continue;
-
-            var currency = record[2].Trim();
-            var description = record[4].Trim();
-
-            if (!TryClassifyInterestType(description, out var type)) continue;
+            }
 
             if (!TryParseDate(record[3].Trim(), rowIndex, "interest ", errors, out var date)) continue;
             if (!TryParseDecimal(record[5].Trim(), rowIndex, ROW_AMOUNT_INVALID, "interest amount", errors, out var rawAmount)) continue;
@@ -342,7 +344,7 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
 
     /// <summary>
     /// Classifies an Interest section row description as Credit or Debit interest.
-    /// Returns false for non-standard rows, which callers silently skip.
+    /// Returns false for non-standard rows, which callers report as <c>INTEREST_TYPE_UNKNOWN</c>.
     /// </summary>
     private static bool TryClassifyInterestType(string description, out InterestType type)
     {
@@ -408,8 +410,7 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
         if (!IsDataRow(record, sectionName)) return false;
         if (record.Length < 6)
         {
-            errors.Add(new ParseError("ROW_TOO_SHORT",
-                $"{tooShortPrefix} row has {record.Length} fields, expected >=6.", rowIndex));
+            errors.Add(RowTooShort(tooShortPrefix, record.Length, rowIndex));
             return false;
         }
         if (IsTotalRow(record)) return false;
@@ -417,6 +418,26 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
         description = record[4].Trim();
         return true;
     }
+
+    private static bool TryReadInterestRow(
+        string[] record, int rowIndex, List<ParseError> errors,
+        out string currency, out string description)
+    {
+        currency = description = string.Empty;
+        if (!IsDataRow(record, "Interest")) return false;
+        if (IsTotalRow(record)) return false;
+        if (record.Length < 6)
+        {
+            errors.Add(RowTooShort("Interest", record.Length, rowIndex));
+            return false;
+        }
+        currency = record[2].Trim();
+        description = record[4].Trim();
+        return true;
+    }
+
+    private static ParseError RowTooShort(string prefix, int fieldCount, int rowIndex)
+        => new("ROW_TOO_SHORT", $"{prefix} row has {fieldCount} fields, expected >=6.", rowIndex);
 
     private static bool IsDataRow(string[] record, string sectionName)
         => record.Length >= 2

@@ -18,8 +18,6 @@ public class AddMailboxCommandHandlerTests
     private readonly FakeCredentialStore _fakeCredentials = new();
     private readonly AddMailboxCommandHandler _handler;
 
-    private static readonly DateOnly TestDate = new(2024, 1, 1);
-
     public AddMailboxCommandHandlerTests()
     {
         _handler = new AddMailboxCommandHandler(_repo, _fakeCredentials, TestClock.Provider());

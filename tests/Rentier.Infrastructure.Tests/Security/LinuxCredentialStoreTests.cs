@@ -8,14 +8,16 @@ namespace Rentier.Infrastructure.Tests.Security;
 [SupportedOSPlatform("linux")]
 public class LinuxCredentialStoreTests
 {
-    [Fact(Skip = "Requires Linux")]
+    private const int TimeoutMs = 30_000;
+
+    private static string MakeTestKey() => $"Rentier/Test/{Guid.NewGuid()}/password";
+
+    [Fact(Timeout = TimeoutMs)]
     public async Task SaveAndGet_RoundTrip_ReturnsSameSecret()
     {
-        var factoryResult = await TryGetLinuxStoreAsync();
-        if (!factoryResult.IsSuccess) return;
+        var store = await CredentialStoreSkip.RequireLinuxStoreAsync();
 
-        var store = factoryResult.Store;
-        const string key = "Rentier/Test/linux-roundtrip/password";
+        var key = MakeTestKey();
         const string secret = "linux-secret-value";
 
         try
@@ -33,14 +35,12 @@ public class LinuxCredentialStoreTests
         }
     }
 
-    [Fact(Skip = "Requires Linux")]
+    [Fact(Timeout = TimeoutMs)]
     public async Task Save_Overwrites_ExistingCredential()
     {
-        var factoryResult = await TryGetLinuxStoreAsync();
-        if (!factoryResult.IsSuccess) return;
+        var store = await CredentialStoreSkip.RequireLinuxStoreAsync();
 
-        var store = factoryResult.Store;
-        const string key = "Rentier/Test/linux-upsert/password";
+        var key = MakeTestKey();
 
         try
         {
@@ -57,14 +57,12 @@ public class LinuxCredentialStoreTests
         }
     }
 
-    [Fact(Skip = "Requires Linux")]
+    [Fact(Timeout = TimeoutMs)]
     public async Task Get_AbsentKey_ReturnsCredentialNotFound()
     {
-        var factoryResult = await TryGetLinuxStoreAsync();
-        if (!factoryResult.IsSuccess) return;
+        var store = await CredentialStoreSkip.RequireLinuxStoreAsync();
 
-        var store = factoryResult.Store;
-        var key = $"Rentier/Test/{Guid.NewGuid()}/password";
+        var key = MakeTestKey();
 
         var result = await store.GetCredentialAsync(key, TestContext.Current.CancellationToken);
 
@@ -72,42 +70,37 @@ public class LinuxCredentialStoreTests
         result.Error.Code.Should().Be("CREDENTIAL_NOT_FOUND");
     }
 
-    [Fact(Skip = "Requires Linux")]
+    [Fact(Timeout = TimeoutMs)]
     public async Task Delete_ExistingCredential_RemovesIt()
     {
-        var factoryResult = await TryGetLinuxStoreAsync();
-        if (!factoryResult.IsSuccess) return;
+        var store = await CredentialStoreSkip.RequireLinuxStoreAsync();
 
-        var store = factoryResult.Store;
-        const string key = "Rentier/Test/linux-delete/password";
+        var key = MakeTestKey();
 
-        await store.SaveCredentialAsync(key, "to-be-deleted", TestContext.Current.CancellationToken);
-        var deleteResult = await store.DeleteCredentialAsync(key, TestContext.Current.CancellationToken);
-        deleteResult.IsSuccess.Should().BeTrue();
+        try
+        {
+            await store.SaveCredentialAsync(key, "to-be-deleted", TestContext.Current.CancellationToken);
+            var deleteResult = await store.DeleteCredentialAsync(key, TestContext.Current.CancellationToken);
+            deleteResult.IsSuccess.Should().BeTrue();
 
-        var getResult = await store.GetCredentialAsync(key, TestContext.Current.CancellationToken);
-        getResult.IsSuccess.Should().BeFalse();
-        getResult.Error.Code.Should().Be("CREDENTIAL_NOT_FOUND");
+            var getResult = await store.GetCredentialAsync(key, TestContext.Current.CancellationToken);
+            getResult.IsSuccess.Should().BeFalse();
+            getResult.Error.Code.Should().Be("CREDENTIAL_NOT_FOUND");
+        }
+        finally
+        {
+            await store.DeleteCredentialAsync(key, TestContext.Current.CancellationToken);
+        }
     }
 
-    [Fact(Skip = "Requires Linux")]
+    [Fact(Timeout = TimeoutMs)]
     public async Task Delete_AbsentKey_ReturnsSuccess()
     {
-        var factoryResult = await TryGetLinuxStoreAsync();
-        if (!factoryResult.IsSuccess) return;
+        var store = await CredentialStoreSkip.RequireLinuxStoreAsync();
 
-        var store = factoryResult.Store;
-        var key = $"Rentier/Test/{Guid.NewGuid()}/password";
+        var key = MakeTestKey();
 
         var result = await store.DeleteCredentialAsync(key, TestContext.Current.CancellationToken);
         result.IsSuccess.Should().BeTrue();
-    }
-
-    private static async Task<(bool IsSuccess, LinuxCredentialStore Store)> TryGetLinuxStoreAsync()
-    {
-        var factoryResult = await CredentialStoreFactory.CreateAsync();
-        if (!factoryResult.IsSuccess || factoryResult.Value.Store is not LinuxCredentialStore linuxStore)
-            return (false, null!);
-        return (true, linuxStore);
     }
 }

@@ -11,6 +11,7 @@ using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
 using Rentier.Infrastructure.Tests.Persistence;
 using Rentier.Tests.Common.Fakes;
+using Rentier.Tests.Common.Globalization;
 
 namespace Rentier.Infrastructure.Tests;
 
@@ -386,32 +387,6 @@ public class FilingRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetPagedAsync_UnpaidFilter_ReturnsOnlyInitAndFiledFilings()
-    {
-        var profile = MakeProfile();
-        await _context.TaxpayerProfiles.AddAsync(profile, TestContext.Current.CancellationToken);
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var init = MakeFiling(profile.Id, date: new DateOnly(2024, 1, 1));
-        var filed = MakeFiling(profile.Id, date: new DateOnly(2024, 2, 1));
-        var paid = MakeFiling(profile.Id, date: new DateOnly(2024, 3, 1));
-
-        filed.AdvanceStatus(FilingStatus.Filed);
-        paid.AdvanceStatus(FilingStatus.Filed);
-        paid.AdvanceStatus(FilingStatus.Paid);
-
-        await _repository.AddAsync(init, TestContext.Current.CancellationToken);
-        await _repository.AddAsync(filed, TestContext.Current.CancellationToken);
-        await _repository.AddAsync(paid, TestContext.Current.CancellationToken);
-
-        var (items, total) = await _repository.GetPagedAsync(FilingFilterMode.Unpaid, 0, 100, ct: TestContext.Current.CancellationToken);
-
-        items.Should().HaveCount(2);
-        total.Should().Be(2);
-        items.Should().NotContain(f => f.Status == FilingStatus.Paid);
-    }
-
-    [Fact]
     public async Task GetPagedAsync_AllFilter_ReturnsAllFilings()
     {
         var profile = MakeProfile();
@@ -430,7 +405,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(filed, TestContext.Current.CancellationToken);
         await _repository.AddAsync(paid, TestContext.Current.CancellationToken);
 
-        var (items, total) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, ct: TestContext.Current.CancellationToken);
+        var (items, total) = await _repository.GetPagedAsync(0, 100, ct: TestContext.Current.CancellationToken);
 
         items.Should().HaveCount(3);
         total.Should().Be(3);
@@ -451,7 +426,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(earlier, TestContext.Current.CancellationToken);
         await _repository.AddAsync(middle, TestContext.Current.CancellationToken);
 
-        var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, ct: TestContext.Current.CancellationToken);
+        var (items, _) = await _repository.GetPagedAsync(0, 100, ct: TestContext.Current.CancellationToken);
 
         items[0].FilingDeadline.Should().BeAfter(items[1].FilingDeadline);
         items[1].FilingDeadline.Should().BeAfter(items[2].FilingDeadline);
@@ -467,7 +442,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         for (var i = 1; i <= 5; i++)
             await _repository.AddAsync(MakeFiling(profile.Id, date: new DateOnly(2024, i, 1)), TestContext.Current.CancellationToken);
 
-        var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 2, 2, ct: TestContext.Current.CancellationToken);
+        var (items, _) = await _repository.GetPagedAsync(2, 2, ct: TestContext.Current.CancellationToken);
 
         items.Should().HaveCount(2);
         items[0].FilingDeadline.Should().Be(new DateOnly(2024, 3, 1).AddDays(30));
@@ -483,7 +458,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         for (var i = 1; i <= 5; i++)
             await _repository.AddAsync(MakeFiling(profile.Id, date: new DateOnly(2024, i, 1)), TestContext.Current.CancellationToken);
 
-        var (items, total) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 2, ct: TestContext.Current.CancellationToken);
+        var (items, total) = await _repository.GetPagedAsync(0, 2, ct: TestContext.Current.CancellationToken);
 
         items.Should().HaveCount(2);
         total.Should().Be(5);
@@ -501,7 +476,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(f1, TestContext.Current.CancellationToken);
         await _repository.AddAsync(f2, TestContext.Current.CancellationToken);
 
-        var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, FilingSortColumn.FilingDeadline, sortDescending: true, ct: TestContext.Current.CancellationToken);
+        var (items, _) = await _repository.GetPagedAsync(0, 100, FilingSortColumn.FilingDeadline, sortDescending: true, ct: TestContext.Current.CancellationToken);
 
         items[0].FilingDeadline.Should().BeAfter(items[1].FilingDeadline);
     }
@@ -518,7 +493,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(f1, TestContext.Current.CancellationToken);
         await _repository.AddAsync(f2, TestContext.Current.CancellationToken);
 
-        var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, FilingSortColumn.FilingDeadline, sortDescending: false, ct: TestContext.Current.CancellationToken);
+        var (items, _) = await _repository.GetPagedAsync(0, 100, FilingSortColumn.FilingDeadline, sortDescending: false, ct: TestContext.Current.CancellationToken);
 
         items[0].FilingDeadline.Should().BeBefore(items[1].FilingDeadline);
     }
@@ -535,7 +510,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(fA, TestContext.Current.CancellationToken);
         await _repository.AddAsync(fZ, TestContext.Current.CancellationToken);
 
-        var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, FilingSortColumn.PayingEntity, sortDescending: true, ct: TestContext.Current.CancellationToken);
+        var (items, _) = await _repository.GetPagedAsync(0, 100, FilingSortColumn.PayingEntity, sortDescending: true, ct: TestContext.Current.CancellationToken);
 
         items[0].PayingEntity.Should().Be("Zeta Corp");
         items[1].PayingEntity.Should().Be("Alpha Corp");
@@ -558,7 +533,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(fFiled, TestContext.Current.CancellationToken);
         await _repository.AddAsync(fPaid, TestContext.Current.CancellationToken);
 
-        var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, FilingSortColumn.Status, sortDescending: true, ct: TestContext.Current.CancellationToken);
+        var (items, _) = await _repository.GetPagedAsync(0, 100, FilingSortColumn.Status, sortDescending: true, ct: TestContext.Current.CancellationToken);
 
         items[0].Status.Should().Be(FilingStatus.Paid);
         items[2].Status.Should().Be(FilingStatus.Init);
@@ -576,7 +551,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(f1, TestContext.Current.CancellationToken);
         await _repository.AddAsync(f2, TestContext.Current.CancellationToken);
 
-        var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, FilingSortColumn.FilingDeadline, sortDescending: true, ct: TestContext.Current.CancellationToken);
+        var (items, _) = await _repository.GetPagedAsync(0, 100, FilingSortColumn.FilingDeadline, sortDescending: true, ct: TestContext.Current.CancellationToken);
 
         items.Should().HaveCount(2);
         var ids = items.Select(i => i.Id).ToList();
@@ -775,7 +750,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(fDividend, TestContext.Current.CancellationToken);
         await _repository.AddAsync(fInterest, TestContext.Current.CancellationToken);
 
-        var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, FilingSortColumn.IncomeType, sortDescending: true, ct: TestContext.Current.CancellationToken);
+        var (items, _) = await _repository.GetPagedAsync(0, 100, FilingSortColumn.IncomeType, sortDescending: true, ct: TestContext.Current.CancellationToken);
 
         items[0].IncomeType.Should().Be(IncomeType.Interest);
         items[1].IncomeType.Should().Be(IncomeType.Dividend);
@@ -797,10 +772,40 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(fLow, TestContext.Current.CancellationToken);
         await _repository.AddAsync(fHigh, TestContext.Current.CancellationToken);
 
-        var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, FilingSortColumn.TaxPayable, sortDescending: true, ct: TestContext.Current.CancellationToken);
+        var (items, _) = await _repository.GetPagedAsync(0, 100, FilingSortColumn.TaxPayable, sortDescending: true, ct: TestContext.Current.CancellationToken);
 
         items[0].TaxPayableRsd.Should().Be(400m);
         items[1].TaxPayableRsd.Should().Be(100m);
+    }
+
+    [Theory]
+    [InlineData("sr-Latn-RS", false)]
+    [InlineData("sr-Latn-RS", true)]
+    [InlineData("fr-FR", false)]
+    [InlineData("fr-FR", true)]
+    [InlineData("ar-SA", false)]
+    [InlineData("ar-SA", true)]
+    [InlineData("fa-IR", false)]
+    [InlineData("fa-IR", true)]
+    public async Task GetPagedAsync_SortByTaxPayableUnderRegionCulture_ReturnsNumericOrder(string culture, bool descending)
+    {
+        var profile = MakeProfile();
+        await _context.TaxpayerProfiles.AddAsync(profile, TestContext.Current.CancellationToken);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        decimal[] payables = [9.5m, 100.5m, 10.25m, 1000m, 2.75m];
+        for (var i = 0; i < payables.Length; i++)
+        {
+            var filing = Filing.CreateFromIncome(
+                new FilingInfo(IncomeType.Dividend, $"Co{i}", new DateOnly(2024, 1, 1 + i), 10000m, 0m, payables[i], payables[i]),
+                profile.Id, new DateOnly(2024, 2, 1 + i), new FilingProvenance());
+            await _repository.AddAsync(filing, TestContext.Current.CancellationToken);
+        }
+        using var _ = new CultureScope(culture);
+
+        var (items, _) = await _repository.GetPagedAsync(0, 100, FilingSortColumn.TaxPayable, sortDescending: descending, ct: TestContext.Current.CancellationToken);
+
+        items.Select(i => i.TaxPayableRsd).Should().Equal(
+            descending ? new[] { 1000m, 100.5m, 10.25m, 9.5m, 2.75m } : new[] { 2.75m, 9.5m, 10.25m, 100.5m, 1000m });
     }
 
     [Fact]
@@ -819,7 +824,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(fAlpha, TestContext.Current.CancellationToken);
         await _repository.AddAsync(fZeta, TestContext.Current.CancellationToken);
 
-        var (items, _) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 100, FilingSortColumn.PaymentReference, sortDescending: true, ct: TestContext.Current.CancellationToken);
+        var (items, _) = await _repository.GetPagedAsync(0, 100, FilingSortColumn.PaymentReference, sortDescending: true, ct: TestContext.Current.CancellationToken);
 
         items[0].PaymentReference.Should().Be("ZZZ-999");
         items[1].PaymentReference.Should().Be("AAA-001");
@@ -841,7 +846,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(filed, TestContext.Current.CancellationToken);
 
         var cf = new FilingColumnFilter(Status: FilingStatus.Init);
-        var (items, total) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+        var (items, total) = await _repository.GetPagedAsync(0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(2);
         items.Should().AllSatisfy(f => f.Status.Should().Be(FilingStatus.Init));
@@ -864,7 +869,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(interest, TestContext.Current.CancellationToken);
 
         var cf = new FilingColumnFilter(IncomeType: IncomeType.Dividend);
-        var (items, total) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+        var (items, total) = await _repository.GetPagedAsync(0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(1);
         items[0].PayingEntity.Should().Be("DivCo");
@@ -882,7 +887,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(MakeFiling(profile.Id, "Initech Ltd"), TestContext.Current.CancellationToken);
 
         var cf = new FilingColumnFilter(PayingEntity: "corp");
-        var (items, total) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+        var (items, total) = await _repository.GetPagedAsync(0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(2);
         items.Should().Contain(f => f.PayingEntity == "ACME Corporation");
@@ -901,7 +906,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(MakeFiling(profile.Id, "B", new DateOnly(2024, 8, 15)), TestContext.Current.CancellationToken);
 
         var cf = new FilingColumnFilter(FilingDeadline: target.AddDays(30));
-        var (items, total) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+        var (items, total) = await _repository.GetPagedAsync(0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(1);
         items[0].FilingDeadline.Should().Be(target.AddDays(30));
@@ -929,7 +934,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(f3, TestContext.Current.CancellationToken);
 
         var cf = new FilingColumnFilter(Status: FilingStatus.Init, IncomeType: IncomeType.Dividend);
-        var (items, total) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+        var (items, total) = await _repository.GetPagedAsync(0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(1);
         items[0].PayingEntity.Should().Be("DivInit");
@@ -945,7 +950,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(MakeFiling(profile.Id, "ACME"), TestContext.Current.CancellationToken);
 
         var cf = new FilingColumnFilter(PayingEntity: "XYZ_NOT_FOUND");
-        var (items, total) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+        var (items, total) = await _repository.GetPagedAsync(0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(0);
         items.Should().BeEmpty();
@@ -961,7 +966,7 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.AddAsync(MakeFiling(profile.Id, "A"), TestContext.Current.CancellationToken);
         await _repository.AddAsync(MakeFiling(profile.Id, "B"), TestContext.Current.CancellationToken);
 
-        var (items, total) = await _repository.GetPagedAsync(FilingFilterMode.All, 0, 30, columnFilter: null, ct: TestContext.Current.CancellationToken);
+        var (items, total) = await _repository.GetPagedAsync(0, 30, columnFilter: null, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(2);
         items.Should().HaveCount(2);

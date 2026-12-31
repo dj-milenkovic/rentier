@@ -56,8 +56,6 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
     public ReactiveCommand<RxVoid, RxVoid> BulkDeleteCommand { get; }
     public ReactiveCommand<Guid, RxVoid> DownloadCommand { get; }
 
-    public ReactiveCommand<RxVoid, RxVoid> LoadReportsCommand => LoadPageCommand;
-
     public ReportsViewModel(
         ReportsHandlers handlers,
         IConfirmationService confirmation,
@@ -203,7 +201,7 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         if (selectedIds.Count == 0) return;
 
         var message = string.Format(
-            T(nameof(Strings.BulkDelete_Reports_Confirmation_Message)), selectedIds.Count);
+            CultureInfo.CurrentCulture, T(nameof(Strings.BulkDelete_Reports_Confirmation_Message)), selectedIds.Count);
         if (!await ConfirmDeleteAsync(T(nameof(Strings.BulkDelete_Reports_Confirmation_Title)), message))
             return;
 

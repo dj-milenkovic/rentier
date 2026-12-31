@@ -24,24 +24,12 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
     private readonly IFileSaveService _fileSave;
 
     private readonly SortState<FilingSortColumn> _sort = new(FilingSortColumn.FilingDeadline, descending: true);
-    private bool _showAll = true;
     private Guid? _reportIdFilter;
     private readonly ObservableAsPropertyHelper<bool> _hasReportFilter;
 
-    // Fires whenever the list scope (ShowAll / ReportIdFilter) is assigned — also when re-assigned
+    // Fires whenever the list scope (ReportIdFilter) is assigned — also when re-assigned
     // the same value — because the setter always resets to page 1 and the rows must follow.
     private readonly Signal<RxVoid> _scopeAssigned = new();
-
-    public bool ShowAll
-    {
-        get => _showAll;
-        set
-        {
-            this.RaiseAndSetIfChanged(ref _showAll, value);
-            Paging.ResetToFirstPage();
-            _scopeAssigned.OnNext(RxVoid.Default);
-        }
-    }
 
     public Guid? ReportIdFilter
     {
@@ -199,7 +187,6 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
     protected override async Task<Result<PageOf<FilingRowViewModel>, Error>> QueryPageAsync(
         int page, int pageSize, CancellationToken ct)
     {
-        var filter = _showAll ? FilingFilterMode.All : FilingFilterMode.Unpaid;
         var sortColumn = _sort.Column ?? FilingSortColumn.FilingDeadline;
         var deadlineText = DeadlineFilter.GetCommittedValue();
         var deadline = DateInput.ParseIso(deadlineText);
@@ -212,7 +199,7 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
             IncomeTypes: IncomeTypeFilter.GetCommittedValues(),
             FilingDeadlineText: deadlineSearch);
 
-        var query = new GetFilingsQuery(filter, page, pageSize, _reportIdFilter, sortColumn, _sort.Descending, columnFilter);
+        var query = new GetFilingsQuery(page, pageSize, _reportIdFilter, sortColumn, _sort.Descending, columnFilter);
         var result = await BackgroundWork.RunAsync(() => _handlers.GetFilings.HandleAsync(query, ct), ct);
 
         if (!result.IsSuccess)
@@ -284,7 +271,7 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
 
         if (selectedIds.Count == 0) return;
 
-        var message = string.Format(T(nameof(Strings.BulkDelete_Filings_Confirmation_Message)), selectedIds.Count);
+        var message = string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.BulkDelete_Filings_Confirmation_Message)), selectedIds.Count);
         if (!await ConfirmDeleteAsync(T(nameof(Strings.Filings_Delete_Confirmation_Title)), message))
             return;
 

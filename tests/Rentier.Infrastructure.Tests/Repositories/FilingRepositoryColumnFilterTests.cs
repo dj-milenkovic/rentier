@@ -9,6 +9,7 @@ using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Persistence;
 using Rentier.Infrastructure.Repositories;
 using Rentier.Infrastructure.Tests.Persistence;
+using Rentier.Tests.Common.Globalization;
 
 namespace Rentier.Infrastructure.Tests.Repositories;
 
@@ -80,7 +81,7 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
         });
 
         var (items, total) = await _repository.GetPagedAsync(
-            FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+            0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(2);
         items.Should().NotContain(f => f.Status == FilingStatus.Paid);
@@ -100,7 +101,7 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
 
         var cf = new FilingColumnFilter(Statuses: new HashSet<FilingStatus> { FilingStatus.Filed });
         var (items, total) = await _repository.GetPagedAsync(
-            FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+            0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(1);
         items[0].Status.Should().Be(FilingStatus.Filed);
@@ -114,7 +115,7 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
 
         var cf = new FilingColumnFilter(Statuses: new HashSet<FilingStatus>());
         var (items, total) = await _repository.GetPagedAsync(
-            FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+            0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(2);
     }
@@ -133,7 +134,7 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
         });
 
         var (items, total) = await _repository.GetPagedAsync(
-            FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+            0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(3);
     }
@@ -146,7 +147,7 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
 
         var cf = new FilingColumnFilter(IncomeTypes: new HashSet<IncomeType> { IncomeType.Interest });
         var (items, total) = await _repository.GetPagedAsync(
-            FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+            0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(1);
         items[0].IncomeType.Should().Be(IncomeType.Interest);
@@ -167,10 +168,23 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
 
         var cf = new FilingColumnFilter(FilingDeadlineText: "2024");
         var (items, total) = await _repository.GetPagedAsync(
-            FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+            0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(1);
         items[0].PayingEntity.Should().Be("Co2024");
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_FilterByFilingDeadlineText_ThaiCulture_MatchesIsoDeadline()
+    {
+        using var _ = new CultureScope("th-TH");
+        await _repository.AddAsync(MakeDividend("Co", new DateOnly(2024, 1, 1)), TestContext.Current.CancellationToken);
+
+        var cf = new FilingColumnFilter(FilingDeadlineText: "2024-01-31");
+        var (_, total) = await _repository.GetPagedAsync(
+            0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+
+        total.Should().Be(1);
     }
 
     [Fact]
@@ -180,7 +194,7 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
 
         var cf = new FilingColumnFilter(FilingDeadlineText: "1900");
         var (items, total) = await _repository.GetPagedAsync(
-            FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+            0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(0);
         items.Should().BeEmpty();
@@ -199,7 +213,7 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
 
         var cf = new FilingColumnFilter(PaymentReference: "0001");
         var (items, total) = await _repository.GetPagedAsync(
-            FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+            0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(1);
         items[0].PayingEntity.Should().Be("Co1");
@@ -213,7 +227,7 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
 
         var cf = new FilingColumnFilter(PaymentReference: "ABC");
         var (items, total) = await _repository.GetPagedAsync(
-            FilingFilterMode.All, 0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
+            0, 30, columnFilter: cf, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(0);
         items.Should().BeEmpty();
@@ -228,7 +242,7 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
                 TestContext.Current.CancellationToken);
 
         var (items, total) = await _repository.GetPagedAsync(
-            FilingFilterMode.All, 100, 10, ct: TestContext.Current.CancellationToken);
+            100, 10, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(3);
         items.Should().BeEmpty();
@@ -238,7 +252,7 @@ public class FilingRepositoryColumnFilterTests : IAsyncLifetime
     public async Task GetPagedAsync_EmptyDatabase_ReturnsZeroTotalAndEmptyItems()
     {
         var (items, total) = await _repository.GetPagedAsync(
-            FilingFilterMode.All, 0, 10, ct: TestContext.Current.CancellationToken);
+            0, 10, ct: TestContext.Current.CancellationToken);
 
         total.Should().Be(0);
         items.Should().BeEmpty();

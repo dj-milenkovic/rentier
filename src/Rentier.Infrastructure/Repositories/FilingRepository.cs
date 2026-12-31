@@ -174,12 +174,12 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
 
     /// <summary>
     /// SQL form of <see cref="FilingLifecycle.IsOutstanding"/> — the one definition of "unpaid"
-    /// used by the Unpaid filter, upcoming/overdue deadlines and the unpaid total.
+    /// used by upcoming/overdue deadlines and the unpaid total.
     /// </summary>
     private static readonly Expression<Func<Filing, bool>> IS_OUTSTANDING = f => f.Status != FilingStatus.Paid;
 
     public async Task<(IReadOnlyList<Filing> Items, int TotalCount)> GetPagedAsync(
-        FilingFilterMode filter, int skip, int take,
+        int skip, int take,
         FilingSortColumn sortColumn = FilingSortColumn.FilingDeadline,
         bool sortDescending = true,
         FilingColumnFilter? columnFilter = null,
@@ -188,9 +188,6 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
         await using var lease = await OpenAsync(ct);
         var db = lease.Db;
         var query = db.Filings.AsNoTracking();
-
-        if (filter == FilingFilterMode.Unpaid)
-            query = query.Where(IS_OUTSTANDING);
 
         query = ApplyColumnFilters(query, columnFilter);
 
@@ -230,7 +227,9 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
         if (!string.IsNullOrEmpty(columnFilter.FilingDeadlineText))
         {
             var dlPattern = $"%{columnFilter.FilingDeadlineText}%";
+#pragma warning disable CA1305
             query = query.Where(f => EF.Functions.Like(f.FilingDeadline.ToString(), dlPattern));
+#pragma warning restore CA1305
         }
 
         return query;

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.ObjectModel;
 using ReactiveUI;
 using ReactiveUI.Primitives;
@@ -64,7 +65,7 @@ public sealed class WhatsNewSettingsViewModel : BusyViewModelBase, IActivatableV
     public bool IsEmpty => !IsLoading && !HasItems && string.IsNullOrEmpty(ErrorMessage);
 
     public string SubheaderText =>
-        string.Format(_localization[nameof(Strings.WhatsNew_Subheader)], _appVersion.DisplayVersion);
+        string.Format(CultureInfo.CurrentCulture, _localization[nameof(Strings.WhatsNew_Subheader)], _appVersion.DisplayVersion);
 
     /// <summary>GitHub Releases, for versions older than the notes cover.</summary>
     public Uri? ReleasesPageUri { get; } = ReleasesPage.Uri;

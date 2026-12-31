@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Desktop.Services;
 using System.Collections.ObjectModel;
 using ReactiveUI.Primitives;
@@ -86,14 +87,6 @@ public sealed class SyncViewModel : ReactiveObject, IActivatableViewModel
         ReplayFromDateOffset.HasValue
             ? DateOnly.FromDateTime(ReplayFromDateOffset.Value.DateTime)
             : null;
-
-    /// <summary>
-    /// Upper bound for the DatePicker — today's <b>local</b> calendar date (the picker shows a
-    /// local calendar), carried as a zero-offset value so its date part is never shifted.
-    /// Evaluated on every read so it never goes stale if the app stays open past midnight.
-    /// </summary>
-    public DateTimeOffset TodayOffset =>
-        new(_timeProvider.GetLocalToday().ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
     private readonly ObservableAsPropertyHelper<bool> _isReplayFromDateMode;
     public bool IsReplayFromDateMode => _isReplayFromDateMode.Value;
@@ -205,7 +198,7 @@ public sealed class SyncViewModel : ReactiveObject, IActivatableViewModel
                 {
                     ErrorMessage = ex.Message;
                     HasErrors = true;
-                    SummaryMessage = string.Format(T(nameof(Strings.Sync_FailedUnexpectedly)), ex.Message);
+                    SummaryMessage = string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.Sync_FailedUnexpectedly)), ex.Message);
                 })
                 .DisposeWith(disposables);
         });
@@ -238,13 +231,13 @@ public sealed class SyncViewModel : ReactiveObject, IActivatableViewModel
             if (result.IsSuccess)
             {
                 HasErrors = result.Value.Errors.Count > 0;
-                SummaryMessage = string.Format(T(nameof(Strings.Sync_Complete)), result.Value.FilingsCreated, result.Value.Errors.Count);
+                SummaryMessage = string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.Sync_Complete)), result.Value.FilingsCreated, result.Value.Errors.Count);
             }
             else
             {
                 ErrorMessage = result.Error.Message;
                 HasErrors = true;
-                SummaryMessage = string.Format(T(nameof(Strings.Sync_Failed)), result.Error.Message);
+                SummaryMessage = string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.Sync_Failed)), result.Error.Message);
             }
         }
         catch (OperationCanceledException)

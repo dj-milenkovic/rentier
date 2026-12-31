@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Threading;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
@@ -94,13 +95,13 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
     };
 
     public string UpdateAvailableText =>
-        string.Format(_localizationService["Update_Available_Message"], AvailableVersion);
+        string.Format(CultureInfo.CurrentCulture, _localizationService["Update_Available_Message"], AvailableVersion);
 
     public string DownloadingText =>
-        string.Format(_localizationService["Update_Downloading_Message"], DownloadProgress);
+        string.Format(CultureInfo.CurrentCulture, _localizationService["Update_Downloading_Message"], DownloadProgress);
 
     public string UpdateFailedText =>
-        string.Format(_localizationService["Update_Error_Message"], UpdateErrorMessage);
+        string.Format(CultureInfo.CurrentCulture, _localizationService["Update_Error_Message"], UpdateErrorMessage);
 
     public bool UpdateBarVisible =>
         _currentUpdateState is UpdateState.UpdateAvailable
@@ -325,7 +326,7 @@ public sealed class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         var culture = _localizationService.CurrentCultureCode;
         var notes = ReleaseNoteCards.From(UpdateReleaseNotes.Select(e => e.ToDto(culture)), _localizationService);
         var subheader = string.Format(
-            _localizationService["ReleaseNotesDialog_Subheader"], AppVersionText, $"v{AvailableVersion}");
+            CultureInfo.CurrentCulture, _localizationService["ReleaseNotesDialog_Subheader"], AppVersionText, $"v{AvailableVersion}");
 
         var updateNow = await _releaseNotesDialog.ShowAsync(
             new ReleaseNotesDialogRequest(subheader, notes, OfferUpdate: IsUpdateAvailableState));

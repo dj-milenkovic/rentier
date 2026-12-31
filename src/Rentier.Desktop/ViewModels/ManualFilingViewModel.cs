@@ -179,8 +179,8 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
             var dateText = DateDisplay.Format(Preview.ExchangeRateSourceDate, PageCulture);
             return Preview.ExchangeRateSourceType switch
             {
-                ExchangeRateSourceType.Exact => string.Format(T(nameof(Strings.ManualFiling_RateSource_Exact)), dateText),
-                _ => string.Format(T(nameof(Strings.ManualFiling_RateSource_Fallback)), dateText),
+                ExchangeRateSourceType.Exact => string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.ManualFiling_RateSource_Exact)), dateText),
+                _ => string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.ManualFiling_RateSource_Fallback)), dateText),
             };
         }
     }

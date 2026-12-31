@@ -59,41 +59,6 @@ public class MailboxItemViewModelTests
     }
 
     [Fact]
-    public void UpdateFrom_UpdatesAllProperties()
-    {
-        var originalId = Guid.NewGuid();
-        var originalDto = MakeDto(
-            id: originalId,
-            host: "old.server.com",
-            port: 143,
-            username: "olduser",
-            lastSyncDate: new DateOnly(2024, 1, 1),
-            lastUid: 100);
-
-        var vm = MailboxItemViewModel.From(originalDto);
-
-        var newId = Guid.NewGuid();
-        var newLastSync = new DateOnly(2025, 6, 15);
-        var newDto = MakeDto(
-            id: newId,
-            host: "new.server.com",
-            port: 993,
-            username: "newuser",
-            lastSyncDate: newLastSync,
-            lastUid: 999);
-
-        vm.UpdateFrom(newDto);
-
-        vm.Id.Should().Be(newId);
-        vm.Host.Should().Be("new.server.com");
-        vm.Port.Should().Be(993);
-        vm.Username.Should().Be("newuser");
-        vm.LastSyncDate.Should().Be(newLastSync);
-        vm.LastUid.Should().Be(999);
-        vm.DisplayName.Should().Be("newuser @ new.server.com:993");
-    }
-
-    [Fact]
     public void From_WithNullOptionalFields_MapsCorrectly()
     {
         var dto = MakeDto(

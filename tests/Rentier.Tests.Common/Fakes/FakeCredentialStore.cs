@@ -14,8 +14,6 @@ public sealed class FakeCredentialStore : ICredentialStore
 
     public IEnumerable<string> StoredKeys => _store.Keys;
 
-    public void Clear() => _store.Clear();
-
     public Task<Result<VoidResult, Error>> SaveCredentialAsync(
         string key, string secret, CancellationToken ct = default)
     {

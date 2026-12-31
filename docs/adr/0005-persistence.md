@@ -52,12 +52,27 @@ atomically.
 **SQLite specifics**
 - SQLite cannot `SUM` decimal columns server-side; aggregates fetch only the needed values
   and sum in memory.
+- EF Core's SQLite provider registers the `EF_DECIMAL` collation (used by every `ORDER BY` on a
+  decimal column) with a culture-sensitive `decimal.Parse`: under a decimal-comma culture it
+  silently misorders, and where `.` does not parse (fr-FR, ar-SA, fa-IR) it throws inside a
+  native callback, which hangs the test host. `AppDbContext`'s constructor re-registers it
+  through `InvariantDecimalCollation` after EF's own registration, on owned and caller-supplied
+  connections alike. The replacement never throws, and unparsable text sorts last. An interceptor
+  would not cover caller-supplied open connections, and replacing `SqliteRelationalConnection`
+  uses EF-internal API. Switching to `AddPooledDbContextFactory` would skip the constructor on
+  reuse and must keep this registration. `SqliteDatabaseCreator`'s read-only existence-check
+  connection keeps EF's comparer, which is harmless because it never sorts.
 - Duplicate detection folds case the same way in SQL and in memory: SQLite's `NOCASE` and
   `upper()` fold ASCII only, so the in-memory side uses an ASCII-only upper-casing, not
   `ToUpper()` or `OrdinalIgnoreCase`.
 - A filing without a recorded income currency (created before migration 0017) matches any
   currency; treating it as a different event would re-file every re-imported legacy event.
 - Text search uses `LIKE` so matching is case-insensitive, like the Filings page.
+- Date column filters (`FilingRepository.ApplyColumnFilters`, `ReportRepository.GetPagedAsync`) match
+  `LIKE` against the column's parameterless `ToString()`, which the SQLite provider translates to
+  the stored `yyyy-MM-dd` text, so no .NET culture is involved. The provider does not translate
+  `ToString(IFormatProvider)`, so CA1305 is suppressed around exactly these statements with
+  `#pragma warning disable/restore CA1305` (#263). The th-TH filter tests pin it.
 - Report filters run in SQL (correlated counts) so `TotalCount` and paging reflect the
   filter. An importer filter that matched no importer narrows to nothing; it must not fall
   through to "all reports".

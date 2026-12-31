@@ -35,7 +35,7 @@ interfaces. For step-by-step feature scaffolding with code templates, use
 Rentier.Domain            (no external dependencies)
   └── Entities/       Filing, Report, Mailbox, Importer, TaxpayerProfile,
                       UserPreference, PublicHoliday, HolidayYearRange, HolidayImportedYear
-  └── ValueObjects/   Money, ExchangeRate, FilingInfo, MailboxCursor,
+  └── ValueObjects/   ExchangeRate, FilingInfo, MailboxCursor,
                       HolidayConf, SyncParameters
   └── Services/       TaxCalculationService, FilingDeadlineCalculator (pure logic)
   └── Enums/          FilingStatus, IncomeType, ReportStatus, ReportType,

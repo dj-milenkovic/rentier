@@ -167,7 +167,7 @@ Yes, the rate is typically 10% (instead of 30%), which is credited in Serbia.
 Rentier does not block late filing; penalties are determined by the Tax Administration.
 
 **What if my broker corrects a dividend or interest payment?**
-Rentier detects the correction and flags it in the log; the filing must be adjusted manually. Duplicates are ignored. Manual entries follow the same rule: adding a filing for the same income type, paying entity, date and currency as an existing one (in any letter case) is refused — edit or delete the existing filing instead.
+Rentier detects the correction and flags it in the log; the filing must be adjusted manually. A changed amount **or changed withholding tax** for the same payment is flagged as a correction. Duplicates are ignored. Manual entries follow the same rule: adding a filing for the same income type, paying entity, date and currency as an existing one (in any letter case) is refused — edit or delete the existing filing instead. An entry that differs only in withholding is refused as a correction, not as a duplicate.
 
 Within one statement, a reversal and a re-booked payment on the same date are netted. A payment that nets to zero (fully reversed) creates no filing. This applies to dividends and to credit interest: a negative credit interest row lowers that month's taxable interest. A reversal on its own (net negative, e.g. a reversal of a dividend or interest paid in an earlier statement) is reported as an error: correct the original filing manually.
 

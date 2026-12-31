@@ -39,7 +39,7 @@ public sealed class GetFilingsQueryHandler
 
         var skip = PageMath.Skip(query.Page, query.PageSize);
         var (items, totalCount) = await _filings.GetPagedAsync(
-            query.Filter, skip, query.PageSize, query.SortColumn, query.SortDescending,
+            skip, query.PageSize, query.SortColumn, query.SortDescending,
             columnFilter: query.ColumnFilter, ct: ct);
 
         var dtos = items

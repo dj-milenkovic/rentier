@@ -25,7 +25,7 @@ map, ViewModel pattern, navigation model, and UX contracts before adding a featu
 
 ## Directory Map
 ```
-src/Rentier.Domain/          Entities, value objects (Money, MailboxCursor, HolidayConf), DomainException
+src/Rentier.Domain/          Entities, value objects (MailboxCursor, HolidayConf), DomainException
 src/Rentier.Application/     Commands/, Handlers/, Queries/, DTOs, IRepository interfaces
 src/Rentier.Infrastructure/  Persistence (EF Core/SQLite), ExchangeRates (NbsWebScraper), Parsing (IbkrCsvParser), Serialization (PpOpoXmlSerializer), mail sync (MailKit)
 src/Rentier.Desktop/         Views/ (Avalonia XAML), ViewModels/, Composition/, Services/, Converters/, Dialogs/, Program.cs
@@ -115,7 +115,6 @@ When implementing a feature, create:
 ## Domain Model Enforcement
 - `Filing` status transitions are enforced in Domain: `init → filed → paid`. Invalid
   transitions throw `DomainException`.
-- `Money` is a value object: `(decimal Amount, string Currency)`.
 - `MailboxCursor` is a discriminated union via `abstract record`.
 
 ## Testing Standards

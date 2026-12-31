@@ -14,8 +14,6 @@ namespace Rentier.UnitTests;
 
 public class MailboxSettingsViewModelTests
 {
-    private static readonly DateOnly TestDate = new(2024, 1, 1);
-
     private static IQueryHandler<GetMailboxesQuery, Result<IReadOnlyList<MailboxDto>, Error>> MockQuery()
         => Substitute.For<IQueryHandler<GetMailboxesQuery, Result<IReadOnlyList<MailboxDto>, Error>>>();
 
