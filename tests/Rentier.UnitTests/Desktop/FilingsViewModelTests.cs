@@ -809,6 +809,76 @@ public class FilingsViewModelTests
     }
 
     [Fact]
+    public async Task DeadlineFilter_AppliedWhilePageIsLoading_ReloadsWithFilter()
+    {
+        var (getFilings, queries, release) = HeldGetFilings();
+        var vm = CreateVm(getFilings: getFilings);
+        using var _ = vm.Activator.Activate();
+
+        vm.DeadlineFilter.WorkingText = "2025-07";
+        await vm.DeadlineFilter.ApplyCommand.RunAsync();
+        release();
+        await vm.LoadPageCommand.SettleAsync();
+
+        queries.Should().HaveCount(2);
+        queries[^1].ColumnFilter!.FilingDeadlineText.Should().Be("2025-07");
+    }
+
+    [Fact]
+    public async Task ReportIdFilter_AssignedWhilePageIsLoading_ReloadsForThatReport()
+    {
+        var (getFilings, queries, release) = HeldGetFilings();
+        var vm = CreateVm(getFilings: getFilings);
+        using var _ = vm.Activator.Activate();
+        var reportId = Guid.NewGuid();
+
+        vm.ReportIdFilter = reportId;
+        release();
+        await vm.LoadPageCommand.SettleAsync();
+
+        queries.Should().HaveCount(2);
+        queries[^1].ReportIdFilter.Should().Be(reportId);
+    }
+
+    [Fact]
+    public async Task ReportIdFilter_PageDeactivatedDuringReload_CancelsTheReload()
+    {
+        var tokens = new List<CancellationToken>();
+        var reloadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
+        handler.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Do<CancellationToken>(tokens.Add))
+            .Returns(Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1)));
+        var vm = CreateVm(getFilings: handler);
+        var activation = await vm.ActivateAsync();
+        var gate = new TaskCompletionSource<Result<FilingsPageResult, Error>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        handler.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                reloadStarted.TrySetResult();
+                return gate.Task;
+            });
+
+        vm.ReportIdFilter = Guid.NewGuid();
+        await reloadStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        activation.Dispose();
+        gate.SetResult(Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1)));
+
+        tokens[^1].IsCancellationRequested.Should().BeTrue();
+    }
+
+    /// <summary>A filings query that records every call and answers none until released.</summary>
+    private static (IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>, List<GetFilingsQuery>, Action) HeldGetFilings()
+    {
+        var queries = new List<GetFilingsQuery>();
+        var gate = new TaskCompletionSource<Result<FilingsPageResult, Error>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
+        handler.HandleAsync(Arg.Do<GetFilingsQuery>(queries.Add), Arg.Any<CancellationToken>())
+            .Returns(_ => gate.Task);
+        return (handler, queries, () => gate.SetResult(
+            Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1))));
+    }
+
+    [Fact]
     public async Task ClearFiltersCommand_ResetsAllFlyoutFilters()
     {
         var vm = CreateVm();

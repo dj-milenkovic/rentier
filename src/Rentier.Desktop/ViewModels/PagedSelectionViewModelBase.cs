@@ -207,13 +207,12 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
         {
             LoadPageCommand.Execute().Subscribe().DisposeWith(disposables);
 
-            _filters.Select(f => f.Applied)
-                .ToArray()
-                .Merge()
-                .ObserveOn(_scheduler)
-                .Do(_ => Paging.ResetToFirstPage())
-                .Select(_ => RxVoid.Default)
-                .InvokeCommand(LoadPageCommand)
+            ReloadOn(_filters.Select(f => f.Applied)
+                    .ToArray()
+                    .Merge()
+                    .ObserveOn(_scheduler)
+                    .Do(_ => Paging.ResetToFirstPage())
+                    .Select(_ => RxVoid.Default))
                 .DisposeWith(disposables);
 
             new ActionDisposable(() => _rowSubscriptions.Clear())
@@ -264,6 +263,19 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
     {
         foreach (var filter in _filters)
             filter.Clear();
+    }
+
+    /// <summary>
+    /// Runs <see cref="LoadPageCommand"/> on every trigger, also while a load is running: the newer
+    /// load supersedes it. <c>InvokeCommand</c> would drop such a trigger and leave the old rows.
+    /// Failures surface through the command's <c>ThrownExceptions</c>. Disposing the result stops
+    /// listening and cancels the loads it started.
+    /// </summary>
+    protected IDisposable ReloadOn(IObservable<RxVoid> triggers)
+    {
+        var loads = new MultipleDisposable();
+        loads.Add(triggers.Subscribe(_ => loads.Add(LoadPageCommand.Execute().Subscribe(_ => { }, _ => { }))));
+        return loads;
     }
 
     /// <summary>Routes unhandled command exceptions into <see cref="ErrorMessage"/>.</summary>
