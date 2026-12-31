@@ -126,6 +126,14 @@ steps, and keep UI state consistent under ReactiveUI's threading and command sem
   `ReleaseNoteCardView`, so they cannot drift. The release date uses `DateDisplay` and is
   formatted when the notes load, so a Region format change shows after a reload.
 
+**Old data folder warning (temporary)**
+- Versions affected by #326 could write data to `./Rentier`. On Linux, `StrayDataFolder`
+  finds a `rentier.db` there and `MainWindow` shows a warning until the folder is moved.
+- It warns and never moves: the current folder may already hold a second database, and a
+  half-finished move could lose filings.
+- It only finds the folder when the app starts from the same directory as before.
+- Remove it (type, registration, bar, string) two or three releases after the #326 fix ships.
+
 **Views**
 - `SyncView` code-behind auto-scrolls the log (accepted: Avalonia has no built-in
   conditional auto-scroll behaviour; the lambda holds no logic). It scrolls only when the

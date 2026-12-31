@@ -134,6 +134,27 @@
       </Grid>
     </Border>
 
+    <!-- ── Old data folder warning (issue #326), below the update bar ── -->
+    <Border DockPanel.Dock="Top"
+            Classes="update-bar error"
+            AutomationProperties.Name="Old Data Folder Warning"
+            IsVisible="{Binding StrayDataFolderWarningVisible}"
+            Padding="12,6"
+            BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <SelectableTextBlock Text="{Binding StrayDataFolderWarningText}"
+                             FontSize="12"
+                             TextWrapping="Wrap"
+                             VerticalAlignment="Center"
+                             Foreground="{DynamicResource RentierTextPrimaryBrush}" />
+        <Button Grid.Column="1"
+                Classes="compact"
+                VerticalAlignment="Center"
+                Content="{Binding StrayDataFolderDismissText}"
+                Command="{Binding DismissStrayDataFolderWarningCommand}" />
+      </Grid>
+    </Border>
+
     <DockPanel>
 
       <!-- ── Sidebar ───────────────────────────────────────────────────────── -->
