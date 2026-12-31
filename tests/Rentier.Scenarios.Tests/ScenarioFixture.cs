@@ -30,12 +30,15 @@ public sealed class ScenarioFixture : IAsyncLifetime
     /// <summary>The holiday importer the pipeline uses; scenarios may set up per-year results.</summary>
     public FakeHolidayImporter HolidayImporter { get; } = new();
 
+    /// <summary>Set below Warning before initialization to inspect everything the app logs.</summary>
+    public LogLevel MinimumLogLevel { get; init; } = LogLevel.Warning;
+
     public async ValueTask InitializeAsync()
     {
         _dbPath = Path.Combine(Path.GetTempPath(), $"rentier_e2e_{Guid.NewGuid():N}.db");
 
         var services = new ServiceCollection();
-        services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
+        services.AddLogging(b => b.SetMinimumLevel(MinimumLogLevel));
 
         services.AddInfrastructureServices(_dbPath);
 

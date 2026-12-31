@@ -6,7 +6,7 @@ This guide explains how to generate the correct CSV export from Interactive Brok
 
 ## What Rentier Needs
 
-Rentier parses the **Activity Statement** CSV format exported from IBKR. It looks for four specific sections:
+Rentier parses the **Activity Statement** CSV format exported from IBKR. It looks for these sections:
 
 | Section name (in CSV) | What it contains | Required? |
 |---|---|---|
@@ -14,8 +14,9 @@ Rentier parses the **Activity Statement** CSV format exported from IBKR. It look
 | `Withholding Tax` | Foreign tax already deducted from each dividend | Yes (if withholding was applied) |
 | `Interest` | Credit interest (earned) and debit interest (charged) | Yes (if you have interest income) |
 | `Base Currency Exchange Rate` | IBKR's own FX rates for the period | Recommended as fallback |
+| `Account Information` | The IBKR account the statement belongs to | Only if you set **Expected IBKR accounts** on the importer |
 
-> **Only these sections are read.** All other sections in the Activity Statement (trades, corporate actions, cash balances, etc.) are safely ignored.
+> **Only these sections are read.** From `Account Information`, Rentier uses only the account id, to check that the statement is for an account you expect; it never creates a filing. IBKR may hide the middle digits (`U***4567`). You can enter the full id or that form in **Expected IBKR accounts**; Rentier compares the letters and the visible last digits. All other sections in the Activity Statement (trades, corporate actions, cash balances, etc.) are safely ignored.
 
 ---
 
@@ -39,6 +40,7 @@ In the menu, go to **Performance & Reports → Statements**.
    - Withholding Tax
    - Interest
    - Base Currency Exchange Rate (recommended)
+   - Account Information (only needed if you set **Expected IBKR accounts** on the importer)
 5. Click **Run** or **Create Statement**.
 
 > The download button appears once the statement is generated. IBKR may take up to a minute.
@@ -63,6 +65,7 @@ IBKR can automatically email you a statement on a schedule (daily, weekly, month
    - **Withholding Tax**
    - **Interest**
    - **Base Currency Exchange Rate**
+   - **Account Information** (only needed if you set **Expected IBKR accounts** on the importer)
 5. Set **Format: CSV**.
 6. Under **Delivery**, choose **Email** and enter the email address that Rentier will monitor.
 7. Set your preferred **schedule** (e.g. monthly on the 1st day of the month, covering the previous month).
@@ -145,16 +148,23 @@ Base Currency Exchange Rate,Data,USD,2024-03-15,...,EUR,0.91723,...
 | Unmatched WHT row (no corresponding dividend) | Reported as a row error on the report; no filing created |
 | Dividend or credit interest rows that net to zero (fully reversed) | No filing; noted in the log only |
 | Dividend or credit interest rows that net negative (a reversal on its own) | Reported as a row error; correct the original filing manually |
+| The account in `Account Information` | No filing; compared with the importer's **Expected IBKR accounts**, if set |
 | Any other section | Ignored entirely |
 
 ---
 
 ## Troubleshooting
 
-### "No recognised IBKR sections found in the CSV"
-Your file does not contain any of the four expected section names. This usually means:
+### "This file could not be read as an IBKR Activity Statement"
+The file is damaged, or it contains none of the four income and exchange-rate sections (`Dividends`, `Withholding Tax`, `Interest`, `Base Currency Exchange Rate`). In the sync log the same problem reads "No recognised IBKR sections found in the CSV" or "The statement could not be read". This usually means:
 - You exported the wrong statement type (e.g. Trade Confirmation instead of Activity Statement)
 - The file is an XML export rather than CSV — re-export and choose **CSV format**
+
+### "It names an IBKR account that is not among this importer's expected accounts, or one that Rentier cannot read"
+The importer has **Expected IBKR accounts** set and the statement names a different account, an extra one, or one that Rentier cannot read. No filings were created. If the statement is not yours, delete the report. If it is yours, add its account in **Settings → Importers**, delete the report and import the file again (for a statement that arrived by email, run **Replay from Date**).
+
+### "It names no IBKR account Rentier can read"
+The importer has **Expected IBKR accounts** set, but the statement has no `Account Information` section, or the account in it cannot be read. A masked id such as `U***4567` is fine, but at least the last 4 digits must be visible. No filings were created. Export the statement again with that section, or clear the expected accounts in **Settings → Importers**; then delete the report and import the file again.
 
 ### "WHT_UNMATCHED — No dividend found for WHT entry"
 The withholding tax row references a stock and date for which no dividend was found in the same file. Possible causes:

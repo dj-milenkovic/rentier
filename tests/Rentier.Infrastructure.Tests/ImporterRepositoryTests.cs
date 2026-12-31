@@ -186,6 +186,43 @@ public sealed class ImporterRepositoryTests : IAsyncLifetime
         => (await _repository.GetByIdAsync(importerId, ct))!.LastSyncedUid;
 
     [Fact]
+    public async Task AddAsync_WithExpectedAccounts_RoundTrips()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var importer = MakeImporter();
+        importer.SetExpectedAccounts("U0000001");
+
+        await _repository.AddAsync(importer, ct);
+
+        (await _repository.GetByIdAsync(importer.Id, ct))!.ExpectedAccountIds.Should().Be("U0000001");
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ExpectedAccountsChanged_PersistsThem()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var importer = MakeImporter();
+        await _repository.AddAsync(importer, ct);
+        importer.SetExpectedAccounts("U0000001,U0000002");
+
+        await _repository.UpdateAsync(importer, ct);
+
+        (await _repository.GetByIdAsync(importer.Id, ct))!.ExpectedAccountIds.Should().Be("U0000001,U0000002");
+    }
+
+    [Fact]
+    public async Task UpdateAsync_OnlyExpectedAccountsChanged_KeepsLastSyncedUid()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (importer, _) = await AddSyncedImporterAsync(50, ct);
+        importer.SetExpectedAccounts("U0000001");
+
+        await _repository.UpdateAsync(importer, ct);
+
+        (await StoredUidAsync(importer.Id, ct)).Should().Be(50);
+    }
+
+    [Fact]
     public async Task UpdateSyncedUidAsync_FiltersUnchanged_SavesCursor()
     {
         var ct = TestContext.Current.CancellationToken;

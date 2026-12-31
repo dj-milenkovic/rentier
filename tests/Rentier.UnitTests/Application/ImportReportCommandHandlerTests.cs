@@ -219,4 +219,50 @@ public class ImportReportCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
     }
+
+    /// <summary>Processing rejects the report just imported, or another one.</summary>
+    private void ArrangeRejection(bool ofImportedReport)
+    {
+        Guid? importedId = null;
+        _reportRepo.AddAsync(Arg.Do<Report>(r => importedId = r.Id), Arg.Any<CancellationToken>());
+        _processReports.HandleAsync(Arg.Any<ProcessReportsCommand>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Result<ProcessReportsResult, Error>.Success(new ProcessReportsResult(
+                0, 0, 1, [],
+                Rejections:
+                [
+                    new ReportRejection(
+                        ofImportedReport ? importedId!.Value : Guid.NewGuid(), "stmt.csv",
+                        new Error(ErrorCodes.REPORT_PROCESS_NO_TAXPAYER, "Importer has no taxpayer")),
+                ])));
+    }
+
+    [Fact]
+    public async Task HandleAsync_ImportedReportRejected_ReturnsFailureWithRejectionCode()
+    {
+        ArrangeRejection(ofImportedReport: true);
+
+        var result = await _sut.HandleAsync(MakeCommand(), TestContext.Current.CancellationToken);
+
+        result.Error.Code.Should().Be(ErrorCodes.REPORT_PROCESS_NO_TAXPAYER);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ImportedReportRejected_MessageNamesFileAndReason()
+    {
+        ArrangeRejection(ofImportedReport: true);
+
+        var result = await _sut.HandleAsync(MakeCommand(), TestContext.Current.CancellationToken);
+
+        result.Error.Message.Should().Be("'stmt.csv' was imported, but it was rejected: Importer has no taxpayer.");
+    }
+
+    [Fact]
+    public async Task HandleAsync_OnlyAnotherReportRejected_ReturnsSuccess()
+    {
+        ArrangeRejection(ofImportedReport: false);
+
+        var result = await _sut.HandleAsync(MakeCommand(), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue();
+    }
 }

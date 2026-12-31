@@ -48,6 +48,8 @@ all-or-nothing per report, keep going when one report fails, and never mark a re
   outage must not hold back reports imported manually or by an earlier sync.
 - Failed attempts persisted nothing, so `SyncAllCommandHandler` puts them in its result,
   not only in the live log; they stay visible after the sync screen is closed.
+- Rejections are in that result too, so a sync whose only problem is a rejected statement does not
+  end with "0 errors".
 
 **Events inside a report** (what counts as income and how duplicates are decided:
 [Income scope](../../.claude/skills/rentier-tax-rules/SKILL.md#income-scope))
@@ -77,10 +79,40 @@ all-or-nothing per report, keep going when one report fails, and never mark a re
 - A business-rule violation (`DomainException`) fails one event; anything else propagates
   so the caller can retry (`IncomeEventFiler`).
 
+**Expected accounts (#254)**
+- An importer may name the IBKR accounts it expects (`Importer.ExpectedAccountIds`, at most
+  `ExpectedAccounts.MAX_ACCOUNTS`). With none, nothing is checked. Otherwise the statement must name at
+  least one account and only expected ones, or the whole report is rejected and creates no filings.
+- The rule lives in Domain (`ExpectedAccounts.Check`), not in the parser: which accounts are
+  acceptable is a business rule. The parser only reports the ids it could read and the rows it could not.
+- IBKR statements hide the middle digits of the account (`U***4567`), so requiring a full id would
+  reject every such statement. `BrokerAccountId` accepts both forms, on the statement and in the
+  settings. Two full ids must be equal. When either is masked, `BrokerAccountId.Matches` compares the
+  prefix and the visible last digits; a full id must end with all the visible digits. At least 4 must be visible, which is what IBKR shows. The number
+  of asterisks means nothing, so one form is stored and duplicates collapse.
+- **Accepted limit:** a masked id cannot tell apart two accounts with the same prefix and the same last
+  4 digits, so a statement for such another account passes. The statement holds nothing better to
+  compare, and entering the full id does not help while the statement is masked.
+- An unreadable account beside a readable one is a mismatch, even if the readable one is expected:
+  the statement may cover an account nobody approved. If no account is readable, it is missing.
+- The gate (`ProcessReportsCommandHandler.AccountRejection`) runs after the parse and before events,
+  holidays and rates, so a foreign statement causes no lookup.
+- It runs at processing, not at mailbox sync, so one check covers mail and manual imports.
+- It is a rejection, not a failed attempt: the same statement and accounts always give the same
+  answer, so a retry would only delay it.
+- It fails closed: a pinned importer rejects a statement with no readable account, and corrupt stored
+  accounts throw, which ends as a failed attempt and never as a filing.
+- Changing the expected accounts keeps the UID cursor: it changes which statements are accepted, not
+  which mail matches. To recover from a wrong pin, delete the rejected report, then import the file
+  again or replay the sync from a date; a report in `Error` blocks another with the same name.
+- Rejection messages and log entries carry no account id. A pin is never set automatically from the
+  first import: that would trust whatever statement arrived first.
+
 **Manual import**
 - `ImportReportCommandHandler` validates the CSV before anything is persisted, then checks
   for duplicates, persists, and runs the pipeline. If the report's own processing failed
-  without persisting anything, the user is told; it is not a successful import.
+  without persisting anything, or the report was rejected (`ProcessReportsResult.Rejections`), the
+  user is told; it is not a successful import.
 - Deleting a report deletes its filings first, in the same unit of work (application-level
   cascade, not a DB FK cascade), so a failure never leaves orphans.
 

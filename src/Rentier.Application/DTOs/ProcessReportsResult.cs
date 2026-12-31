@@ -6,6 +6,7 @@ namespace Rentier.Application.DTOs;
 /// reports that ended in Error and need attention.
 /// </param>
 /// <param name="FailedAttempts">Every failed attempt in this run, including those that exhausted the retry limit.</param>
+/// <param name="Rejections">Reports rejected as a whole (committed as Error, no filings) in this run.</param>
 public sealed record ProcessReportsResult(
     int FilingsCreated,
     int ReportsProcessed,
@@ -14,4 +15,5 @@ public sealed record ProcessReportsResult(
     int ReportsPartialError = 0,
     IReadOnlyList<ReportProcessingDetail>? ReportDetails = null,
     int ReportsPendingRetry = 0,
-    IReadOnlyList<ReportFailedAttempt>? FailedAttempts = null);
+    IReadOnlyList<ReportFailedAttempt>? FailedAttempts = null,
+    IReadOnlyList<ReportRejection>? Rejections = null);

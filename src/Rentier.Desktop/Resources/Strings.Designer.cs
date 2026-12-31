@@ -75,6 +75,11 @@ public static class Strings
     public static string Importers_DisplayName_Label => "Display Name";
     public static string Importers_ReportType_Label => "Report Type";
     public static string Importers_TaxpayerProfile_Label => "Taxpayer Profile";
+    public static string Importers_ExpectedAccounts_Label => "Expected IBKR accounts";
+    public static string Importers_ExpectedAccounts_Hint => "e.g. U1234567 or U***4567";
+    public static string Importers_ExpectedAccounts_Help => "Only statements for these IBKR accounts become filings; the statement must include its Account Information section. Enter the full account id, or the form the statement shows when IBKR hides the middle digits, e.g. U***4567. Separate several accounts with commas (up to 10). Leave empty to accept any account.";
+    public static string Importers_ExpectedAccounts_Error_Invalid => "Each IBKR account must be U, F, DU, DF or D followed by 6 to 9 digits, or by asterisks and the last 4 to 8 digits, e.g. U1234567 or U***4567.";
+    public static string Importers_ExpectedAccounts_Error_TooMany => "Enter at most 10 IBKR accounts.";
     public static string Importers_Mailbox_Label => "Mailbox";
     public static string Importers_FromFilter_Label => "From Filter";
     public static string Importers_FromFilter_Hint => "Sender domain or address, e.g. interactivebrokers.com";
@@ -138,6 +143,11 @@ public static class Strings
     public static string Reports_Import_NoImporters => "No importers are configured. Please add an importer before importing a report.";
     public static string Reports_Import_FilePickerTitle => "Select CSV File";
     public static string Reports_Import_FilePickerFilter => "CSV Files";
+    public static string Reports_Import_Error_InvalidCsv => "This file could not be read as an IBKR Activity Statement. Check that the statement was exported as CSV.";
+    public static string Reports_Import_Error_AccountMismatch => "Rentier saved this statement but did not process it: it names an IBKR account that is not among this importer's expected accounts, or one that Rentier cannot read, so no filings were created. If the statement is yours, add its account in Settings → Importers, delete this report and import the file again.";
+    public static string Reports_Import_Error_AccountMissing => "Rentier saved this statement but did not process it: it names no IBKR account Rentier can read, and this importer expects one, so no filings were created. Export the statement again with its Account Information section, or clear the expected accounts in Settings → Importers; then delete this report and import the file again.";
+    public static string Reports_Import_Error_NoTaxpayer => "Rentier saved this statement but did not process it: this importer has no taxpayer profile, so no filings were created. Choose a profile in Settings → Importers, then delete this report and import the file again.";
+    public static string Reports_Import_Error_Rejected => "Rentier saved this statement but could not process it, so no filings were created. Check the importer in Settings → Importers, then delete this report and import the file again.";
     public static string ReportStatus_Init => "Init";
     public static string ReportStatus_Processed => "Processed";
     public static string ReportStatus_Error => "Error";

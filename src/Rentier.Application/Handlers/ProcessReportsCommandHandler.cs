@@ -89,7 +89,7 @@ public sealed class ProcessReportsCommandHandler
         return Result<ProcessReportsResult, Error>.Success(
             new ProcessReportsResult(tally.FilingsCreated, tally.ReportsProcessed, tally.ReportsErrored,
                 tally.EventErrors, tally.ReportsPartialError, tally.ReportDetails, tally.ReportsPendingRetry,
-                tally.FailedAttempts));
+                tally.FailedAttempts, tally.Rejections));
     }
 
     /// <summary>
@@ -128,8 +128,10 @@ public sealed class ProcessReportsCommandHandler
             case ReportOutcome.Rejected rejected:
                 tally.Count(ReportStatus.Error);
                 _logger.ReportRejected(report.Id, rejected.Error.Code);
+                var rejection = new ReportRejection(report.Id, report.ReportName, rejected.Error);
+                tally.Rejections.Add(rejection);
                 severity = SyncProgressSeverity.Error;
-                message = $"Report '{report.ReportName}': processing error — {rejected.Error.Message}.";
+                message = rejection.ToLogMessage();
                 break;
 
             case ReportOutcome.Committed committed:
@@ -170,6 +172,7 @@ public sealed class ProcessReportsCommandHandler
         public List<FilingCreationError> EventErrors { get; } = [];
         public List<ReportProcessingDetail> ReportDetails { get; } = [];
         public List<ReportFailedAttempt> FailedAttempts { get; } = [];
+        public List<ReportRejection> Rejections { get; } = [];
 
         /// <summary>Counts a committed report by its final status.</summary>
         public void Count(ReportStatus status)
@@ -389,6 +392,9 @@ public sealed class ProcessReportsCommandHandler
                 new Error(ErrorCodes.REPORT_PROCESS_PARSE_FAILED, parseResult.Error.Message));
 
         var parsed = parseResult.Value;
+        if (AccountRejection(importer, parsed) is { } accountRejection)
+            return new ReportProcessing.Rejected(accountRejection);
+
         var incomeEvents = ToIncomeEvents(parsed).ToList();
 
         var holidays = await _holidayCalendar.GetCalendarForAsync(incomeEvents.Select(e => e.Date), ct);
@@ -447,6 +453,21 @@ public sealed class ProcessReportsCommandHandler
 
         return new ReportProcessing.Completed(created, succeeded, failed, errors);
     }
+
+    /// <summary>
+    /// Returns why the statement's accounts are not the ones the importer expects, or null when it
+    /// may be processed. The message never contains an account id.
+    /// </summary>
+    private static Error? AccountRejection(Importer importer, StatementParseResult parsed)
+        => importer.CheckStatementAccounts(parsed.AccountIds, parsed.UnreadableAccountRows.Count > 0) switch
+        {
+            AccountCheck.Missing => new Error(ErrorCodes.REPORT_PROCESS_ACCOUNT_MISSING,
+                "The statement names no IBKR account that Rentier can read, but the importer expects one, so no filings were created"),
+            AccountCheck.Mismatch => new Error(ErrorCodes.REPORT_PROCESS_ACCOUNT_MISMATCH,
+                "The statement names an IBKR account that is not among the importer's expected accounts, or one that Rentier cannot read, so no filings were created"),
+            AccountCheck.NotPinned or AccountCheck.Accepted => null,
+            var unknown => throw new System.Diagnostics.UnreachableException($"Unhandled account check {unknown}."),
+        };
 
     /// <summary>
     /// Flattens the parsed statement into a single ordered event stream: all dividends

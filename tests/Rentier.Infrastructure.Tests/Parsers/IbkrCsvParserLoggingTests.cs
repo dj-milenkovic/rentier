@@ -69,4 +69,26 @@ public sealed class IbkrCsvParserLoggingTests
         log.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning);
         log.AllMessages.Should().NotContain("SECRETVALUE");
     }
+
+    private const string STATEMENT_WITH_ACCOUNT = $"""
+        Account Information,Data,Name,Test Person
+        Account Information,Data,Account,U0000001
+        {STATEMENT}
+        """;
+
+    [Fact]
+    public async Task ParseAsync_AccountInformation_LogsNoAccountIdOrName()
+    {
+        var log = await ParseAsync(STATEMENT_WITH_ACCOUNT);
+
+        log.AllMessages.Should().NotContainAny("U0000001", "Test Person");
+    }
+
+    [Fact]
+    public async Task ParseAsync_AccountInformation_LogsAccountCount()
+    {
+        var log = await ParseAsync(STATEMENT_WITH_ACCOUNT);
+
+        log.AllMessages.Should().Contain("1 accounts");
+    }
 }

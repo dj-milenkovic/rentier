@@ -102,7 +102,10 @@ Pri prvom pokretanju otvorite **Podešavanja → Profil** i popunite sledeća po
 | Prikazni naziv | Prepoznatljiva labela, npr. `IBKR – Dividende 2024` |
 | Tip izveštaja | Izaberite **IBKR CSV** |
 | Profil poreskog obveznika | Izaberite profil kreiran u Koraku 2 |
+| Očekivani IBKR računi (opciono) | Oznake IBKR računa čije izvode ovaj uvoznik prihvata: puna oznaka (`U1234567`) ili oblik koji izvod prikazuje (`U***4567`). Više računa odvojite zarezima (najviše 10). Ostavite prazno da biste prihvatili bilo koji račun |
 | Poštansko sanduče (opciono) | Povežite IMAP sanduče za automatsku obradu e-pošte (videti Korak 5) |
+
+> **Očekivani IBKR računi.** Kada je ovo polje popunjeno, izvod pravi prijave samo ako njegova sekcija Account Information navodi bar jedan račun i ako je svaki navedeni račun na vašoj listi. IBKR na izvodu obično sakriva srednje cifre računa (`U***4567`); Rentier tada poredi slova i vidljive poslednje cifre, pa bi bio prihvaćen i drugi račun sa istim slovima i istim poslednjim 4 ciframa. Svaki drugi izvod dobija status **Greška** i ne pravi prijave. Ako ste uneli pogrešan račun, ispravite ga ovde i obrišite izveštaj sa greškom na stranici Izveštaji. Zatim ponovo uvezite datoteku ili pokrenite **Ponovi od datuma** ako je stigla e-poštom. Kako da uključite tu sekciju opisano je u vodiču [IBKR Activity Statement instalacija](IBKR-INSTALACIJA.md).
 
 ### Polja filtera e-pošte (opciono — potrebna samo za automatsku obradu)
 

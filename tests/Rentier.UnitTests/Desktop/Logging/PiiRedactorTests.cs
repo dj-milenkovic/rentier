@@ -47,9 +47,28 @@ public class PiiRedactorTests
     [InlineData("paper account DF1234567 rejected", "paper account [account] rejected")]
     [InlineData("imported U1234567_20250101_20251231.csv", "imported [account]_20250101_20251231.csv")]
     [InlineData("imported stmt_DU1234567.csv", "imported stmt_[account].csv")]
+    [InlineData("account U***0001 rejected", "account [account] rejected")]
+    [InlineData("account u*****0001 rejected", "account [account] rejected")]
+    [InlineData("accounts DU***0001,F***0001;DF**0001 D***12345678", "accounts [account],[account];[account] [account]")]
+    [InlineData("imported U***0001_20250101.csv", "imported [account]_20250101.csv")]
     public void Redact_BrokerAccountId_ReplacesWithPlaceholder(string input, string expected)
     {
         PiiRedactor.Redact(input, HOME).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("password ******** rejected")]
+    [InlineData("**Warning** 2026 rows")]
+    [InlineData("filter *.csv matched 1234 files")]
+    [InlineData("SELECT * FROM Reports LIMIT 1000")]
+    [InlineData("f*1000 and 2*1234")]
+    [InlineData("MENU***1234")]
+    [InlineData("X***1234")]
+    [InlineData("U*** 1234")]
+    [InlineData("U***")]
+    public void Redact_OrdinaryTextWithAsterisks_IsUnchanged(string input)
+    {
+        PiiRedactor.Redact(input, HOME).Should().Be(input);
     }
 
     [Theory]

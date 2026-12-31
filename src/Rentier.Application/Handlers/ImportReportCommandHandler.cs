@@ -73,6 +73,13 @@ public sealed class ImportReportCommandHandler
                         $"'{command.FileName}' was imported, but {failedAttempt.ToLogMessage()}"));
                 }
 
+                var rejection = processResult.Value.Rejections?.FirstOrDefault(r => r.ReportId == report.Id);
+                if (rejection is not null)
+                {
+                    return Result<Guid, Error>.Failure(new Error(rejection.Error.Code,
+                        $"'{command.FileName}' was imported, but it was rejected: {rejection.Error.Message}."));
+                }
+
                 return Result<Guid, Error>.Success(report.Id);
             },
             ErrorCodes.REPORT_IMPORT_FAILED,

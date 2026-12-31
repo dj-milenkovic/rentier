@@ -405,6 +405,14 @@ public class IncomeEventFilerTests
     }
 
     [Fact]
+    public void FromManualEntry_NetReceivedZero_WithholdingEqualsGross()
+    {
+        var result = IncomeEvent.FromManualEntry(IncomeType.Dividend, "AAPL", Date, "USD", 100m, 0m, TestClock.TODAY);
+
+        result.Value.Withholding.Should().Be(100m);
+    }
+
+    [Fact]
     public void FromManualEntry_NoNetReceived_NoWithholding()
     {
         var result = IncomeEvent.FromManualEntry(IncomeType.Dividend, "AAPL", Date, "USD", 100m, null, TestClock.TODAY);

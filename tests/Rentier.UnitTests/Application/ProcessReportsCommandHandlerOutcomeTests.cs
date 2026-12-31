@@ -112,14 +112,17 @@ public partial class ProcessReportsCommandHandlerTests
     public async Task HandleAsync_RejectedReport_PersistsErrorAndReportsRejectionMessage()
     {
         var importer = MakeImporter();
-        var f = new OutcomeFixture(importer, Report.Create(importer.Id, "empty.csv", null, null, TestClock.TODAY));
+        var report = Report.Create(importer.Id, "empty.csv", null, null, TestClock.TODAY);
+        var f = new OutcomeFixture(importer, report);
 
         var result = await RunAsync(f);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeEquivalentTo(new ProcessReportsResult(
             0, 0, 1, [], 0,
-            [new ReportProcessingDetail("empty.csv", 0, 0, SyncProgressSeverity.Error)], 0, []));
+            [new ReportProcessingDetail("empty.csv", 0, 0, SyncProgressSeverity.Error)], 0, [],
+            [new ReportRejection(report.Id, "empty.csv",
+                new Error(ErrorCodes.REPORT_PROCESS_NO_ATTACHMENT, "Report has no attachment content"))]));
         f.Persisted.Should().Equal(("empty.csv", ReportStatus.Error));
         f.Progress.Entries.Should().ContainSingle();
         f.Progress.Entries[0].Message.Should().Be(
@@ -144,6 +147,21 @@ public partial class ProcessReportsCommandHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_ParseException_StoresParserMessageAsRejectionReason()
+    {
+        var importer = MakeImporter();
+        var report = MakeReportWithContent(importer.Id);
+        var f = new OutcomeFixture(importer, report);
+        f.Parser.ParseAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
+            .Returns(Result<StatementParseResult, Error>.Failure(
+                new Error("PARSE_EXCEPTION", "The statement could not be read at row 2")));
+
+        await RunAsync(f);
+
+        report.LastProcessingError.Should().Be("The statement could not be read at row 2");
+    }
+
+    [Fact]
     public async Task HandleAsync_AllEventsSucceed_PersistsProcessedAndReportsInfo()
     {
         var importer = MakeImporter();
@@ -154,7 +172,7 @@ public partial class ProcessReportsCommandHandlerTests
 
         result.Value.Should().BeEquivalentTo(new ProcessReportsResult(
             1, 1, 0, [], 0,
-            [new ReportProcessingDetail("statement.csv", 1, 0, SyncProgressSeverity.Info)], 0, []));
+            [new ReportProcessingDetail("statement.csv", 1, 0, SyncProgressSeverity.Info)], 0, [], []));
         f.Persisted.Should().Equal(("statement.csv", ReportStatus.Processed));
         f.Progress.Entries.Should().ContainSingle();
         f.Progress.Entries[0].Message.Should().Be("Report 'statement.csv': 1 filing(s) created, 0 failed.");
@@ -225,6 +243,63 @@ public partial class ProcessReportsCommandHandlerTests
         f.Persisted.Should().Equal(("statement.csv", ReportStatus.Processed));
     }
 
+    private OutcomeFixture StatementWithAcmeAlreadyFiled()
+    {
+        var importer = MakeImporter();
+        var f = new OutcomeFixture(importer, MakeReportWithContent(importer.Id));
+        f.FilingRepo.GetByIncomeEventAsync(
+                Arg.Is<IncomeEventKey>(k => k.PayingEntity == "ACME Corp"), Arg.Any<CancellationToken>())
+            .Returns(new[] { MakeExistingFiling("ACME Corp", 11700m) });
+        return f;
+    }
+
+    private OutcomeFixture AlreadyFiledPlusCorrection()
+    {
+        var f = StatementWithAcmeAlreadyFiled();
+        f.ParserReturns(
+            new DividendRecord(TestDate, "USD", "ACME Corp", 100m),
+            new DividendRecord(TestDate, "USD", "Other Co", 100m));
+        f.FilingRepo.GetByIncomeEventAsync(
+                Arg.Is<IncomeEventKey>(k => k.PayingEntity == "Other Co"), Arg.Any<CancellationToken>())
+            .Returns(new[] { MakeExistingFiling("Other Co", 5000m) });
+        return f;
+    }
+
+    [Fact]
+    public async Task HandleAsync_AlreadyFiledPlusFailedEvent_PersistsPartialError()
+    {
+        var f = AlreadyFiledPlusCorrection();
+
+        await RunAsync(f);
+
+        f.Persisted.Should().Equal(("statement.csv", ReportStatus.PartialError));
+    }
+
+    [Fact]
+    public async Task HandleAsync_AlreadyFiledPlusFailedEvent_CountsPartialErrorNotErrored()
+    {
+        var f = AlreadyFiledPlusCorrection();
+
+        var result = await RunAsync(f);
+
+        (result.Value.ReportsPartialError, result.Value.ReportsErrored, result.Value.FilingsCreated)
+            .Should().Be((1, 0, 0));
+    }
+
+    [Fact]
+    public async Task HandleAsync_AlreadyFiledPlusParseError_PersistsPartialError()
+    {
+        var f = StatementWithAcmeAlreadyFiled();
+        f.Parser.ParseAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
+            .Returns(Result<StatementParseResult, Error>.Success(new StatementParseResult(
+                [new DividendRecord(TestDate, "USD", "ACME Corp", 100m)], [], [],
+                [new ParseError("WHT_UNMATCHED", "No dividend found", 7)])));
+
+        await RunAsync(f);
+
+        f.Persisted.Should().Equal(("statement.csv", ReportStatus.PartialError));
+    }
+
     [Fact]
     public async Task HandleAsync_EventThrowsDomainException_RecordsDomainErrorForThatEventAndContinues()
     {
@@ -270,7 +345,8 @@ public partial class ProcessReportsCommandHandlerTests
                     new ReportProcessingDetail("good.csv", 1, 0, SyncProgressSeverity.Info),
                 ],
                 1,
-                [new ReportFailedAttempt(broken.Id, "broken.csv", "db down", 1, FailedAttemptKind.PendingRetry)]),
+                [new ReportFailedAttempt(broken.Id, "broken.csv", "db down", 1, FailedAttemptKind.PendingRetry)],
+                []),
             o => o.WithStrictOrdering());
         f.Persisted.Should().Equal(("broken.csv", ReportStatus.Init), ("good.csv", ReportStatus.Processed));
         f.Progress.Entries.Select(e => (e.Message, e.Severity)).Should().Equal(

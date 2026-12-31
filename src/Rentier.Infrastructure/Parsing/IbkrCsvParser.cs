@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Rentier.Application.Common;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Parsing;
+using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Logging;
 
 namespace Rentier.Infrastructure.Parsing;
@@ -20,16 +21,15 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
     {
         try
         {
-            List<string[]> rows;
+            var rows = new List<string[]>();
             try
             {
-                rows = await ReadRowsAsync(csvStream, cancellationToken);
+                await ReadRowsAsync(csvStream, rows, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 _logger.StatementUnreadable(ex);
-                return Result<StatementParseResult, Error>.Failure(
-                    new Error("PARSE_EXCEPTION", ex.Message));
+                return Result<StatementParseResult, Error>.Failure(ParseException(rows.Count + 1));
             }
 
             var knownSections = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -61,21 +61,29 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
             var (fxRates, fxErrors) = ParseExchangeRates(rows);
             allErrors.AddRange(fxErrors.Select(e => e with { Severity = ParseSeverity.Warning }));
 
-            _logger.StatementParsed(dividends.Count, interest.Count, fxRates.Count, allErrors.Count);
+            var (accountIds, unreadableAccountRows) = ParseAccounts(rows);
+
+            _logger.StatementParsed(
+                dividends.Count, interest.Count, fxRates.Count, allErrors.Count, accountIds.Count);
 
             return Result<StatementParseResult, Error>.Success(new StatementParseResult(
                 dividends.Values.ToList().AsReadOnly(),
                 interest.Values.ToList().AsReadOnly(),
                 fxRates,
-                allErrors.AsReadOnly()));
+                allErrors.AsReadOnly(),
+                accountIds,
+                unreadableAccountRows));
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _logger.StatementParseFailed(ex);
-            return Result<StatementParseResult, Error>.Failure(
-                new Error("PARSE_EXCEPTION", ex.Message));
+            return Result<StatementParseResult, Error>.Failure(ParseException(null));
         }
     }
+
+    private static Error ParseException(int? rowNumber) => new(PARSE_EXCEPTION, rowNumber is { } row
+        ? string.Create(CultureInfo.InvariantCulture, $"The statement could not be read at row {row}")
+        : "The statement could not be read");
 
     // CsvHelper 34 auto-detects the separator and expects a header row by default, and IBKR
     // statements are ragged (every section has a different column count). Pin everything the
@@ -92,12 +100,11 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
         FormatProvider = CultureInfo.InvariantCulture,
     };
 
-    private static async Task<List<string[]>> ReadRowsAsync(
-        Stream stream, CancellationToken ct)
+    private static async Task ReadRowsAsync(
+        Stream stream, List<string[]> rows, CancellationToken ct)
     {
         await using var csv = CsvReader.Create(stream, ReaderOptions, leaveOpen: true);
 
-        var rows = new List<string[]>();
         while (await csv.ReadAsync(ct))
         {
             ct.ThrowIfCancellationRequested();
@@ -106,13 +113,15 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
                 record[i] = csv.GetString(i);
             rows.Add(record);
         }
-        return rows;
     }
 
+    private const string PARSE_EXCEPTION = "PARSE_EXCEPTION";
     private const string ROW_AMOUNT_INVALID = "ROW_AMOUNT_INVALID";
     private const string INTEREST_TYPE_UNKNOWN = "INTEREST_TYPE_UNKNOWN";
     private const string INTEREST_TYPE_UNKNOWN_MESSAGE =
         "Interest row is neither credit nor debit interest; its amount was not imported. If it is taxable income, file it manually.";
+    private const string ACCOUNT_SEPARATORS = ",;:()/&-";
+    private const string LETTER_MASK = "XXX";
     private const int ISIN_MATCH_TIMEOUT_MS = 250;
 
     // ISIN pattern: (XX0000000000) — 2 letter country + 9 alphanumeric + 1 digit.
@@ -400,6 +409,81 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
 
         return (dict.Values.ToList().AsReadOnly(), errors);
     }
+
+    /// <summary>
+    /// Reads the account ids named by the "Account…" rows of the "Account Information" section
+    /// (metadata, not income), and the 1-based rows that list accounts of which one cannot be read.
+    /// </summary>
+    private static (IReadOnlyList<string> Ids, IReadOnlyList<int> UnreadableRows) ParseAccounts(List<string[]> rows)
+    {
+        var ids = new List<string>();
+        var unreadableRows = new List<int>();
+        foreach (var (index, record) in rows.Index().Where(row => IsAccountRow(row.Item)))
+        {
+            var (rowIds, hasUnreadable) = ReadAccountText(AccountText(record));
+            ids.AddRange(rowIds);
+            if (hasUnreadable && ListsAccounts(record))
+                unreadableRows.Add(index + 1);
+        }
+
+        return (ids.Distinct().ToList().AsReadOnly(), unreadableRows.AsReadOnly());
+    }
+
+    private static bool IsAccountRow(string[] record)
+        => record.Length >= 4
+           && IsCell(record[0], "Account Information")
+           && IsCell(record[1], "Data")
+           && record[2].Trim().StartsWith("Account", StringComparison.OrdinalIgnoreCase)
+           && !string.IsNullOrWhiteSpace(AccountText(record));
+
+    /// <summary>
+    /// Whether the row's value must be account ids. Other "Account…" fields, such as the type or the
+    /// alias, may hold any text.
+    /// </summary>
+    private static bool ListsAccounts(string[] record)
+        => IsCell(record[2], "Account") || IsCell(record[2], "Accounts Included");
+
+    private static bool IsCell(string cell, string text)
+        => cell.Trim().Equals(text, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The value cell and every cell after it: an unquoted list of accounts spills over them.</summary>
+    private static string AccountText(string[] record) => string.Join(' ', record.Skip(3));
+
+    /// <summary>
+    /// Reads the non-blank text of one account row. It is unreadable when it holds no account id, or
+    /// when a word is neither an id nor a plain description.
+    /// </summary>
+    private static (List<string> Ids, bool HasUnreadable) ReadAccountText(string text)
+    {
+        var ids = new List<string>();
+        var hasUnreadableWord = false;
+        foreach (var word in AccountWords(text))
+        {
+            if (BrokerAccountId.TryParse(word, out var id))
+                ids.Add(id.Value);
+            else
+                hasUnreadableWord |= !IsDescription(word);
+        }
+
+        return (ids, hasUnreadableWord || ids.Count == 0);
+    }
+
+    /// <summary>
+    /// Splits only at white space and common ASCII separators, so that any other character, such as a
+    /// bullet, stays in its word and makes it unreadable.
+    /// </summary>
+    private static string[] AccountWords(string text)
+        => string.Concat(text.Select(c => char.IsWhiteSpace(c) || ACCOUNT_SEPARATORS.Contains(c) ? ' ' : c))
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>
+    /// Whether the word can only be text beside an account id. A bare account prefix is not: it is what
+    /// remains of an id hidden with separators, such as <c>U-------</c>.
+    /// </summary>
+    private static bool IsDescription(string word)
+        => word.All(char.IsAsciiLetter)
+           && !word.Contains(LETTER_MASK, StringComparison.OrdinalIgnoreCase)
+           && !BrokerAccountId.IsPrefix(word);
 
     private static bool TryReadDataRow(
         string[] record, string sectionName, string tooShortPrefix,
