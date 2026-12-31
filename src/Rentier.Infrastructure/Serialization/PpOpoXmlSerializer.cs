@@ -34,6 +34,10 @@ public sealed class PpOpoXmlSerializer : IXmlFilingSerializer
                 new Error("UNSUPPORTED_INCOME_TYPE",
                     $"Income type '{filing.IncomeType}' is not supported by the PP-OPO serializer."));
 
+        var invalidText = FindInvalidText(profile, paymentNotes);
+        if (invalidText is not null)
+            return Result<byte[], Error>.Failure(invalidText);
+
         var xsi = XNamespace.Get("http://www.w3.org/2001/XMLSchema-instance");
 
         var doc = new XDocument(
@@ -98,6 +102,50 @@ public sealed class PpOpoXmlSerializer : IXmlFilingSerializer
             doc.Save(writer);
         }
         return Result<byte[], Error>.Success(ms.ToArray());
+    }
+
+    /// <summary>
+    /// Returns the error for the first free-text field, in document order, that holds a character
+    /// XML 1.0 cannot carry; null when every field can be written.
+    /// </summary>
+    private static Error? FindInvalidText(TaxpayerProfile profile, string? paymentNotes) =>
+        InvalidCharacterError(profile.FullName, ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_FULL_NAME, "taxpayer full name")
+        ?? InvalidCharacterError(profile.Address, ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_ADDRESS, "taxpayer address")
+        ?? InvalidCharacterError(profile.PhoneNumber, ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PHONE_NUMBER, "taxpayer phone number")
+        ?? InvalidCharacterError(profile.Email, ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_EMAIL, "taxpayer email")
+        ?? InvalidCharacterError(paymentNotes, ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES, "payment notes");
+
+    /// <summary>The message names the code point and its position, never the field's (personal) text.</summary>
+    private static Error? InvalidCharacterError(string? text, string code, string fieldName)
+    {
+        if (text is null)
+            return null;
+
+        var index = IndexOfNonXmlChar(text);
+        return index < 0
+            ? null
+            : new Error(code, string.Create(
+                CultureInfo.InvariantCulture,
+                $"The {fieldName} contains U+{(int)text[index]:X4} at position {index + 1}, which a PP-OPO XML file cannot hold."));
+    }
+
+    /// <summary>
+    /// Zero-based index of the first UTF-16 code unit outside the XML 1.0 character set, or -1.
+    /// A surrogate is accepted only as part of a valid high-low pair.
+    /// </summary>
+    private static int IndexOfNonXmlChar(string text)
+    {
+        var index = 0;
+        while (index < text.Length)
+        {
+            if (XmlConvert.IsXmlChar(text[index]))
+                index++;
+            else if (index + 1 < text.Length && XmlConvert.IsXmlSurrogatePair(text[index + 1], text[index]))
+                index += 2;
+            else
+                return index;
+        }
+        return -1;
     }
 
     // The XML is read by the tax authority, not shown to the user: every value is formatted with the

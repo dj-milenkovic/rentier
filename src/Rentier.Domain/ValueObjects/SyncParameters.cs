@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rentier.Domain.Enums;
 using Rentier.Domain.Exceptions;
 
@@ -17,11 +18,14 @@ public sealed record SyncParameters
     /// Creates parameters for an <see cref="SyncMode.Incremental"/> or
     /// <see cref="SyncMode.FullReplay"/> run. Replay-from-date runs need a date and the
     /// current date, so they must be created through <see cref="ReplayFrom"/>.
+    /// Throws <see cref="DomainException"/> for that mode and for a value <see cref="SyncMode"/> does not define.
     /// </summary>
     /// <param name="mode">Incremental or FullReplay.</param>
     public SyncParameters(SyncMode mode = SyncMode.Incremental)
         : this(mode, null)
     {
+        if (!Enum.IsDefined(mode))
+            throw new DomainException(string.Create(CultureInfo.InvariantCulture, $"Unknown SyncMode {(int)mode}."));
         if (mode == SyncMode.ReplayFromDate)
             throw new DomainException("ReplayFromDate mode must be created with SyncParameters.ReplayFrom");
     }

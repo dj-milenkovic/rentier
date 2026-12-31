@@ -23,6 +23,24 @@ public static class ErrorCodes
     public const string FILING_CREATE_DUPLICATE = "FILING_CREATE_DUPLICATE";
     public const string FILING_CORRECTION_DETECTED = "FILING_CORRECTION_DETECTED";
 
+    /// <summary>
+    /// Export refused: the named free-text field holds a character XML 1.0 cannot carry; the Filings
+    /// page maps each to localised text.
+    /// </summary>
+    public const string FILING_EXPORT_INVALID_CHARACTER_FULL_NAME = "FILING_EXPORT_INVALID_CHARACTER_FULL_NAME";
+
+    /// <inheritdoc cref="FILING_EXPORT_INVALID_CHARACTER_FULL_NAME"/>
+    public const string FILING_EXPORT_INVALID_CHARACTER_ADDRESS = "FILING_EXPORT_INVALID_CHARACTER_ADDRESS";
+
+    /// <inheritdoc cref="FILING_EXPORT_INVALID_CHARACTER_FULL_NAME"/>
+    public const string FILING_EXPORT_INVALID_CHARACTER_PHONE_NUMBER = "FILING_EXPORT_INVALID_CHARACTER_PHONE_NUMBER";
+
+    /// <inheritdoc cref="FILING_EXPORT_INVALID_CHARACTER_FULL_NAME"/>
+    public const string FILING_EXPORT_INVALID_CHARACTER_EMAIL = "FILING_EXPORT_INVALID_CHARACTER_EMAIL";
+
+    /// <inheritdoc cref="FILING_EXPORT_INVALID_CHARACTER_FULL_NAME"/>
+    public const string FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES = "FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES";
+
     public const string REPORT_BULK_DELETE_FAILED = "REPORT_BULK_DELETE_FAILED";
     public const string REPORT_BULK_DELETE_INVALID = "REPORT_BULK_DELETE_INVALID";
     public const string REPORT_DELETE_FAILED = "REPORT_DELETE_FAILED";

@@ -28,7 +28,16 @@
                    Foreground="{DynamicResource RentierInfoForegroundBrush}" TextWrapping="Wrap" />
       </Border>
 
-      <!-- Error banner (real errors only, not no-profile) -->
+      <!-- Profile load failure callout (stays until the page is reopened) -->
+      <Border IsVisible="{Binding HasProfileLoadFailed}"
+              Background="{DynamicResource RentierDangerBackgroundBrush}"
+              BorderBrush="{DynamicResource RentierDangerForegroundBrush}" BorderThickness="1"
+              CornerRadius="{StaticResource RentierControlCornerRadius}" Padding="12,10">
+        <TextBlock Text="{Binding [ManualFiling_Error_ProfileLoadFailed], Source={StaticResource Localizer}}"
+                   Foreground="{DynamicResource RentierTextPrimaryBrush}" TextWrapping="Wrap" />
+      </Border>
+
+      <!-- Error banner (Calculate, Save and Cancel errors) -->
       <Grid IsVisible="{Binding HasActualError}">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />

@@ -248,7 +248,7 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
         var result = await _handlers.ExportFiling.HandleAsync(new ExportFilingCommand(id), ct);
         if (!result.IsSuccess)
         {
-            ErrorMessage = result.Error.Message;
+            ErrorMessage = ExportErrorText(result.Error);
             return;
         }
 
@@ -259,6 +259,16 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
             T(nameof(Strings.Filings_Export_Filter_Xml)),
             [EXPORT_FILE_PATTERN]));
     }
+
+    private string ExportErrorText(Error error) => error.Code switch
+    {
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_FULL_NAME => T(nameof(Strings.Filings_Export_Error_InvalidCharacter_FullName)),
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_ADDRESS => T(nameof(Strings.Filings_Export_Error_InvalidCharacter_Address)),
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PHONE_NUMBER => T(nameof(Strings.Filings_Export_Error_InvalidCharacter_PhoneNumber)),
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_EMAIL => T(nameof(Strings.Filings_Export_Error_InvalidCharacter_Email)),
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES => T(nameof(Strings.Filings_Export_Error_InvalidCharacter_PaymentNotes)),
+        _ => error.Message,
+    };
 
     private async Task OnBulkDeleteAsync(CancellationToken ct)
     {
