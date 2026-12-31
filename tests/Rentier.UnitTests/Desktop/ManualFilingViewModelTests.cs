@@ -12,12 +12,17 @@ using Rentier.Application.Common;
 using Rentier.Application.DTOs;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Queries;
+using Rentier.Desktop.Logging;
 using Rentier.Desktop.Resources;
 using Rentier.Desktop.Services;
 using Rentier.Desktop.ViewModels;
 using Rentier.Domain.Enums;
 using Rentier.Tests.Common.Fakes;
 using Rentier.Tests.Common.Globalization;
+using Rentier.UnitTests.Desktop.Logging;
+using Serilog;
+using Serilog.Core;
+using Serilog.Extensions.Logging;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -514,27 +519,36 @@ public class ManualFilingViewModelTests
     }
 
     [Fact]
-    public void WhenActivated_ProfileQueryThrows_LogsErrorWithException()
-    {
-        var exception = new InvalidOperationException("boom");
-        var logger = new CapturingLogger<ManualFilingViewModel>();
-
-        CreateVm(profileQueryHandler: ProfileQueryThrowing(exception), logger: logger);
-
-        var entry = logger.Entries.Should().ContainSingle().Subject;
-        entry.Level.Should().Be(LogLevel.Error);
-        entry.Exception.Should().BeSameAs(exception);
-    }
-
-    [Fact]
-    public void WhenActivated_ProfileQueryThrows_LogMessageExcludesExceptionText()
+    public void WhenActivated_ProfileQueryThrows_LogsErrorWithExceptionTypeOnly()
     {
         var logger = new CapturingLogger<ManualFilingViewModel>();
 
         CreateVm(profileQueryHandler: ProfileQueryThrowing(), logger: logger);
 
-        logger.Entries.Should().NotBeEmpty();
-        logger.AllMessages.Should().NotContain("1234567890123");
+        var entry = logger.Entries.Should().ContainSingle().Subject;
+        entry.Level.Should().Be(LogLevel.Error);
+        entry.Exception.Should().BeNull();
+        entry.Message.Should().Contain(typeof(InvalidOperationException).FullName);
+    }
+
+    [Fact]
+    public void WhenActivated_ProfileQueryThrows_FormattedLogExcludesTaxpayerData()
+    {
+        var sink = new CapturingSink(new RedactingTextFormatter());
+        using var serilog = LoggingConfiguration
+            .Create(new LoggingLevelSwitch(), "abc123").WriteTo.Sink(sink).CreateLogger();
+        using var factory = new SerilogLoggerFactory(serilog);
+        var exception = new InvalidOperationException(
+            "Petar Petrovic", new InvalidOperationException("Knez Mihailova 5"));
+
+        CreateVm(
+            profileQueryHandler: ProfileQueryThrowing(exception),
+            logger: factory.CreateLogger<ManualFilingViewModel>());
+
+        var line = sink.Lines.Should().ContainSingle().Subject;
+        line.Should().Contain(nameof(InvalidOperationException))
+            .And.NotContain("Petar Petrovic")
+            .And.NotContain("Knez Mihailova");
     }
 
     [Fact]

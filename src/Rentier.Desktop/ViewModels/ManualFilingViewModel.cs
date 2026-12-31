@@ -343,7 +343,7 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         }
         catch (Exception ex)
         {
-            _logger.ManualFilingProfileLoadCrashed(ex);
+            _logger.ManualFilingProfileLoadCrashed(ex.GetType().FullName ?? ex.GetType().Name);
             HasProfileLoadFailed = true;
         }
     }

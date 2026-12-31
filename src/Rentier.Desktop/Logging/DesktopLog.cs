@@ -30,6 +30,6 @@ internal static partial class DesktopLog
     [LoggerMessage(3001, LogLevel.Warning, "Manual filing: taxpayer profile query failed ({Code})")]
     public static partial void ManualFilingProfileQueryFailed(this ILogger logger, string code);
 
-    [LoggerMessage(3002, LogLevel.Error, "Manual filing: loading the taxpayer profile failed unexpectedly")]
-    public static partial void ManualFilingProfileLoadCrashed(this ILogger logger, Exception exception);
+    [LoggerMessage(3002, LogLevel.Error, "Manual filing: loading the taxpayer profile failed unexpectedly ({ExceptionType})")]
+    public static partial void ManualFilingProfileLoadCrashed(this ILogger logger, string exceptionType);
 }

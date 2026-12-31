@@ -332,7 +332,7 @@
     <value>The email address in your taxpayer profile contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the email address in Settings → Profile and export again.</value>
   </data>
   <data name="Filings_Export_Error_InvalidCharacter_PaymentNotes" xml:space="preserve">
-    <value>The payment notes saved with this filing contain an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Delete the filing and enter it again with retyped notes. If it came from a statement, correct the payment notes in Settings → Importers, download the statement's CSV on the Reports page, then delete the statement and import the CSV again. This also deletes the statement's other filings and their status. If the import says the report already exists, rename the file and try again.</value>
+    <value>The payment notes saved with this filing contain an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Rentier cannot edit the notes of a saved filing yet, so it cannot export this one. Keep the filing: deleting it or its statement also loses the filing status and payment reference. So that new filings from statements are not affected, correct the payment notes in Settings → Importers.</value>
   </data>
   <data name="Reports_Col_Name" xml:space="preserve">
     <value>Report Name</value>
