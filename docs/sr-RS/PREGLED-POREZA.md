@@ -91,7 +91,7 @@ PP‑OPO mora biti podnet u roku od **30 dana** od datuma prihoda. Ako rok pada 
 |---------------|-----------|-----------------|
 | 2024‑03‑01    | 2024‑03‑31 (nedelja) | 2024‑04‑01 (ponedeljak) |
 | 2024‑04‑15    | 2024‑05‑15 (sreda)   | 2024‑05‑15 |
-| 2024‑04‑30    | 2024‑05‑30 (četvrtak)| 2024‑05‑31 (petak, praznik) |
+| 2024‑01‑16    | 2024‑02‑15 (četvrtak, praznik) | 2024‑02‑19 (ponedeljak; 16. februar je praznik, zatim vikend) |
 
 ---
 

@@ -161,7 +161,9 @@ incremental refresh, and says so if the graph is still stale. For codebase quest
 
 ## Where to Look Next
 - **`.claude/rules/`** — path-scoped constraints for each layer (Domain, Application,
-  Infrastructure, Desktop, Tests), auto-loaded only when you touch matching files.
+  Infrastructure, Desktop, Tests). They load only when you open a matching file with the Read tool,
+  not when a shell command (`cat`, `sed`, `grep`) prints it: open source files with Read, also when
+  you only explain or review them.
 - **`.claude/skills/`** — deep-dive playbooks (architecture, EF Core, async, xUnit,
   UI design/tests, package upgrades). Claude loads these on demand — invoke by name
   or let auto-matching trigger them.

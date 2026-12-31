@@ -22,6 +22,7 @@ const LEFTOVER_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const KEPT_PREFIX = 'keep-';
 
 const CONFIG_PATHS = ['CLAUDE.md', '.claude'];
+const EVALS_DIR = 'evals';
 
 function git(args, cwd = REPO_ROOT) {
   return execFileSync(resolveExecutable('git'), ['-c', 'core.longpaths=true', ...args], {
@@ -96,10 +97,11 @@ function removeLeftovers(root = WORKTREE_ROOT, sourceRoot = REPO_ROOT) {
 }
 
 /**
- * Create a worktree for one run.
+ * Create a worktree for one run. It never holds evals/: the fixture's copy has the hidden tests and
+ * expected answers of the cases that existed at that commit.
  * @param {{ commit: string, inputs: object, removeAssets?: string[], hideHistory?: boolean, label?: string, repoRoot?: string }} opts
  *   inputs: the snapshot (see snapshot.js) to take CLAUDE.md and .claude/ from
- *   hideHistory: for lift cases; otherwise a run without the asset reads it from git history
+ *   hideHistory: see hidesHistory in cases.js
  * @returns {string} absolute worktree path
  */
 function createWorktree({ commit, inputs, removeAssets = [], hideHistory = false, label = 'run', repoRoot = REPO_ROOT }) {
@@ -108,6 +110,7 @@ function createWorktree({ commit, inputs, removeAssets = [], hideHistory = false
   const worktree = path.join(WORKTREE_ROOT, id);
   git(['worktree', 'add', '--detach', worktree, commit], repoRoot);
   try {
+    fs.rmSync(path.join(worktree, EVALS_DIR), { recursive: true, force: true });
     overlayConfig(worktree, inputs);
     for (const asset of removeAssets) {
       fs.rmSync(path.join(worktree, assetPath(inputs, asset)), { recursive: true, force: true });
@@ -115,7 +118,7 @@ function createWorktree({ commit, inputs, removeAssets = [], hideHistory = false
     // Make the overlay the new baseline, so `git status` after the run shows only the agent's edits.
     if (hideHistory) detachFromSourceHistory(worktree);
     else {
-      git(['add', '-A', '--', ...CONFIG_PATHS], worktree);
+      git(['add', '-A'], worktree);
       git([...EVALS_IDENTITY, 'commit', '-q', '--no-verify', '--allow-empty', '-m', 'evals: overlay config'], worktree);
     }
   } catch (err) {

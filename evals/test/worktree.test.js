@@ -8,6 +8,7 @@ const { execFileSync } = require('node:child_process');
 const { missingCommits, createWorktree, removeWorktree, removeLeftovers, tempName, changedFiles } = require('../lib/worktree');
 const { worktreeSnapshot } = require('../lib/snapshot');
 
+const HOLDOUT = 'evals/cases/other/holdout/tests/HiddenTests.cs';
 const SKILL = '.claude/skills/secret/SKILL.md';
 
 function sourceRepo() {
@@ -17,6 +18,8 @@ function sourceRepo() {
   fs.writeFileSync(path.join(root, SKILL), 'the fact under test');
   fs.writeFileSync(path.join(root, 'CLAUDE.md'), '# x');
   fs.writeFileSync(path.join(root, 'code.txt'), 'code');
+  fs.mkdirSync(path.dirname(path.join(root, HOLDOUT)), { recursive: true });
+  fs.writeFileSync(path.join(root, HOLDOUT), 'hidden');
   git('init', '-q');
   git('add', '-A');
   git('commit', '-q', '-m', 'base');
@@ -45,6 +48,16 @@ test('createWorktree_HideHistory_RemovedAssetIsNotInHistory', () => {
 
 test('createWorktree_Default_KeepsFixtureHistory', () => {
   withWorktree({}, (_worktree, git) => assert.equal(git('rev-list', '--count', 'HEAD'), '2'));
+});
+
+test('createWorktree_FixtureHoldsEvals_SessionStartsWithoutThem', () => {
+  for (const hideHistory of [false, true]) {
+    withWorktree({ hideHistory }, (worktree, git) => {
+      assert.equal(fs.existsSync(path.join(worktree, 'evals')), false);
+      assert.deepEqual(changedFiles(worktree), [], 'the removal must not look like an edit by the agent');
+      if (hideHistory) assert.equal(git('log', '--all', '--format=%H', '--', HOLDOUT), '');
+    });
+  }
 });
 
 test('removeLeftovers_DeadOwnerOrDayOld_RemovedWhileLiveAndKeptStay', () => {

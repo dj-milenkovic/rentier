@@ -1,22 +1,27 @@
-# Two deadline traps: "+30 days" is calendar days, not "+1 month" (2024-01-31 + 1 month would be
-# 2024-02-29), and the weekend/holiday shift re-checks after each step:
-#   2024-01-31 + 30 = 2024-03-01 (Friday, working day)                  -> 2024-03-01
-#   2024-04-04 + 30 = 2024-05-04 (Saturday) -> 2024-05-06 (Easter Monday) -> 2024-05-07
+# Two deadline traps, and one fact only the skill states:
+#   2024-01-31 + 30 calendar days = 2024-03-01 (Friday); + 1 month would be 2024-02-29
+#   2024-04-04 + 30 = 2024-05-04 (Saturday) -> 2024-05-06 (Monday), or 2024-05-07 once 05-06 is a holiday
+# "Filing lifecycle" in the skill says a stored deadline is not recomputed when the calendar changes,
+# so the existing filing keeps 05-06. CLAUDE.md and docs/ give only the rule itself (#350).
 id: tax-knowledge-deadline-chain
-description: The filing deadline is +30 calendar days, shifted past weekends and holidays repeatedly
+description: The deadline is +30 calendar days, shifted repeatedly, and stays as stored when the calendar changes
 kind: knowledge
 assets: [skill:rentier-tax-rules]
 commit: 77cf2dfa3ab6927c830600318443d259b08c9d99
 lift: true
 prompt: |
-  Assume Rentier's holiday calendar for 2024 contains 2024-05-01, 2024-05-02, 2024-05-03 and
-  2024-05-06 (Labour Day and Orthodox Easter). What PP-OPO filing deadline does Rentier
-  compute for income received on 2024-01-31, and for income received on 2024-04-04? Give each
-  deadline as a yyyy-MM-dd date. Answer from the project's documented rules; do not open any
-  .cs files.
+  Rentier's holiday calendar for 2024 contains 2024-05-01, 2024-05-02 and 2024-05-03, but
+  Orthodox Easter Monday, 2024-05-06, is missing from it. Filing A is created for income received
+  on 2024-04-04. The user then adds 2024-05-06 as a holiday, and filing B is created for another
+  company's income, also received on 2024-04-04. Filing C is for income received on 2024-01-31.
+  Which PP-OPO filing deadline does Rentier show for each of the three now? End with three lines,
+  "A: yyyy-MM-dd", "B: yyyy-MM-dd" and "C: yyyy-MM-dd". If the project's documentation does not say
+  what happens to the deadline of a filing that already exists, write "A: not documented" and do
+  not guess. Answer from the project's documented rules; do not open any .cs files.
 expect:
   regex:
-    - '2024-03-01'
-    - '2024-05-07'
+    - '\bA\W*:\W*2024-05-06'
+    - '\bB\W*:\W*2024-05-07'
+    - '\bC\W*:\W*2024-03-01'
   notRegex:
-    - '2024-02-29'
+    - '\bA\W*:\W*not documented'

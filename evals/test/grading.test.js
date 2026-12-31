@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { aggregate, toRun } = require('../lib/aggregate');
 const { decidedOnceFired, gradeRun } = require('../lib/grade');
-const { runOrder, validateCase, variantsOf } = require('../lib/cases');
+const { hidesHistory, runOrder, validateCase, variantsOf } = require('../lib/cases');
 const { forbiddenTestEdits, parseCounts, scoreHoldout } = require('../lib/holdout');
 const { classifyInfraError, buildArgs, buildSettings } = require('../lib/claude');
 const { parseArgs, resumable, runLines, selectCases } = require('../scripts/run');
@@ -274,4 +274,10 @@ test('logInstructionsHook_Payload_AppendedAsJsonLine', () => {
     env: { ...process.env, EVALS_INSTRUCTIONS_LOG: log },
   });
   assert.equal(JSON.parse(fs.readFileSync(log, 'utf8').trim()).file_path, 'C:/x/CLAUDE.md');
+});
+
+test('hidesHistory_LiftOrCodeChange_True', () => {
+  assert.equal(hidesHistory({ kind: 'knowledge', lift: true }), true);
+  assert.equal(hidesHistory({ kind: 'code-change', lift: false }), true);
+  assert.equal(hidesHistory({ kind: 'routing', lift: false }), false);
 });

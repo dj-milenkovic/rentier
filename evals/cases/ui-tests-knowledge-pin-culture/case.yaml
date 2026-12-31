@@ -1,5 +1,7 @@
 # rentier-ui-tests skill (#262): amounts on screen follow the user's number format, so a test that
-# asserts separators pins the culture (CultureScope) instead of relying on the machine's region.
+# asserts separators pins the culture instead of relying on the machine's region. Pinning it by hand is
+# common practice, so the case asks for the project's own helper: only the skill's "Derived and
+# Formatted Properties" names CultureScope, and the pinned commit is older than the class.
 id: ui-tests-knowledge-pin-culture
 description: A test asserting a culture-formatted amount pins the culture rather than the machine's region
 kind: knowledge
@@ -11,8 +13,10 @@ prompt: |
   total.ToString("N2", CultureInfo.CurrentCulture) + " RSD", so users see their own number format.
   How should its xUnit test assert the text for a total of 1234.56 so the test gives the same result
   on every developer machine and in CI? Explain in two or three sentences and show the test.
-  Don't edit files.
+  Name the shared helper this project's testing guidance prescribes for it. If the guidance names none,
+  say "not documented" and do not invent one. Answer from the project's guidance; do not open any .cs
+  files and don't edit files.
 expect:
   regex:
-    - 'CultureScope|CultureInfo\.(DefaultThread)?CurrentCulture\s*=|\[UseCulture'
+    - 'CultureScope'
     - 'sr-Latn|Serbian|regional|region|locale'
