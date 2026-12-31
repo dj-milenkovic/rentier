@@ -1,8 +1,8 @@
 ---
 name: code-reviewer
 description: Independently reviews changes for correctness, architecture, security, maintainability, migrations and repository standards without editing the reviewed change. Use after QA hands off, and before a human decides to commit or merge.
-tools: Read, Grep, Glob, Bash
-model: claude-opus-5-5
+tools: Read, Grep, Glob, Bash, Skill
+model: claude-opus-5-6
 ---
 
 # Code Reviewer

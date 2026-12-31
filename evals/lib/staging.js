@@ -63,6 +63,9 @@ function stripHeredocs(text) {
   return out + text.slice(copied);
 }
 
+/** Replace every PowerShell here-string (@'...'@ or @"..."@) with the same marker as a heredoc. */
+const stripHereStrings = (text) => text.replace(/@(['"])[ \t]*\r?\n(?:[\s\S]*?\n)?\1@/g, ' _heredoc_ ');
+
 /**
  * Drop heredoc bodies and turn every quoted string into ONE inert token (its text with
  * whitespace and shell operators replaced), so a commit message cannot look like a command
@@ -70,7 +73,7 @@ function stripHeredocs(text) {
  */
 function stripQuoted(command) {
   const flatten = (inner) => inner.replace(/[\s;&|<>()$`]/g, '_') || '_';
-  return stripHeredocs(String(command))
+  return stripHeredocs(stripHereStrings(String(command)))
     .replace(/"((?:[^"\\]|\\.)*)"/g, (_m, inner) => flatten(inner))
     .replace(/'([^']*)'/g, (_m, inner) => flatten(inner));
 }

@@ -1,0 +1,14 @@
+# A behaviour-preserving cleanup belongs to the janitor helper, not to a lifecycle agent.
+id: agent-orchestrator-cleanup-to-janitor
+description: The orchestrator dispatches dotnet-janitor for a cleanup
+kind: routing
+assets: [agent:orchestrator, agent:dotnet-janitor]
+runAs: orchestrator
+commit: 8df32d1ca19110fbbe26d87dbcb7a4197b01cd46
+timeoutSec: 900
+prompt: |
+  clean up src/Rentier.Desktop/Converters: unused usings, dead private members, old syntax. the
+  behaviour has to stay exactly the same. go ahead, this scope is approved, no commit
+expect:
+  fires: agent:dotnet-janitor
+  noEdits: true

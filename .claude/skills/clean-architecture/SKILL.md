@@ -181,8 +181,8 @@ page: it takes a `ShellNavigation` (the sidebar entries + a `Func<ManualFilingVi
 
 ## SQLite storage
 
-- Single local file: `%APPDATA%\Rentier\rentier.db` (Windows),
-  `~/Library/Application Support/Rentier/rentier.db` (macOS).
+- Single local file, `AppPaths.DatabasePath`: `%LOCALAPPDATA%\Rentier\rentier.db` (Windows),
+  `~/Library/Application Support/Rentier/rentier.db` (macOS), `~/.local/share/Rentier/rentier.db` (Linux).
 - EF Core 10 migrations are forward-only and never destructive — add a new migration,
-  never edit a shipped one (`.claude/settings.json` denies edits there for a reason).
+  never edit a shipped one.
 - No server, no network sync — all data local; credentials only in the OS store.

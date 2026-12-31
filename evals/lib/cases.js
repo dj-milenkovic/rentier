@@ -41,6 +41,13 @@ function validateCodeChange(_c, expect, { fail, hasHoldout }) {
   if (!hasHoldout) fail('code-change cases need a holdout/ folder');
 }
 
+/** The agent a case runs as shapes every run of it, so an edit to that agent must make the case stale. */
+function validateRunAs(c, fail) {
+  if (typeof c.runAs !== 'string' || !/^[\w-]+$/.test(c.runAs)) fail('runAs must be the name of an agent');
+  if (!c.assets.includes(`agent:${c.runAs}`)) fail(`runAs: '${c.runAs}' needs 'agent:${c.runAs}' in assets`);
+  if (c.lift) fail('runAs does not combine with lift: the "without" variant would have no agent to run as');
+}
+
 const KIND_VALIDATORS = {
   routing: validateRouting,
   knowledge: validateKnowledge,
@@ -54,6 +61,7 @@ function withDefaults(c, dir) {
     lift: Boolean(c.lift),
     timeoutSec: c.timeoutSec || DEFAULT_TIMEOUT_SEC[c.kind],
     extraAllow: c.extraAllow || [],
+    runAs: c.runAs || null,
     dir,
   };
 }
@@ -78,6 +86,8 @@ function validateCase(c, id, { hasHoldout = false, dir = null } = {}) {
   const expect = c.expect || fail('expect is required');
 
   KIND_VALIDATORS[c.kind](c, expect, { where, fail, hasHoldout });
+  if (expect.noEdits && c.kind === 'code-change') fail('expect.noEdits does not apply to code-change cases');
+  if (c.runAs !== undefined) validateRunAs(c, fail);
   return withDefaults(c, dir);
 }
 
@@ -120,4 +130,13 @@ function casesByAsset(cases) {
   return map;
 }
 
-module.exports = { loadCase, loadCases, validateCase, variantsOf, casesByAsset, CASES_PREFIX };
+// A usage limit cuts off whatever runs last, so the cases that guard filed amounts run first.
+const SAFETY_CRITICAL_ASSETS = new Set(['skill:rentier-tax-rules']);
+
+/** The cases in run order: safety-critical first, otherwise unchanged. */
+function runOrder(cases) {
+  const isCritical = (c) => c.assets.some((a) => SAFETY_CRITICAL_ASSETS.has(a));
+  return [...cases.filter(isCritical), ...cases.filter((c) => !isCritical(c))];
+}
+
+module.exports = { SAFETY_CRITICAL_ASSETS, runOrder, loadCase, loadCases, validateCase, variantsOf, casesByAsset, CASES_PREFIX };

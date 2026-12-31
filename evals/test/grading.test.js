@@ -5,11 +5,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { aggregate, toRun } = require('../lib/aggregate');
-const { gradeRun } = require('../lib/grade');
-const { validateCase, variantsOf } = require('../lib/cases');
+const { decidedOnceFired, gradeRun } = require('../lib/grade');
+const { runOrder, validateCase, variantsOf } = require('../lib/cases');
 const { forbiddenTestEdits, parseCounts, scoreHoldout } = require('../lib/holdout');
-const { classifyInfraError, buildSettings } = require('../lib/claude');
-const { parseArgs, runLines } = require('../scripts/run');
+const { classifyInfraError, buildArgs, buildSettings } = require('../lib/claude');
+const { parseArgs, resumable, runLines, selectCases } = require('../scripts/run');
 
 const SHA = 'a'.repeat(40);
 const row = (caseId, status, score, variant = 'with') => ({
@@ -184,6 +184,7 @@ test('classifyInfraError_Causes_ReportedAsErrors', () => {
   assert.match(classifyInfraError({ trace: ok, timedOut: true, timeoutSec: 5 }), /timed out/);
   assert.match(classifyInfraError({ trace: { ...ok, rateLimited: true } }), /usage limit/);
   assert.match(classifyInfraError({ trace: { ...ok, result: null }, exitCode: 1, stderr: 'boom' }), /without a result/);
+  assert.equal(classifyInfraError({ trace: { ...ok, result: null }, stoppedEarly: true }), null);
   assert.match(classifyInfraError({ trace: { ...ok, result: { isError: true, subtype: 'error_during_execution', apiErrorStatus: 529 } } }), /529/);
   assert.match(classifyInfraError({ trace: { ...ok, claudeMdLoaded: false } }), /settings file was not applied/);
   assert.equal(classifyInfraError({ trace: { ...ok, claudeMdLoaded: false }, expectClaudeMd: false }), null);
@@ -199,11 +200,69 @@ test('buildSettings_Permissions_StrictAllowAndDenyNetwork', () => {
 });
 
 test('parseArgs_Stamp_ForcesOpusAndThreeRuns', () => {
-  assert.equal(parseArgs(['--stamp']).model, 'claude-opus-5-5');
-  assert.equal(parseArgs([]).model, 'claude-sonnet-5-5');
+  assert.equal(parseArgs(['--stamp']).model, 'claude-opus-5-6');
+  assert.equal(parseArgs([]).model, 'claude-sonnet-5-6');
   assert.throws(() => parseArgs(['--stamp', '--repeat', '1']), /3 times/);
-  assert.throws(() => parseArgs(['--stamp', '--model', 'claude-sonnet-5-5']), /always runs on/);
+  assert.throws(() => parseArgs(['--stamp', '--model', 'claude-sonnet-5-6']), /always runs on/);
   assert.deepEqual(parseArgs(['--case', 'a,b', '--case', 'c']).cases, ['a', 'b', 'c']);
+});
+
+test('parseArgs_CaseSelectors_AreExclusiveAndResumeNeedsStamp', () => {
+  assert.equal(parseArgs(['--stamp', '--resume']).resume, true);
+  assert.equal(parseArgs(['--max-wait', '300']).maxWait, 300);
+  assert.throws(() => parseArgs(['--resume']), /finishes a stamp run/);
+  assert.throws(() => parseArgs(['--stamp', '--resume', '--changed']), /use one of them/);
+  assert.throws(() => parseArgs(['--case', 'a', '--changed']), /use one of them/);
+  assert.throws(() => parseArgs(['--max-wait', 'soon']), /minutes/);
+});
+
+test('resumable_InterruptedStampRun_OnlyErroredCasesRunAgain', () => {
+  const hashes = { global: 'g', assets: {} };
+  const verdicts = [{ caseId: 'a', verdict: 'pass' }, { caseId: 'b', verdict: 'error' }, { caseId: 'c', verdict: 'fail' }];
+  const earlier = resumable({ model: 'm', hashes, verdicts }, { model: 'm', hashes });
+  const cases = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  assert.deepEqual(selectCases({ cases: [], resume: true }, { cases, earlier }).map((c) => c.id), ['b']);
+});
+
+test('resumable_NoRunOrOtherInputsOrModel_Throws', () => {
+  const hashes = { global: 'g', assets: {} };
+  assert.throws(() => resumable(null, { model: 'm', hashes }), /nothing to resume/);
+  assert.throws(() => resumable({ model: 'm', hashes, verdicts: [] }, { model: 'm', hashes: { ...hashes, global: 'x' } }), /cannot resume/);
+  assert.throws(() => resumable({ model: 'm', hashes, verdicts: [] }, { model: 'n', hashes }), /cannot resume/);
+});
+
+test('gradeRun_NoEdits_ChangedFileFailsTheRun', () => {
+  const c = { kind: 'routing', expect: { fires: 'agent:planner', noEdits: true } };
+  const trace = { skills: [], agents: ['planner'], rules: [] };
+  assert.equal(gradeRun(c, { trace, changes: [] }).pass, true);
+  const g = gradeRun(c, { trace, changes: [{ status: ' M', file: 'src/A.cs' }] });
+  assert.equal(g.pass, false);
+  assert.match(g.reason, /src\/A\.cs/);
+});
+
+test('decidedOnceFired_OnlyRoutingWithoutNotFires', () => {
+  assert.equal(decidedOnceFired({ kind: 'routing', expect: { fires: 'agent:qa' } }), true);
+  assert.equal(decidedOnceFired({ kind: 'routing', expect: { fires: 'agent:qa', notFires: ['skill:x'] } }), false);
+  assert.equal(decidedOnceFired({ kind: 'knowledge', expect: { regex: ['x'] } }), false);
+});
+
+test('validateCase_RunAs_NeedsItsAgentAsAssetAndNoLift', () => {
+  const base = { id: 'x', kind: 'knowledge', assets: ['agent:qa'], runAs: 'qa', commit: SHA, prompt: 'p', expect: { regex: ['a'] } };
+  assert.equal(validateCase(base, 'x').runAs, 'qa');
+  assert.throws(() => validateCase({ ...base, assets: ['agent:planner'] }, 'x'), /in assets/);
+  assert.throws(() => validateCase({ ...base, lift: true }, 'x'), /lift/);
+  assert.throws(() => validateCase({ ...base, runAs: '--model x' }, 'x'), /name of an agent/);
+});
+
+test('buildArgs_RunAs_StartsTheSessionAsThatAgent', () => {
+  const args = { model: 'm', settingsFile: 's', mcpFile: 'c' };
+  assert.deepEqual(buildArgs({ ...args, runAs: 'qa' }).slice(-2), ['--agent', 'qa']);
+  assert.ok(!buildArgs(args).includes('--agent'));
+});
+
+test('runOrder_TaxCases_RunFirst', () => {
+  const cases = [{ id: 'a', assets: ['agent:qa'] }, { id: 't', assets: ['skill:rentier-tax-rules'] }, { id: 'z', assets: ['claude-md'] }];
+  assert.deepEqual(runOrder(cases).map((c) => c.id), ['t', 'a', 'z']);
 });
 
 test('logInstructionsHook_Payload_AppendedAsJsonLine', () => {

@@ -9,7 +9,7 @@ const lines = (...objs) => objs.map((o) => JSON.stringify(o)).join('\n');
 
 const stream = lines(
   { type: 'system', subtype: 'hook_started', hook_event: 'SessionStart' },
-  { type: 'system', subtype: 'init', model: 'claude-sonnet-5-5', skills: ['rentier-tax-rules'] },
+  { type: 'system', subtype: 'init', model: 'claude-sonnet-5-6', skills: ['rentier-tax-rules'] },
   {
     type: 'assistant',
     message: {
@@ -32,7 +32,7 @@ const instructions = lines(
 
 test('parseTrace_FullSession_ExtractsSkillsAgentsRulesAndResult', () => {
   const t = parseTrace(stream, instructions, cwd);
-  assert.equal(t.model, 'claude-sonnet-5-5');
+  assert.equal(t.model, 'claude-sonnet-5-6');
   assert.deepEqual(t.skills, ['rentier-tax-rules', 'superpowers:brainstorming']);
   assert.deepEqual(t.agents, ['csharp-expert']);
   assert.deepEqual(t.rules, ['domain-layer']);
@@ -69,4 +69,16 @@ test('assetFired_EachRoutableKind_MatchesTrace', () => {
 test('parseAssetId_WithAndWithoutName_Splits', () => {
   assert.deepEqual(parseAssetId('skill:a:b'), { kind: 'skill', name: 'a:b' });
   assert.deepEqual(parseAssetId('claude-md'), { kind: 'claude-md', name: null });
+});
+
+test('parseTrace_RejectedRateLimit_ReportsWhenItResets', () => {
+  const rejected = (resetsAt) => ({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt } });
+  assert.equal(parseTrace(lines(rejected(100), rejected(200)), '', cwd).rateLimitResetsAtMs, 200_000);
+  assert.equal(parseTrace(lines(rejected(undefined)), '', cwd).rateLimitResetsAtMs, null);
+});
+
+test('assetFired_AgentTheSessionDoesNotOffer_DidNotFire', () => {
+  const trace = { agents: ['qa'], availableAgents: ['Explore'] };
+  assert.equal(assetFired(trace, 'agent:qa'), false);
+  assert.equal(assetFired({ ...trace, availableAgents: ['qa'] }, 'agent:qa'), true);
 });

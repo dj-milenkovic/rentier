@@ -52,9 +52,10 @@ function parseTrace(streamText, instructionsText, cwd) {
   const uses = toolUses(events);
   const init = events.find((e) => e.type === 'system' && e.subtype === 'init') || null;
   const result = [...events].reverse().find((e) => e.type === 'result') || null;
-  const rateLimited = events.some(
-    (e) => e.type === 'rate_limit_event' && e.rate_limit_info?.status === 'rejected',
-  );
+  const rejections = events
+    .filter((e) => e.type === 'rate_limit_event' && e.rate_limit_info?.status === 'rejected')
+    .map((e) => e.rate_limit_info);
+  const resetSeconds = rejections.map((r) => r.resetsAt).filter(Number.isFinite);
 
   const skills = uses
     .filter((u) => u.name === 'Skill')
@@ -76,6 +77,7 @@ function parseTrace(streamText, instructionsText, cwd) {
   return {
     model: init ? init.model : null,
     sessionStarted: Boolean(init),
+    availableAgents: Array.isArray(init?.agents) ? init.agents : null,
     toolUses: uses.map((u) => u.name),
     skills,
     agents,
@@ -96,7 +98,8 @@ function parseTrace(streamText, instructionsText, cwd) {
           permissionDenials: (result.permission_denials || []).map((d) => d.tool_name || String(d)),
         }
       : null,
-    rateLimited,
+    rateLimited: rejections.length > 0,
+    rateLimitResetsAtMs: resetSeconds.length ? Math.max(...resetSeconds) * 1000 : null,
   };
 }
 
@@ -113,7 +116,8 @@ function assetFired(trace, asset) {
       // Plugin skills are namespaced ("plugin:skill"); project skills are bare.
       return trace.skills.some((s) => s === name || s.endsWith(`:${name}`));
     case 'agent':
-      return trace.agents.includes(name);
+      // A dispatch to an agent the session does not offer (e.g. broken frontmatter) only errors.
+      return trace.agents.includes(name) && (!trace.availableAgents || trace.availableAgents.includes(name));
     case 'rule':
       return trace.rules.includes(name);
     case 'claude-md':

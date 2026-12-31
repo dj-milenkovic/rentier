@@ -2,7 +2,7 @@
 // Cross-run verdicts, from promptfoo's output rows.
 //
 //   a variant has != `repeat` rows     -> "error" (missing runs must never count as passing)
-//   any run errored                    -> "error" (says nothing about the asset; blocks stamping)
+//   any run errored                    -> "error" (says nothing about the asset; its assets are not stamped)
 //   lift case                          -> pass iff mean(with) >= mean(without)
 //                                          AND mean(with) >= the score stored with the last stamp
 //   every other case                   -> pass iff at least 2 of 3 runs pass
@@ -29,6 +29,7 @@ function toRun(row) {
     reason: isError ? String(row.response?.error || row.error || 'error') : String(row.gradingResult?.reason || ''),
     fired: meta.trace ? describeFired(meta.trace) : null,
     runDir: meta.runDir || null,
+    durationMs: Number(meta.durationMs) || 0,
   };
 }
 
@@ -75,6 +76,7 @@ function caseVerdict(caseId, c, mine, previousScores, repeat) {
     runs: withRuns.length,
     passes,
     errors: errors.length,
+    minutes: Math.round(mine.reduce((sum, r) => sum + r.durationMs, 0) / 6000) / 10,
     score: round(mean(withRuns.map((r) => r.score))),
     fired: mine.map(({ variant, status, fired }) => ({ variant, status, fired })),
     reasons: [

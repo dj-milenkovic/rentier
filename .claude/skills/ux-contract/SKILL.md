@@ -104,7 +104,7 @@ When [situation], I want to [motivation], so I can [outcome].
 
 - Rentier's existing pages are: Dashboard, Sync, Reports, Filings, Manual Filing
   (hidden sub-page), and a Settings group (Profile, Holidays, Mailboxes, Importers,
-  Appearance) — check `src/Rentier.Desktop/Views` before proposing a new page to see
+  Appearance, Diagnostics, What's new) — check `src/Rentier.Desktop/Views` before proposing a new page to see
   if an existing one should be extended instead.
 - Financial UX is high-stakes: always call out failure modes (wrong tax calculated,
   wrong filing deadline shown) explicitly in your UX contracts, since Rentier treats

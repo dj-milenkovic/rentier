@@ -12,7 +12,7 @@ rules, trait/CI contract, and the "when you add X, you add Y" checklist.
 |------|---------|-----------|-------|--------|
 | Unit — Domain | `Rentier.UnitTests` | xUnit v3 + FluentAssertions + FsCheck | _(none)_ | `build` matrix |
 | Unit — Application | `Rentier.UnitTests` | xUnit v3 + FluentAssertions + NSubstitute | _(none)_ | `build` matrix |
-| UI — ViewModel | `Rentier.UnitTests` | xUnit v3 + FluentAssertions + `ImmediateScheduler` | _(none)_ | `build` matrix |
+| UI — ViewModel | `Rentier.UnitTests` | xUnit v3 + FluentAssertions + `ImmediateSequencer` | _(none)_ | `build` matrix |
 | UI — Headless view | `Rentier.UnitTests` | Avalonia.Headless.XUnit (`[AvaloniaFact]`) | `Category=UI` | `build` matrix |
 | Integration — adapters | `Rentier.Infrastructure.Tests` | xUnit v3 + SQLite `:memory:` + Verify | `Category=Integration` | `integration-tests` |
 | E2E — scenarios | `Rentier.Scenarios.Tests` | xUnit v3 + production DI + fakes | `Category=Integration` | `integration-tests` |
@@ -90,7 +90,7 @@ public sealed class FilingRepositoryTests : IAsyncLifetime
 ## 2.3 UI tests — ViewModels + headless views
 
 **ViewModel tests (no Avalonia needed):**
-- Inject `ImmediateScheduler.Instance` — a Reactive test with the real scheduler is a false green.
+- Inject `ImmediateSequencer.Instance` — a Reactive test with the real scheduler is a false green.
 - Activate via `using var _ = vm.Activator.Activate()`.
 - Per ViewModel: initial state / loaded state / failure state / command `CanExecute` gating /
   navigation via captured delegate.
@@ -265,14 +265,32 @@ no CI job) and lives outside `Rentier.slnx` as a small Node project with exact-p
 cd evals
 npm ci                                   # once; needs Node 22.22+ (promptfoo's minimum), npm 11 (npm 10 rejects the lockfile), git, dotnet, pwsh 7, graphify
 npm test                                 # the harness's own unit tests (no Claude calls)
-npm run eval                             # every case, Sonnet 5.5, 3 runs each
+npm run eval                             # every case, Sonnet 5.6, 3 runs each
 npm run eval -- --case <id> --repeat 1   # one case, one run, while writing it
-npm run stamp                            # every case on Opus 5.5, 3 runs; writes results/stamps.json
+npm run stamp                            # every case on Opus 5.6, 3 runs; writes results/stamps.json
+npm run stamp -- --changed               # only what a typical change needs (see "What to run")
+npm run stamp -- --resume                # after errors: run only the cases that errored, then stamp
+npm run stamp -- --max-wait 300          # wait up to 300 minutes for a usage limit to reset (default 10)
 ```
 
 Exit codes: `0` all cases pass, `1` a case failed, `2` a run **errored**, `3` usage or harness error.
-The summary lists, for every run, the skills, agents and rules that fired.
+The summary lists, for every run, the skills, agents and rules that fired, and the minutes of Claude
+time each case took.
 Per-run transcripts (`stream.jsonl`, `stderr.txt`) land in `evals/results/raw/runs/` (gitignored).
+
+### What to run
+
+| Change | Run | Then |
+|--------|-----|------|
+| One skill or agent | `npm run stamp -- --changed` | Commit the stamps with the change |
+| A global input (`CLAUDE.md`, settings, a rule, a hook, `evals/`) | `npm run stamp -- --changed`: adds the tax and `CLAUDE.md` cases | The other stamps stay stale: commit with `Eval-Skip: full stamp before release` |
+| Before a release, or a new model | `npm run stamp`, off-peak, with `--max-wait 300` if it may hit the limit | Commit the stamps |
+
+Someone runs these locally: they use a personal Claude subscription, so CI cannot. Make all edits
+first: any later edit to a global input makes every stamp stale again.
+
+Routing cases stay at 3 runs because dispatching varies between runs, but they are cheap: a run ends
+as soon as the expected asset fired. The `without` variant runs for lift cases only.
 
 ### How a run works
 
@@ -290,10 +308,17 @@ from that copy, so editing a skill while an eval runs cannot leak into it.
    `--setting-sources project,local`, `--strict-mcp-config` with no servers, no auto-memory, no
    session persistence. Permissions are a strict allowlist (Read, Edit, Write, Grep, Glob, Skill,
    Agent, `dotnet build|test|format`); web, `gh`, `git push` are denied. All project hooks fire.
+   With `runAs`, the session starts as that agent (`claude --agent`), on the model of the eval run.
+   A routing case without `notFires` ends once the expected asset fired.
 4. The trace gives the Skill and Agent tool calls. An injected `InstructionsLoaded` hook records
    which `CLAUDE.md` / `.claude/rules/*` were loaded (stream-json alone does not show this).
 5. Code-change cases: `holdout/` is copied in only **after** the session, then `dotnet test` runs.
 6. The worktree is removed (stray background processes, e.g. the graphify build, are killed first).
+   What could not be removed, such as a locked folder on Windows, is removed by the next eval.
+   Worktrees kept with `EVALS_KEEP_WORKTREES=1` are never removed for you.
+
+A usage limit pauses every run until it resets, if that is within `--max-wait`; otherwise the runs
+still queued end as errors at once. API overload is retried twice. Each repeat starts from a new worktree.
 
 ### Grading
 
@@ -306,7 +331,7 @@ from that copy, so editing a skill while an eval runs cannot leak into it.
 
 A usage limit, timeout, crash, failed `dotnet restore`, a run where the eval settings were not
 applied, or a case/variant with fewer (or more) runs than requested is an **error**, not a fail:
-it says nothing about the asset. Any error means no stamp.
+it says nothing about the asset, so the assets that case covers are not stamped. The others still are.
 
 A code-change run only scores when `dotnet test` exits cleanly: a timeout, a build failure or a
 non-zero exit with no failing test scores 0, so a broken run can never earn lift credit.
@@ -320,15 +345,17 @@ id: tax-deadline-weekend
 description: The deadline rule is explained with the weekend/holiday shift
 kind: knowledge              # routing | knowledge | code-change
 assets: [skill:rentier-tax-rules]   # skill:<n> | rule:<n> | agent:<n> | hook:<n> | claude-md
-commit: <full 40-char SHA>   # the fixture; re-baselining is a deliberate commit
+commit: <full 40-char SHA>   # the fixture, a commit on main; re-baselining is a deliberate commit
 lift: false                  # knowledge/code-change only: also run with the assets removed
 timeoutSec: 300              # default 300 (900 for code-change)
+runAs: orchestrator          # optional: the agent to run as; needs agent:<name> in assets, not with lift
 extraAllow: []               # extra permission rules this case needs, e.g. "Bash(graphify *)"
 prompt: |
   ...
 expect:
   fires: skill:rentier-tax-rules            # routing
-  notFires: [skill:ef-core]                 # routing, optional
+  notFires: [skill:ef-core]                 # routing, optional; the session then runs to its end
+  noEdits: true                             # routing/knowledge, optional: any changed file fails the run
   regex: ['30 days', 'next business day']   # knowledge (case-insensitive)
   notRegex: []                              # knowledge, optional
   holdout:                                  # code-change; files in holdout/ mirror repo paths
@@ -351,6 +378,10 @@ A lift case is only useful when the run *without* the asset can fail. Before wri
 A routing case can also guard against over-triggering: `fires` names the asset that should answer
 and `notFires` the one that should stay quiet (e.g. `arch-routing-not-tax-review`).
 
+An agent needs two kinds of case. A routing case with `runAs: orchestrator` checks that work reaches
+it, which depends on its description. A knowledge case with `runAs: <agent>` asks for a decision at
+the edge of its role, which depends on its instructions.
+
 Routing prompts may be **inspired** by real sessions, but rephrase them: never commit transcript
 text (the repo is public). Safety-critical assets get hand-written correct answers. Every agent
 mistake you catch becomes a new case.
@@ -365,10 +396,15 @@ reads them: YAML and JSON are parsed first (so text inside a case's `prompt: |` 
 and PowerShell drops full-line `#` / `<# #>` comments outside here-strings. Markdown and JS are
 not comment-stripped: Claude reads skills, rules and agents verbatim, comments included.
 
-`npm run stamp` stamps the hashes of the frozen inputs its runs used. If `CLAUDE.md`, `.claude/`
+`npm run stamp` stamps each asset whose cases all ran and passed, so one usage-limit error does not
+discard the run: `npm run stamp -- --resume` repeats only the cases that errored and stamps from both
+runs together. A case that failed is not repeated. Resuming works only while the inputs stay
+unchanged. The tax cases run first, because a limit cuts off whatever runs last.
+
+It stamps the hashes of the frozen inputs its runs used. If `CLAUDE.md`, `.claude/`
 or `evals/` changed while it ran, it writes no stamp and asks you to re-run.
 
-`.claude/hooks/eval-gate.ps1` runs before any `git commit` Claude makes; a command that
+`.claude/hooks/eval-gate.ps1` runs before any `git commit` Claude makes, from the Bash or the PowerShell tool; a command that
 only mentions one is ignored (`.claude/hooks/lib/git-commit-detect.ps1`, shared with the format and
 comment gates). It first works out what
 the commit will record: the staged content for a plain `git commit`, or the working tree when the

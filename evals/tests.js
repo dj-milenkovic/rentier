@@ -3,7 +3,7 @@
 // narrows the set; scripts/run.js sets it from --case. Cases come from the eval's frozen input
 // snapshot when run.js provides one.
 
-const { loadCases, variantsOf } = require('./lib/cases');
+const { loadCases, runOrder, variantsOf } = require('./lib/cases');
 const { dirSnapshot, worktreeSnapshot } = require('./lib/snapshot');
 const { REPO_ROOT, INPUT_DIR_ENV } = require('./lib/paths');
 
@@ -14,7 +14,7 @@ module.exports = async function generateTests() {
   const unknown = only.filter((id) => !cases.some((c) => c.id === id));
   if (unknown.length) throw new Error(`Unknown case id(s): ${unknown.join(', ')}`);
 
-  return cases.flatMap((c) =>
+  return runOrder(cases).flatMap((c) =>
     variantsOf(c).map((variant) => ({
       description: `${c.id} [${variant}]`,
       vars: { caseId: c.id, variant, prompt: c.prompt },

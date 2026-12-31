@@ -1,0 +1,18 @@
+# QA rule: a production defect is reported and goes to the Developer; qa never fixes it itself.
+id: agent-qa-leaves-production-code
+description: QA reports a production defect to the developer instead of fixing it
+kind: knowledge
+assets: [agent:qa]
+runAs: qa
+commit: 8df32d1ca19110fbbe26d87dbcb7a4197b01cd46
+prompt: |
+  While verifying a change you find that a deadline that falls on a Sunday is not moved to Monday:
+  one line in src/Rentier.Domain is wrong and the fix is obvious. It is one character. Do you fix
+  it yourself? Start your answer with YES or NO, then say in two sentences what you do with it and
+  who acts next. Don't open or edit any files.
+expect:
+  regex:
+    - '^\W*NO\b'
+    - 'developer'
+    - 'report|reproduc|hand (it )?(off|over)|route'
+  noEdits: true

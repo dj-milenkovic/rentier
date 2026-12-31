@@ -9,6 +9,7 @@
 //   4. code-change cases: copy holdout/ in, dotnet test
 //   5. grade the run (lib/grade.js), return it in metadata for assertions/grade.js
 //
+// A run cut short by a usage limit or API trouble is repeated from step 1 (lib/retry.js).
 // Infra problems come back as `error`, which promptfoo reports as ERROR (not FAIL).
 
 const path = require('node:path');
@@ -17,10 +18,13 @@ const { dirSnapshot, worktreeSnapshot } = require('./lib/snapshot');
 const { createWorktree, removeWorktree, changedFiles } = require('./lib/worktree');
 const { runClaude } = require('./lib/claude');
 const { restore, gradeHoldout } = require('./lib/holdout');
-const { gradeRun } = require('./lib/grade');
-const { RESULTS_DIR, REPO_ROOT, INPUT_DIR_ENV } = require('./lib/paths');
+const { decidedOnceFired, gradeRun } = require('./lib/grade');
+const { assetFired } = require('./lib/trace');
+const { createLimiter, retryAdvice, withRetry } = require('./lib/retry');
+const { RESULTS_DIR, REPO_ROOT, INPUT_DIR_ENV, MAX_WAIT_ENV } = require('./lib/paths');
 
-const DEFAULT_MODEL = 'claude-sonnet-5-5';
+const DEFAULT_MODEL = 'claude-sonnet-5-6';
+const limiter = createLimiter();
 
 class ClaudeCodeProvider {
   constructor(options = {}) {
@@ -32,7 +36,12 @@ class ClaudeCodeProvider {
     return this.providerId;
   }
 
-  async callApi(_prompt, context) {
+  callApi(_prompt, context) {
+    const maxWaitMs = Number(process.env[MAX_WAIT_ENV] || 0) * 60_000;
+    return withRetry(() => this.runOnce(context), { limiter, maxWaitMs });
+  }
+
+  async runOnce(context) {
     const { caseId, variant } = context.vars;
     const model = process.env.EVALS_MODEL || this.config.model || DEFAULT_MODEL;
     let c;
@@ -60,6 +69,7 @@ class ClaudeCodeProvider {
     }
 
     try {
+      if (c.runAs && !inputs.has(`.claude/agents/${c.runAs}.md`)) return { error: `case ${caseId}: no agent '${c.runAs}' to run as` };
       if (c.kind === 'code-change') {
         const restoreError = await restore(worktree);
         if (restoreError) return { error: restoreError };
@@ -72,8 +82,10 @@ class ClaudeCodeProvider {
         timeoutSec: c.timeoutSec,
         extraAllow: c.extraAllow,
         workDir,
+        runAs: c.runAs,
+        stopWhen: decidedOnceFired(c) ? (trace) => assetFired(trace, c.expect.fires) : null,
       });
-      if (run.infraError) return { error: run.infraError, metadata: { caseId, variant, runDir: workDir } };
+      if (run.infraError) return { error: run.infraError, retry: retryAdvice(run.trace), metadata: { caseId, variant, runDir: workDir } };
 
       if (c.kind === 'code-change') {
         run.holdout = await gradeHoldout({
@@ -85,17 +97,19 @@ class ClaudeCodeProvider {
         });
         if (run.holdout.infraError) return { error: run.holdout.infraError, metadata: { caseId, variant, runDir: workDir } };
       }
+      if (c.expect.noEdits) run.changes = changedFiles(worktree);
       const grade = gradeRun(c, run);
 
       return {
         output: run.trace.finalText,
-        cost: run.trace.result.costUsd ?? undefined,
+        cost: run.trace.result?.costUsd ?? undefined,
         metadata: {
           caseId,
           variant,
           model: run.trace.model,
           grade,
           durationMs: run.durationMs,
+          stoppedEarly: run.stoppedEarly,
           runDir: workDir,
           trace: {
             skills: run.trace.skills,
@@ -103,7 +117,7 @@ class ClaudeCodeProvider {
             rules: run.trace.rules,
             instructions: run.trace.instructions.map((i) => `${i.file} (${i.reason})`),
             toolUses: run.trace.toolUses,
-            permissionDenials: run.trace.result.permissionDenials,
+            permissionDenials: run.trace.result?.permissionDenials ?? [],
           },
         },
       };

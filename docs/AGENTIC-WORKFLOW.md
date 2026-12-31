@@ -9,25 +9,27 @@ five lifecycle agents share. Each agent file points here instead of repeating th
 
 | Agent | Role | Model | Writes | Never |
 |---|---|---|---|---|
-| `orchestrator` | Staff Technical Program Manager: discover, classify risk, route, aggregate | claude-opus-5-5 | nothing | edits code, commits, approves plans |
-| `planner` | Principal Software Architect: implementation-ready plan | claude-opus-5-5 | plan files in `.handoff/` only | edits repo files, runs builds/tests |
-| `developer` | Staff Software Engineer: test-first, small changes | claude-sonnet-5-5 | production code + its tests | claims independent QA/review, commits |
-| `qa` | Principal Quality Engineer: risk-based verification | claude-sonnet-5-5 | tests, fixtures, QA assets | changes production code to make a test pass |
-| `code-reviewer` | Principal Engineer, independent reviewer | claude-opus-5-5 | nothing | edits, authors fixes, reviews own work |
+| `orchestrator` | Staff Technical Program Manager: discover, classify risk, route, aggregate | claude-opus-5-6 | nothing | edits code, commits, approves plans |
+| `planner` | Principal Software Architect: implementation-ready plan | claude-opus-5-6 | plan files in `.handoff/` only | edits repo files, runs builds/tests |
+| `developer` | Staff Software Engineer: test-first, small changes | claude-sonnet-5-6 | production code + its tests | claims independent QA/review, commits |
+| `qa` | Principal Quality Engineer: risk-based verification | claude-sonnet-5-6 | tests, fixtures, QA assets | changes production code to make a test pass |
+| `code-reviewer` | Principal Engineer, independent reviewer | claude-opus-5-6 | nothing | edits, authors fixes, reviews own work |
 
-Helpers (on demand, called by the Orchestrator or Developer, same gates apply):
+Helpers (on demand, called by the Orchestrator or a human, same gates apply):
 `dotnet-janitor` (behaviour-preserving cleanup), `dotnet-upgrade` (TFM/SDK migrations).
-Built-in `Explore` does read-only search; built-in `general-purpose` on `claude-haiku-5-5` runs approved
-mechanical git steps.
+Built-in `Explore` does read-only search; built-in `general-purpose` on the `haiku`
+alias runs approved mechanical git steps.
 
-Skills hold the deep knowledge and are loaded by the agents on demand:
+Skills hold the deep knowledge and are loaded by the agents on demand (each agent has the `Skill`
+tool):
 `clean-architecture`, `rentier-tax-rules`, `rentier-unit-tests`, `rentier-integration-tests`,
 `rentier-ui-tests`, `rentier-ui-design`, `ef-core`, `csharp-async`, `csharp-xunit`,
 `accessibility-review`, `ux-contract`.
 
 ## How to run it
 
-The Orchestrator must be the **main session**, because subagents cannot start other subagents:
+The Orchestrator must be the **main session**: the human approves each gate there, and its list of
+allowed agents (`Agent(planner, ...)`) is enforced only for the main session:
 
 ```bash
 claude --agent orchestrator
@@ -120,11 +122,10 @@ applies those principles only; it never claims to be, or imitates, that person.
 
 ## Model routing
 
-- Models are pinned by full ID (`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`),
-  not by the `opus`/`sonnet` aliases, so an agent's behaviour changes only when a commit
+- Agents pin their model by full ID (`claude-opus-5-6`, `claude-sonnet-5-6`), not by the `opus`/`sonnet` aliases, so an agent's behaviour changes only when a commit
   changes it, and it matches the model the evals are stamped with. Bump the IDs together,
-  in one commit, then re-stamp the evals.
-
+  in one commit, then re-stamp the evals. The one exception is a per-dispatch override, which
+  accepts only an alias (`haiku` for mechanical git steps).
 - Use each agent's declared `model` by default. Override only before dispatching a single
   task, only when its risk or reasoning depth materially differs, and never mid-run.
 - Escalate to a stronger model for security-sensitive changes, migrations, broad

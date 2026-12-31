@@ -57,4 +57,13 @@ function killTree(child) {
   else child.kill('SIGKILL');
 }
 
-module.exports = { resolveExecutable, killWindowsProcessTree, killTree };
+// Build servers outlive the `dotnet` command that started them and keep files of the worktree open,
+// which on Windows makes the worktree impossible to delete. Their command line does not name the
+// worktree, so they cannot be found and killed afterwards: do not start them at all.
+const NO_BUILD_SERVERS = {
+  MSBUILDDISABLENODEREUSE: '1',
+  DOTNET_CLI_USE_MSBUILD_SERVER: '0',
+  UseSharedCompilation: 'false',
+};
+
+module.exports = { NO_BUILD_SERVERS, resolveExecutable, killWindowsProcessTree, killTree };
