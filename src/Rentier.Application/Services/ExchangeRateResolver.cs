@@ -18,8 +18,8 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
     private readonly ILogger<ExchangeRateResolver> _logger;
 
     // Fetcher error codes that mean "the rate source could not be reached or read right now":
-    // NBS_HTTP_ERROR (network/HTTP failure) and NBS_SCRAPE_ERROR (the web-app fallback, used
-    // after the primary API failed, returned an unreadable page).
+    // NBS_HTTP_ERROR (network/HTTP failure) and NBS_SCRAPE_ERROR (the NBS web app returned an
+    // unreadable page).
     private static readonly HashSet<string> TRANSIENT_SOURCE_ERRORS =
         new(StringComparer.OrdinalIgnoreCase) { ErrorCodes.NBS_HTTP_ERROR, ErrorCodes.NBS_SCRAPE_ERROR };
 
@@ -35,7 +35,7 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
         DateOnly date,
         string currency,
         HolidayConf holidays,
-        int maxLookbackDays = BusinessDayResolver.DefaultMaxLookbackDays,
+        int maxLookbackDays = RateLookback.DefaultMaxLookbackDays,
         IReadOnlyList<IbkrExchangeRate>? brokerRates = null,
         CancellationToken ct = default)
     {
@@ -51,7 +51,7 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
     /// Synthesizes a rate for a currency NBS does not publish from the broker's rate to a pivot
     /// currency (the statement's <c>ToCurrency</c>, usually the account base currency) × the NBS
     /// rate of that pivot. Both legs must share one date: the broker row must be dated on the day
-    /// whose NBS pivot rate applies (the income date, or the business day the walk-back reached).
+    /// whose NBS pivot rate applies (the income date, or the earlier date the walk-back reached).
     /// A statement without such a row fails with <see cref="ErrorCodes.CROSS_RATE_DATE_MISMATCH"/>
     /// rather than borrowing a rate from another date. Falls back to <paramref name="original"/>
     /// when no broker rate exists for the currency or the pivot has no NBS rate; a pivot whose
@@ -149,7 +149,7 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
         }
 
         var triedDates = new List<DateOnly> { date };
-        foreach (var candidate in BusinessDayResolver.WalkBackward(date, holidays, maxLookbackDays))
+        foreach (var candidate in RateLookback.EarlierDays(date, maxLookbackDays))
         {
             ct.ThrowIfCancellationRequested();
             var fallbackResult = await _fetcher.FetchRateAsync(candidate, currency, ct);
@@ -186,7 +186,7 @@ public sealed class ExchangeRateResolver : IExchangeRateResolver
     /// <summary>
     /// Maps a temporary rate-source failure to <see cref="ErrorCodes.RATE_SOURCE_UNAVAILABLE"/> so
     /// callers can retry later instead of treating the rate as permanently missing; other errors
-    /// (unsupported currency, unparseable response) are returned unchanged.
+    /// (unsupported currency, unclassified failure) are returned unchanged.
     /// </summary>
     private static Error Classify(Error error, string currency, DateOnly date)
         => TRANSIENT_SOURCE_ERRORS.Contains(error.Code)

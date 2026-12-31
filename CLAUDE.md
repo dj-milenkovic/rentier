@@ -27,7 +27,7 @@ map, ViewModel pattern, navigation model, and UX contracts before adding a featu
 ```
 src/Rentier.Domain/          Entities, value objects (MailboxCursor, HolidayConf), DomainException
 src/Rentier.Application/     Commands/, Handlers/, Queries/, DTOs, IRepository interfaces
-src/Rentier.Infrastructure/  Persistence (EF Core/SQLite), ExchangeRates (NbsExchangeRateFetcher), Parsing (IbkrCsvParser), Serialization (PpOpoXmlSerializer), mail sync (MailKit)
+src/Rentier.Infrastructure/  Persistence (EF Core/SQLite), ExchangeRates (NbsWebScraper), Parsing (IbkrCsvParser), Serialization (PpOpoXmlSerializer), mail sync (MailKit)
 src/Rentier.Desktop/         Views/ (Avalonia XAML), ViewModels/, Composition/, Services/, Converters/, Dialogs/, Program.cs
 tests/Rentier.UnitTests/           Domain + Application tests (no I/O)
 tests/Rentier.Infrastructure.Tests/  EF Core/SQLite, parser, serializer integration tests

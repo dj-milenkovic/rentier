@@ -6,7 +6,7 @@ public enum ExchangeRateSourceType
     /// <summary>NBS rate for the exact income date.</summary>
     Exact = 0,
 
-    /// <summary>NBS rate from a prior business day (the income date had no published rate).</summary>
+    /// <summary>NBS rate from the nearest earlier date on which NBS formed a list (the income date had none).</summary>
     Fallback = 1,
 
     /// <summary>

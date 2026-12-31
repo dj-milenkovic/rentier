@@ -263,6 +263,7 @@ public static class Strings
     public static string Update_Error_Message => "Update failed: {0}";
     public static string Update_Retry_Button => "Retry";
     public static string Update_Dismiss_Button => "Dismiss";
+    public static string StrayData_Warning_Message => "Older Rentier data was found in {0} and is not being used. Before you import anything, close Rentier, rename {1}, then move the old folder to that path. If you already added data in this version, keep both folders and check your old filings so you do not declare the same income twice.";
 
     // Update failure reasons, shown after Update_Error_Message's prefix; chosen by error code
     public static string Update_Error_NotInstalled => "this copy of Rentier cannot update itself. Download the new version from the Releases page.";

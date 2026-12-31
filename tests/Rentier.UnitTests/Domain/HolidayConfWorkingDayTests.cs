@@ -37,13 +37,4 @@ public class HolidayConfWorkingDayTests
 
         deadline.Should().Be(new DateOnly(2024, 6, 4));
     }
-
-    [Fact]
-    public void IsBusinessDay_AgreesWithIsWorkingDay()
-    {
-        var calendar = Calendar();
-        var days = Enumerable.Range(0, 14).Select(i => new DateOnly(2024, 4, 28).AddDays(i));
-
-        days.Should().OnlyContain(d => BusinessDayResolver.IsBusinessDay(d, calendar) == calendar.IsWorkingDay(d));
-    }
 }

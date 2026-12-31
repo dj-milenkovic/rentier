@@ -72,11 +72,11 @@ Serbian tax due = max(gross Serbian tax − WHT in RSD, 0)
 
 All amounts are reported in **RSD**. Rentier uses the **NBS middle rate** for the income date.
 
-- If a rate is not published for that day (weekend/holiday), the last prior business day's rate is used.
+- If NBS formed no list on that day (weekend, holiday or any other day), the rate from the nearest earlier day on which it did is used; Rentier asks NBS about each earlier day rather than assuming which days have a list.
 - That earlier rate is never used for a date that can still get its own: an income date in the future reports an error (manual entries with a future date are refused), and income dated today waits for NBS to publish today's list — the statement is retried on the next sync, and a manual entry asks you to try again later.
-- Rates are cached in the local SQLite database for efficiency.
+- Rates are cached in the local SQLite database for efficiency. A rate that is not a valid positive number is never used or stored.
 - IBKR's own rates (`Base Currency Exchange Rate`) are used only for currencies NBS doesn't publish at all: the statement's rate to your account's base currency × the NBS rate of that base currency, both taken on the same date — the date of the NBS rate that applies to the income date. Such filings are marked as using a cross-rate. If the statement has no IBKR rate for that date (statements often list rates only for the period end), Rentier never borrows a rate from another date: the filing reports an error and must be filed manually. A currency NBS does publish never falls back to an IBKR rate — not even when no NBS rate is found within the look-back period; that filing reports an error instead.
-- If NBS **cannot be reached** (network or service outage), Rentier never substitutes an earlier day's rate or an IBKR rate — the NBS rate for that day may well exist. Instead nothing from that statement is saved, and the statement is retried automatically on the next sync. After 3 failed attempts it is marked as **Error**, with the reason shown, so it can be looked at.
+- If NBS **cannot be reached** (network or service outage), or its exchange-rate list for that day cannot be read correctly, Rentier never substitutes an earlier day's rate or an IBKR rate — the NBS rate for that day may well exist. Instead nothing from that statement is saved, and the statement is retried automatically on the next sync. After 3 failed attempts it is marked as **Error**, with the reason shown, so it can be looked at.
 
 ---
 

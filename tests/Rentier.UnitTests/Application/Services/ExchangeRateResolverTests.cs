@@ -89,18 +89,18 @@ public class ExchangeRateResolverTests
     }
 
     [Fact]
-    public async Task ResolveAsync_NbsParseError_ReturnsImmediatelyNoWalkback()
+    public async Task ResolveAsync_UnclassifiedFetcherError_ReturnsItUnchangedWithoutWalkback()
     {
         var date = new DateOnly(2024, 6, 15);
         var fetcher = Substitute.For<IExchangeRateFetcher>();
         fetcher.FetchRateAsync(date, "USD", Arg.Any<CancellationToken>())
-            .Returns(Result<ExchangeRate, Error>.Failure(new Error("NBS_PARSE_ERROR", "bad xml")));
+            .Returns(Result<ExchangeRate, Error>.Failure(new Error("UNEXPECTED_ERROR", "bad xml")));
 
         var resolver = MakeResolver(fetcher);
         var result = await resolver.ResolveAsync(date, "USD", NoHolidays(), ct: TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be("NBS_PARSE_ERROR");
+        result.Error.Code.Should().Be("UNEXPECTED_ERROR");
         await fetcher.Received(1).FetchRateAsync(Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -172,7 +172,7 @@ public class ExchangeRateResolverTests
     }
 
     [Fact]
-    public async Task ResolveAsync_WalkBackHitsParseError_ReturnsThatError()
+    public async Task ResolveAsync_WalkBackHitsUnclassifiedError_ReturnsThatError()
     {
         var saturday = new DateOnly(2024, 6, 15);
         var friday = new DateOnly(2024, 6, 14);
@@ -180,12 +180,12 @@ public class ExchangeRateResolverTests
         fetcher.FetchRateAsync(saturday, "USD", Arg.Any<CancellationToken>())
             .Returns(Result<ExchangeRate, Error>.Failure(new Error("RATE_NOT_FOUND", "weekend")));
         fetcher.FetchRateAsync(friday, "USD", Arg.Any<CancellationToken>())
-            .Returns(Result<ExchangeRate, Error>.Failure(new Error("NBS_PARSE_ERROR", "bad xml")));
+            .Returns(Result<ExchangeRate, Error>.Failure(new Error("UNEXPECTED_ERROR", "bad xml")));
 
         var result = await MakeResolver(fetcher)
             .ResolveAsync(saturday, "USD", NoHolidays(), ct: TestContext.Current.CancellationToken);
 
-        result.Error.Code.Should().Be("NBS_PARSE_ERROR");
+        result.Error.Code.Should().Be("UNEXPECTED_ERROR");
     }
 
     [Fact]
@@ -236,13 +236,99 @@ public class ExchangeRateResolverTests
     }
 
     [Fact]
-    public async Task ResolveAsync_IncomeJan2WithNewYearHolidays_NeverFetchesTheJan1Holiday()
+    public async Task ResolveAsync_IncomeJan2WithNewYearHolidays_AsksNbsAboutTheJan1Holiday()
     {
         var incomeDate = new DateOnly(2025, 1, 2);
         var fetcher = NewYearFetcher(incomeDate, new DateOnly(2024, 12, 31));
 
         await MakeResolver(fetcher).ResolveAsync(incomeDate, "USD", NewYearHolidays(), ct: TestContext.Current.CancellationToken);
 
-        await fetcher.DidNotReceive().FetchRateAsync(new DateOnly(2025, 1, 1), "USD", Arg.Any<CancellationToken>());
+        await fetcher.Received(1).FetchRateAsync(new DateOnly(2025, 1, 1), "USD", Arg.Any<CancellationToken>());
+    }
+
+    private static IExchangeRateFetcher FetcherWithListsOn(params DateOnly[] published)
+    {
+        var fetcher = Substitute.For<IExchangeRateFetcher>();
+        fetcher.FetchRateAsync(Arg.Any<DateOnly>(), "USD", Arg.Any<CancellationToken>())
+            .Returns(Result<ExchangeRate, Error>.Failure(new Error("RATE_NOT_FOUND", "no list")));
+        foreach (var day in published)
+        {
+            fetcher.FetchRateAsync(day, "USD", Arg.Any<CancellationToken>())
+                .Returns(Result<ExchangeRate, Error>.Success(new ExchangeRate(day, "USD", 104.10m)));
+        }
+
+        return fetcher;
+    }
+
+    [Fact]
+    public async Task ResolveAsync_SundayIncome_AsksNbsAboutSaturday()
+    {
+        var sunday = new DateOnly(2024, 6, 16);
+        var saturday = new DateOnly(2024, 6, 15);
+        var friday = new DateOnly(2024, 6, 14);
+        var fetcher = FetcherWithListsOn(friday);
+
+        var result = await MakeResolver(fetcher).ResolveAsync(sunday, "USD", NoHolidays(), ct: TestContext.Current.CancellationToken);
+
+        result.Value.SourceDate.Should().Be(friday);
+        result.Value.SourceType.Should().Be(ExchangeRateSourceType.Fallback);
+        await fetcher.Received(1).FetchRateAsync(saturday, "USD", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ResolveAsync_HolidayWithNbsList_UsesThatDay()
+    {
+        var incomeDate = new DateOnly(2024, 6, 13);
+        var holidayWithList = incomeDate.AddDays(-1);
+        var fetcher = FetcherWithListsOn(holidayWithList);
+        var holidays = new HolidayConf([holidayWithList]);
+
+        var result = await MakeResolver(fetcher).ResolveAsync(incomeDate, "USD", holidays, ct: TestContext.Current.CancellationToken);
+
+        result.Value.SourceDate.Should().Be(holidayWithList);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_LongHolidayBlock_FindsListSevenDaysBack()
+    {
+        var incomeDate = new DateOnly(2024, 5, 6);
+        var april30 = new DateOnly(2024, 4, 30);
+        var fetcher = FetcherWithListsOn(april30);
+        var holidays = new HolidayConf([new DateOnly(2024, 5, 1), new DateOnly(2024, 5, 2), new DateOnly(2024, 5, 3)]);
+
+        var result = await MakeResolver(fetcher).ResolveAsync(incomeDate, "USD", holidays, ct: TestContext.Current.CancellationToken);
+
+        result.Value.SourceDate.Should().Be(april30);
+        await fetcher.Received(7).FetchRateAsync(Arg.Any<DateOnly>(), "USD", Arg.Any<CancellationToken>());
+        foreach (var day in new[] { 5, 4, 3, 2, 1 })
+            await fetcher.Received(1).FetchRateAsync(new DateOnly(2024, 5, day), "USD", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ResolveAsync_NbsSkippedNonHolidayWeekday_WalksPastIt()
+    {
+        var incomeDate = new DateOnly(2025, 1, 7);
+        var jan3 = new DateOnly(2025, 1, 3);
+        var fetcher = FetcherWithListsOn(jan3);
+        var holidays = new HolidayConf([incomeDate]);
+
+        var result = await MakeResolver(fetcher).ResolveAsync(incomeDate, "USD", holidays, ct: TestContext.Current.CancellationToken);
+
+        result.Value.SourceDate.Should().Be(jan3);
+        await fetcher.Received(1).FetchRateAsync(new DateOnly(2025, 1, 6), "USD", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ResolveAsync_MaxLookbackExhausted_FetchesEveryCalendarDay()
+    {
+        var date = new DateOnly(2024, 6, 13);
+        var fetcher = FetcherWithListsOn();
+
+        var result = await MakeResolver(fetcher).ResolveAsync(date, "USD", NoHolidays(), maxLookbackDays: 3, ct: TestContext.Current.CancellationToken);
+
+        result.Error.Code.Should().Be("RATE_NOT_FOUND");
+        await fetcher.Received(4).FetchRateAsync(Arg.Any<DateOnly>(), "USD", Arg.Any<CancellationToken>());
+        foreach (var offset in new[] { 0, 1, 2, 3 })
+            await fetcher.Received(1).FetchRateAsync(date.AddDays(-offset), "USD", Arg.Any<CancellationToken>());
     }
 }
