@@ -1,4 +1,4 @@
-# PreToolUse (Bash) hook: block a `git commit` while the solution is not formatted,
+# PreToolUse (Bash, PowerShell) hook: block a `git commit` while the solution is not formatted,
 # so a commit can never trip CI's fast-fail `dotnet format --verify-no-changes` gate.
 #
 # format-on-edit.ps1 only fixes whitespace in the one file an Edit/Write just touched;

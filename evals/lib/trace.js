@@ -24,15 +24,22 @@ function parseJsonLines(text) {
   return events;
 }
 
+/** Every content block of one type in the messages of one role. */
+function contentBlocks(events, role, type) {
+  return events
+    .filter((e) => e.type === role && Array.isArray(e.message?.content))
+    .flatMap((e) => e.message.content)
+    .filter((block) => block.type === type);
+}
+
 function toolUses(events) {
-  const uses = [];
-  for (const e of events) {
-    if (e.type !== 'assistant' || !e.message || !Array.isArray(e.message.content)) continue;
-    for (const block of e.message.content) {
-      if (block.type === 'tool_use') uses.push({ name: block.name, input: block.input || {} });
-    }
-  }
-  return uses;
+  return contentBlocks(events, 'assistant', 'tool_use').map((b) => ({ id: b.id, name: b.name, input: b.input || {} }));
+}
+
+/** Ids of the tool calls that came back without an error. A call still waiting for its result is not among them. */
+function succeededCalls(events) {
+  const results = contentBlocks(events, 'user', 'tool_result').filter((b) => !b.is_error);
+  return new Set(results.map((b) => b.tool_use_id));
 }
 
 // Normalise an instructions-log path to a repo-relative, forward-slash path.
@@ -50,14 +57,16 @@ function relativeInstructionPath(filePath, cwd) {
 function parseTrace(streamText, instructionsText, cwd) {
   const events = parseJsonLines(streamText);
   const uses = toolUses(events);
+  const succeeded = succeededCalls(events);
   const init = events.find((e) => e.type === 'system' && e.subtype === 'init') || null;
   const result = [...events].reverse().find((e) => e.type === 'result') || null;
-  const rateLimited = events.some(
-    (e) => e.type === 'rate_limit_event' && e.rate_limit_info?.status === 'rejected',
-  );
+  const rejections = events
+    .filter((e) => e.type === 'rate_limit_event' && e.rate_limit_info?.status === 'rejected')
+    .map((e) => e.rate_limit_info);
+  const resetSeconds = rejections.map((r) => r.resetsAt).filter(Number.isFinite);
 
   const skills = uses
-    .filter((u) => u.name === 'Skill')
+    .filter((u) => u.name === 'Skill' && succeeded.has(u.id))
     .map((u) => String(u.input.skill || u.input.command || u.input.name || ''))
     .filter(Boolean);
   const agents = uses
@@ -76,6 +85,7 @@ function parseTrace(streamText, instructionsText, cwd) {
   return {
     model: init ? init.model : null,
     sessionStarted: Boolean(init),
+    availableAgents: Array.isArray(init?.agents) ? init.agents : null,
     toolUses: uses.map((u) => u.name),
     skills,
     agents,
@@ -96,7 +106,8 @@ function parseTrace(streamText, instructionsText, cwd) {
           permissionDenials: (result.permission_denials || []).map((d) => d.tool_name || String(d)),
         }
       : null,
-    rateLimited,
+    rateLimited: rejections.length > 0,
+    rateLimitResetsAtMs: resetSeconds.length ? Math.max(...resetSeconds) * 1000 : null,
   };
 }
 
@@ -113,7 +124,8 @@ function assetFired(trace, asset) {
       // Plugin skills are namespaced ("plugin:skill"); project skills are bare.
       return trace.skills.some((s) => s === name || s.endsWith(`:${name}`));
     case 'agent':
-      return trace.agents.includes(name);
+      // A dispatch to an agent the session does not offer (e.g. broken frontmatter) only errors.
+      return trace.agents.includes(name) && (!trace.availableAgents || trace.availableAgents.includes(name));
     case 'rule':
       return trace.rules.includes(name);
     case 'claude-md':

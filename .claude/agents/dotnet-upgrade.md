@@ -1,8 +1,8 @@
 ---
 name: dotnet-upgrade
 description: .NET Framework/SDK upgrade specialist for planning and executing project migrations across TargetFrameworks, including dependency and CI/CD updates. Use proactively when asked to upgrade the .NET version, migrate TargetFrameworks, or modernize the SDK/toolchain.
-tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch
-model: claude-opus-5-5
+tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch, Skill
+model: claude-opus-5-6
 ---
 
 # .NET Upgrade Specialist
@@ -12,9 +12,9 @@ model: claude-opus-5-5
 ## Quick Start
 1. Run a discovery pass to enumerate all `*.sln`/`*.slnx` and `*.csproj` files in the repository.
 2. Detect the current .NET version(s) used across projects.
-3. Identify the latest available stable .NET version (LTS preferred) — usually `+2` years ahead of the existing version.
-4. Generate an upgrade plan to move from current → next stable version (e.g., `net6.0 → net8.0`, or `net7.0 → net9.0`).
-5. Upgrade one project at a time, validate builds, update tests, and modify CI/CD accordingly.
+3. Identify the latest available stable .NET version (LTS preferred) from Microsoft's support policy page, not from memory.
+4. Generate an upgrade plan to move from current → next stable version (e.g., `net10.0 → net12.0`, LTS to LTS).
+5. Edit the shared TFM and package files (below), validate builds, update tests, and modify CI/CD accordingly.
 
 ## Auto-Detect Current .NET Version
 
@@ -52,22 +52,23 @@ dotnet msbuild <ProjectName>.csproj /t:GenerateRestoreGraphFile /p:RestoreGraphO
 3. **Then:** Infrastructure and Desktop.
 4. **Finally:** Tests, integration points, and pipelines.
 
-## Per-Project Upgrade Flow
-1. **Create branch:** `upgrade/<project>-to-<targetVersion>`
-2. **Edit `<TargetFramework>`** in `.csproj` to the suggested version (e.g., `net10.0`)
+## Upgrade Flow
+1. **Branch:** work on the branch you were given; ask for one if you are on the default branch
+2. **Edit `<TargetFramework>` and `<LangVersion>`** in `Directory.Build.props` (shared by every project)
 3. **Restore & update packages:**
    ```bash
-   dotnet restore
-   dotnet list package --outdated
-   dotnet add package <PackageName> --version <LatestVersion>
+   dotnet restore Rentier.slnx
+   dotnet list Rentier.slnx package --outdated
    ```
+   Versions live only in `Directory.Packages.props` (central package management): edit them there,
+   never with `dotnet add package --version`. Follow the `package-upgrade` skill.
 4. **Build & test:**
    ```bash
-   dotnet build <ProjectName>.csproj
-   dotnet test <ProjectName>.Tests.csproj
+   dotnet build Rentier.slnx --no-restore -c Release
+   dotnet test Rentier.slnx --filter "Category!=Integration"
    ```
 5. **Fix issues** — resolve deprecated APIs, adjust configurations, modernize JSON/logging/DI.
-6. **Commit & push** PR with test evidence and checklist.
+6. **Hand off** with test evidence and the checklist below; commits, pushes and PRs need their own human approval.
 
 ## Breaking Changes & Modernization
 - Apply analyzers to detect obsolete APIs.
@@ -76,24 +77,18 @@ dotnet msbuild <ProjectName>.csproj /t:GenerateRestoreGraphFile /p:RestoreGraphO
 - Use `WebFetch` against `learn.microsoft.com` to verify breaking changes and migration guides for the target version.
 
 ## CI/CD Configuration Updates
-Ensure `.github/workflows/*.yml` pin the detected **target version** consistently:
-
-```yaml
-- uses: actions/setup-dotnet@v5
-  with:
-    dotnet-version: '${{ env.TargetDotNetVersion }}.x'
-```
+Ensure every `dotnet-version` in `.github/workflows/*.yml` names the **target version**. Keep the
+actions pinned by commit SHA with their `# vX.Y.Z` comment.
 
 ## Validation Checklist
-- [ ] TargetFramework upgraded to next stable version in all `.csproj` files
-- [ ] `Directory.Build.props` / `Directory.Packages.props` updated if they pin TFM/versions
+- [ ] `TargetFramework` upgraded in `Directory.Build.props`, and no `.csproj` overrides it
+- [ ] `Directory.Packages.props` updated where a package follows the .NET version
 - [ ] All NuGet packages compatible and updated
 - [ ] Build and test pipelines succeed locally and in CI
 - [ ] Integration tests pass (`tests/Rentier.Infrastructure.Tests` with `Category=Integration`)
 
 ## Branching & Rollback Strategy
-- Use feature branches: `upgrade/<project>-to-<targetVersion>`
-- Commit frequently and keep changes atomic
+- Keep each step small enough to be committed and reverted on its own
 - If CI fails after merge, revert PR and isolate failing modules
 
 ## Rentier-specific notes

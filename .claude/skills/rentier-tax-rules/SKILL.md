@@ -103,7 +103,7 @@ created and must still be submitted (informational filing obligation).
   changes a `Manual` row (user-entered or edited on the Holidays page, or stored before 0019).
 
 Examples: income 2024-03-01 → raw 2024-03-31 (Sunday) → **2024-04-01**; income
-2024-04-30 → raw 2024-05-30 (holiday) → **2024-05-31**.
+2024-01-16 → raw 2024-02-15 (Thursday, holiday) → 02-16 (holiday) → 02-17 (Saturday) → **2024-02-19**.
 
 ## Exchange rates
 

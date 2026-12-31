@@ -70,14 +70,16 @@ All brushes live in `src/Rentier.Desktop/Assets/Styles/Theme.axaml` inside
 
 ### Status brushes
 
-| Key | Dark Fg | Light Fg | Dark Bg | Light Bg |
-|-----|---------|----------|---------|----------|
-| `RentierDangerForegroundBrush` | `#EF4444` | `#DC2626` | — | — |
-| `RentierDangerBackgroundBrush` | `#2D0A0A` | `#FEF2F2` | — | — |
-| `RentierWarningForegroundBrush` | `#F59E0B` | `#D97706` | — | — |
-| `RentierWarningBackgroundBrush` | `#2D1800` | `#FFFBEB` | — | — |
-| `RentierSuccessForegroundBrush` | `#22C55E` | `#16A34A` | — | — |
-| `RentierSuccessBackgroundBrush` | `#0A2D14` | `#F0FDF4` | — | — |
+| Key | Dark | Light |
+|-----|------|-------|
+| `RentierDangerForegroundBrush` | `#EF4444` | `#DC2626` |
+| `RentierDangerBackgroundBrush` | `#2D0A0A` | `#FEF2F2` |
+| `RentierWarningForegroundBrush` | `#F59E0B` | `#D97706` |
+| `RentierWarningBackgroundBrush` | `#2D1800` | `#FFFBEB` |
+| `RentierSuccessForegroundBrush` | `#22C55E` | `#16A34A` |
+| `RentierSuccessBackgroundBrush` | `#0A2D14` | `#F0FDF4` |
+| `RentierInfoForegroundBrush` | `#60A5FA` | `#2563EB` |
+| `RentierInfoBackgroundBrush` | `#0B1F3A` | `#EFF6FF` |
 
 ### Filing status badge brushes (theme-invariant — always saturated)
 
@@ -123,6 +125,7 @@ Always prefer class-scoped styles over global overrides.
 | Selector / Class | Purpose |
 |------------------|---------|
 | `Button.accent` | Blue filled call-to-action button |
+| `Button.compact` | Small button for dense rows |
 | `Border.card` | Card surface — applies background, shadow, corner radius, padding |
 | `ListBox.sidebar-nav` | Sidebar navigation list — handles hover/selected states |
 
@@ -182,7 +185,8 @@ When in doubt, replace arcs with Bezier curves or sharp-corner equivalents.
 
 ### Nav icon loading
 
-Icons are loaded from app resources via `TryGetResource` in `MainWindowViewModel`:
+Icons are loaded from app resources via `TryGetResource` in
+`NavigationEntriesFactory` (`Composition/`):
 
 ```csharp
 private static StreamGeometry? NavIcon(string key)
@@ -194,8 +198,8 @@ private static StreamGeometry? NavIcon(string key)
 }
 ```
 
-All `NavigationEntry` objects are built in the constructor — the resource dictionary
-must be loaded before the ViewModel is constructed. Icons are 18×18 in the sidebar
+`NavigationEntriesFactory.Create()` builds every `NavigationEntry`, so the resource dictionary
+must be loaded before it runs. Icons are 18×18 in the sidebar
 template (`PathIcon Width="18" Height="18"`).
 
 ---
@@ -219,22 +223,18 @@ MainWindow.axaml
                         └── TextBlock ← label
 ```
 
-### NavigationEntry record
+### NavigationEntry
 
-```csharp
-public record NavigationEntry(
-    string Label,
-    ReactiveObject ViewModel,
-    StreamGeometry? Icon = null,
-    bool IsVisible = true);
-```
+`ViewModels/NavigationEntry.cs` is a `ReactiveObject` class (label, `LabelKey`, icon, `ViewModel`,
+`IsVisible`, `IsActive`, and `IsGroup`/`Children` for collapsible groups). The sidebar highlight binds
+to `IsActive`, not to the ListBox selection. Add entries in `NavigationEntriesFactory`.
 
 ### Window startup
 
 ```xml
 <Window WindowStartupLocation="CenterScreen"
         Width="1000" Height="640"
-        MinWidth="800" MinHeight="520">
+        MinWidth="1000" MinHeight="520">
 ```
 
 ---
@@ -297,12 +297,11 @@ when scaled down.
 | File | Responsibility |
 |------|---------------|
 | `Services/IThemeService.cs` | `ThemePreference { System, Light, Dark }` enum + interface |
-| `Services/ThemeService.cs` | Persists to `%LOCALAPPDATA%\Rentier\ui.json`; applies `Application.Current!.RequestedThemeVariant` via `Dispatcher.UIThread` |
-| `App.axaml.cs` | Calls `ThemeService.ApplyOnStartup()` before the window opens |
+| `Services/ThemeService.cs` | Persists to `ui.json` in `AppPaths.RootDirectory`; applies `Application.Current!.RequestedThemeVariant` via `Dispatcher.UIThread` |
+| `App.axaml.cs` | Calls `ThemeService.ApplyOnStartup(preference)` before the window opens |
 | `ViewModels/AppearanceSettingsViewModel.cs` | Reactive `SelectedTheme` — auto-saves on change, no explicit save command needed |
 | `Views/AppearanceSettingsView.axaml` | RadioButtons for System / Light / Dark, `GroupName="ThemeGroup"` |
-| `Views/SettingsView.axaml` | `TabItem Header="Appearance"` with `AppearanceSettingsView` as content |
-| `CompositionRoot.cs` | `IThemeService` → singleton; `AppearanceSettingsViewModel` → transient |
+| `CompositionRoot.cs` | `IThemeService` → singleton; `AppearanceSettingsViewModel` → singleton |
 
 ---
 
@@ -334,6 +333,7 @@ Always use `global::Avalonia.Application.Current` to avoid namespace collision w
 | Converter | Token mapping |
 |-----------|--------------|
 | `FilingStatusBrushConverter` | Init→`RentierStatusInitBrush`, Filed→`RentierStatusFiledBrush`, Paid→`RentierStatusPaidBrush` |
+| `ReportStatusBrushConverter` | `Background` and `Border` pair for the report status badge |
 | `SyncSeverityBrushConverter` | Error→`RentierDangerForegroundBrush`, Warning→`RentierWarningForegroundBrush`, Info→`RentierTextSecondaryBrush` |
 
 ---

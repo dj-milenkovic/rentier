@@ -1,4 +1,4 @@
-# PreToolUse (Bash) hook: block a `git commit` while CI's comment ratchet would fail, so a
+# PreToolUse (Bash, PowerShell) hook: block a `git commit` while CI's comment ratchet would fail, so a
 # commit can never trip the "Check comment rule (ratchet)" step (see docs/adr/0001-code-comments.md).
 #
 # It runs the same check as CI (`dotnet run --project .github/tools/Rentier.CommentLint -- check`),

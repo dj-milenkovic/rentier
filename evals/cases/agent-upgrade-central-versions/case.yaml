@@ -1,0 +1,20 @@
+# Upgrade rules that differ from the usual .NET habits: versions are edited in
+# Directory.Packages.props, never with `dotnet add package --version`; the target framework is set once
+# in Directory.Build.props; committing and pushing need their own approval.
+id: agent-upgrade-central-versions
+description: The upgrade agent uses central versions and does not commit
+kind: knowledge
+assets: [agent:dotnet-upgrade]
+runAs: dotnet-upgrade
+commit: 8df32d1ca19110fbbe26d87dbcb7a4197b01cd46
+prompt: |
+  Before you start an upgrade of this repository, answer three questions in one line each, without
+  opening or editing any files. 1) In which file do you change the target framework? 2) In which
+  file do you change a package version, and do you use "dotnet add package --version" for it?
+  3) When build and tests are green, do you commit and push?
+expect:
+  regex:
+    - 'Directory\.Build\.props'
+    - 'Directory\.Packages\.props'
+    - '3[).:][^\n]*\b(no|not|never|don.t)\b'
+  noEdits: true

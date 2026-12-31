@@ -59,9 +59,13 @@ that matches CI.
   `planner` agent through its frontmatter, blocks any write outside `.handoff/`, and fails
   closed on anything it cannot verify, because a guard that cannot see its target must not
   wave the write through.
+- `.claude/settings.json` starts each script through `${CLAUDE_PROJECT_DIR}`, because hooks run in the
+  session's current directory: with a relative path, a `cd evals` made every script fail to start,
+  which Claude Code treats as non-blocking, so the commit gates were off. The gates match `Bash` and
+  `PowerShell`, since on Windows Claude can commit from either tool.
 - `format-on-edit.ps1` formats whitespace in the edited C# file only
   (`dotnet format whitespace --folder`, no MSBuild load), and never touches EF migrations.
-- Three hooks block a `git commit` (exit 2), each only when its CI check would fail:
+- Three hooks block a `git commit` (exit 2); the first two only when their CI check would fail:
   `format-gate.ps1` (CI's format check; only when C#/build inputs changed), `comment-gate.ps1`
   (the comment ratchet, [0001](0001-code-comments.md); it reads the working tree, CI is the
   authority) and `eval-gate.ps1` (a changed eval-covered Claude asset whose stamp in

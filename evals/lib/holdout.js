@@ -8,12 +8,17 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { killTree, resolveExecutable } = require('./exec');
+const { NO_BUILD_SERVERS, killTree, resolveExecutable } = require('./exec');
 
 /** @returns {Promise<{ code: number|null, out: string, timedOut: boolean, spawnError: string|null }>} */
 function run(cmd, args, cwd, timeoutSec) {
   return new Promise((resolve) => {
-    const child = spawn(resolveExecutable(cmd), args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(resolveExecutable(cmd), args, {
+      cwd,
+      env: { ...process.env, ...NO_BUILD_SERVERS },
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     let out = '';
     let timedOut = false;
     let spawnError = null;

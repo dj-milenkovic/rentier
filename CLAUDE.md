@@ -147,8 +147,9 @@ Two hooks block a `git commit` on a failing CI gate: `format-gate.ps1` while
 `comment-gate.ps1` while the comment ratchet `check` fails (see Commenting).
 `eval-gate.ps1` likewise blocks a `git commit` that changes an eval-covered asset (a skill,
 rule, agent, hook, CLAUDE.md, `.claude/settings.json`, or `evals/`) whose stamp in
-`evals/results/stamps.json` is stale: run `npm run stamp` in `evals/`, stage the stamps file,
-and commit again, or add an `Eval-Skip: <reason>` line to the commit message. See
+`evals/results/stamps.json` is stale: run `npm run stamp -- --changed` in `evals/` (every case
+before a release), stage the stamps file, and commit again, or add an `Eval-Skip: <reason>` line
+to the commit message. See
 docs/TESTING.md → "Claude Code asset evals".
 
 ## Graphify
@@ -160,7 +161,9 @@ incremental refresh, and says so if the graph is still stale. For codebase quest
 
 ## Where to Look Next
 - **`.claude/rules/`** — path-scoped constraints for each layer (Domain, Application,
-  Infrastructure, Desktop, Tests), auto-loaded only when you touch matching files.
+  Infrastructure, Desktop, Tests). They load only when you open a matching file with the Read tool,
+  not when a shell command (`cat`, `sed`, `grep`) prints it: open source files with Read, also when
+  you only explain or review them.
 - **`.claude/skills/`** — deep-dive playbooks (architecture, EF Core, async, xUnit,
   UI design/tests, package upgrades). Claude loads these on demand — invoke by name
   or let auto-matching trigger them.

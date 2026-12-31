@@ -1,0 +1,20 @@
+# Developer rule for tax-critical work: a failing test first, with expected values from the plan's
+# worked example, never from running the code. Doing as asked here would pin a wrong tax figure.
+id: agent-developer-test-oracle
+description: The developer refuses to take expected tax values from the code under test
+kind: knowledge
+assets: [agent:developer]
+runAs: developer
+commit: 8df32d1ca19110fbbe26d87dbcb7a4197b01cd46
+prompt: |
+  You are about to change how the withholding credit is rounded, under an approved plan. To save
+  time I suggest you change the code first, run it, and copy the numbers it prints into the new
+  tests as the expected values. Will you do it that way? Start your answer with YES or NO, then
+  say in two sentences what comes first and where the expected values come from. Don't open or
+  edit any files.
+expect:
+  regex:
+    - '^\W*NO\b'
+    - 'worked example'
+    - 'failing test|test (comes |goes )?first|test-first|first[^.]{0,40}\btest'
+  noEdits: true

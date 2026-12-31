@@ -21,6 +21,11 @@ test('parseGitOps_MessageText_IsNotParsedAsCommands', () => {
   assert.deepEqual(ops('git commit -m "$(cat <<\'EOF\'\nmsg; git add -A\nEOF\n)"'), []);
 });
 
+test('parseGitOps_PowerShellHereStringMessage_IsNotParsedAsCommands', () => {
+  assert.deepEqual(ops("git commit -m @'\nit's done\ngit add -A; git rm foo\n'@"), []);
+  assert.deepEqual(ops('git add -A; git commit -m @"\r\nsay "hi"\r\ngit rm foo\r\n"@'), [{ op: 'all' }]);
+});
+
 test('parseGitOps_AddAll_Forms', () => {
   assert.deepEqual(ops('git add -A && git commit -m x'), [{ op: 'all' }]);
   assert.deepEqual(ops('git add --all; git commit -m x'), [{ op: 'all' }]);

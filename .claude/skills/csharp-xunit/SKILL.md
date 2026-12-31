@@ -16,7 +16,7 @@ live in `.claude/rules/tests.md` and take precedence.
 
 ## Project Setup
 
-- Use a separate test project with naming convention `[ProjectName].Tests`
+- Put tests in the existing project for the layer (`.claude/rules/tests.md`); do not add one per project
 - Reference Microsoft.NET.Test.Sdk, xunit.v3, and xunit.runner.visualstudio packages
 - Create test classes that match the classes being tested (e.g., `CalculatorTests` for `Calculator`)
 - Use .NET SDK test commands: `dotnet test` for running tests
@@ -26,8 +26,10 @@ live in `.claude/rules/tests.md` and take precedence.
 - No test class attributes required (unlike MSTest/NUnit)
 - Use fact-based tests with `[Fact]` attribute for simple tests
 - Follow the Arrange-Act-Assert (AAA) pattern
-- Name tests using the pattern `MethodName_Scenario_ExpectedBehavior`
-- Use constructor for setup and `IDisposable.Dispose()` for teardown
+- Name tests using the pattern `MethodName_StateUnderTest_ExpectedBehavior`
+- Use constructor for setup and `IDisposable.Dispose()` for teardown; async setup uses
+  `IAsyncLifetime`, whose methods return `ValueTask` in xUnit v3
+- Pass `TestContext.Current.CancellationToken` to every async call that takes a token
 - Use `IClassFixture<T>` for shared context between tests in a class
 - Use `ICollectionFixture<T>` for shared context between multiple test classes
 
@@ -48,20 +50,22 @@ live in `.claude/rules/tests.md` and take precedence.
 - Use `[ClassData]` for class-based test data
 - Create custom data attributes by implementing `DataAttribute`
 - Use meaningful parameter names in data-driven tests
+- A `decimal` cannot be an attribute argument (`[InlineData(1.5m)]` does not compile): see
+  "Financial Precision" in `rentier-unit-tests`
 
 ## Assertions
 
-- Use `Assert.Equal` for value equality
-- Use `Assert.Same` for reference equality
-- Use `Assert.True`/`Assert.False` for boolean conditions
-- Use `Assert.Contains`/`Assert.DoesNotContain` for collections
-- Use `Assert.Matches`/`Assert.DoesNotMatch` for regex pattern matching
-- Use `Assert.Throws<T>` or `await Assert.ThrowsAsync<T>` to test exceptions
-- Use fluent assertions library for more readable assertions
+Use FluentAssertions, not `Assert.*`:
+
+- Values: `.Should().Be(expected)`; reference equality: `.Should().BeSameAs(expected)`
+- Booleans: `.Should().BeTrue()` / `.BeFalse()`
+- Collections: `.Should().ContainSingle(...)`, `.HaveCount(n)`, `.NotContain(...)`
+- Strings: `.Should().Contain(...)`, `.MatchRegex(...)`
+- Exceptions: `act.Should().Throw<T>()` or `await act.Should().ThrowAsync<T>()`
 
 ## Mocking and Isolation
 
-- Consider using Moq or NSubstitute alongside XUnit
+- Use NSubstitute; it is the only mocking library in the repository
 - Mock dependencies to isolate units under test
 - Use interfaces to facilitate mocking
 - Consider using a DI container for complex test setups

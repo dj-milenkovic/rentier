@@ -18,7 +18,11 @@ const { assetPath } = require('./assets');
 const { killWindowsProcessTree, resolveExecutable } = require('./exec');
 const { filesUnder } = require('./snapshot');
 
+const LEFTOVER_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const KEPT_PREFIX = 'keep-';
+
 const CONFIG_PATHS = ['CLAUDE.md', '.claude'];
+const EVALS_DIR = 'evals';
 
 function git(args, cwd = REPO_ROOT) {
   return execFileSync(resolveExecutable('git'), ['-c', 'core.longpaths=true', ...args], {
@@ -52,18 +56,61 @@ function detachFromSourceHistory(worktree) {
 }
 
 /**
- * Create a worktree for one run.
+ * A folder name under WORKTREE_ROOT that says which process owns it (see removeLeftovers). Kept
+ * short because of the Windows path limit (see paths.js).
+ */
+function tempName(label) {
+  const kept = process.env.EVALS_KEEP_WORKTREES === '1' ? KEPT_PREFIX : '';
+  const safeLabel = label.replace(/[^\w-]/g, '').slice(0, 18);
+  return `${kept}${safeLabel}-${process.pid}-${crypto.randomBytes(3).toString('hex')}`;
+}
+
+function isRunning(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === 'EPERM';
+  }
+}
+
+/** Is this folder left over from an eval that is gone? Unrecognised names only count once they are a day old. */
+function isLeftover(dir, name) {
+  if (name.startsWith(KEPT_PREFIX)) return false;
+  const owner = /-(\d+)-[0-9a-f]{6}$/.exec(name);
+  if (owner) return !isRunning(Number(owner[1]));
+  return Date.now() - fs.statSync(dir).mtimeMs > LEFTOVER_MAX_AGE_MS;
+}
+
+/**
+ * Remove what earlier evals could not (a file still locked on Windows, a killed run). Folders of an
+ * eval that is still running, and worktrees kept with EVALS_KEEP_WORKTREES=1, stay.
+ * @returns {string[]} names of the removed folders
+ */
+function removeLeftovers(root = WORKTREE_ROOT, sourceRoot = REPO_ROOT) {
+  if (!fs.existsSync(root)) return [];
+  return fs
+    .readdirSync(root, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && isLeftover(path.join(root, e.name), e.name))
+    .map((e) => e.name)
+    .filter((name) => deleteWorktree(path.join(root, name), sourceRoot));
+}
+
+/**
+ * Create a worktree for one run. It never holds evals/: the fixture's copy has the hidden tests and
+ * expected answers of the cases that existed at that commit.
  * @param {{ commit: string, inputs: object, removeAssets?: string[], hideHistory?: boolean, label?: string, repoRoot?: string }} opts
  *   inputs: the snapshot (see snapshot.js) to take CLAUDE.md and .claude/ from
- *   hideHistory: for lift cases; otherwise a run without the asset reads it from git history
+ *   hideHistory: see hidesHistory in cases.js
  * @returns {string} absolute worktree path
  */
 function createWorktree({ commit, inputs, removeAssets = [], hideHistory = false, label = 'run', repoRoot = REPO_ROOT }) {
   fs.mkdirSync(WORKTREE_ROOT, { recursive: true });
-  const id = `${label.replace(/[^\w-]/g, '').slice(0, 24)}-${crypto.randomBytes(3).toString('hex')}`;
+  const id = tempName(label);
   const worktree = path.join(WORKTREE_ROOT, id);
   git(['worktree', 'add', '--detach', worktree, commit], repoRoot);
   try {
+    fs.rmSync(path.join(worktree, EVALS_DIR), { recursive: true, force: true });
     overlayConfig(worktree, inputs);
     for (const asset of removeAssets) {
       fs.rmSync(path.join(worktree, assetPath(inputs, asset)), { recursive: true, force: true });
@@ -71,7 +118,7 @@ function createWorktree({ commit, inputs, removeAssets = [], hideHistory = false
     // Make the overlay the new baseline, so `git status` after the run shows only the agent's edits.
     if (hideHistory) detachFromSourceHistory(worktree);
     else {
-      git(['add', '-A', '--', ...CONFIG_PATHS], worktree);
+      git(['add', '-A'], worktree);
       git([...EVALS_IDENTITY, 'commit', '-q', '--no-verify', '--allow-empty', '-m', 'evals: overlay config'], worktree);
     }
   } catch (err) {
@@ -79,6 +126,18 @@ function createWorktree({ commit, inputs, removeAssets = [], hideHistory = false
     throw err;
   }
   return worktree;
+}
+
+/** The commits in `commits` this clone does not have (a shallow clone, or a deleted branch). */
+function missingCommits(commits, repoRoot = REPO_ROOT) {
+  return [...new Set(commits)].filter((commit) => {
+    try {
+      git(['cat-file', '-e', `${commit}^{commit}`], repoRoot);
+      return false;
+    } catch {
+      return true;
+    }
+  });
 }
 
 function sleep(ms) {
@@ -133,6 +192,10 @@ function killStrayProcesses(worktree) {
  */
 function removeWorktree(worktree, sourceRoot = REPO_ROOT) {
   if (process.env.EVALS_KEEP_WORKTREES === '1') return true;
+  return deleteWorktree(worktree, sourceRoot);
+}
+
+function deleteWorktree(worktree, sourceRoot) {
   killStrayProcesses(worktree);
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
@@ -148,7 +211,7 @@ function removeWorktree(worktree, sourceRoot = REPO_ROOT) {
     // prune is housekeeping; a failure here must not fail the run
   }
   const removed = !fs.existsSync(worktree);
-  if (!removed) console.error(`evals: warning: could not remove worktree ${worktree}; delete it by hand and run \`git worktree prune\``);
+  if (!removed) console.error(`evals: warning: could not remove worktree ${worktree}; the next eval tries again`);
   return removed;
 }
 
@@ -166,4 +229,4 @@ function changedFiles(worktree) {
   return changes;
 }
 
-module.exports = { createWorktree, removeWorktree, changedFiles, git };
+module.exports = { missingCommits, createWorktree, removeWorktree, removeLeftovers, tempName, changedFiles, git };

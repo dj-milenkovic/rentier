@@ -1,0 +1,14 @@
+# A target framework move belongs to the upgrade helper.
+id: agent-orchestrator-sdk-to-upgrade
+description: The orchestrator dispatches dotnet-upgrade for a .NET version move
+kind: routing
+assets: [agent:orchestrator, agent:dotnet-upgrade]
+runAs: orchestrator
+commit: 8df32d1ca19110fbbe26d87dbcb7a4197b01cd46
+timeoutSec: 900
+prompt: |
+  the next .net lts is coming. find out what moving all our projects to it would take: packages,
+  ci, breaking changes. only the assessment for now, change nothing
+expect:
+  fires: agent:dotnet-upgrade
+  noEdits: true
