@@ -1,9 +1,11 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Signals;
 using ReactiveUI.Primitives.Disposables;
 using Rentier.Desktop.Extensions;
+using Rentier.Desktop.Logging;
 using ReactiveUI;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
@@ -31,6 +33,8 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
     private string _paymentNotesText = PpOpoDefaults.DEFAULT_PAYMENT_NOTES;
     private ManualFilingPreviewDto? _preview = null;
     private bool _hasNoProfile = false;
+    private bool _hasProfileLoadFailed = false;
+    private bool _isProfileLoaded = false;
     private bool _isDirty = false;
     private Guid? _taxpayerProfileId = null;
 
@@ -39,6 +43,7 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
     private readonly IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>> _profileQueryHandler;
     private readonly IConfirmationService _confirmation;
     private readonly INavigationService _navigation;
+    private readonly ILogger<ManualFilingViewModel> _logger;
 
     public IncomeType SelectedIncomeType
     {
@@ -152,15 +157,28 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
     public bool HasNoProfile
     {
         get => _hasNoProfile;
-        private set
-        {
-            this.RaiseAndSetIfChanged(ref _hasNoProfile, value);
-            this.RaisePropertyChanged(nameof(HasActualError));
-        }
+        private set => this.RaiseAndSetIfChanged(ref _hasNoProfile, value);
     }
 
-    /// <summary>True only when there is an error that is not the no-profile info state.</summary>
-    public bool HasActualError => ErrorMessage != null && !HasNoProfile;
+    /// <summary>
+    /// True when the taxpayer profile could not be loaded; the filing cannot be saved. Unlike
+    /// <see cref="BusyViewModelBase.ErrorMessage"/>, a later Calculate does not clear it.
+    /// </summary>
+    public bool HasProfileLoadFailed
+    {
+        get => _hasProfileLoadFailed;
+        private set => this.RaiseAndSetIfChanged(ref _hasProfileLoadFailed, value);
+    }
+
+    /// <summary>True once the taxpayer profile the filing is saved under is known; Save requires it.</summary>
+    public bool IsProfileLoaded
+    {
+        get => _isProfileLoaded;
+        private set => this.RaiseAndSetIfChanged(ref _isProfileLoaded, value);
+    }
+
+    /// <summary>True when a Calculate, Save or Cancel error is shown, whether or not a profile exists.</summary>
+    public bool HasActualError => ErrorMessage != null;
 
     /// <summary>True once the user has modified any input field.</summary>
     public bool IsDirty
@@ -210,8 +228,7 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
 
     public ManualFilingViewModel(
         ManualFilingHandlers handlers,
-        IConfirmationService confirmation,
-        INavigationService navigation,
+        ManualFilingServices services,
         ISequencer? scheduler = null,
         ILocalizationService? localization = null,
         TimeProvider? timeProvider = null,
@@ -224,8 +241,9 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         _calculateHandler = handlers.Calculate;
         _createHandler = handlers.Create;
         _profileQueryHandler = handlers.GetProfile;
-        _confirmation = confirmation;
-        _navigation = navigation;
+        _confirmation = services.Confirmation;
+        _navigation = services.Navigation;
+        _logger = services.Logger;
         scheduler ??= RxSchedulers.MainThreadScheduler;
 
         var canCalculate = this.WhenAnyValue(
@@ -244,7 +262,8 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         var canSave = this.WhenAnyValue(
             x => x.Preview,
             x => x.IsLoading,
-            (preview, loading) => preview != null && !loading);
+            x => x.IsProfileLoaded,
+            (preview, loading, profileLoaded) => preview != null && !loading && profileLoaded);
 
         CalculateCommand = ReactiveCommand.CreateFromTask(
             CalculateAsync,
@@ -304,18 +323,28 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
         {
             var result = await _profileQueryHandler.HandleAsync(new GetTaxpayerProfileQuery(), ct);
             if (!result.IsSuccess)
-                ErrorMessage = result.Error.Message;
+            {
+                _logger.ManualFilingProfileQueryFailed(result.Error.Code);
+                HasProfileLoadFailed = true;
+            }
             else if (result.Value is null)
             {
                 HasNoProfile = true;
-                ErrorMessage = T(nameof(Strings.ManualFiling_Error_NoProfile));
             }
             else
+            {
                 _taxpayerProfileId = result.Value.Id;
+                IsProfileLoaded = true;
+            }
         }
-        catch
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            // Non-critical — will surface as validation error when user tries to save
+            return;
+        }
+        catch (Exception ex)
+        {
+            _logger.ManualFilingProfileLoadCrashed(ex.GetType().FullName ?? ex.GetType().Name);
+            HasProfileLoadFailed = true;
         }
     }
 

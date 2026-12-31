@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using ReactiveUI;
 using ReactiveUI.Primitives.Signals;
@@ -99,8 +100,8 @@ internal static class ShellTestPages
                 Substitute.For<ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>>(),
                 Substitute.For<ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>>(),
                 GetProfile()),
-            DesktopTestDoubles.Confirmation(),
-            navigation,
+            new ManualFilingServices(
+                DesktopTestDoubles.Confirmation(), navigation, NullLogger<ManualFilingViewModel>.Instance),
             timeProvider: TestClock.Provider());
 
     private static IQueryHandler<GetDashboardQuery, Result<DashboardDto, Error>> GetDashboard()

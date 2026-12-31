@@ -48,6 +48,22 @@ public class ReportProcessingDetailTests
     }
 
     [Fact]
+    public void ClassifySeverity_NegativeCreated_ThrowsArgumentOutOfRangeException()
+    {
+        var act = () => ReportProcessingDetail.ClassifySeverity(created: -1, failed: 2);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void ClassifySeverity_NegativeFailed_ThrowsArgumentOutOfRangeException()
+    {
+        var act = () => ReportProcessingDetail.ClassifySeverity(created: 2, failed: -1);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
     public void ToLogMessage_FormatsCorrectly()
     {
         var detail = new ReportProcessingDetail("foo.csv", 3, 0, SyncProgressSeverity.Info);

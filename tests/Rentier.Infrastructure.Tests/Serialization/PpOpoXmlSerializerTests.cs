@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
 using FluentAssertions;
+using Rentier.Application.Common;
 using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
@@ -512,5 +513,206 @@ public class PpOpoXmlSerializerTests
         var root = ParseRoot(_sut.Serialize(filing, MakeProfile(), string.Empty).Value);
 
         root.Descendants(Ns1 + "BrutoPrihod").First().Value.Should().Be("1234567.50");
+    }
+
+    private static readonly string[] FieldCodesInDocumentOrder =
+    [
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_FULL_NAME,
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_ADDRESS,
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PHONE_NUMBER,
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_EMAIL,
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES,
+    ];
+
+    private static readonly string[] InvalidCodeUnits =
+    [
+        "0000", "0001", "0008", "000B", "000C", "000E", "001F",
+        "D800", "DBFF", "DC00", "DFFF", "FFFE", "FFFF", "DE00 D83D",
+    ];
+
+    private static readonly string[] ValidCodeUnits =
+        ["0009", "000A", "000D", "0020", "007F", "0085", "D7FF", "E000", "FFFD", "D83D DE00"];
+
+    /// <summary>
+    /// Builds text from space-separated UTF-16 code units in hex. Test data carries hex because a lone
+    /// surrogate does not survive attribute metadata or test-case serialization.
+    /// </summary>
+    private static string TextFromCodeUnits(string hexCodeUnits) =>
+        string.Concat(hexCodeUnits.Split(' ').Select(
+            unit => (char)ushort.Parse(unit, NumberStyles.HexNumber, CultureInfo.InvariantCulture)));
+
+    private static TheoryData<string, string> EveryFieldWith(string[] codeUnits)
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var fieldCode in FieldCodesInDocumentOrder)
+            foreach (var units in codeUnits)
+                data.Add(fieldCode, units);
+        return data;
+    }
+
+    public static TheoryData<string, string> InvalidCharacterInEveryField => EveryFieldWith(InvalidCodeUnits);
+
+    public static TheoryData<string, string> ValidCharacterInEveryField => EveryFieldWith(ValidCodeUnits);
+
+    private Result<byte[], Error> SerializeWithFieldText(string fieldCode, string text) => fieldCode switch
+    {
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_FULL_NAME =>
+            _sut.Serialize(MakeFiling(), MakeProfile(fullName: text), string.Empty),
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_ADDRESS =>
+            _sut.Serialize(MakeFiling(), MakeProfile(address: text), string.Empty),
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PHONE_NUMBER =>
+            _sut.Serialize(MakeFiling(), MakeProfile(phone: text), string.Empty),
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_EMAIL =>
+            _sut.Serialize(MakeFiling(), MakeProfile(email: text), string.Empty),
+        ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES =>
+            _sut.Serialize(MakeFiling(), MakeProfile(), text),
+        _ => throw new ArgumentOutOfRangeException(nameof(fieldCode), fieldCode, "Not a free-text field code."),
+    };
+
+    private string ValueOf(string element, TaxpayerProfile profile, string paymentNotes = "") =>
+        ParseRoot(_sut.Serialize(MakeFiling(), profile, paymentNotes).Value)
+            .Descendants(Ns1 + element).Single().Value;
+
+    [Theory]
+    [MemberData(nameof(InvalidCharacterInEveryField))]
+    public void Serialize_InvalidXmlCharacterInField_ReturnsFieldSpecificFailure(string fieldCode, string codeUnits)
+    {
+        var result = SerializeWithFieldText(fieldCode, $"a{TextFromCodeUnits(codeUnits)}b");
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(fieldCode);
+    }
+
+    [Theory]
+    [MemberData(nameof(ValidCharacterInEveryField))]
+    public void Serialize_BoundaryValidXmlCharacterInField_Succeeds(string fieldCode, string codeUnits)
+    {
+        var result = SerializeWithFieldText(fieldCode, $"a{TextFromCodeUnits(codeUnits)}b");
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_FULL_NAME, "Petar", "000B", "Petrović", "U+000B at position 6,")]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_ADDRESS, "Ulica ", "D83D", "", "U+D83D at position 7,")]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PHONE_NUMBER, "", "0000", "", "U+0000 at position 1,")]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_EMAIL, "x", "FFFE", "", "U+FFFE at position 2,")]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES, "", "FFFF", "", "U+FFFF at position 1,")]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES, "", "DC00", "x", "U+DC00 at position 1,")]
+    public void Serialize_InvalidXmlCharacter_MessageNamesCodePointAndPosition(
+        string fieldCode, string before, string codeUnits, string after, string expected)
+    {
+        var result = SerializeWithFieldText(fieldCode, before + TextFromCodeUnits(codeUnits) + after);
+
+        result.Error.Code.Should().Be(fieldCode);
+        result.Error.Message.Should().Contain(expected);
+    }
+
+    [Fact]
+    public void Serialize_InvalidXmlCharacter_MessageDoesNotContainFieldText()
+    {
+        var result = _sut.Serialize(MakeFiling(), MakeProfile(fullName: "Petar\u000BPetrović"), string.Empty);
+
+        result.Error.Message.Should().NotContain("Petar").And.NotContain("Petrović").And.NotContain("\u000B");
+    }
+
+    [Fact]
+    public void Serialize_SeveralInvalidFields_ReportsFirstInDocumentOrder()
+    {
+        var result = _sut.Serialize(MakeFiling(), MakeProfile(address: "A\u0001"), "B\u0002");
+
+        result.Error.Code.Should().Be(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_ADDRESS);
+        result.Error.Message.Should().NotContain("U+0002");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void Serialize_EveryFieldInvalidFromIndex_ReportsThatField(int firstInvalid)
+    {
+        string TextAt(int index) => index >= firstInvalid ? "a\u0001" : "a";
+
+        var result = _sut.Serialize(
+            MakeFiling(),
+            MakeProfile(fullName: TextAt(0), address: TextAt(1), phone: TextAt(2), email: TextAt(3)),
+            TextAt(4));
+
+        result.Error.Code.Should().Be(FieldCodesInDocumentOrder[firstInvalid]);
+    }
+
+    [Fact]
+    public void Serialize_SurrogatePairInAddress_RoundTrips()
+    {
+        ValueOf("UlicaBrojPoreskogObveznika", MakeProfile(address: "Ulica \uD83D\uDE00 1"))
+            .Should().Be(" Ulica 😀 1 ");
+    }
+
+    [Fact]
+    public void Serialize_TabCarriageReturnLineFeedInNotes_Succeeds()
+    {
+        _sut.Serialize(MakeFiling(), MakeProfile(), "a\tb\nc\rd").IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Serialize_DelAndC1CharactersInNotes_WrittenUnchanged()
+    {
+        var bytes = _sut.Serialize(MakeFiling(), MakeProfile(), "a\u007Fb\u0085c").Value;
+
+        Encoding.UTF8.GetString(bytes).Should().Contain("<ns1:Ostalo>a\u007Fb\u0085c</ns1:Ostalo>");
+    }
+
+    [Fact]
+    public void Serialize_XmlSpecialCharactersInNotes_RoundTripEscaped()
+    {
+        var bytes = _sut.Serialize(MakeFiling(), MakeProfile(), "A & B <C>").Value;
+
+        Encoding.UTF8.GetString(bytes).Should().Contain("A &amp; B &lt;C&gt;");
+        ParseRoot(bytes).Descendants(Ns1 + "Ostalo").Single().Value.Should().Be("A & B <C>");
+    }
+
+    [Fact]
+    public void Serialize_CdataTerminatorInFullName_RoundTrips()
+    {
+        ValueOf("ImePrezimeObveznika", MakeProfile(fullName: "x]]>y")).Should().Be(" x]]>y ");
+    }
+
+    [Fact]
+    public void Serialize_4000CharacterNotes_RoundTrip()
+    {
+        var notes = new string('ž', 4000);
+
+        ValueOf("Ostalo", MakeProfile(), notes).Should().Be(notes);
+    }
+
+    [Fact]
+    public void Serialize_SerbianLatinAndCyrillicInCdataFields_RoundTripAsUtf8()
+    {
+        var profile = MakeProfile(fullName: "Đorđe Šćepanović", address: "Улица Краља Петра 12");
+
+        var bytes = _sut.Serialize(MakeFiling(), profile, string.Empty).Value;
+
+        var xml = Encoding.UTF8.GetString(bytes);
+        xml.Should().Contain("<![CDATA[ Đorđe Šćepanović ]]>");
+        xml.Should().Contain("<![CDATA[ Улица Краља Петра 12 ]]>");
+        xml.Should().NotContain("&#");
+    }
+
+    private static bool IsXml10CodeUnit(int unit) =>
+        unit is 0x9 or 0xA or 0xD or (>= 0x20 and <= 0xD7FF) or (>= 0xE000 and <= 0xFFFD);
+
+    [Theory]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES)]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_ADDRESS)]
+    public void Serialize_EveryUtf16CodeUnit_NeverThrowsAndMatchesXml10Rule(string fieldCode)
+    {
+        var mismatches = Enumerable.Range(0, 0x10000)
+            .Where(unit => SerializeWithFieldText(fieldCode, $"a{(char)unit}b").IsSuccess != IsXml10CodeUnit(unit))
+            .Select(unit => unit.ToString("X4", CultureInfo.InvariantCulture))
+            .ToList();
+
+        mismatches.Should().BeEmpty();
     }
 }

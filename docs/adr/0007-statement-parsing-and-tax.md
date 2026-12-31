@@ -57,6 +57,11 @@ implementation decisions around them.
   current notes or with the importer or report being deleted. Blank notes fall back to
   `PpOpoDefaults.DEFAULT_PAYMENT_NOTES`, because `NacinIsplate` is always 3 ("other") and
   3.3 must not be empty (#202).
+- Free-text fields (full name, address, phone, e-mail, payment notes) are checked against the
+  XML 1.0 character set before writing. The first offending field in document order fails the
+  export with `FILING_EXPORT_INVALID_CHARACTER_<FIELD>`, and the Filings page names the field.
+  Text is never stripped or altered, so the exported file always matches the stored data. DEL
+  and C1 controls are valid XML 1.0 and are written unchanged (#274).
 
 ## Consequences
 

@@ -9,6 +9,7 @@ using Rentier.Application.Common;
 using Rentier.Application.DTOs;
 using Rentier.Application.Handlers;
 using Rentier.Application.Interfaces;
+using Rentier.Application.Queries;
 using Rentier.Application.Services;
 using Rentier.Infrastructure;
 using Rentier.Tests.Common.Fakes;
@@ -67,6 +68,21 @@ public sealed class ScenarioFixture : IAsyncLifetime
         services.AddTransient<
             ICommandHandler<AddImporterCommand, Result<Guid, Error>>,
             AddImporterCommandHandler>();
+        services.AddTransient<
+            ICommandHandler<UpdateImporterCommand, Result<VoidResult, Error>>,
+            UpdateImporterCommandHandler>();
+        services.AddTransient<
+            ICommandHandler<DeleteReportCommand, Result<VoidResult, Error>>,
+            DeleteReportCommandHandler>();
+        services.AddTransient<
+            ICommandHandler<DeleteFilingCommand, Result<VoidResult, Error>>,
+            DeleteFilingCommandHandler>();
+        services.AddTransient<
+            ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>,
+            CreateManualFilingCommandHandler>();
+        services.AddTransient<
+            IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>,
+            GetReportAttachmentQueryHandler>();
 
         Services = services.BuildServiceProvider();
 

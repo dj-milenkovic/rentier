@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
@@ -28,18 +29,21 @@ public class ManualFilingViewHeadlessTests
 {
     private static readonly CultureInfo Serbian = CultureInfo.GetCultureInfo("sr-Latn-RS");
 
-    private static ManualFilingViewModel CreateVm(CultureInfo culture)
+    private static ManualFilingViewModel CreateVm(
+        CultureInfo culture, Result<TaxpayerProfileDto?, Error>? profileResult = null)
     {
         var profile = Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>();
         profile.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result<TaxpayerProfileDto?, Error>.Success(null));
+            .Returns(profileResult ?? Result<TaxpayerProfileDto?, Error>.Success(null));
         return new ManualFilingViewModel(
             new ManualFilingHandlers(
                 Substitute.For<ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>>(),
                 Substitute.For<ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>>(),
                 profile),
-            DesktopTestDoubles.Confirmation(),
-            Substitute.For<INavigationService>(),
+            new ManualFilingServices(
+                DesktopTestDoubles.Confirmation(),
+                Substitute.For<INavigationService>(),
+                NullLogger<ManualFilingViewModel>.Instance),
             ImmediateSequencer.Instance,
             culture: culture);
     }
@@ -101,6 +105,38 @@ public class ManualFilingViewHeadlessTests
         window.GetVisualDescendants().OfType<TextBox>()
             .Count(t => t.PlaceholderText == expected)
             .Should().Be(2);
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ManualFilingView_ProfileLoadFailed_ShowsLoadFailureCallout()
+    {
+        var failure = Result<TaxpayerProfileDto?, Error>.Failure(new Error(ErrorCodes.INFRASTRUCTURE_ERROR, "disk I/O error"));
+        var vm = CreateVm(Serbian, failure);
+
+        var window = Show(vm);
+
+        window.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.IsEffectivelyVisible)
+            .Select(t => t.Text)
+            .Should().Contain(Strings.ManualFiling_Error_ProfileLoadFailed);
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ManualFilingView_NoProfile_HidesLoadFailureCallout()
+    {
+        var vm = CreateVm(Serbian);
+
+        var window = Show(vm);
+
+        window.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.IsEffectivelyVisible)
+            .Select(t => t.Text)
+            .Should().Contain(Strings.ManualFiling_Error_NoProfile)
+            .And.NotContain(Strings.ManualFiling_Error_ProfileLoadFailed);
 
         window.Close();
     }
