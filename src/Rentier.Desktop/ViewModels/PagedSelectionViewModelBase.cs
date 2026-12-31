@@ -267,15 +267,16 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
 
     /// <summary>
     /// Runs <see cref="LoadPageCommand"/> on every trigger, also while a load is running: the newer
-    /// load supersedes it. <c>InvokeCommand</c> would drop such a trigger and leave the old rows.
-    /// Failures surface through the command's <c>ThrownExceptions</c>. Disposing the result stops
-    /// listening and cancels the loads it started.
+    /// load supersedes it and cancels the one this method started before. <c>InvokeCommand</c> would
+    /// drop such a trigger and leave the old rows. Failures surface through the command's
+    /// <c>ThrownExceptions</c>. Disposing the result stops listening and cancels the running load.
     /// </summary>
     protected IDisposable ReloadOn(IObservable<RxVoid> triggers)
     {
-        var loads = new MultipleDisposable();
-        loads.Add(triggers.Subscribe(_ => loads.Add(LoadPageCommand.Execute().Subscribe(_ => { }, _ => { }))));
-        return loads;
+        var latest = new SwapDisposable();
+        var listening = triggers.Subscribe(
+            _ => latest.Disposable = LoadPageCommand.Execute().Subscribe(_ => { }, _ => { }));
+        return new MultipleDisposable(listening, latest);
     }
 
     /// <summary>Routes unhandled command exceptions into <see cref="ErrorMessage"/>.</summary>
@@ -321,22 +322,7 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
         var generation = Interlocked.Increment(ref _loadGeneration);
         return RunBusyAsync(async () =>
         {
-            Result<PageOf<TRow>, Error>? result = null;
-            await _queryGate.WaitAsync(ct);
-            try
-            {
-                if (!IsSuperseded(generation))
-                    result = await QueryPageAsync(Paging.CurrentPage, Paging.PageSize, ct);
-            }
-            catch (Exception) when (IsSuperseded(generation))
-            {
-                return;
-            }
-            finally
-            {
-                _queryGate.Release();
-            }
-
+            var result = await QueryUnlessAbandonedAsync(generation, ct);
             if (result is null || IsSuperseded(generation))
                 return;
 
@@ -345,6 +331,32 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
             else
                 ApplyPage(result.Value);
         });
+    }
+
+    /// <summary>
+    /// Runs the page query once it is this load's turn. Returns <c>null</c> for an abandoned load,
+    /// one that was superseded or cancelled: it has no rows and no error to show.
+    /// </summary>
+    private async Task<Result<PageOf<TRow>, Error>?> QueryUnlessAbandonedAsync(int generation, CancellationToken ct)
+    {
+        try
+        {
+            await _queryGate.WaitAsync(ct);
+            try
+            {
+                return IsSuperseded(generation)
+                    ? null
+                    : await QueryPageAsync(Paging.CurrentPage, Paging.PageSize, ct);
+            }
+            finally
+            {
+                _queryGate.Release();
+            }
+        }
+        catch (Exception ex) when (IsSuperseded(generation) || (ex is OperationCanceledException && ct.IsCancellationRequested))
+        {
+            return null;
+        }
     }
 
     private bool IsSuperseded(int generation) => generation != Volatile.Read(ref _loadGeneration);
