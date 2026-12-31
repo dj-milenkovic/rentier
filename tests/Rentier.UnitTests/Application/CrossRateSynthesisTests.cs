@@ -145,8 +145,9 @@ public class CrossRateSynthesisTests
     {
         var (handler, filings) = ArrangeChfDividend(new Error("NBS_HTTP_ERROR", "timeout"));
 
-        await handler.HandleAsync(new ProcessReportsCommand(), TestContext.Current.CancellationToken);
+        var result = await handler.HandleAsync(new ProcessReportsCommand(), TestContext.Current.CancellationToken);
 
+        result.Value.FailedAttempts.Should().ContainSingle().Which.Reason.Should().Contain("NBS_HTTP_ERROR");
         await filings.DidNotReceive().AddAsync(Arg.Any<Filing>(), Arg.Any<CancellationToken>());
     }
 

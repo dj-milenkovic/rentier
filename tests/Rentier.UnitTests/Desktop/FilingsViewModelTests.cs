@@ -866,6 +866,185 @@ public class FilingsViewModelTests
     }
 
     [Fact]
+    public async Task DeadlineFilter_AppliedWhilePageIsLoading_ReloadsWithFilter()
+    {
+        var (getFilings, queries, release) = HeldGetFilings();
+        var vm = CreateVm(getFilings: getFilings);
+        using var _ = vm.Activator.Activate();
+
+        vm.DeadlineFilter.WorkingText = "2025-07";
+        await vm.DeadlineFilter.ApplyCommand.RunAsync();
+        release();
+        await vm.LoadPageCommand.SettleAsync();
+
+        queries.Should().HaveCount(2);
+        queries[^1].ColumnFilter!.FilingDeadlineText.Should().Be("2025-07");
+    }
+
+    [Fact]
+    public async Task ReportIdFilter_AssignedWhilePageIsLoading_ReloadsForThatReport()
+    {
+        var (getFilings, queries, release) = HeldGetFilings();
+        var vm = CreateVm(getFilings: getFilings);
+        using var _ = vm.Activator.Activate();
+        var reportId = Guid.NewGuid();
+
+        vm.ReportIdFilter = reportId;
+        release();
+        await vm.LoadPageCommand.SettleAsync();
+
+        queries.Should().HaveCount(2);
+        queries[^1].ReportIdFilter.Should().Be(reportId);
+    }
+
+    [Fact]
+    public async Task ReportIdFilter_PageDeactivatedDuringReload_CancelsTheReload()
+    {
+        var tokens = new List<CancellationToken>();
+        var reloadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
+        handler.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Do<CancellationToken>(tokens.Add))
+            .Returns(Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1)));
+        var vm = CreateVm(getFilings: handler);
+        var activation = await vm.ActivateAsync();
+        var gate = new TaskCompletionSource<Result<FilingsPageResult, Error>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        handler.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                reloadStarted.TrySetResult();
+                return gate.Task;
+            });
+
+        vm.ReportIdFilter = Guid.NewGuid();
+        await reloadStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        activation.Dispose();
+        gate.SetResult(Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1)));
+
+        tokens[^1].IsCancellationRequested.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ReportIdFilter_SupersededLoadThrows_ShowsNoError()
+    {
+        var first = new TaskCompletionSource<Result<FilingsPageResult, Error>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
+        handler.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => first.Task,
+                _ => Task.FromResult(Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1))));
+        var vm = CreateVm(getFilings: handler);
+        using var _ = vm.Activator.Activate();
+
+        vm.ReportIdFilter = Guid.NewGuid();
+        first.SetException(new InvalidOperationException("superseded"));
+        await vm.LoadPageCommand.SettleAsync();
+
+        vm.ErrorMessage.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ReportIdFilter_ReloadThrows_ShowsTheError()
+    {
+        var handler = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
+        handler.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1)));
+        var vm = CreateVm(getFilings: handler);
+        using var _ = await vm.ActivateAsync();
+        handler.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<Result<FilingsPageResult, Error>>(new InvalidOperationException("boom")));
+        var shown = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(vm.ErrorMessage) && vm.ErrorMessage is { } message)
+                shown.TrySetResult(message);
+        };
+
+        vm.ReportIdFilter = Guid.NewGuid();
+
+        var error = await shown.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        error.Should().Be("boom");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReportIdFilter_PageDeactivatedDuringReload_PublishesNoError(bool reloadIsQueued)
+    {
+        var ok = Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1));
+        var gate = new TaskCompletionSource<Result<FilingsPageResult, Error>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var heldCall = reloadIsQueued ? 1 : 2;
+        var handler = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
+        handler.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                if (Interlocked.Increment(ref calls) != heldCall)
+                    return Task.FromResult(ok);
+
+                started.TrySetResult();
+                return reloadIsQueued ? gate.Task : gate.Task.WaitAsync(call.Arg<CancellationToken>());
+            });
+        var vm = CreateVm(getFilings: handler);
+        var errors = new List<Exception>();
+        using var _ = vm.LoadPageCommand.ThrownExceptions.Subscribe(errors.Add);
+        var activation = vm.Activator.Activate();
+        if (!reloadIsQueued)
+            await vm.LoadPageCommand.SettleAsync();
+
+        vm.ReportIdFilter = Guid.NewGuid();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        activation.Dispose();
+        await Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
+        gate.TrySetResult(ok);
+        await vm.LoadPageCommand.SettleAsync();
+
+        errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ReportIdFilter_ReassignedDuringReload_CancelsTheOlderReload()
+    {
+        var ok = Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1));
+        var gate = new TaskCompletionSource<Result<FilingsPageResult, Error>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reloadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tokens = new List<CancellationToken>();
+        var handler = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
+        handler.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Do<CancellationToken>(tokens.Add))
+            .Returns(Task.FromResult(ok));
+        var vm = CreateVm(getFilings: handler);
+        using var _ = await vm.ActivateAsync();
+        handler.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                reloadStarted.TrySetResult();
+                return gate.Task;
+            });
+
+        vm.ReportIdFilter = Guid.NewGuid();
+        await reloadStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        vm.ReportIdFilter = Guid.NewGuid();
+        var olderWasCancelled = tokens[^1].IsCancellationRequested;
+        gate.SetResult(ok);
+        await vm.LoadPageCommand.SettleAsync();
+
+        olderWasCancelled.Should().BeTrue();
+        vm.ErrorMessage.Should().BeNull();
+    }
+
+    /// <summary>A filings query that records every call and answers none until released.</summary>
+    private static (IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>, List<GetFilingsQuery>, Action) HeldGetFilings()
+    {
+        var queries = new List<GetFilingsQuery>();
+        var gate = new TaskCompletionSource<Result<FilingsPageResult, Error>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
+        handler.HandleAsync(Arg.Do<GetFilingsQuery>(queries.Add), Arg.Any<CancellationToken>())
+            .Returns(_ => gate.Task);
+        return (handler, queries, () => gate.SetResult(
+            Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1))));
+    }
+
+    [Fact]
     public async Task ClearFiltersCommand_ResetsAllFlyoutFilters()
     {
         var vm = CreateVm();

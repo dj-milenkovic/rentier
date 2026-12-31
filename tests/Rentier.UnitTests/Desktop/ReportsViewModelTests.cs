@@ -37,6 +37,26 @@ public class ReportsViewModelTests
         return captured!.Filter;
     }
 
+    [Fact]
+    public async Task SortDescending_ChangedWhilePageIsLoading_ReloadsInNewOrder()
+    {
+        var queries = new List<GetReportsQuery>();
+        var gate = new TaskCompletionSource<Result<ReportsPageResult, Error>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var getReports = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
+        getReports.HandleAsync(Arg.Do<GetReportsQuery>(queries.Add), Arg.Any<CancellationToken>())
+            .Returns(_ => gate.Task);
+        var vm = CreateVm(getReports: getReports);
+        using var _ = vm.Activator.Activate();
+        var initialOrder = vm.SortDescending;
+
+        vm.SortDescending = !initialOrder;
+        gate.SetResult(Result<ReportsPageResult, Error>.Success(new ReportsPageResult([], 0, 1)));
+        await vm.LoadPageCommand.SettleAsync();
+
+        queries.Should().HaveCount(2);
+        queries[^1].SortDescending.Should().Be(!initialOrder);
+    }
+
     private static IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>> MakeGetReports(
         IReadOnlyList<ReportRowDto>? rows = null)
     {

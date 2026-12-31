@@ -167,8 +167,7 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
 
     protected override void OnActivated(MultipleDisposable disposables)
     {
-        _scopeAssigned
-            .InvokeCommand(LoadPageCommand)
+        ReloadOn(_scopeAssigned)
             .DisposeWith(disposables);
 
         SurfaceErrors(disposables,

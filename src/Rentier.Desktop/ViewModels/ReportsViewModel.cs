@@ -104,10 +104,9 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
 
     protected override void OnActivated(MultipleDisposable disposables)
     {
-        this.WhenAnyValue(x => x.SortDescending)
-            .Skip(1)
-            .Select(_ => RxVoid.Default)
-            .InvokeCommand(LoadPageCommand)
+        ReloadOn(this.WhenAnyValue(x => x.SortDescending)
+                .Skip(1)
+                .Select(_ => RxVoid.Default))
             .DisposeWith(disposables);
 
         SurfaceErrors(disposables,

@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Globalization;
 using System.Text;
@@ -16,7 +18,10 @@ using Rentier.Application.Repositories;
 using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Rentier.Domain.ValueObjects;
+using Rentier.Infrastructure.Persistence;
+using Rentier.Infrastructure.Repositories;
 using Rentier.Infrastructure.Sync;
+using Rentier.Infrastructure.Tests.Persistence;
 using Rentier.Infrastructure.Tests.Sync;
 using Xunit;
 using Rentier.Tests.Common.Fakes;
@@ -708,6 +713,71 @@ public class ImapMailboxSyncServiceTests
         result.IsSuccess.Should().BeTrue();
         capturedReport.Should().NotBeNull();
         capturedReport!.EmailDate.Should().Be(DateOnly.FromDateTime(DateTime.UnixEpoch));
+    }
+
+    [Fact]
+    public async Task SyncAsync_SameSubjectAndFileForTwoImporters_CreatesOneReportEach()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(ct);
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync(ct);
+        var importerA = MakeImporter();
+        var importerB = MakeImporter();
+        await db.Importers.AddRangeAsync([importerA, importerB], ct);
+        await db.SaveChangesAsync(ct);
+        var reports = new ReportRepository(new TestDbContextFactory(connection));
+        var mailbox = MakeMailbox();
+        var (client, inbox) = MakeConnectedClient(mailbox);
+        var uid = new UniqueId(1);
+        inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IList<UniqueId>>(new[] { uid }));
+        inbox.GetMessageAsync(uid, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(MakeMessageWithAttachment("Dividend statement", "statement.csv")));
+        var svc = new TestableImapMailboxSyncService(reports, SavingMailboxRepository(), MakeCredentialStore(), client);
+
+        var result = await svc.SyncAsync(mailbox, new[] { importerA, importerB }, SyncParameters.Default, null, ct);
+
+        var name = "2024-03-15_Dividend statement_statement.csv";
+        var stored = (await db.Reports.AsNoTracking().ToListAsync(ct)).Select(r => (r.ImporterId, r.ReportName));
+        result.Value.ReportsCreated.Should().Be(2);
+        stored.Should().BeEquivalentTo(new[] { (importerA.Id, name), (importerB.Id, name) });
+    }
+
+    /// <summary>
+    /// The email date is the Date header converted to UTC, then truncated to a date.
+    /// 2025-01-01 00:30 +02:00 is 2024-12-31 22:30 UTC. 2024-12-31 23:30 -05:00 is 2025-01-01 04:30 UTC.
+    /// </summary>
+    [Theory]
+    [InlineData(2025, 1, 1, 0, 30, 2, "2024-12-31")]
+    [InlineData(2024, 12, 31, 23, 30, -5, "2025-01-01")]
+    public async Task SyncAsync_MessageDatedNearMidnightWithOffset_UsesUtcDateInReportName(
+        int year, int month, int day, int hour, int minute, int offsetHours, string expected)
+    {
+        var mailbox = MakeMailbox();
+        Report? capturedReport = null;
+        var reportRepository = Substitute.For<IReportRepository>();
+        reportRepository.ExistsByImporterAndNameAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+        reportRepository.AddAsync(Arg.Do<Report>(r => capturedReport = r), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+        var (client, inbox) = MakeConnectedClient(mailbox);
+        var uid = new UniqueId(1);
+        var message = MakeMessageWithAttachment("Dividend statement", "statement.csv");
+        message.Date = new DateTimeOffset(year, month, day, hour, minute, 0, TimeSpan.FromHours(offsetHours));
+        inbox.SearchAsync(Arg.Any<SearchQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IList<UniqueId>>(new[] { uid }));
+        inbox.GetMessageAsync(uid, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(message));
+        var svc = new TestableImapMailboxSyncService(reportRepository, SavingMailboxRepository(), MakeCredentialStore(), client);
+
+        await svc.SyncAsync(mailbox, new[] { MakeImporter() }, SyncParameters.Default, null, TestContext.Current.CancellationToken);
+
+        capturedReport.Should().NotBeNull();
+        capturedReport!.ReportName.Should().Be($"{expected}_Dividend statement_statement.csv");
+        capturedReport.EmailDate.Should().Be(DateOnly.ParseExact(expected, "yyyy-MM-dd", CultureInfo.InvariantCulture));
     }
 
     [Fact]

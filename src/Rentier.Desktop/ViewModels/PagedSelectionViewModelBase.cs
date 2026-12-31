@@ -207,13 +207,12 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
         {
             LoadPageCommand.Execute().Subscribe().DisposeWith(disposables);
 
-            _filters.Select(f => f.Applied)
-                .ToArray()
-                .Merge()
-                .ObserveOn(_scheduler)
-                .Do(_ => Paging.ResetToFirstPage())
-                .Select(_ => RxVoid.Default)
-                .InvokeCommand(LoadPageCommand)
+            ReloadOn(_filters.Select(f => f.Applied)
+                    .ToArray()
+                    .Merge()
+                    .ObserveOn(_scheduler)
+                    .Do(_ => Paging.ResetToFirstPage())
+                    .Select(_ => RxVoid.Default))
                 .DisposeWith(disposables);
 
             new ActionDisposable(() => _rowSubscriptions.Clear())
@@ -266,6 +265,20 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
             filter.Clear();
     }
 
+    /// <summary>
+    /// Runs <see cref="LoadPageCommand"/> on every trigger, also while a load is running: the newer
+    /// load supersedes it and cancels the one this method started before. <c>InvokeCommand</c> would
+    /// drop such a trigger and leave the old rows. Failures surface through the command's
+    /// <c>ThrownExceptions</c>. Disposing the result stops listening and cancels the running load.
+    /// </summary>
+    protected IDisposable ReloadOn(IObservable<RxVoid> triggers)
+    {
+        var latest = new SwapDisposable();
+        var listening = triggers.Subscribe(
+            _ => latest.Disposable = LoadPageCommand.Execute().Subscribe(_ => { }, _ => { }));
+        return new MultipleDisposable(listening, latest);
+    }
+
     /// <summary>Routes unhandled command exceptions into <see cref="ErrorMessage"/>.</summary>
     protected void SurfaceErrors(MultipleDisposable disposables, params IObservable<Exception>[] errors)
     {
@@ -309,19 +322,8 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
         var generation = Interlocked.Increment(ref _loadGeneration);
         return RunBusyAsync(async () =>
         {
-            Result<PageOf<TRow>, Error>? result = null;
-            await _queryGate.WaitAsync(ct);
-            try
-            {
-                if (generation == Volatile.Read(ref _loadGeneration))
-                    result = await QueryPageAsync(Paging.CurrentPage, Paging.PageSize, ct);
-            }
-            finally
-            {
-                _queryGate.Release();
-            }
-
-            if (result is null || generation != Volatile.Read(ref _loadGeneration))
+            var result = await QueryUnlessAbandonedAsync(generation, ct);
+            if (result is null || IsSuperseded(generation))
                 return;
 
             if (!result.IsSuccess)
@@ -330,6 +332,34 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
                 ApplyPage(result.Value);
         });
     }
+
+    /// <summary>
+    /// Runs the page query once it is this load's turn. Returns <c>null</c> for an abandoned load,
+    /// one that was superseded or cancelled: it has no rows and no error to show.
+    /// </summary>
+    private async Task<Result<PageOf<TRow>, Error>?> QueryUnlessAbandonedAsync(int generation, CancellationToken ct)
+    {
+        try
+        {
+            await _queryGate.WaitAsync(ct);
+            try
+            {
+                return IsSuperseded(generation)
+                    ? null
+                    : await QueryPageAsync(Paging.CurrentPage, Paging.PageSize, ct);
+            }
+            finally
+            {
+                _queryGate.Release();
+            }
+        }
+        catch (Exception ex) when (IsSuperseded(generation) || (ex is OperationCanceledException && ct.IsCancellationRequested))
+        {
+            return null;
+        }
+    }
+
+    private bool IsSuperseded(int generation) => generation != Volatile.Read(ref _loadGeneration);
 
     private void ApplyPage(PageOf<TRow> page)
     {
