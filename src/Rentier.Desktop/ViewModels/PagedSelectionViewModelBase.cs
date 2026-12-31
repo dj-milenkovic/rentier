@@ -325,15 +325,19 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
             await _queryGate.WaitAsync(ct);
             try
             {
-                if (generation == Volatile.Read(ref _loadGeneration))
+                if (!IsSuperseded(generation))
                     result = await QueryPageAsync(Paging.CurrentPage, Paging.PageSize, ct);
+            }
+            catch (Exception) when (IsSuperseded(generation))
+            {
+                return;
             }
             finally
             {
                 _queryGate.Release();
             }
 
-            if (result is null || generation != Volatile.Read(ref _loadGeneration))
+            if (result is null || IsSuperseded(generation))
                 return;
 
             if (!result.IsSuccess)
@@ -342,6 +346,8 @@ public abstract class PagedSelectionViewModelBase<TRow> : BusyViewModelBase, IAc
                 ApplyPage(result.Value);
         });
     }
+
+    private bool IsSuperseded(int generation) => generation != Volatile.Read(ref _loadGeneration);
 
     private void ApplyPage(PageOf<TRow> page)
     {

@@ -923,6 +923,48 @@ public class FilingsViewModelTests
         tokens[^1].IsCancellationRequested.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task ReportIdFilter_SupersededLoadThrows_ShowsNoError()
+    {
+        var first = new TaskCompletionSource<Result<FilingsPageResult, Error>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
+        handler.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => first.Task,
+                _ => Task.FromResult(Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1))));
+        var vm = CreateVm(getFilings: handler);
+        using var _ = vm.Activator.Activate();
+
+        vm.ReportIdFilter = Guid.NewGuid();
+        first.SetException(new InvalidOperationException("superseded"));
+        await vm.LoadPageCommand.SettleAsync();
+
+        vm.ErrorMessage.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ReportIdFilter_ReloadThrows_ShowsTheError()
+    {
+        var handler = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
+        handler.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result<FilingsPageResult, Error>.Success(new FilingsPageResult([], 0, 1)));
+        var vm = CreateVm(getFilings: handler);
+        using var _ = await vm.ActivateAsync();
+        handler.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<Result<FilingsPageResult, Error>>(new InvalidOperationException("boom")));
+        var shown = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(vm.ErrorMessage) && vm.ErrorMessage is { } message)
+                shown.TrySetResult(message);
+        };
+
+        vm.ReportIdFilter = Guid.NewGuid();
+
+        var error = await shown.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        error.Should().Be("boom");
+    }
+
     /// <summary>A filings query that records every call and answers none until released.</summary>
     private static (IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>, List<GetFilingsQuery>, Action) HeldGetFilings()
     {
