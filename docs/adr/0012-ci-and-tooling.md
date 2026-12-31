@@ -94,13 +94,17 @@ that matches CI.
     between runs, and three runs cannot separate chance from a real difference.
   - Vally passes a case only when every run passes (ours: 2 of 3), and its `run-command` grader
     passes when a test filter matches no tests.
-  - It has no Claude Code executor. It could replace about 500 lines, but we would maintain an
-    executor and keep the code that runs Claude, the stamps, the commit gate and the lift rule.
+  - No Claude Code executor can be installed: its release notes mention a `claude-cli` plugin
+    (0.9 to 0.12), but it is not on public npm. Vally could replace about 500 lines, but we would
+    maintain an executor and keep the code that runs Claude, the stamps, the commit gate and the
+    lift rule.
+- Vally is still changing quickly: 18 of the 21 releases from 0.3 to 0.23 list breaking changes, and
+  0.22 replaced the pass rule.
 - Its confidence intervals and McNemar test need an LLM judge, which cannot use the Claude
   subscription the evals run on.
 - `vally lint` alone is not worth a dependency: its only finding was one skill over 500 lines.
-- Look again if an official Claude Code executor is released, Vally reaches 1.0, or we need
-  LLM-judged answers.
+- Look again if the `claude-cli` executor is published, Vally reaches 1.0, or we need LLM-judged
+  answers.
 
 ## Consequences
 
