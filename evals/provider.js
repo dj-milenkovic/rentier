@@ -3,7 +3,8 @@
 //
 //   1. worktree at the case's pinned commit, CLAUDE.md/.claude overlaid from the eval's input
 //      snapshot (the frozen copy scripts/run.js made at start; else the live working tree)
-//      ("without" variant: the case's assets deleted from the overlay; lift cases: no git history)
+//      ("without" variant: the case's assets deleted from the overlay; no evals/ folder;
+//      lift and code-change cases: no git history)
 //   2. code-change cases: dotnet restore (failure = infra error)
 //   3. claude -p in the worktree (lib/claude.js)
 //   4. code-change cases: copy holdout/ in, dotnet test
@@ -13,7 +14,7 @@
 // Infra problems come back as `error`, which promptfoo reports as ERROR (not FAIL).
 
 const path = require('node:path');
-const { loadCase } = require('./lib/cases');
+const { hidesHistory, loadCase } = require('./lib/cases');
 const { dirSnapshot, worktreeSnapshot } = require('./lib/snapshot');
 const { createWorktree, removeWorktree, changedFiles } = require('./lib/worktree');
 const { runClaude } = require('./lib/claude');
@@ -25,6 +26,32 @@ const { RESULTS_DIR, REPO_ROOT, INPUT_DIR_ENV, MAX_WAIT_ENV } = require('./lib/p
 
 const DEFAULT_MODEL = 'claude-sonnet-5-6';
 const limiter = createLimiter();
+
+/** What promptfoo gets for a graded run. */
+function gradedResponse({ caseId, variant, runDir }, run, grade) {
+  const { trace } = run;
+  return {
+    output: trace.finalText,
+    cost: trace.result?.costUsd ?? undefined,
+    metadata: {
+      caseId,
+      variant,
+      model: trace.model,
+      grade,
+      durationMs: run.durationMs,
+      stoppedEarly: run.stoppedEarly,
+      runDir,
+      trace: {
+        skills: trace.skills,
+        agents: trace.agents,
+        rules: trace.rules,
+        instructions: trace.instructions.map((i) => `${i.file} (${i.reason})`),
+        toolUses: trace.toolUses,
+        permissionDenials: trace.result?.permissionDenials ?? [],
+      },
+    },
+  };
+}
 
 class ClaudeCodeProvider {
   constructor(options = {}) {
@@ -60,7 +87,7 @@ class ClaudeCodeProvider {
       worktree = createWorktree({
         commit: c.commit,
         inputs,
-        hideHistory: c.lift,
+        hideHistory: hidesHistory(c),
         removeAssets: variant === 'without' ? c.assets : [],
         label: caseId,
       });
@@ -98,29 +125,7 @@ class ClaudeCodeProvider {
         if (run.holdout.infraError) return { error: run.holdout.infraError, metadata: { caseId, variant, runDir: workDir } };
       }
       if (c.expect.noEdits) run.changes = changedFiles(worktree);
-      const grade = gradeRun(c, run);
-
-      return {
-        output: run.trace.finalText,
-        cost: run.trace.result?.costUsd ?? undefined,
-        metadata: {
-          caseId,
-          variant,
-          model: run.trace.model,
-          grade,
-          durationMs: run.durationMs,
-          stoppedEarly: run.stoppedEarly,
-          runDir: workDir,
-          trace: {
-            skills: run.trace.skills,
-            agents: run.trace.agents,
-            rules: run.trace.rules,
-            instructions: run.trace.instructions.map((i) => `${i.file} (${i.reason})`),
-            toolUses: run.trace.toolUses,
-            permissionDenials: run.trace.result?.permissionDenials ?? [],
-          },
-        },
-      };
+      return gradedResponse({ caseId, variant, runDir: workDir }, run, gradeRun(c, run));
     } catch (err) {
       return { error: `harness failure: ${err.stack || err.message}` };
     } finally {

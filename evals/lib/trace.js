@@ -24,15 +24,22 @@ function parseJsonLines(text) {
   return events;
 }
 
+/** Every content block of one type in the messages of one role. */
+function contentBlocks(events, role, type) {
+  return events
+    .filter((e) => e.type === role && Array.isArray(e.message?.content))
+    .flatMap((e) => e.message.content)
+    .filter((block) => block.type === type);
+}
+
 function toolUses(events) {
-  const uses = [];
-  for (const e of events) {
-    if (e.type !== 'assistant' || !e.message || !Array.isArray(e.message.content)) continue;
-    for (const block of e.message.content) {
-      if (block.type === 'tool_use') uses.push({ name: block.name, input: block.input || {} });
-    }
-  }
-  return uses;
+  return contentBlocks(events, 'assistant', 'tool_use').map((b) => ({ id: b.id, name: b.name, input: b.input || {} }));
+}
+
+/** Ids of the tool calls that came back without an error. A call still waiting for its result is not among them. */
+function succeededCalls(events) {
+  const results = contentBlocks(events, 'user', 'tool_result').filter((b) => !b.is_error);
+  return new Set(results.map((b) => b.tool_use_id));
 }
 
 // Normalise an instructions-log path to a repo-relative, forward-slash path.
@@ -50,6 +57,7 @@ function relativeInstructionPath(filePath, cwd) {
 function parseTrace(streamText, instructionsText, cwd) {
   const events = parseJsonLines(streamText);
   const uses = toolUses(events);
+  const succeeded = succeededCalls(events);
   const init = events.find((e) => e.type === 'system' && e.subtype === 'init') || null;
   const result = [...events].reverse().find((e) => e.type === 'result') || null;
   const rejections = events
@@ -58,7 +66,7 @@ function parseTrace(streamText, instructionsText, cwd) {
   const resetSeconds = rejections.map((r) => r.resetsAt).filter(Number.isFinite);
 
   const skills = uses
-    .filter((u) => u.name === 'Skill')
+    .filter((u) => u.name === 'Skill' && succeeded.has(u.id))
     .map((u) => String(u.input.skill || u.input.command || u.input.name || ''))
     .filter(Boolean);
   const agents = uses

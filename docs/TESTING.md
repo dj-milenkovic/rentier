@@ -302,15 +302,16 @@ from that copy, so editing a skill while an eval runs cannot leak into it.
    `%TEMP%/rentier-evals` (override: `EVALS_WORKTREE_ROOT`; keep for debugging: `EVALS_KEEP_WORKTREES=1`).
 2. `CLAUDE.md` + `.claude/` from the frozen copy of your working tree are copied over it, so your
    uncommitted asset edit is what gets evaluated. For a lift case's `without` variant, the case's
-   assets are deleted from that copy, and both variants of a lift case get a checkout with no git
-   history, so the deleted asset cannot be read back with `git show`.
+   assets are deleted from that copy. The fixture's own `evals/` is removed, because it holds hidden
+   tests and expected answers. Lift and code-change cases also get a checkout with no git history, so
+   neither the deleted asset nor the hidden tests can be read back with `git show`.
 3. `claude -p --output-format stream-json` runs in the worktree, isolated from your own setup:
    `--setting-sources project,local`, `--strict-mcp-config` with no servers, no auto-memory, no
    session persistence. Permissions are a strict allowlist (Read, Edit, Write, Grep, Glob, Skill,
    Agent, `dotnet build|test|format`); web, `gh`, `git push` are denied. All project hooks fire.
    With `runAs`, the session starts as that agent (`claude --agent`), on the model of the eval run.
    A routing case without `notFires` ends once the expected asset fired.
-4. The trace gives the Skill and Agent tool calls. An injected `InstructionsLoaded` hook records
+4. The trace gives the Skill and Agent tool calls; a Skill call counts once it succeeded. An injected `InstructionsLoaded` hook records
    which `CLAUDE.md` / `.claude/rules/*` were loaded (stream-json alone does not show this).
 5. Code-change cases: `holdout/` is copied in only **after** the session, then `dotnet test` runs.
 6. The worktree is removed (stray background processes, e.g. the graphify build, are killed first).

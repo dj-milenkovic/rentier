@@ -90,7 +90,7 @@ PP-OPO must be filed within **30 days** of the income date. If the deadline fall
 |---|---|---|
 | 2024-03-01 | 2024-03-31 (Sunday) | 2024-04-01 (Monday) |
 | 2024-04-15 | 2024-05-15 (Wednesday) | 2024-05-15 |
-| 2024-04-30 | 2024-05-30 (Thursday) | 2024-05-31 (Friday, holiday) |
+| 2024-01-16 | 2024-02-15 (Thursday, holiday) | 2024-02-19 (Monday; 16 February is a holiday, then the weekend) |
 
 ---
 

@@ -118,6 +118,14 @@ function variantsOf(c) {
   return c.lift ? ['with', 'without'] : ['with'];
 }
 
+/**
+ * Must the run not see the source repository's git history? It would give a lift case the removed
+ * asset, and a code-change case its own hidden tests.
+ */
+function hidesHistory(c) {
+  return c.lift || c.kind === 'code-change';
+}
+
 /** asset id -> ids of the cases that cover it */
 function casesByAsset(cases) {
   const map = new Map();
@@ -139,4 +147,4 @@ function runOrder(cases) {
   return [...cases.filter(isCritical), ...cases.filter((c) => !isCritical(c))];
 }
 
-module.exports = { SAFETY_CRITICAL_ASSETS, runOrder, loadCase, loadCases, validateCase, variantsOf, casesByAsset, CASES_PREFIX };
+module.exports = { SAFETY_CRITICAL_ASSETS, runOrder, loadCase, loadCases, validateCase, variantsOf, hidesHistory, casesByAsset, CASES_PREFIX };
