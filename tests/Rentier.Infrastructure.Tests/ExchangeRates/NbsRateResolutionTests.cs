@@ -165,6 +165,7 @@ public class NbsRateResolutionTests
         var result = await ResolveAsync(s, TestClock.TODAY);
 
         result.Error.Code.Should().Be(ErrorCodes.RATE_SOURCE_UNAVAILABLE);
+        result.Error.Message.Should().Contain("has not published today's");
         s.Handler.Requests.Should().HaveCount(1);
         await s.Cache.DidNotReceive().SaveBatchAsync(Arg.Any<IReadOnlyList<ExchangeRate>>(), Arg.Any<CancellationToken>());
     }

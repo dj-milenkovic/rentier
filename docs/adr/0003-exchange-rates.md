@@ -61,6 +61,9 @@ section of the `rentier-tax-rules` skill; this ADR records the reasoning behind 
   2002-05-15). For a date on or after the local today that is `RATE_NOT_FOUND`; for a past
   date it is an anomaly and `NBS_SCRAPE_ERROR`. The validation text is Cyrillic and
   culture-dependent, so it is not read.
+- Columns are not recognised by heading text, so the layout is checked by content: a supported
+  currency's row must carry its ISO 4217 numeric code in the second column, otherwise it is
+  unreadable. Without this, swapping the numeric code and unit columns divided EUR by 978.
 - Rows are `tbody tr` with exactly five `td` and a three-letter code. The unit must be a
   positive integer. The middle rate is read strictly: digits, optionally followed by one comma and digits (a leading sign is tolerated, a non-positive value is rejected), with no grouping,
   exponent or symbol, and never through the OS culture. The old `sr-Latn-RS` with
@@ -78,9 +81,12 @@ section of the `rentier-tax-rules` skill; this ADR records the reasoning behind 
   row for a currency in `NbsCurrencies`, dated the list's formation date, which equals the
   requested date. A cache write failure is non-fatal: the fetched rate is still returned.
   `NbsWebScraper` treats every exception except cancellation as such a failure.
-- Cached rows are not migrated. Every cached rate came from the web app, with the same values.
-  Weekend and holiday rows cached under the requested date by earlier versions hold correct
-  values and are still served by (date, currency).
+- Only rows marked `FromDatedList` are served (migration `0020_ExchangeRateCacheDatedList`).
+  Earlier versions stored the list in force under the requested date: a weekend row would be
+  reported as that day's list and could break a cross-rate date match, and a row fetched before
+  NBS formed the day's list could hold the previous day's value. Such rows are kept, ignored,
+  and overwritten by the next successful fetch of the date. The cost: a date cached only by an
+  earlier version needs NBS to be reachable once more.
 - `SaveBatchAsync` loads all existing rows for the date in one query instead of N round
   trips.
 

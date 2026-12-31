@@ -11,7 +11,10 @@ internal enum NbsRatePageKind
     List,
 }
 
-/// <summary>One row of the NBS list; <see cref="RateToRsd"/> is null when the unit or middle cell is unreadable.</summary>
+/// <summary>
+/// One row of the NBS list; <see cref="RateToRsd"/> is null when the unit or middle cell is unreadable, or
+/// when a supported currency's row does not carry its ISO 4217 numeric code in the second column.
+/// </summary>
 internal readonly record struct NbsRateRow(string Code, decimal? RateToRsd);
 
 /// <summary>
@@ -34,6 +37,7 @@ internal static partial class NbsRatePage
     private const string PageDateFormat = "d.M.yyyy.";
     private const string MiddleRateListType = "3";
     private const int RateRowCellCount = 5;
+    private const int NumericCodeCell = 1;
     private const int UnitCell = 3;
     private const int MiddleCell = 4;
 
@@ -42,6 +46,25 @@ internal static partial class NbsRatePage
         NumberDecimalSeparator = ",",
         NegativeSign = "-",
         PositiveSign = "+",
+    };
+
+    private static readonly Dictionary<string, int> IsoNumericCodes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["AED"] = 784,
+        ["AUD"] = 36,
+        ["CAD"] = 124,
+        ["CHF"] = 756,
+        ["CZK"] = 203,
+        ["DKK"] = 208,
+        ["EUR"] = 978,
+        ["GBP"] = 826,
+        ["HUF"] = 348,
+        ["JPY"] = 392,
+        ["NOK"] = 578,
+        ["PLN"] = 985,
+        ["SEK"] = 752,
+        ["TRY"] = 949,
+        ["USD"] = 840,
     };
 
     internal static NbsRatePageResult Parse(IDocument document, DateOnly requested)
@@ -130,13 +153,19 @@ internal static partial class NbsRatePage
             if (!CurrencyCode().IsMatch(code))
                 continue;
 
-            var readable = TryParseUnit(cells[UnitCell].TextContent, out var unit)
+            var readable = HasExpectedNumericCode(code, cells[NumericCodeCell].TextContent)
+                           & TryParseUnit(cells[UnitCell].TextContent, out var unit)
                            & TryParseMiddle(cells[MiddleCell].TextContent, out var middle);
             rows.Add(new NbsRateRow(code.ToUpperInvariant(), readable ? middle / unit : null));
         }
 
         return rows;
     }
+
+    private static bool HasExpectedNumericCode(string code, string text)
+        => !IsoNumericCodes.TryGetValue(code, out var expected)
+           || (int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var actual)
+               && actual == expected);
 
     [GeneratedRegex(@"(?<!\d)\d{1,2}\.\d{1,2}\.\d{4}\.")]
     private static partial Regex PageDate();

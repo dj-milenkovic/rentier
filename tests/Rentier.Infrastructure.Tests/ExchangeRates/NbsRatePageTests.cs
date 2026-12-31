@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using AngleSharp;
 using FluentAssertions;
+using Rentier.Application.Common;
 using Rentier.Infrastructure.ExchangeRates;
 using Xunit;
 
@@ -243,6 +244,21 @@ public class NbsRatePageTests
         var page = await ParseAsync(html, Jan15);
 
         RateOf(page, "USD").Should().Be(106.9050m);
+    }
+
+    [Fact]
+    public async Task Parse_NumericCodeAndUnitColumnsSwapped_LeavesRatesUnreadable()
+    {
+        var html = Regex.Replace(
+            NbsFixtures.Load(NbsFixtures.Middle20240115),
+            @"(<td>[A-Z]{3}</td>\s*)<td>(\d+)</td>(\s*<td>[^<]*</td>\s*)<td>(\d+)</td>",
+            "$1<td>${4}</td>$3<td>${2}</td>");
+
+        var page = await ParseAsync(html, Jan15);
+
+        page.Rows.Where(r => NbsCurrencies.IsSupported(r.Code))
+            .Should().HaveCount(15)
+            .And.OnlyContain(r => r.RateToRsd == null);
     }
 
     [Fact]

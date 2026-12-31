@@ -106,7 +106,11 @@ public sealed class MigrationBaselineFactory : IDbContextFactory<AppDbContext>, 
 
             await ctx.HolidayYearRange.AddAsync(SeedDataBuilder.HolidayYearRange2024To2026());
 
-            await ctx.ExchangeRateCache.AddRangeAsync(SeedDataBuilder.ExchangeRates());
+            foreach (var rate in SeedDataBuilder.ExchangeRates())
+            {
+                await ctx.Database.ExecuteSqlAsync(
+                    $"INSERT INTO ExchangeRateCache (Date, Currency, RateToRsd) VALUES ({rate.Date}, {rate.Currency}, {rate.RateToRsd})");
+            }
             await ctx.SaveChangesAsync();
 
             var mailbox = SeedDataBuilder.Mailbox();

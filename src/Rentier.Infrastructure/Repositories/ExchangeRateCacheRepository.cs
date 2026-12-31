@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Rentier.Application.Repositories;
 using Rentier.Domain.ValueObjects;
 using Rentier.Infrastructure.Persistence;
+using Rentier.Infrastructure.Persistence.Configurations;
 
 namespace Rentier.Infrastructure.Repositories;
 
@@ -18,8 +19,12 @@ public sealed class ExchangeRateCacheRepository : IExchangeRateCacheRepository
     public async Task<ExchangeRate?> GetAsync(DateOnly date, string currency, CancellationToken ct = default)
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        return await db.ExchangeRateCache
-            .FindAsync(new object[] { date, currency.ToUpperInvariant() }, ct);
+        var upper = currency.ToUpperInvariant();
+        return await db.ExchangeRateCache.AsNoTracking()
+            .FirstOrDefaultAsync(
+                e => e.Date == date && e.Currency == upper
+                     && EF.Property<bool>(e, ExchangeRateCacheConfiguration.FromDatedList),
+                ct);
     }
 
     public async Task<IReadOnlyList<ExchangeRate>> GetByDateRangeAsync(
@@ -39,11 +44,7 @@ public sealed class ExchangeRateCacheRepository : IExchangeRateCacheRepository
         var upper = rate.Currency.ToUpperInvariant();
         var existing = await db.ExchangeRateCache
             .FindAsync(new object[] { rate.Date, upper }, ct);
-        if (existing is not null)
-            db.Entry(existing).CurrentValues.SetValues(
-                new ExchangeRate(rate.Date, upper, rate.RateToRsd));
-        else
-            db.ExchangeRateCache.Add(new ExchangeRate(rate.Date, upper, rate.RateToRsd));
+        Upsert(db, existing, new ExchangeRate(rate.Date, upper, rate.RateToRsd));
         await db.SaveChangesAsync(ct);
     }
 
@@ -62,11 +63,15 @@ public sealed class ExchangeRateCacheRepository : IExchangeRateCacheRepository
         foreach (var rate in rates)
         {
             var upper = rate.Currency.ToUpperInvariant();
-            if (existing.TryGetValue(upper, out var tracked))
-                db.Entry(tracked).CurrentValues.SetValues(new ExchangeRate(rate.Date, upper, rate.RateToRsd));
-            else
-                db.ExchangeRateCache.Add(new ExchangeRate(rate.Date, upper, rate.RateToRsd));
+            Upsert(db, existing.GetValueOrDefault(upper), new ExchangeRate(rate.Date, upper, rate.RateToRsd));
         }
         await db.SaveChangesAsync(ct);
+    }
+
+    private static void Upsert(AppDbContext db, ExchangeRate? existing, ExchangeRate rate)
+    {
+        var entry = existing is null ? db.ExchangeRateCache.Add(rate) : db.Entry(existing);
+        entry.CurrentValues.SetValues(rate);
+        entry.Property(ExchangeRateCacheConfiguration.FromDatedList).CurrentValue = true;
     }
 }

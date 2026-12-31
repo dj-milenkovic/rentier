@@ -108,12 +108,14 @@ Examples: income 2024-03-01 → raw 2024-03-31 (Sunday) → **2024-04-01**; inco
 ## Exchange rates
 
 - The **NBS middle rate for the income date** is authoritative. Rates are fetched
-  per-date, cached in SQLite, and a cached date is never refetched.
+  per-date, cached in SQLite, and a cached date is never refetched (rows stored before migration
+  `0020` are ignored and fetched once more).
 - For dates on which NBS formed no list, the rate from the nearest earlier date on which it did
   applies; that date is found by asking NBS about each earlier calendar day, never from the
   calendar. A list is used only for the date NBS formed it on.
 - Rates are read strictly from the NBS web app (list type 3, the official middle rate): a value
-  that is not a plain comma-decimal positive number is never used or stored.
+  that is not a plain comma-decimal positive number is never used or stored, and neither is a
+  supported currency's row without its ISO numeric code in the second column.
 - An unreadable NBS page or rate means `RATE_SOURCE_UNAVAILABLE`: the report defers and retries.
 - **Walk-back only for dates that will never get their own list** (issue #201): a past
   date, or today when today is not a working day. A future date → `RATE_NOT_FOUND`

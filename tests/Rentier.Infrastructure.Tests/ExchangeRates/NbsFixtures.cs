@@ -25,7 +25,7 @@ internal static partial class NbsFixtures
         => HeadingDate().Replace(html, heading);
 
     internal static string WithEchoedDate(string html, string date)
-        => EchoedDate().Replace(html, $"$1{date}$2");
+        => EchoedDate().Replace(html, $"${{1}}{date}${{2}}");
 
     [GeneratedRegex(@"(?<=<center><h6>)[^<]*\d{1,2}\.\d{1,2}\.\d{4}\.[^<]*(?=</h6>)")]
     private static partial Regex HeadingDate();
