@@ -257,6 +257,7 @@ public static class SrLatnStrings
         ["Update_Error_Message"] = "Ažuriranje nije uspelo: {0}",
         ["Update_Retry_Button"] = "Pokušaj ponovo",
         ["Update_Dismiss_Button"] = "Zatvori",
+        ["StrayData_Warning_Message"] = "Stariji Rentier podaci pronađeni su u {0} i ne koriste se. Pre nego što bilo šta uvezete, zatvorite Rentier, preimenujte {1}, pa premestite staru fasciklu na tu putanju. Ako ste u ovoj verziji već uneli podatke, zadržite obe fascikle i proverite stare prijave da iste prihode ne biste prijavili dvaput.",
         ["Update_Error_NotInstalled"] = "ova kopija programa Rentier ne može sama da se ažurira. Preuzmite novu verziju sa stranice Releases.",
         ["Update_Error_NoPending"] = "nijedno ažuriranje još nije spremno. Pokušajte ponovo kasnije.",
         ["Update_Error_DownloadFailed"] = "preuzimanje nije završeno. Proverite internet vezu i pokušajte ponovo.",

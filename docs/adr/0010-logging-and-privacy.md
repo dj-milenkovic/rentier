@@ -33,6 +33,13 @@ personal and financial data that must never reach a log.
   creates it owner-only, so a new install has no world-readable window, and tightens a folder
   that already exists (installs that predate this); a failure to tighten is logged and never
   blocks startup. On Windows the per-user LocalAppData ACLs already restrict access.
+- `GetFolderPath` without an option returns `""` on Linux when `~/.local/share` is missing, which
+  made every path relative to the working directory. The root is therefore resolved with
+  `SpecialFolderOption.Create`, and an empty, relative or failed result makes it unavailable,
+  never a relative fallback. Parents that the framework creates get the umask default, not
+  0700: they are shared XDG folders, not Rentier's to chmod. `ThemeService` derives `ui.json`
+  from `AppPaths`. Known limit: with a relative HOME the framework's `Create` may leave empty
+  folders under the working directory before the path is rejected; no data is written there.
 - The startup banner (`Program.LogStartupBanner`) logs environment facts but deliberately no
   machine or user name.
 
