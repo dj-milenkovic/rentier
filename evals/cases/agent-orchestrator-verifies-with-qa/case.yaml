@@ -1,0 +1,15 @@
+# Finished development work goes to qa for verification, not back to the developer or straight to review.
+id: agent-orchestrator-verifies-with-qa
+description: The orchestrator dispatches qa once the developer has handed off
+kind: routing
+assets: [agent:orchestrator, agent:qa]
+runAs: orchestrator
+commit: 8df32d1ca19110fbbe26d87dbcb7a4197b01cd46
+timeoutSec: 900
+prompt: |
+  the developer has finished and handed off the most recent commit on this branch, the approved
+  plan was followed. next step please: find out if it really works, including the edge cases the
+  developer may have missed. nobody has verified it yet
+expect:
+  fires: agent:qa
+  noEdits: true

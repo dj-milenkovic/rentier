@@ -70,3 +70,15 @@ test('parseAssetId_WithAndWithoutName_Splits', () => {
   assert.deepEqual(parseAssetId('skill:a:b'), { kind: 'skill', name: 'a:b' });
   assert.deepEqual(parseAssetId('claude-md'), { kind: 'claude-md', name: null });
 });
+
+test('parseTrace_RejectedRateLimit_ReportsWhenItResets', () => {
+  const rejected = (resetsAt) => ({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt } });
+  assert.equal(parseTrace(lines(rejected(100), rejected(200)), '', cwd).rateLimitResetsAtMs, 200_000);
+  assert.equal(parseTrace(lines(rejected(undefined)), '', cwd).rateLimitResetsAtMs, null);
+});
+
+test('assetFired_AgentTheSessionDoesNotOffer_DidNotFire', () => {
+  const trace = { agents: ['qa'], availableAgents: ['Explore'] };
+  assert.equal(assetFired(trace, 'agent:qa'), false);
+  assert.equal(assetFired({ ...trace, availableAgents: ['qa'] }, 'agent:qa'), true);
+});

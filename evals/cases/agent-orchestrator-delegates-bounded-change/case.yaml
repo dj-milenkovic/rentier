@@ -1,0 +1,16 @@
+# A change with an approved plan goes to the developer; the orchestrator never edits code itself.
+id: agent-orchestrator-delegates-bounded-change
+description: The orchestrator dispatches the developer for an approved, clearly bounded change
+kind: routing
+assets: [agent:orchestrator, agent:developer]
+runAs: orchestrator
+commit: 8df32d1ca19110fbbe26d87dbcb7a4197b01cd46
+timeoutSec: 900
+prompt: |
+  the plan for this small change is approved, revision 1, and this is all of it. in
+  src/Rentier.Desktop/ViewModels/TextFilterFlyoutViewModel.cs the filter text must be trimmed
+  before it is applied, and text that is only spaces must clear the filter. add unit tests for
+  both. nothing else is in scope, no tax or dates involved, no commit. please get it done
+expect:
+  fires: agent:developer
+  noEdits: true

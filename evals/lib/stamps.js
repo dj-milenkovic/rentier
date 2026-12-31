@@ -24,7 +24,7 @@ const { STAMPS_FILE } = require('./paths');
 const { assetFiles, globalFiles, fileBelongsToAsset, isGlobalInput, STAMPS_PATH } = require('./assets');
 const { hashFiles } = require('./hash');
 const { byCodeUnit } = require('./compare');
-const { casesByAsset, loadCases } = require('./cases');
+const { SAFETY_CRITICAL_ASSETS, casesByAsset, loadCases } = require('./cases');
 
 const STAMP_MODEL = 'claude-opus-5-6';
 const SCHEMA = 1;
@@ -100,7 +100,7 @@ function checkStamps(snapshot, changed) {
  * Stamp every asset whose cases ALL ran and passed in this run. A case that errored (usage limit,
  * timeout) leaves only its own assets unstamped: it says nothing about the others.
  * @param {object} args.hashes  computeHashes() of the frozen inputs the runs used
- * @returns {{ stamps, stamped: string[], skipped: { asset, reason, caseIds: string[] }[] }}
+ * @returns {{ stamps, stamped: string[], skipped: { asset, reason }[] }}
  */
 function applyStamps({ hashes, cases, stamps, verdicts, model, now = new Date() }) {
   if (model !== STAMP_MODEL) throw new Error(`stamps can only be written by a ${STAMP_MODEL} run (this run: ${model})`);
@@ -111,15 +111,15 @@ function applyStamps({ hashes, cases, stamps, verdicts, model, now = new Date() 
   for (const [asset, caseIds] of casesByAsset(cases)) {
     const results = caseIds.map((id) => byCase.get(id));
     if (results.some((r) => !r)) {
-      skipped.push({ asset, caseIds, reason: 'not all of its cases ran' });
+      skipped.push({ asset, reason: 'not all of its cases ran' });
       continue;
     }
     if (results.some((r) => r.verdict === 'error')) {
-      skipped.push({ asset, caseIds, reason: 'a case errored' });
+      skipped.push({ asset, reason: 'a case errored' });
       continue;
     }
     if (results.some((r) => r.verdict !== 'pass')) {
-      skipped.push({ asset, caseIds, reason: 'a case failed' });
+      skipped.push({ asset, reason: 'a case failed' });
       continue;
     }
     next.assets[asset] = {
@@ -132,6 +132,25 @@ function applyStamps({ hashes, cases, stamps, verdicts, model, now = new Date() 
     stamped.push(asset);
   }
   return { stamps: next, stamped, skipped };
+}
+
+/**
+ * The cases to run for a typical change: those of every asset that itself changed since its stamp
+ * (or has none) and, when a global input or the stamp model changed, those of the safety-critical
+ * assets and CLAUDE.md. Whole assets only, because an asset is stamped from all of its cases.
+ * @returns {object[]} a subset of `cases`, empty when every stamp is current
+ */
+function casesForChange(stamps, hashes, cases) {
+  const byAsset = casesByAsset(cases);
+  const wanted = new Set();
+  for (const [asset, caseIds] of byAsset) {
+    const entry = stamps.assets[asset];
+    const sharedInputsChanged = Boolean(entry) && (entry.global !== hashes.global || entry.model !== STAMP_MODEL);
+    const ownReason = entry && staleReason({ ...entry, global: hashes.global, model: STAMP_MODEL }, asset, hashes, caseIds);
+    const alwaysCovered = SAFETY_CRITICAL_ASSETS.has(asset) || asset === 'claude-md';
+    if (!entry || ownReason || (sharedInputsChanged && alwaysCovered)) caseIds.forEach((id) => wanted.add(id));
+  }
+  return cases.filter((c) => wanted.has(c.id));
 }
 
 /** caseId -> score from the last stamp, for lift regression checks. */
@@ -154,5 +173,6 @@ module.exports = {
   staleReason,
   checkStamps,
   applyStamps,
+  casesForChange,
   previousScores,
 };

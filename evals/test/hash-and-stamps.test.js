@@ -11,6 +11,7 @@ const { worktreeSnapshot, indexSnapshot, dirSnapshot, freeze } = require('../lib
 const {
   checkStamps,
   applyStamps,
+  casesForChange,
   staleReason,
   previousScores,
   emptyStamps,
@@ -151,9 +152,35 @@ test('applyStamps_OneCaseErrored_StampsOnlyAssetsWhoseCasesAllPassed', () => {
   const cases = loadCases(snap);
   const verdicts = cases.map((c) => ({ caseId: c.id, verdict: c.id === 'tax-1' ? 'error' : 'pass', score: 1 }));
   const r = applyStamps({ hashes: computeHashes(snap, cases), cases, stamps: emptyStamps(), verdicts, model: STAMP_MODEL });
-  assert.deepEqual(r.skipped, [{ asset: 'skill:rentier-tax-rules', caseIds: ['tax-1'], reason: 'a case errored' }]);
+  assert.deepEqual(r.skipped, [{ asset: 'skill:rentier-tax-rules', reason: 'a case errored' }]);
   assert.deepEqual(Object.keys(r.stamps.assets), r.stamped);
   assert.ok(r.stamped.length > 0 && !r.stamped.includes('skill:rentier-tax-rules'));
+});
+
+const agentCase = { 'evals/cases/qa-1/case.yaml': caseYaml('qa-1', 'agent:qa'), '.claude/agents/qa.md': '# QA\n' };
+const idsForChange = (files) => {
+  const snap = mem(files);
+  const cases = loadCases(snap);
+  return casesForChange(loadStamps(snap), computeHashes(snap, cases), cases).map((c) => c.id);
+};
+
+test('casesForChange_NothingChanged_Empty', () => {
+  assert.deepEqual(idsForChange(stamped(baseFiles(agentCase))), []);
+});
+
+test('casesForChange_OneAssetEdited_OnlyItsCases', () => {
+  assert.deepEqual(idsForChange({ ...stamped(baseFiles(agentCase)), '.claude/agents/qa.md': '# QA 2\n' }), ['qa-1']);
+});
+
+test('casesForChange_GlobalInputEdited_SafetyCasesButNotEveryAsset', () => {
+  const ids = idsForChange({ ...stamped(baseFiles(agentCase)), '.claude/settings.json': '{"hooks":{"X":[]}}' });
+  assert.ok(ids.includes('tax-1'));
+  assert.ok(!ids.includes('qa-1'));
+});
+
+test('casesForChange_NeverStampedAsset_Included', () => {
+  const files = { ...stamped(baseFiles()), ...agentCase };
+  assert.ok(idsForChange(files).includes('qa-1'));
 });
 
 test('staleReason_CaseSetOrModelChanged_Stale', () => {

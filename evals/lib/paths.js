@@ -18,4 +18,16 @@ const WORKTREE_ROOT = process.env.EVALS_WORKTREE_ROOT || path.join(os.tmpdir(), 
 // this eval uses, so an edit made while it runs cannot leak into it (or into its stamp).
 const INPUT_DIR_ENV = 'EVALS_INPUT_DIR';
 
-module.exports = { EVALS_DIR, REPO_ROOT, RESULTS_DIR, STAMPS_FILE, RAW_RESULTS_FILE, WORKTREE_ROOT, INPUT_DIR_ENV };
+// Set by scripts/run.js: minutes a run may wait for a usage limit to reset (see retry.js).
+const MAX_WAIT_ENV = 'EVALS_MAX_WAIT_MIN';
+
+module.exports = {
+  EVALS_DIR,
+  REPO_ROOT,
+  RESULTS_DIR,
+  STAMPS_FILE,
+  RAW_RESULTS_FILE,
+  WORKTREE_ROOT,
+  INPUT_DIR_ENV,
+  MAX_WAIT_ENV,
+};

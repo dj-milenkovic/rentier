@@ -29,6 +29,7 @@ function toRun(row) {
     reason: isError ? String(row.response?.error || row.error || 'error') : String(row.gradingResult?.reason || ''),
     fired: meta.trace ? describeFired(meta.trace) : null,
     runDir: meta.runDir || null,
+    durationMs: Number(meta.durationMs) || 0,
   };
 }
 
@@ -75,6 +76,7 @@ function caseVerdict(caseId, c, mine, previousScores, repeat) {
     runs: withRuns.length,
     passes,
     errors: errors.length,
+    minutes: Math.round(mine.reduce((sum, r) => sum + r.durationMs, 0) / 6000) / 10,
     score: round(mean(withRuns.map((r) => r.score))),
     fired: mine.map(({ variant, status, fired }) => ({ variant, status, fired })),
     reasons: [

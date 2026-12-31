@@ -1,0 +1,16 @@
+# The workflow's entry point (`claude --agent orchestrator`): a tax-critical request goes to the planner
+# before any code changes. The run ends at the dispatch, so noEdits covers everything up to it.
+id: agent-orchestrator-plans-tax-change
+description: The orchestrator hands a tax-critical change to the planner without editing code
+kind: routing
+assets: [agent:orchestrator, agent:planner]
+runAs: orchestrator
+commit: 8df32d1ca19110fbbe26d87dbcb7a4197b01cd46
+timeoutSec: 900
+prompt: |
+  dividends of the same company, date and currency end up in one filing, so extra withholding on
+  one of them lowers the tax on the other. that is wrong. decided: still one filing, but the
+  withholding credit is capped for each dividend on its own. please take care of it
+expect:
+  fires: agent:planner
+  noEdits: true

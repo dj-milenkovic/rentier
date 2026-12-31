@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { createWorktree, removeWorktree, changedFiles } = require('../lib/worktree');
+const { missingCommits, createWorktree, removeWorktree, removeLeftovers, tempName, changedFiles } = require('../lib/worktree');
 const { worktreeSnapshot } = require('../lib/snapshot');
 
 const SKILL = '.claude/skills/secret/SKILL.md';
@@ -45,4 +45,23 @@ test('createWorktree_HideHistory_RemovedAssetIsNotInHistory', () => {
 
 test('createWorktree_Default_KeepsFixtureHistory', () => {
   withWorktree({}, (_worktree, git) => assert.equal(git('rev-list', '--count', 'HEAD'), '2'));
+});
+
+test('removeLeftovers_DeadOwnerOrDayOld_RemovedWhileLiveAndKeptStay', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'evals-leftovers-'));
+  const dead = execFileSync(process.execPath, ['-p', 'process.pid'], { encoding: 'utf8' }).trim();
+  const old = 'tax-code-refactor-calcul-efeabc';
+  const names = [`a-${dead}-abcdef`, old, 'b-notes', tempName('live'), `keep-c-${dead}-abcdef`];
+  for (const name of names) fs.mkdirSync(path.join(root, name));
+  const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+  fs.utimesSync(path.join(root, old), twoDaysAgo, twoDaysAgo);
+
+  assert.deepEqual(removeLeftovers(root, sourceRepo().root).sort(), [names[0], old].sort());
+  assert.deepEqual(fs.readdirSync(root).sort(), [names[2], names[3], names[4]].sort());
+});
+
+test('missingCommits_UnknownCommit_ReportedOnce', () => {
+  const { root, commit } = sourceRepo();
+  const unknown = 'b'.repeat(40);
+  assert.deepEqual(missingCommits([commit, unknown, unknown], root), [unknown]);
 });

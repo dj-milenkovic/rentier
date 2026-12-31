@@ -13,6 +13,21 @@ function gradeRouting(c, trace) {
   return { pass, score: pass ? 1 : 0, reason: `${reason} (${describeFired(trace)})` };
 }
 
+/**
+ * May the session end as soon as the expected asset fired? Not when the case also says what must
+ * stay quiet: that is only known at the end.
+ */
+function decidedOnceFired(c) {
+  return c.kind === 'routing' && !c.expect.notFires?.length;
+}
+
+/** `expect.noEdits`: a run that changed a file git tracks or would track fails, whatever else it did. */
+function failOnEdits(c, grade, changes) {
+  if (!c.expect.noEdits || changes.length === 0) return grade;
+  const files = changes.map((x) => x.file).join(', ');
+  return { pass: false, score: 0, reason: `${grade.reason}; edited files although the case allows none: ${files}` };
+}
+
 function gradeKnowledge(c, text) {
   const want = c.expect.regex.map((r) => ({ r, hit: new RegExp(r, 'i').test(text) }));
   const avoid = (c.expect.notRegex || []).map((r) => ({ r, hit: new RegExp(r, 'i').test(text) }));
@@ -30,14 +45,15 @@ function gradeKnowledge(c, text) {
 
 /**
  * @param {object} c  validated case
- * @param {object} run  { trace, holdout? }  holdout = result of holdout.gradeHoldout for code-change cases
+ * @param {object} run  { trace, holdout?, changes? }  holdout = result of holdout.gradeHoldout for code-change
+ *   cases; changes = worktree.changedFiles(), needed when the case sets expect.noEdits
  */
 function gradeRun(c, run) {
   switch (c.kind) {
     case 'routing':
-      return gradeRouting(c, run.trace);
+      return failOnEdits(c, gradeRouting(c, run.trace), run.changes);
     case 'knowledge':
-      return gradeKnowledge(c, run.trace.finalText);
+      return failOnEdits(c, gradeKnowledge(c, run.trace.finalText), run.changes);
     case 'code-change':
       return { pass: run.holdout.pass, score: run.holdout.score, reason: run.holdout.reason };
     default:
@@ -45,4 +61,4 @@ function gradeRun(c, run) {
   }
 }
 
-module.exports = { gradeRun, gradeRouting, gradeKnowledge };
+module.exports = { decidedOnceFired, gradeRun, gradeRouting, gradeKnowledge };
