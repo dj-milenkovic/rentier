@@ -14,16 +14,18 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
 {
     private readonly HttpClient _http;
     private readonly IExchangeRateCacheRepository _cache;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger<NbsWebScraper> _logger;
 
-    // NBS web app uses Serbian locale with comma decimal separator
-    private static readonly CultureInfo SerbianCulture = new CultureInfo("sr-Latn-RS");
-
     public NbsWebScraper(
-        HttpClient http, IExchangeRateCacheRepository cache, ILogger<NbsWebScraper> logger)
+        HttpClient http,
+        IExchangeRateCacheRepository cache,
+        TimeProvider timeProvider,
+        ILogger<NbsWebScraper> logger)
     {
         _http = http;
         _cache = cache;
+        _timeProvider = timeProvider;
         _logger = logger;
     }
 
@@ -31,6 +33,10 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
         DateOnly date, string currency, CancellationToken ct = default)
     {
         var upperCurrency = currency.ToUpperInvariant();
+        if (!NbsCurrencies.IsSupported(upperCurrency))
+            return Result<ExchangeRate, Error>.Failure(
+                new Error(ErrorCodes.UNSUPPORTED_CURRENCY,
+                    $"Currency '{upperCurrency}' is not supported by NBS."));
 
         var cached = await _cache.GetAsync(date, upperCurrency, ct);
         if (cached is not null)
@@ -43,7 +49,7 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
 
         var dateStr = date.ToString("dd.MM.yyyy.", CultureInfo.InvariantCulture);
         var url = $"https://webappcenter.nbs.rs/ExchangeRateWebApp/ExchangeRate/IndexByDate" +
-                  $"?isSearchExecuted=true&Date={dateStr}&ExchangeRateListTypeID=1";
+                  $"?isSearchExecuted=true&Date={dateStr}&ExchangeRateListTypeID=3";
 
         string html;
         try
@@ -73,32 +79,14 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
             var context = BrowsingContext.New(config);
             var document = await context.OpenAsync(req => req.Content(html), ct);
 
-            var allRates = ParseRatesFromHtml(document, date);
+            var page = NbsRatePage.Parse(document, date);
 
-            _logger.NbsRatesParsed(allRates.Count, date);
-
-            if (allRates.Count == 0)
-                return Result<ExchangeRate, Error>.Failure(
-                    new Error(ErrorCodes.RATE_NOT_FOUND,
-                        string.Create(CultureInfo.InvariantCulture, $"No exchange rates published for {date:yyyy-MM-dd} (NBS web app).")));
-
-            try
+            return page.Kind switch
             {
-                await _cache.SaveBatchAsync(allRates, ct);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger.NbsCacheWriteFailed(ex, allRates.Count, date);
-            }
-
-            var result = allRates.FirstOrDefault(r =>
-                string.Equals(r.Currency, upperCurrency, StringComparison.OrdinalIgnoreCase));
-
-            return result is not null
-                ? Result<ExchangeRate, Error>.Success(result)
-                : Result<ExchangeRate, Error>.Failure(
-                    new Error(ErrorCodes.RATE_NOT_FOUND,
-                        string.Create(CultureInfo.InvariantCulture, $"Currency '{upperCurrency}' not found in NBS web app for {date:yyyy-MM-dd}.")));
+                NbsRatePageKind.List => await ReadListAsync(page, date, upperCurrency, ct),
+                NbsRatePageKind.Refused => ReadRefusal(date),
+                _ => UnreadablePage(date, page.Problem),
+            };
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -108,36 +96,70 @@ public sealed class NbsWebScraper : IExchangeRateFetcher
         }
     }
 
-    private static List<ExchangeRate> ParseRatesFromHtml(IDocument document, DateOnly date)
+    private async Task<Result<ExchangeRate, Error>> ReadListAsync(
+        NbsRatePageResult page, DateOnly date, string currency, CancellationToken ct)
     {
-        var dataRows = document
-            .QuerySelectorAll("table tbody tr, table tr")
-            .Where(r => r.QuerySelectorAll("td").Length >= 6)
-            .ToList();
+        _logger.NbsRatesParsed(page.Rows.Count, date);
 
-        var allRates = new List<ExchangeRate>();
-        foreach (var row in dataRows)
+        var formationDate = page.FormationDate!.Value;
+        if (formationDate < date)
         {
-            var cells = row.QuerySelectorAll("td").ToList();
-            if (cells.Count < 6) continue;
-
-            var code = cells[0].TextContent.Trim();
-            var unitStr = cells[3].TextContent.Trim();
-            var buyingStr = cells[4].TextContent.Trim();
-            var sellingStr = cells[5].TextContent.Trim();
-
-            if (string.IsNullOrEmpty(code)) continue;
-            if (!int.TryParse(unitStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out var unit) || unit <= 0) continue;
-            if (!decimal.TryParse(buyingStr, NumberStyles.Any, SerbianCulture, out var buying)) continue;
-            if (!decimal.TryParse(sellingStr, NumberStyles.Any, SerbianCulture, out var selling)) continue;
-
-            var middle = (buying + selling) / 2m;
-            var rateToRsd = middle / unit;
-            if (rateToRsd <= 0) continue;
-
-            allRates.Add(new ExchangeRate(date, code.ToUpperInvariant(), rateToRsd));
+            _logger.NbsNoListFormed(date, formationDate);
+            return Result<ExchangeRate, Error>.Failure(
+                new Error(ErrorCodes.RATE_NOT_FOUND,
+                    string.Create(CultureInfo.InvariantCulture, $"NBS formed no list on {date:yyyy-MM-dd}.")));
         }
 
-        return allRates;
+        var requested = page.Rows.Where(r => r.Code == currency).ToList();
+        if (requested is not [{ RateToRsd: { } rate }])
+        {
+            _logger.NbsRequestedRateUnreadable(date, currency);
+            return Result<ExchangeRate, Error>.Failure(
+                new Error(ErrorCodes.NBS_SCRAPE_ERROR,
+                    string.Create(CultureInfo.InvariantCulture, $"NBS list for {date:yyyy-MM-dd} has no single readable {currency} rate.")));
+        }
+
+        await CacheReadableRowsAsync(page.Rows, date, ct);
+
+        return Result<ExchangeRate, Error>.Success(new ExchangeRate(date, currency, rate));
+    }
+
+    private async Task CacheReadableRowsAsync(IReadOnlyList<NbsRateRow> rows, DateOnly date, CancellationToken ct)
+    {
+        var cacheable = rows
+            .GroupBy(r => r.Code)
+            .Where(g => g.Count() == 1 && NbsCurrencies.IsSupported(g.Key) && g.Single().RateToRsd is not null)
+            .Select(g => new ExchangeRate(date, g.Key, g.Single().RateToRsd!.Value))
+            .ToList();
+
+        try
+        {
+            await _cache.SaveBatchAsync(cacheable, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.NbsCacheWriteFailed(ex, cacheable.Count, date);
+        }
+    }
+
+    private Result<ExchangeRate, Error> ReadRefusal(DateOnly date)
+    {
+        _logger.NbsRefusedDate(date);
+        if (date >= _timeProvider.GetLocalToday())
+            return Result<ExchangeRate, Error>.Failure(
+                new Error(ErrorCodes.RATE_NOT_FOUND,
+                    string.Create(CultureInfo.InvariantCulture, $"NBS has no list for {date:yyyy-MM-dd}.")));
+
+        return Result<ExchangeRate, Error>.Failure(
+            new Error(ErrorCodes.NBS_SCRAPE_ERROR,
+                string.Create(CultureInfo.InvariantCulture, $"NBS web app refused the past date {date:yyyy-MM-dd}.")));
+    }
+
+    private Result<ExchangeRate, Error> UnreadablePage(DateOnly date, string? problem)
+    {
+        _logger.NbsPageUnreadable(date, problem ?? "unknown");
+        return Result<ExchangeRate, Error>.Failure(
+            new Error(ErrorCodes.NBS_SCRAPE_ERROR,
+                string.Create(CultureInfo.InvariantCulture, $"NBS web app page for {date:yyyy-MM-dd} is not a readable rate list.")));
     }
 }

@@ -195,7 +195,7 @@ Za svaki filing:
 |---|---|---|
 | Nijedna pijava nije kreiran nakon obrade | CSV ne sadrži sekcije `Dividends` ili `Interest` | Proverite [IBKR vodič za podešavanje](IBKR-INSTALACIJA.md) i uverite se da su te sekcije uključene |
 | Iznos poreza po odbitku prikazuje 0 iako je porez naplaćen | Sekcija `Withholding Tax` nedostaje u CSV-u | Ponovo izvezite izveštaj sa uključenom tom sekcijom |
-| Kurs nije pronađen | NBS nije objavio kurs za taj datum (praznik/vikend) | Rentier automatski koristi poslednji prethodni radni dan; ako problem ostane, proverite internet konekciju |
+| Kurs nije pronađen | NBS nije objavio kurs za taj datum (praznik/vikend) | Rentier automatski koristi najbliži raniji dan za koji je NBS formirala listu; ako problem ostane, proverite internet konekciju |
 | Izveštaj ostaje neobrađen: „Serbian public holidays for … could not be imported" | Spisak praznika za godinu koja je potrebna za prijavu nije mogao da se preuzme (nema interneta) ili deo spiska nije mogao da se pročita (sajt se promenio) | Proverite internet konekciju; izveštaj se obrađuje pri prvoj sinhronizaciji koja uspe da preuzme praznike. Ovi ponovni pokušaji ga nikada ne označavaju kao Greška |
 | Stranica Praznici: „The holidays were updated since this page was opened" | Preuzimanje praznika se završilo u pozadini dok je stranica bila otvorena, pa bi čuvanje obrisalo nove dane | Ponovo otvorite stranicu Praznici i ponovite izmene |
 | Sinhronizacija sandučeta uvozi 0 izveštaja | Filteri su previše strogi, ili dnevnik sinhronizacije kaže da uvoznik nije ništa uvezao (nedostaje regex za prilog) | Proverite sva tri polja filtera na importer-u; testirajte sa `.*\.csv` kao regex za prilog |

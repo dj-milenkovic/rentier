@@ -35,6 +35,47 @@ public class ExchangeRateCacheRepositoryTests
     }
 
     [Fact]
+    public async Task GetAsync_RowStoredByEarlierVersion_ReturnsNull()
+    {
+        var (db, conn) = await CreateDbAsync();
+        await using (db) await using (conn)
+        {
+            var saturday = new DateOnly(2024, 1, 13);
+            db.ExchangeRateCache.Add(new ExchangeRate(saturday, "EUR", 117.2377m));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            var repo = new ExchangeRateCacheRepository(new TestDbContextFactory(conn));
+
+            var result = await repo.GetAsync(saturday, "EUR", TestContext.Current.CancellationToken);
+
+            result.Should().BeNull();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetAsync_RowStoredByEarlierVersionThenSavedAgain_ReturnsNewRate(bool batch)
+    {
+        var (db, conn) = await CreateDbAsync();
+        await using (db) await using (conn)
+        {
+            var date = new DateOnly(2024, 1, 15);
+            db.ExchangeRateCache.Add(new ExchangeRate(date, "EUR", 100m));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            var repo = new ExchangeRateCacheRepository(new TestDbContextFactory(conn));
+            var fetched = new ExchangeRate(date, "EUR", 117.2320m);
+
+            if (batch)
+                await repo.SaveBatchAsync([fetched], TestContext.Current.CancellationToken);
+            else
+                await repo.SaveAsync(fetched, TestContext.Current.CancellationToken);
+
+            var result = await repo.GetAsync(date, "EUR", TestContext.Current.CancellationToken);
+            result.Should().Be(fetched);
+        }
+    }
+
+    [Fact]
     public async Task SaveAsync_NewRate_PersistsToDb()
     {
         var (db, conn) = await CreateDbAsync();

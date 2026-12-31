@@ -229,7 +229,7 @@ handler.Protected()
         Content = new StringContent(FakeNbsResponseHtml)
     });
 
-var fetcher = new NbsExchangeRateFetcher(new HttpClient(handler));
+var fetcher = new NbsWebScraper(new HttpClient(handler), cache, TimeProvider.System, logger);
 ```
 
 Or use a `TestHttpMessageHandler` from `Rentier.Tests.Common` if one exists.
