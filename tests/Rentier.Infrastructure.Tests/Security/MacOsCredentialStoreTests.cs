@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.Versioning;
 using FluentAssertions;
 using Rentier.Infrastructure.Security;
@@ -98,6 +99,34 @@ public class MacOsCredentialStoreTests
     }
 
     [Fact(Timeout = TimeoutMs)]
+    public async Task GetThenSave_EmptyExistingItem_ReportsNotFoundThenStoresSecret()
+    {
+        CredentialStoreSkip.RequireMacOs();
+
+        var store = new MacOsCredentialStore();
+        var key = MakeTestKey();
+
+        try
+        {
+            await AddEmptyItemAsync(key, TestContext.Current.CancellationToken);
+
+            var emptyResult = await store.GetCredentialAsync(key, TestContext.Current.CancellationToken);
+            emptyResult.IsSuccess.Should().BeFalse();
+            emptyResult.Error.Code.Should().Be("CREDENTIAL_NOT_FOUND");
+
+            var saveResult = await store.SaveCredentialAsync(key, "replacement", TestContext.Current.CancellationToken);
+            saveResult.IsSuccess.Should().BeTrue();
+
+            var getResult = await store.GetCredentialAsync(key, TestContext.Current.CancellationToken);
+            getResult.Value.Should().Be("replacement");
+        }
+        finally
+        {
+            await store.DeleteCredentialAsync(key, TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact(Timeout = TimeoutMs)]
     public async Task Get_AbsentKey_ReturnsCredentialNotFound()
     {
         CredentialStoreSkip.RequireMacOs();
@@ -160,5 +189,17 @@ public class MacOsCredentialStoreTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Message.Should().NotBeNullOrWhiteSpace();
+    }
+
+    private static async Task AddEmptyItemAsync(string key, CancellationToken ct)
+    {
+        var startInfo = new ProcessStartInfo("security")
+        {
+            ArgumentList = { "add-generic-password", "-a", "Rentier", "-s", key, "-w", "" }
+        };
+
+        using var process = Process.Start(startInfo)!;
+        await process.WaitForExitAsync(ct);
+        process.ExitCode.Should().Be(0);
     }
 }
