@@ -197,6 +197,7 @@ Gotchas (each of these has broken the weekly run before):
 ```
 lint (format + vulnerable-pkg gate)
   ├─ build   matrix: win/mac/linux   --filter "Category!=Integration"
+  │          macOS only: extra step runs MacOsCredentialStoreTests (Integration, real Keychain)
   ├─ integration  ubuntu             --filter "Category=Integration"
   │               Infrastructure.Tests + Scenarios.Tests
   │               (migration tests fold in — no separate migration job)
@@ -213,6 +214,13 @@ stryker.yml (Domain PRs + weekly)   mutation testing on Domain, break<90, PR com
 | _(no trait)_ | Fast unit / ViewModel test | `build` matrix |
 | `[Trait("Category", "Integration")]` | Needs SQLite / HTTP / file I/O | `integration-tests` |
 | `[Trait("Category", "UI")]` | Needs Avalonia headless app context | `build` matrix |
+
+Tests that need a real OS credential store call `CredentialStoreSkip.RequireMacOs()` (or the
+Windows/Linux variant) first, so they report Skipped, not Passed, elsewhere. Each carries
+`Timeout = 30_000`: the stores ignore the cancellation token, but xUnit v3 fails the test on
+timeout even then, so a hung `security` call fails instead of stalling the job. The macOS
+Keychain tests are `Integration` but run in the `build` matrix on macOS, because
+`integration-tests` runs on Ubuntu only.
 
 ---
 
