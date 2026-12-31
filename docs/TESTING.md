@@ -222,6 +222,10 @@ timeout even then, so a hung `security` call fails instead of stalling the job. 
 Keychain tests are `Integration` but run in the `build` matrix on macOS, because
 `integration-tests` runs on Ubuntu only.
 
+`integration-tests` runs with `TZ=America/Los_Angeles`. On a UTC machine the local and UTC times are
+equal, so a date wrongly taken from the local time zone would pass. To reproduce locally on Linux or
+macOS, set the same `TZ` before `dotnet test`.
+
 ---
 
 ## When you add X, you add Y

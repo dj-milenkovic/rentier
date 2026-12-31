@@ -126,7 +126,10 @@ jobs:
           dotnet build tests/Rentier.Infrastructure.Tests --no-restore -c Release
           dotnet build tests/Rentier.Scenarios.Tests --no-restore -c Release
 
+      # Not UTC: on a UTC machine, code that wrongly uses the local time zone passes unnoticed.
       - name: Run integration tests
+        env:
+          TZ: America/Los_Angeles
         run: |
           dotnet test tests/Rentier.Infrastructure.Tests \
             --no-build -c Release \
