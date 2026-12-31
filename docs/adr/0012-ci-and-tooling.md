@@ -82,6 +82,22 @@ that matches CI.
 - The agent workflow and the test and eval conventions are documented in
   `docs/AGENTIC-WORKFLOW.md` and `docs/TESTING.md`; this ADR does not restate them.
 
+**Claude Code asset evals (`evals/`)**
+- We keep our own promptfoo-based harness and do not adopt Microsoft Vally. A spike with
+  Vally 0.23.0 (#312) ported four cases and ran them in both harnesses. The conditions for
+  adopting it were the same verdicts, no lost guarantee, and clearly less code; none was met:
+  - Two of four verdicts differed. Grading was not the cause: the model behaved differently
+    between runs, and three runs cannot separate chance from a real difference.
+  - Vally passes a case only when every run passes (ours: 2 of 3), and its `run-command` grader
+    passes when a test filter matches no tests.
+  - It has no Claude Code executor. It could replace about 500 lines, but we would maintain an
+    executor and keep the code that runs Claude, the stamps, the commit gate and the lift rule.
+- Its confidence intervals and McNemar test need an LLM judge, which cannot use the Claude
+  subscription the evals run on.
+- `vally lint` alone is not worth a dependency: its only finding was one skill over 500 lines.
+- Look again if an official Claude Code executor is released, Vally reaches 1.0, or we need
+  LLM-judged answers.
+
 ## Consequences
 
 Workflow changes that touch release packaging must keep `ReleasePackagingContractTests`
