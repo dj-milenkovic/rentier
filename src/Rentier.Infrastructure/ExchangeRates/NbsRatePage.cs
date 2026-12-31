@@ -153,9 +153,10 @@ internal static partial class NbsRatePage
             if (!CurrencyCode().IsMatch(code))
                 continue;
 
-            var readable = HasExpectedNumericCode(code, cells[NumericCodeCell].TextContent)
-                           & TryParseUnit(cells[UnitCell].TextContent, out var unit)
-                           & TryParseMiddle(cells[MiddleCell].TextContent, out var middle);
+            var unitReadable = TryParseUnit(cells[UnitCell].TextContent, out var unit);
+            var middleReadable = TryParseMiddle(cells[MiddleCell].TextContent, out var middle);
+            var readable = unitReadable && middleReadable
+                           && HasExpectedNumericCode(code, cells[NumericCodeCell].TextContent);
             rows.Add(new NbsRateRow(code.ToUpperInvariant(), readable ? middle / unit : null));
         }
 
