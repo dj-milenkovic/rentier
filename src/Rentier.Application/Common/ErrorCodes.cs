@@ -105,13 +105,13 @@ public static class ErrorCodes
     /// </summary>
     public const string CROSS_RATE_DATE_MISMATCH = "CROSS_RATE_DATE_MISMATCH";
 
-    /// <summary>The NBS XML service could not be reached (network/HTTP failure).</summary>
+    /// <summary>The NBS web app could not be reached (network/HTTP failure).</summary>
     public const string NBS_HTTP_ERROR = "NBS_HTTP_ERROR";
 
-    /// <summary>The NBS XML service answered with a document that could not be parsed.</summary>
-    public const string NBS_PARSE_ERROR = "NBS_PARSE_ERROR";
-
-    /// <summary>The NBS web-app fallback returned a page that could not be read.</summary>
+    /// <summary>
+    /// The NBS web app answered with a page that is not a readable rate list for the date, or the
+    /// requested rate in it is unreadable.
+    /// </summary>
     public const string NBS_SCRAPE_ERROR = "NBS_SCRAPE_ERROR";
 
     public const string REPORT_PROCESS_DEFERRED = "REPORT_PROCESS_DEFERRED";

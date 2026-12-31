@@ -42,6 +42,9 @@ public static class CompositionRoot
         services.TryAddSingleton<ILocalizationService, LocalizationService>();
 
         services.AddSingleton<IAppVersionService, AppVersionService>();
+        services.TryAddSingleton(_ => OperatingSystem.IsLinux() && AppPaths.IsRootDirectoryAvailable
+            ? StrayDataFolder.Find(Environment.CurrentDirectory, AppPaths.RootDirectory)
+            : StrayDataFolder.None);
 
         services.AddTransient<
             IQueryHandler<GetUserPreferenceQuery, Result<string?, Error>>,

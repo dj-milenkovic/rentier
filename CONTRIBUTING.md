@@ -135,7 +135,7 @@ public async Task ProcessReportsCommandHandler_WithValidReports_CreatesFilings()
 **Integration tests** — real EF Core SQLite in-memory:
 ```csharp
 [Fact, Trait("Category", "Integration")]
-public async Task NbsExchangeRateFetcher_FetchesRates_CachesResults()
+public async Task NbsWebScraper_FetchesRates_CachesResults()
 {
     // Uses real HttpClient with fake handler
 }

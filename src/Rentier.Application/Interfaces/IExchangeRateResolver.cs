@@ -8,7 +8,7 @@ namespace Rentier.Application.Interfaces;
 
 /// <summary>
 /// Resolves the exchange rate to apply for a given date and currency: the NBS middle rate for the
-/// date, walking back through business days when a past date (or today, when it is not a working
+/// date, walking back day by day, asking NBS about each earlier date when a past date (or today, when it is not a working
 /// day) has no published rate. A future date, or a working-day today whose list NBS has not
 /// published yet, never walks back.
 /// </summary>
@@ -31,7 +31,7 @@ public interface IExchangeRateResolver
         DateOnly date,
         string currency,
         HolidayConf holidays,
-        int maxLookbackDays = BusinessDayResolver.DefaultMaxLookbackDays,
+        int maxLookbackDays = RateLookback.DefaultMaxLookbackDays,
         IReadOnlyList<IbkrExchangeRate>? brokerRates = null,
         CancellationToken ct = default);
 }

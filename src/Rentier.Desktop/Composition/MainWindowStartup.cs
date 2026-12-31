@@ -57,7 +57,7 @@ internal static class MainWindowStartup
             Serilog.Log.Fatal(ex, "Startup failed");
             window.Content = new TextBlock
             {
-                Text = $"Rentier failed to start:\n\n{ex.Message}\n\nDetails were written to the log folder:\n{AppPaths.LogDirectory}",
+                Text = StartupErrorText(ex.Message, AppPaths.IsRootDirectoryAvailable ? AppPaths.LogDirectory : null),
                 Margin = new Avalonia.Thickness(16),
                 TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             };
@@ -69,4 +69,10 @@ internal static class MainWindowStartup
                 window.Close();
         }
     }
+
+    /// <summary>Startup error text; the log-folder line is omitted when no log folder exists (logDirectory is null).</summary>
+    internal static string StartupErrorText(string message, string? logDirectory) =>
+        logDirectory is null
+            ? $"Rentier failed to start:\n\n{message}"
+            : $"Rentier failed to start:\n\n{message}\n\nDetails were written to the log folder:\n{logDirectory}";
 }

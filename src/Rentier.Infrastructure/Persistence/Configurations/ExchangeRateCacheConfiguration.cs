@@ -6,6 +6,12 @@ namespace Rentier.Infrastructure.Persistence.Configurations;
 
 public sealed class ExchangeRateCacheConfiguration : IEntityTypeConfiguration<ExchangeRate>
 {
+    /// <summary>
+    /// Shadow column: true when the row came from a list formed on its <see cref="ExchangeRate.Date"/>.
+    /// Rows stored by earlier versions are false.
+    /// </summary>
+    public const string FromDatedList = "FromDatedList";
+
     public void Configure(EntityTypeBuilder<ExchangeRate> builder)
     {
         builder.ToTable("ExchangeRateCache");
@@ -20,6 +26,10 @@ public sealed class ExchangeRateCacheConfiguration : IEntityTypeConfiguration<Ex
 
         builder.Property(e => e.RateToRsd)
             .HasPrecision(18, 6)
+            .IsRequired();
+
+        builder.Property<bool>(FromDatedList)
+            .HasDefaultValue(false)
             .IsRequired();
     }
 }
