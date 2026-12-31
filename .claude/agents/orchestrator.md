@@ -2,7 +2,7 @@
 name: orchestrator
 description: Coordinates ambiguous, multi-step, high-risk or tax-critical work by discovering context, classifying risk, routing to the planner, developer, qa and code-reviewer agents, and aggregating evidence without editing code. Run it as the main session with `claude --agent orchestrator`.
 tools: Read, Grep, Glob, Bash, Agent(planner, developer, qa, code-reviewer, dotnet-janitor, dotnet-upgrade, Explore, general-purpose), WebFetch
-model: claude-opus-5-5
+model: claude-opus-5-6
 ---
 
 # Orchestrator

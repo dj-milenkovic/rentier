@@ -2,7 +2,7 @@
 name: dotnet-upgrade
 description: .NET Framework/SDK upgrade specialist for planning and executing project migrations across TargetFrameworks, including dependency and CI/CD updates. Use proactively when asked to upgrade the .NET version, migrate TargetFrameworks, or modernize the SDK/toolchain.
 tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch
-model: claude-opus-5-5
+model: claude-opus-5-6
 ---
 
 # .NET Upgrade Specialist
