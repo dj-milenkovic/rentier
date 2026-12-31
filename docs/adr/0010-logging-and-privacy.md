@@ -13,6 +13,8 @@ personal and financial data that must never reach a log.
 - Log statement facts as ids, counts and error codes only; never amounts, tickers, account ids
   or raw parser/exception messages (`IbkrCsvParser`, `ProcessReportsCommandHandler`). EF
   Core's `EnableSensitiveDataLogging` is never enabled (`SensitiveLoggingTests`).
+- A failed taxpayer profile load in `ManualFilingViewModel` logs only the exception type: the
+  message could carry a name or street address, which `PiiRedactor` cannot recognise.
 - `PiiRedactor` scrubs the user profile path (both slash forms), email addresses, IBKR account
   ids (`U…`, `F…`, `DU…`, `DF…`, matched with lookarounds so ids inside file names match),
   IBANs (minimum length excludes ISINs), dashed Serbian account numbers and other long digit

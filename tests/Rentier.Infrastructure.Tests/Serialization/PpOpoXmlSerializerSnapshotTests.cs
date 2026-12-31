@@ -100,6 +100,32 @@ public class PpOpoXmlSerializerSnapshotTests
     }
 
     /// <summary>
+    /// Serbian Cyrillic and Latin text, XML special characters and a CDATA terminator in the
+    /// free-text fields; the amounts are those of the representative filing.
+    /// </summary>
+    [Fact]
+    public async Task Serialize_SerbianTextAndXmlSpecialCharacters_MatchesSnapshot()
+    {
+        var profile = new TaxpayerProfile(
+            id: new Guid("00000000-0000-0000-0000-000000000002"),
+            jmbg: "1234567890123",
+            fullName: "Ђорђе Шћепановић",
+            address: "Kneza Miloša 7 x]]>y",
+            opstinaCode: "018",
+            phoneNumber: "+381 64 123 4567",
+            email: "dj@example.rs");
+
+        var bytes = _sut.Serialize(
+            MakeRepresentativeFiling(),
+            profile,
+            "Isplata <IBKR> & \"dividenda\" x]]>y").Value;
+
+        var xml = Encoding.UTF8.GetString(bytes);
+
+        await Verify(xml, "xml");
+    }
+
+    /// <summary>
     /// Regression baseline for a fully-populated filing (all optional fields set,
     /// Interest income type, non-trivial amounts).
     /// </summary>

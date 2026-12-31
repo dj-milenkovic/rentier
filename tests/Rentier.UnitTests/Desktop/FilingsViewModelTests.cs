@@ -69,7 +69,8 @@ public class FilingsViewModelTests
         IConfirmationService? confirmation = null,
         ICommandHandler<ExportFilingCommand, Result<ExportFilingResult, Error>>? exportFiling = null,
         IFileSaveService? fileSave = null,
-        INavigationService? navigation = null)
+        INavigationService? navigation = null,
+        ILocalizationService? localization = null)
     {
         return new FilingsViewModel(
             new FilingsHandlers(
@@ -82,7 +83,16 @@ public class FilingsViewModelTests
             confirmation ?? DesktopTestDoubles.Confirmation(),
             fileSave ?? DesktopTestDoubles.FileSave(),
             navigation ?? Substitute.For<INavigationService>(),
-            ImmediateSequencer.Instance);
+            ImmediateSequencer.Instance,
+            localization);
+    }
+
+    private static ICommandHandler<ExportFilingCommand, Result<ExportFilingResult, Error>> MockExportFailure(string code)
+    {
+        var mock = MockExport();
+        mock.HandleAsync(Arg.Any<ExportFilingCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<ExportFilingResult, Error>.Failure(new Error(code, "raw technical message")));
+        return mock;
     }
 
     [Fact]
@@ -520,6 +530,53 @@ public class FilingsViewModelTests
         await vm.ExportCommand.RunAsync(Guid.NewGuid());
 
         vm.ErrorMessage.Should().Be("Export failed");
+    }
+
+    [Theory]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_FULL_NAME, nameof(Strings.Filings_Export_Error_InvalidCharacter_FullName))]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_ADDRESS, nameof(Strings.Filings_Export_Error_InvalidCharacter_Address))]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PHONE_NUMBER, nameof(Strings.Filings_Export_Error_InvalidCharacter_PhoneNumber))]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_EMAIL, nameof(Strings.Filings_Export_Error_InvalidCharacter_Email))]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES, nameof(Strings.Filings_Export_Error_InvalidCharacter_PaymentNotes))]
+    public async Task ExportCommand_InvalidCharacterError_ShowsLocalizedFieldMessage(string code, string key)
+    {
+        var vm = CreateVm(exportFiling: MockExportFailure(code));
+        using var _ = await vm.ActivateAsync();
+
+        await vm.ExportCommand.RunAsync(Guid.NewGuid());
+
+        vm.ErrorMessage.Should().Be(LocalizationService.CreateEnglish()[key]);
+    }
+
+    [Theory]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_FULL_NAME, nameof(Strings.Filings_Export_Error_InvalidCharacter_FullName))]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_ADDRESS, nameof(Strings.Filings_Export_Error_InvalidCharacter_Address))]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PHONE_NUMBER, nameof(Strings.Filings_Export_Error_InvalidCharacter_PhoneNumber))]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_EMAIL, nameof(Strings.Filings_Export_Error_InvalidCharacter_Email))]
+    [InlineData(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES, nameof(Strings.Filings_Export_Error_InvalidCharacter_PaymentNotes))]
+    public async Task ExportCommand_InvalidCharacterErrorInSerbian_ShowsSerbianFieldMessage(string code, string key)
+    {
+        var localization = new LocalizationService();
+        localization.SetCulture("sr-Latn");
+        var vm = CreateVm(exportFiling: MockExportFailure(code), localization: localization);
+        using var _ = await vm.ActivateAsync();
+
+        await vm.ExportCommand.RunAsync(Guid.NewGuid());
+
+        vm.ErrorMessage.Should().Be(SrLatnStrings.All[key]);
+    }
+
+    [Fact]
+    public async Task ExportCommand_InvalidCharacterError_DoesNotOpenSaveDialog()
+    {
+        var fileSave = DesktopTestDoubles.FileSave();
+        var vm = CreateVm(
+            exportFiling: MockExportFailure(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_FULL_NAME), fileSave: fileSave);
+        using var _ = await vm.ActivateAsync();
+
+        await vm.ExportCommand.RunAsync(Guid.NewGuid());
+
+        await fileSave.DidNotReceive().SaveAsync(Arg.Any<FileSaveRequest>());
     }
 
     [Fact]

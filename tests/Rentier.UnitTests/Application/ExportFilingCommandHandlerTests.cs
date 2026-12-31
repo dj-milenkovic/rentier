@@ -212,6 +212,22 @@ public class ExportFilingCommandHandlerTests
         result.Value.Bytes.Should().NotBeEmpty();
     }
 
+    [Fact]
+    public async Task HandleAsync_SerializerReturnsFailure_ReturnsSameErrorCode()
+    {
+        var filing = MakeFiling();
+        _filings.GetByIdAsync(filing.Id, Arg.Any<CancellationToken>()).Returns(filing);
+        _profiles.GetAsync(Arg.Any<CancellationToken>()).Returns(MakeProfile());
+        _serializer.Serialize(Arg.Any<Filing>(), Arg.Any<TaxpayerProfile>(), Arg.Any<string>())
+            .Returns(Result<byte[], Error>.Failure(
+                new Error(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_FULL_NAME, "invalid character")));
+
+        var result = await _sut.HandleAsync(new ExportFilingCommand(filing.Id), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_FULL_NAME);
+    }
+
     [Theory]
     [InlineData("th-TH")] // Buddhist calendar: year 2568
     [InlineData("ar-SA")] // Umm al-Qura calendar: year and month differ
