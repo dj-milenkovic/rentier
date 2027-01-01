@@ -32,7 +32,8 @@ cases. The code-change case was not regraded; it passed every run in both harnes
 ## Files
 
 - `vally/plugin/`: the Claude Code executor and the `rule-loaded` grader.
-- `vally/overlay.cjs`: copies the assets under test into the fixture.
+- `vally/overlay.cjs`: copies the assets under test into the fixture. Changed after the spike to find
+  `git` with the harness's `resolveExecutable` (SonarCloud rule S4036); it does the same thing.
 - `vally/cases/`: the four ported cases, and the with/without experiment for the tax knowledge case.
 
 Raw transcripts are not included. They contain full session output and local paths.
