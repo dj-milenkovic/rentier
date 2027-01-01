@@ -138,6 +138,7 @@ public static class Strings
     public static string Reports_Import_NoImporters => "No importers are configured. Please add an importer before importing a report.";
     public static string Reports_Import_FilePickerTitle => "Select CSV File";
     public static string Reports_Import_FilePickerFilter => "CSV Files";
+    public static string Reports_Import_Error_Duplicate => "A report named “{0}” already exists for this importer. If this is a different statement, rename the file and import it again.";
     public static string ReportStatus_Init => "Init";
     public static string ReportStatus_Processed => "Processed";
     public static string ReportStatus_Error => "Error";

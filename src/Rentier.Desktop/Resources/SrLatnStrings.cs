@@ -124,6 +124,7 @@ public static class SrLatnStrings
         ["Reports_Import_NoImporters"] = "Nije konfigurisan nijedan uvoznik. Dodajte uvoznik pre uvoza izveštaja.",
         ["Reports_Import_FilePickerTitle"] = "Izaberite CSV datoteku",
         ["Reports_Import_FilePickerFilter"] = "CSV datoteke",
+        ["Reports_Import_Error_Duplicate"] = "Izveštaj sa nazivom „{0}“ već postoji za ovog uvoznika. Ako je ovo drugi izveštaj, preimenujte datoteku i ponovo je uvezite.",
         ["ReportStatus_Init"] = "Inicijalno",
         ["ReportStatus_Processed"] = "Obrađeno",
         ["ReportStatus_Error"] = "Greška",

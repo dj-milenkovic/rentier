@@ -403,6 +403,9 @@
   <data name="Reports_Import_FilePickerFilter" xml:space="preserve">
     <value>CSV Files</value>
   </data>
+  <data name="Reports_Import_Error_Duplicate" xml:space="preserve">
+    <value>A report named “{0}” already exists for this importer. If this is a different statement, rename the file and import it again.</value>
+  </data>
   <data name="ReportStatus_Init" xml:space="preserve">
     <value>Init</value>
   </data>

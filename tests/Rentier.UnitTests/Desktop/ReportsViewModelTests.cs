@@ -247,6 +247,43 @@ public class ReportsViewModelTests
         errorWhenLoadingEnded.Should().Be("Import error");
     }
 
+    private static async Task<string?> ImportDuplicate(string fileName, ILocalizationService? localization = null)
+    {
+        var importHandler = Substitute.For<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>();
+        importHandler.HandleAsync(Arg.Any<ImportReportCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<Guid, Error>.Failure(
+                new Error(ErrorCodes.REPORT_IMPORT_DUPLICATE, "Handler message")));
+        var vm = CreateVm(
+            importHandler: importHandler,
+            importDialog: DesktopTestDoubles.ImportDialog(
+                new ReportImportSelection(Guid.NewGuid(), fileName, [1, 2, 3])),
+            localization: localization);
+
+        await vm.ImportCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        return vm.ErrorMessage;
+    }
+
+    [Fact]
+    public async Task ImportCommand_DuplicateReport_ShowsLocalizedMessageWithFileName()
+    {
+        var message = await ImportDuplicate("statement.csv");
+
+        message.Should().Be(
+            "A report named \u201Cstatement.csv\u201D already exists for this importer. "
+            + "If this is a different statement, rename the file and import it again.");
+    }
+
+    [Fact]
+    public async Task ImportCommand_DuplicateReportInSerbian_ShowsSerbianMessageWithFileName()
+    {
+        var message = await ImportDuplicate("statement.csv", Serbian());
+
+        message.Should().Be(
+            "Izve\u0161taj sa nazivom \u201Estatement.csv\u201C ve\u0107 postoji za ovog uvoznika. "
+            + "Ako je ovo drugi izve\u0161taj, preimenujte datoteku i ponovo je uvezite.");
+    }
+
     [Fact]
     public async Task DeleteCommand_WhenUserCancels_DoesNotCallDeleteHandler()
     {

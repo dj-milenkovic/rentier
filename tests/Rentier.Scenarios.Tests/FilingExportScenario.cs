@@ -157,28 +157,22 @@ public sealed class FilingExportScenario : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ImportReport_TwoStatementsSameImportDate_SecondReimportWithSameSuggestedNameIsRefused()
+    public async Task DownloadReport_TwoStatementsSameImportDate_SuggestsDifferentNames()
     {
         var profileId = await SaveProfileAsync("Petar Petrović");
         var importerId = await AddImporterAsync(profileId, CORRECTED_NOTES);
         var firstId = await ImportStatementAsync(importerId);
         var secondId = await SendAsync<ImportReportCommand, Guid>(
             new ImportReportCommand(importerId, "second_2024.csv", SecondStatementCsv));
+
         var first = await DownloadAsync(firstId);
         var second = await DownloadAsync(secondId);
-        await SendAsync<DeleteReportCommand, VoidResult>(new DeleteReportCommand(firstId));
-        await SendAsync<DeleteReportCommand, VoidResult>(new DeleteReportCommand(secondId));
-        await ReimportAsync(importerId, first);
 
-        var refused = await TryReimportAsync(importerId, second.SuggestedFileName, second.Content);
-
-        second.SuggestedFileName.Should().Be(first.SuggestedFileName);
-        refused.IsSuccess.Should().BeFalse();
-        refused.Error.Code.Should().Be(ErrorCodes.REPORT_IMPORT_DUPLICATE);
+        second.SuggestedFileName.Should().NotBe(first.SuggestedFileName);
     }
 
     [Fact]
-    public async Task ImportReport_TwoStatementsSameImportDate_SecondReimportWithRenamedFileRestoresBothFilings()
+    public async Task ImportReport_TwoStatementsSameImportDate_ReimportUnderSuggestedNamesRestoresBothFilings()
     {
         var profileId = await SaveProfileAsync("Petar Petrović");
         var importerId = await AddImporterAsync(profileId, CORRECTED_NOTES);
@@ -189,10 +183,9 @@ public sealed class FilingExportScenario : IAsyncLifetime
         var second = await DownloadAsync(secondId);
         await SendAsync<DeleteReportCommand, VoidResult>(new DeleteReportCommand(firstId));
         await SendAsync<DeleteReportCommand, VoidResult>(new DeleteReportCommand(secondId));
-        await ReimportAsync(importerId, first);
 
-        await SendAsync<ImportReportCommand, Guid>(
-            new ImportReportCommand(importerId, "renamed_" + second.SuggestedFileName, second.Content));
+        await ReimportAsync(importerId, first);
+        await ReimportAsync(importerId, second);
 
         (await AllFilingsAsync()).Should().HaveCount(2);
     }
@@ -208,10 +201,6 @@ public sealed class FilingExportScenario : IAsyncLifetime
     private Task<Guid> ReimportAsync(Guid importerId, ReportAttachmentDto attachment) =>
         SendAsync<ImportReportCommand, Guid>(
             new ImportReportCommand(importerId, attachment.SuggestedFileName, attachment.Content));
-
-    private Task<Result<Guid, Error>> TryReimportAsync(Guid importerId, string fileName, byte[] content) =>
-        _fixture.Get<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>()
-            .HandleAsync(new ImportReportCommand(importerId, fileName, content), TestContext.Current.CancellationToken);
 
     private static void AssertHandComputedAmounts(Result<ExportFilingResult, Error> export)
     {

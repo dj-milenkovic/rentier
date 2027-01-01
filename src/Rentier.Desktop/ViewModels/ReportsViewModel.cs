@@ -167,12 +167,17 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         {
             var command = new ImportReportCommand(selection.ImporterId, selection.FileName, selection.Content);
             var result = await BackgroundWork.RunAsync(() => _handlers.ImportReport.HandleAsync(command, ct), ct);
-            var errorToPreserve = result.IsSuccess ? null : result.Error.Message;
+            var errorToPreserve = result.IsSuccess ? null : DescribeImportError(result.Error, selection.FileName);
             await LoadPageAsync(ct);
             if (errorToPreserve is not null)
                 ErrorMessage = errorToPreserve;
         });
     }
+
+    private string DescribeImportError(Error error, string fileName) =>
+        error.Code == ErrorCodes.REPORT_IMPORT_DUPLICATE
+            ? string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.Reports_Import_Error_Duplicate)), fileName)
+            : error.Message;
 
     private async Task DeleteAsync(Guid reportId, CancellationToken ct = default)
     {

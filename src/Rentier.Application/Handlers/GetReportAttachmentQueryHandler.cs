@@ -15,6 +15,7 @@ public sealed class GetReportAttachmentQueryHandler
     private const string CSV_EXTENSION = ".csv";
     private const string FALLBACK_NAME = "report";
     private const int MAX_IMPORTER_NAME_LENGTH = 60;
+    private const int REPORT_ID_SUFFIX_LENGTH = 8;
 
     // Fixed set (not Path.GetInvalidFileNameChars) so the suggested name is the same on every OS.
     private static readonly char[] ReservedFileNameChars = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
@@ -48,7 +49,7 @@ public sealed class GetReportAttachmentQueryHandler
                         new Error(ErrorCodes.REPORT_ATTACHMENT_MISSING, "This report has no attachment."));
 
                 var importer = await _importers.GetByIdAsync(attachment.ImporterId, ct);
-                var fileName = BuildFileName(importer?.DisplayName, attachment.ReportDate);
+                var fileName = BuildFileName(importer?.DisplayName, attachment.ReportDate, query.ReportId);
 
                 return Result<ReportAttachmentDto, Error>.Success(
                     new ReportAttachmentDto(fileName, attachment.Content));
@@ -57,15 +58,17 @@ public sealed class GetReportAttachmentQueryHandler
             _logger);
 
     /// <summary>
-    /// Builds <c>{importer}_{yyyy-MM-dd}.csv</c>. Whitespace and characters some OS reject become
-    /// <c>_</c>, so the name never contains spaces and is the same on Windows, macOS and Linux.
+    /// Builds <c>{importer}_{yyyy-MM-dd}_{id}.csv</c>, where <c>{id}</c> is the first hex digits of
+    /// the report id. Whitespace and characters some OS reject become <c>_</c>, so the name never
+    /// contains spaces and is the same on Windows, macOS and Linux.
     /// </summary>
-    private static string BuildFileName(string? importerName, DateOnly reportDate)
+    private static string BuildFileName(string? importerName, DateOnly reportDate, Guid reportId)
     {
         var prefix = ToSafeSegment(importerName);
         if (prefix.Length == 0)
             prefix = FALLBACK_NAME;
-        return string.Create(CultureInfo.InvariantCulture, $"{prefix}_{reportDate:yyyy-MM-dd}{CSV_EXTENSION}");
+        var suffix = reportId.ToString("N")[..REPORT_ID_SUFFIX_LENGTH];
+        return string.Create(CultureInfo.InvariantCulture, $"{prefix}_{reportDate:yyyy-MM-dd}_{suffix}{CSV_EXTENSION}");
     }
 
     private static string ToSafeSegment(string? value)

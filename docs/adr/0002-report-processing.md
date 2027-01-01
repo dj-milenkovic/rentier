@@ -81,6 +81,9 @@ all-or-nothing per report, keep going when one report fails, and never mark a re
 - `ImportReportCommandHandler` validates the CSV before anything is persisted, then checks
   for duplicates, persists, and runs the pipeline. If the report's own processing failed
   without persisting anything, the user is told; it is not a successful import.
+- A downloaded statement's suggested name ends with part of the report id, so that two reports
+  never share a name and delete and re-import is not refused as a duplicate. Manual import accepts
+  identical content under another name, because that is a way to retry a failed report.
 - Deleting a report deletes its filings first, in the same unit of work (application-level
   cascade, not a DB FK cascade), so a failure never leaves orphans.
 
