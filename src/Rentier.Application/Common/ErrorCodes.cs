@@ -41,6 +41,36 @@ public static class ErrorCodes
     /// <inheritdoc cref="FILING_EXPORT_INVALID_CHARACTER_FULL_NAME"/>
     public const string FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES = "FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES";
 
+    /// <summary>
+    /// Save refused: invalid text, or a payment notes edit that is not possible. Nothing was written;
+    /// the UI maps each code to localised text.
+    /// </summary>
+    public const string PROFILE_SAVE_INVALID_CHARACTER_FULL_NAME = "PROFILE_SAVE_INVALID_CHARACTER_FULL_NAME";
+
+    /// <inheritdoc cref="PROFILE_SAVE_INVALID_CHARACTER_FULL_NAME"/>
+    public const string PROFILE_SAVE_INVALID_CHARACTER_ADDRESS = "PROFILE_SAVE_INVALID_CHARACTER_ADDRESS";
+
+    /// <inheritdoc cref="PROFILE_SAVE_INVALID_CHARACTER_FULL_NAME"/>
+    public const string PROFILE_SAVE_INVALID_CHARACTER_PHONE_NUMBER = "PROFILE_SAVE_INVALID_CHARACTER_PHONE_NUMBER";
+
+    /// <inheritdoc cref="PROFILE_SAVE_INVALID_CHARACTER_FULL_NAME"/>
+    public const string PROFILE_SAVE_INVALID_CHARACTER_EMAIL = "PROFILE_SAVE_INVALID_CHARACTER_EMAIL";
+
+    /// <inheritdoc cref="PROFILE_SAVE_INVALID_CHARACTER_FULL_NAME"/>
+    public const string IMPORTER_SAVE_INVALID_CHARACTER_PAYMENT_NOTES = "IMPORTER_SAVE_INVALID_CHARACTER_PAYMENT_NOTES";
+
+    /// <inheritdoc cref="PROFILE_SAVE_INVALID_CHARACTER_FULL_NAME"/>
+    public const string FILING_SAVE_INVALID_CHARACTER_PAYMENT_NOTES = "FILING_SAVE_INVALID_CHARACTER_PAYMENT_NOTES";
+
+    /// <inheritdoc cref="PROFILE_SAVE_INVALID_CHARACTER_FULL_NAME"/>
+    public const string FILING_NOTES_TOO_LONG = "FILING_NOTES_TOO_LONG";
+
+    /// <inheritdoc cref="PROFILE_SAVE_INVALID_CHARACTER_FULL_NAME"/>
+    public const string FILING_NOTES_LOCKED = "FILING_NOTES_LOCKED";
+
+    /// <inheritdoc cref="PROFILE_SAVE_INVALID_CHARACTER_FULL_NAME"/>
+    public const string FILING_NOTES_STALE = "FILING_NOTES_STALE";
+
     public const string REPORT_BULK_DELETE_FAILED = "REPORT_BULK_DELETE_FAILED";
     public const string REPORT_BULK_DELETE_INVALID = "REPORT_BULK_DELETE_INVALID";
     public const string REPORT_DELETE_FAILED = "REPORT_DELETE_FAILED";

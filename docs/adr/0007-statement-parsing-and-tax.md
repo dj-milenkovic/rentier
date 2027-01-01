@@ -53,8 +53,9 @@ implementation decisions around them.
 **Export (`PpOpoXmlSerializer`, `ExportFilingCommandHandler`)**
 - The XML declaration says `UTF-8` in upper case (custom encoding).
 - Field 3.3 "Ostalo" comes from the filing's own `PaymentNotes`, a snapshot taken when the
-  filing was created, so re-exporting a filed declaration never changes with the importer's
-  current notes or with the importer or report being deleted. Blank notes fall back to
+  filing was created, so re-exporting it never changes with the importer's current notes or
+  with the importer or report being deleted. Only the user changes a saved filing's notes (see
+  "Editing payment notes"). Blank notes fall back to
   `PpOpoDefaults.DEFAULT_PAYMENT_NOTES`, because `NacinIsplate` is always 3 ("other") and
   3.3 must not be empty (#202).
 - Free-text fields (full name, address, phone, e-mail, payment notes) are checked against the
@@ -62,6 +63,23 @@ implementation decisions around them.
   export with `FILING_EXPORT_INVALID_CHARACTER_<FIELD>`, and the Filings page names the field.
   Text is never stripped or altered, so the exported file always matches the stored data. DEL
   and C1 controls are valid XML 1.0 and are written unchanged (#274).
+
+**Editing payment notes (`Filing.EditPaymentNotes`, `FilingLifecycle.AcceptsPaymentNotesEdit`, #347)**
+
+| Status | Stored notes empty or valid | Stored notes hold a character XML 1.0 cannot carry |
+|---|---|---|
+| `Init` | editable | editable |
+| `Filed` | locked | editable |
+| `Paid` | locked | editable |
+
+- `Filed` and `Paid` are repair only: the notes are part of a declaration already submitted, so
+  they change only when the stored text cannot be exported at all. Once repaired the text is
+  valid, so the filing locks again. The rule reads the stored notes, never the new text.
+- One check, `XmlText.IndexOfInvalidCharacter`, decides what can be saved (profile, importer
+  notes, filing notes) and what can be exported, so the two cannot disagree (#334).
+- Data stored by older versions still loads. A statement import copies stored importer notes
+  even when they hold such a character: refusing would leave income without a filing and its
+  deadline untracked. Export is refused until the notes are repaired.
 
 ## Consequences
 

@@ -13,6 +13,8 @@ namespace Rentier.Domain.Entities;
 /// </summary>
 public sealed class Filing
 {
+    public const int PAYMENT_NOTES_MAX_LENGTH = 4000;
+
     public Guid Id { get; private set; }
     public Guid TaxpayerProfileId { get; private set; }
     public DateOnly TaxPeriod { get; private set; }
@@ -82,11 +84,8 @@ public sealed class Filing
             trimmedTicker = null;
         if (trimmedTicker?.Length > 20)
             throw new DomainException("Ticker must not exceed 20 characters.");
-        var trimmedPaymentNotes = provenance.PaymentNotes?.Trim();
-        if (string.IsNullOrEmpty(trimmedPaymentNotes))
-            trimmedPaymentNotes = null;
-        if (trimmedPaymentNotes?.Length > 4000)
-            throw new DomainException("PaymentNotes must not exceed 4000 characters.");
+        var trimmedPaymentNotes = NormalizePaymentNotes(provenance.PaymentNotes);
+        EnsurePaymentNotesLength(trimmedPaymentNotes);
         var incomeCurrency = NormalizeCurrency(provenance.IncomeCurrency);
 
         return new Filing
@@ -112,6 +111,20 @@ public sealed class Filing
         };
     }
 
+    /// <summary>The form payment notes are stored in: trimmed, and null when blank.</summary>
+    public static string? NormalizePaymentNotes(string? notes)
+    {
+        var trimmed = notes?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed;
+    }
+
+    private static void EnsurePaymentNotesLength(string? notes)
+    {
+        if (notes?.Length > PAYMENT_NOTES_MAX_LENGTH)
+            throw new DomainException(string.Create(
+                CultureInfo.InvariantCulture, $"PaymentNotes must not exceed {PAYMENT_NOTES_MAX_LENGTH} characters."));
+    }
+
     /// <summary>Trims and upper-cases an ISO 4217 code; null or blank stays null.</summary>
     private static string? NormalizeCurrency(string? currency)
     {
@@ -133,6 +146,34 @@ public sealed class Filing
             throw new DomainException($"Invalid Filing status transition: {Status} → {newStatus}");
 
         Status = newStatus;
+    }
+
+    /// <summary>
+    /// Replaces the payment notes, trimmed and null when blank. Throws DomainException, leaving the
+    /// filing unchanged, when <see cref="FilingLifecycle.AcceptsPaymentNotesEdit"/> refuses the edit,
+    /// or the text is too long or holds a character a PP-OPO XML file cannot carry.
+    /// </summary>
+    public void EditPaymentNotes(string? notes)
+    {
+        if (!FilingLifecycle.AcceptsPaymentNotesEdit(Status, PaymentNotes))
+            throw new DomainException(
+                $"Payment notes can no longer be changed (current status: {Status}).");
+        var normalized = NormalizePaymentNotes(notes);
+        EnsurePaymentNotesLength(normalized);
+        EnsurePaymentNotesCharacters(normalized);
+        PaymentNotes = normalized;
+    }
+
+    private static void EnsurePaymentNotesCharacters(string? notes)
+    {
+        if (notes is null)
+            return;
+
+        var index = XmlText.IndexOfInvalidCharacter(notes);
+        if (index >= 0)
+            throw new DomainException(string.Create(
+                CultureInfo.InvariantCulture,
+                $"PaymentNotes contain U+{(int)notes[index]:X4} at position {index + 1}, which a PP-OPO XML file cannot hold."));
     }
 
     /// <summary>

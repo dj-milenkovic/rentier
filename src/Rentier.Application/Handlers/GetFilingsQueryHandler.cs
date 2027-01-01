@@ -3,6 +3,8 @@ using Rentier.Application.DTOs;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Queries;
 using Rentier.Application.Repositories;
+using Rentier.Domain.Entities;
+using Rentier.Domain.Services;
 
 namespace Rentier.Application.Handlers;
 
@@ -20,9 +22,7 @@ public sealed class GetFilingsQueryHandler
         {
             var linked = await _filings.GetByReportIdAsync(query.ReportIdFilter.Value, ct);
             var linkedRows = linked
-                .Select(f => new FilingRowDto(
-                    f.Id, f.Status, f.IncomeType, f.PayingEntity,
-                    f.FilingDeadline, f.TaxPayableRsd, f.PaymentReference))
+                .Select(ToRow)
                 .ToList()
                 .AsReadOnly();
             return Result<FilingsPageResult, Error>.Success(
@@ -43,14 +43,7 @@ public sealed class GetFilingsQueryHandler
             columnFilter: query.ColumnFilter, ct: ct);
 
         var dtos = items
-            .Select(f => new FilingRowDto(
-                f.Id,
-                f.Status,
-                f.IncomeType,
-                f.PayingEntity,
-                f.FilingDeadline,
-                f.TaxPayableRsd,
-                f.PaymentReference))
+            .Select(ToRow)
             .ToList()
             .AsReadOnly();
 
@@ -59,4 +52,15 @@ public sealed class GetFilingsQueryHandler
         return Result<FilingsPageResult, Error>.Success(
             new FilingsPageResult(dtos, totalCount, totalPages));
     }
+
+    private static FilingRowDto ToRow(Filing f) => new(
+        f.Id,
+        f.Status,
+        f.IncomeType,
+        f.PayingEntity,
+        f.FilingDeadline,
+        f.TaxPayableRsd,
+        f.PaymentReference,
+        f.PaymentNotes,
+        FilingLifecycle.AcceptsPaymentNotesEdit(f.Status, f.PaymentNotes));
 }

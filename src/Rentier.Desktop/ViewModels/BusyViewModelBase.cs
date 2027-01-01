@@ -53,6 +53,9 @@ public abstract class BusyViewModelBase : ReactiveObject
     /// <summary>Called after <see cref="ErrorMessage"/> changed; raise properties derived from it here.</summary>
     protected virtual void OnErrorMessageChanged() { }
 
+    /// <summary>The text shown for a failed result; override to localise the codes a page knows.</summary>
+    protected virtual string ErrorText(Error error) => error.Message;
+
     /// <summary>Runs <paramref name="body"/> as a busy operation. Exceptions propagate after the busy state is reset.</summary>
     protected async Task RunBusyAsync(Func<Task> body)
     {
@@ -92,7 +95,7 @@ public abstract class BusyViewModelBase : ReactiveObject
             var result = await send();
             if (!result.IsSuccess)
             {
-                ErrorMessage = result.Error.Message;
+                ErrorMessage = ErrorText(result.Error);
                 return;
             }
 

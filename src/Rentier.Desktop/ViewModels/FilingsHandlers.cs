@@ -17,4 +17,5 @@ public sealed record FilingsHandlers(
     ICommandHandler<UpdatePaymentReferenceCommand, Result<VoidResult, Error>> UpdateReference,
     ICommandHandler<DeleteFilingCommand, Result<VoidResult, Error>> DeleteFiling,
     ICommandHandler<ExportFilingCommand, Result<ExportFilingResult, Error>> ExportFiling,
-    ICommandHandler<BulkDeleteFilingsCommand, Result<VoidResult, Error>> BulkDeleteFilings);
+    ICommandHandler<BulkDeleteFilingsCommand, Result<VoidResult, Error>> BulkDeleteFilings,
+    ICommandHandler<UpdateFilingPaymentNotesCommand, Result<VoidResult, Error>> UpdatePaymentNotes);

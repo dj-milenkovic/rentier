@@ -179,7 +179,7 @@ Nakon obrade izveštaja, Rentier kreira po jednu **Prijavu** za svaki događaj d
 
 Za svaki filing:
 
-1. Kliknite **Izvezi PP-OPO XML** da generišete fajl za podnošenje.
+1. Kliknite **Izvezi PP-OPO XML** da generišete fajl za podnošenje. Ako prvo želite da ispravite napomenu o isplati prijave, kliknite **Izmeni napomenu o isplati** (ikona olovke); kada je prijava Podneto ili Plaćeno, ova opcija postoji samo ako napomena sadrži znak koji sprečava izvoz.
 2. Prijavite se na portal [ePorezi](https://www.purs.gov.rs/e-porezi.html) Poreske uprave Srbije.
 3. Otpremite XML fajl u **PP-OPO → Nova prijava**.
 4. Nakon podnošenja, vratite se u Rentier i kliknite **Označi kao podneto** na odgovarajućoj prijavi.

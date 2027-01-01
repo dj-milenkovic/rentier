@@ -160,6 +160,34 @@ public sealed class FilingRepository : UnitOfWorkAwareRepository, IFilingReposit
         await CommitIfStandaloneAsync(db, ct);
     }
 
+    public async Task<bool> TryUpdatePaymentNotesAsync(
+        Filing filing, FilingStatus expectedStatus, string? expectedNotes, CancellationToken ct = default)
+    {
+        if (IsStaging)
+            throw new InvalidOperationException(
+                "Payment notes are written in their own transaction and cannot be staged in a unit of work.");
+
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var stored = await db.Filings
+            .AsNoTracking()
+            .Where(f => f.Id == filing.Id)
+            .Select(f => new { f.Status, f.PaymentNotes })
+            .FirstOrDefaultAsync(ct);
+        if (stored is null
+            || stored.Status != expectedStatus
+            || !string.Equals(stored.PaymentNotes, expectedNotes, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        StagePropertyUpdate(db, filing, tracked => tracked.Id == filing.Id, nameof(Filing.PaymentNotes));
+        await CommitIfStandaloneAsync(db, ct);
+        await tx.CommitAsync(ct);
+        return true;
+    }
+
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
         await using var lease = await OpenAsync(ct);

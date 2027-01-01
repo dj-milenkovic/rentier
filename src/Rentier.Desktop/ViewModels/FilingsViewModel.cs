@@ -45,6 +45,21 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
         }
     }
 
+    private FilingNotesEditorViewModel? _notesEditor;
+
+    /// <summary>The open payment notes editor; null when closed.</summary>
+    public FilingNotesEditorViewModel? NotesEditor
+    {
+        get => _notesEditor;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _notesEditor, value);
+            this.RaisePropertyChanged(nameof(IsNotesEditorOpen));
+        }
+    }
+
+    public bool IsNotesEditorOpen => _notesEditor is not null;
+
     public FilingSortColumn? SortColumn => _sort.Column;
     public bool SortDescending => _sort.Descending;
 
@@ -88,6 +103,7 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
     public ReactiveCommand<(Guid Id, string? Reference), RxVoid> SavePaymentRefCommand { get; }
     public ReactiveCommand<Guid, RxVoid> DeleteCommand { get; }
     public ReactiveCommand<Guid, RxVoid> ExportCommand { get; }
+    public ReactiveCommand<Guid, RxVoid> EditNotesCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> BulkDeleteCommand { get; }
     public ReactiveCommand<(string ColumnTag, bool? CurrentDirection), RxVoid> ApplySortCommand { get; }
 
@@ -155,6 +171,10 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
             OnExportAsync,
             outputScheduler: _scheduler);
 
+        EditNotesCommand = ReactiveCommand.Create<Guid>(
+            OpenNotesEditor,
+            outputScheduler: _scheduler);
+
         BulkDeleteCommand = ReactiveCommand.CreateFromTask(
             OnBulkDeleteAsync,
             this.WhenAnyValue(x => x.HasSelection),
@@ -176,6 +196,7 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
             SavePaymentRefCommand.ThrownExceptions,
             DeleteCommand.ThrownExceptions,
             ExportCommand.ThrownExceptions,
+            EditNotesCommand.ThrownExceptions,
             BulkDeleteCommand.ThrownExceptions,
             ApplySortCommand.ThrownExceptions);
     }
@@ -210,7 +231,8 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
                 args => AdvanceStatusCommand.Execute(args).Subscribe(),
                 id => ExportCommand.Execute(id).Subscribe(),
                 id => DeleteCommand.Execute(id).Subscribe(),
-                Localization))
+                Localization,
+                id => EditNotesCommand.Execute(id).Subscribe()))
             .ToList();
 
         return Result<PageOf<FilingRowViewModel>, Error>.Success(
@@ -226,6 +248,38 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
             ErrorMessage = result.Error.Message;
     }
 
+    private void OpenNotesEditor(Guid id)
+    {
+        var row = Rows.FirstOrDefault(r => r.Id == id);
+        if (row is not { CanEditPaymentNotes: true })
+            return;
+
+        NotesEditor = new FilingNotesEditorViewModel(
+            row.Id,
+            string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.Filings_Notes_Title)), row.PayingEntity, row.DeadlineDisplay),
+            row.PaymentNotes,
+            _handlers.UpdatePaymentNotes,
+            Localization,
+            _scheduler,
+            CloseNotesEditorAsync);
+    }
+
+    private async Task CloseNotesEditorAsync(bool reload, CancellationToken ct)
+    {
+        NotesEditor = null;
+        if (!reload)
+            return;
+
+        try
+        {
+            await LoadPageAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+    }
+
     private async Task OnDeleteAsync(Guid id, CancellationToken ct)
     {
         var visibleCount = Rows.Count;
@@ -233,7 +287,8 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
                 T(nameof(Strings.Filings_Delete_Confirmation_Title)), T(nameof(Strings.Filings_Delete_Confirmation_Message))))
             return;
 
-        var result = await _handlers.DeleteFiling.HandleAsync(new DeleteFilingCommand(id), ct);
+        var command = new DeleteFilingCommand(id);
+        var result = await BackgroundWork.RunAsync(() => _handlers.DeleteFiling.HandleAsync(command, ct), ct);
         if (!result.IsSuccess)
         {
             ErrorMessage = result.Error.Message;
@@ -245,7 +300,8 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
 
     private async Task OnExportAsync(Guid id, CancellationToken ct)
     {
-        var result = await _handlers.ExportFiling.HandleAsync(new ExportFilingCommand(id), ct);
+        var command = new ExportFilingCommand(id);
+        var result = await BackgroundWork.RunAsync(() => _handlers.ExportFiling.HandleAsync(command, ct), ct);
         if (!result.IsSuccess)
         {
             ErrorMessage = ExportErrorText(result.Error);
@@ -284,8 +340,8 @@ public sealed class FilingsViewModel : PagedSelectionViewModelBase<FilingRowView
         if (!await ConfirmDeleteAsync(T(nameof(Strings.Filings_Delete_Confirmation_Title)), message))
             return;
 
-        var result = await _handlers.BulkDeleteFilings.HandleAsync(
-            new BulkDeleteFilingsCommand(selectedIds), ct);
+        var command = new BulkDeleteFilingsCommand(selectedIds);
+        var result = await BackgroundWork.RunAsync(() => _handlers.BulkDeleteFilings.HandleAsync(command, ct), ct);
 
         if (!result.IsSuccess)
         {

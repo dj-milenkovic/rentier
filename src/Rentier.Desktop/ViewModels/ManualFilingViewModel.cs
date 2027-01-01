@@ -321,7 +321,8 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
     {
         try
         {
-            var result = await _profileQueryHandler.HandleAsync(new GetTaxpayerProfileQuery(), ct);
+            var result = await BackgroundWork.RunAsync(
+                () => _profileQueryHandler.HandleAsync(new GetTaxpayerProfileQuery(), ct), ct);
             if (!result.IsSuccess)
             {
                 _logger.ManualFilingProfileQueryFailed(result.Error.Code);
@@ -347,6 +348,8 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
             HasProfileLoadFailed = true;
         }
     }
+
+    protected override string ErrorText(Error error) => SaveErrorText.For(error, _loc) ?? error.Message;
 
     private async Task CancelAsync()
     {
@@ -385,16 +388,15 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
             () =>
             {
                 var input = ReadInput();
-                return _calculateHandler.HandleAsync(
-                    new CalculateManualFilingCommand(
-                        input.ProfileId,
-                        SelectedIncomeType,
-                        Ticker.Trim(),
-                        input.IncomeDate,
-                        SelectedCurrency,
-                        input.GrossAmount,
-                        input.NetReceived),
-                    ct);
+                var command = new CalculateManualFilingCommand(
+                    input.ProfileId,
+                    SelectedIncomeType,
+                    Ticker.Trim(),
+                    input.IncomeDate,
+                    SelectedCurrency,
+                    input.GrossAmount,
+                    input.NetReceived);
+                return BackgroundWork.RunAsync(() => _calculateHandler.HandleAsync(command, ct), ct);
             },
             preview => Preview = preview);
 
@@ -403,17 +405,16 @@ public sealed class ManualFilingViewModel : BusyViewModelBase, IActivatableViewM
             () =>
             {
                 var input = ReadInput();
-                return _createHandler.HandleAsync(
-                    new CreateManualFilingCommand(
-                        input.ProfileId,
-                        SelectedIncomeType,
-                        Ticker.Trim(),
-                        input.IncomeDate,
-                        SelectedCurrency,
-                        input.GrossAmount,
-                        input.NetReceived,
-                        PaymentNotes: string.IsNullOrWhiteSpace(PaymentNotesText) ? null : PaymentNotesText.Trim()),
-                    ct);
+                var command = new CreateManualFilingCommand(
+                    input.ProfileId,
+                    SelectedIncomeType,
+                    Ticker.Trim(),
+                    input.IncomeDate,
+                    SelectedCurrency,
+                    input.GrossAmount,
+                    input.NetReceived,
+                    PaymentNotes: string.IsNullOrWhiteSpace(PaymentNotesText) ? null : PaymentNotesText.Trim());
+                return BackgroundWork.RunAsync(() => _createHandler.HandleAsync(command, ct), ct);
             },
             _ => _navigation.NavigateToFilings());
 }

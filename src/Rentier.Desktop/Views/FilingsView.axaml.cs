@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using ReactiveUI.Avalonia;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Disposables;
@@ -18,6 +19,7 @@ namespace Rentier.Desktop.Views;
 public partial class FilingsView : ReactiveUserControl<FilingsViewModel>
 {
     private readonly MultipleDisposable _disposables = new();
+    private IDisposable? _notesFocus;
 
     public FilingsView()
     {
@@ -25,11 +27,47 @@ public partial class FilingsView : ReactiveUserControl<FilingsViewModel>
         this.ActivateViewModelOnLoad();
     }
 
+    protected override void OnAttachedToLogicalTree(LogicalTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToLogicalTree(e);
+        _notesFocus?.Dispose();
+        _notesFocus = FollowNotesEditorWithFocus();
+    }
+
     protected override void OnDetachedFromLogicalTree(LogicalTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromLogicalTree(e);
         _disposables.Dispose();
+        _notesFocus?.Dispose();
     }
+
+    /// <summary>
+    /// Moves focus into the payment notes editor when it opens or refuses a save, and back to the
+    /// grid when it closes. Posted, so the controls are visible and enabled again by then.
+    /// </summary>
+    private IDisposable FollowNotesEditorWithFocus()
+    {
+        var wasOpen = false;
+        var openedOrClosed = this.WhenAnyValue(x => x.ViewModel!.NotesEditor)
+            .Subscribe(editor =>
+            {
+                if (editor is not null)
+                    FocusWhenReady("NotesTextBox");
+                else if (wasOpen)
+                    FocusWhenReady("FilingsGrid");
+                wasOpen = editor is not null;
+            });
+        var refused = this.WhenAnyValue(x => x.ViewModel!.NotesEditor!.ErrorMessage)
+            .Subscribe(error =>
+            {
+                if (error is not null)
+                    FocusWhenReady("NotesTextBox");
+            });
+        return new MultipleDisposable(openedOrClosed, refused);
+    }
+
+    private void FocusWhenReady(string controlName) =>
+        Dispatcher.UIThread.Post(() => this.FindControl<Control>(controlName)?.Focus(), DispatcherPriority.Background);
 
     private void PaymentRef_KeyDown(object? sender, KeyEventArgs e)
     {

@@ -90,6 +90,9 @@ public class DiRegistrationSmokeTests
         services.AddTransient<
             ICommandHandler<DeleteFilingCommand, Result<VoidResult, Error>>,
             DeleteFilingCommandHandler>();
+        services.AddTransient<
+            ICommandHandler<UpdateFilingPaymentNotesCommand, Result<VoidResult, Error>>,
+            UpdateFilingPaymentNotesCommandHandler>();
 
         var provider = services.BuildServiceProvider();
 
@@ -100,6 +103,8 @@ public class DiRegistrationSmokeTests
         provider.GetRequiredService<ICommandHandler<UpdatePaymentReferenceCommand, Result<VoidResult, Error>>>()
             .Should().NotBeNull();
         provider.GetRequiredService<ICommandHandler<DeleteFilingCommand, Result<VoidResult, Error>>>()
+            .Should().NotBeNull();
+        provider.GetRequiredService<ICommandHandler<UpdateFilingPaymentNotesCommand, Result<VoidResult, Error>>>()
             .Should().NotBeNull();
     }
 

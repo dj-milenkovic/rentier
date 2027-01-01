@@ -27,6 +27,9 @@ public sealed class AddImporterCommandHandler
         if (AttachmentPattern.Validate(command.AttachmentRegex) is { } invalidPattern)
             return Result<Guid, Error>.Failure(invalidPattern);
 
+        if (SavedText.Validate(command.PaymentNotes, ErrorCodes.IMPORTER_SAVE_INVALID_CHARACTER_PAYMENT_NOTES, "payment notes") is { } invalidText)
+            return Result<Guid, Error>.Failure(invalidText);
+
         return await HandlerHelper.ExecuteAsync<Guid>(
             async () =>
             {

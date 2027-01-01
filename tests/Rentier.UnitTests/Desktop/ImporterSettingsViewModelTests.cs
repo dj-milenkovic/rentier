@@ -1,14 +1,19 @@
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives;
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
+using Rentier.Application.Handlers;
 using Rentier.Application.DTOs;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Queries;
+using Rentier.Application.Repositories;
+using Rentier.Desktop.Resources;
 using Rentier.Desktop.Services;
 using Rentier.Desktop.ViewModels;
+using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
 using Xunit;
 
@@ -119,6 +124,32 @@ public sealed class ImporterSettingsViewModelTests
         using var activation = vm.Activator.Activate();
 
         vm.AvailableProfiles.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task SaveCommand_StoredInvalidNotes_RefusedUntilCorrected()
+    {
+        var dto = MakeImporterDto() with { PaymentNotes = "Isplata\u000Bdividende" };
+        var stored = Importer.Create(dto.DisplayName, dto.ReportType);
+        var repository = Substitute.For<IImporterRepository>();
+        repository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(stored);
+        var vm = CreateVm(update: new UpdateImporterCommandHandler(
+            repository, NullLogger<UpdateImporterCommandHandler>.Instance));
+        var item = ImporterItemViewModel.From(dto);
+        vm.ImporterItems.Add(item);
+        vm.SelectedImporter = item;
+        var loaded = vm.PaymentNotes;
+        await vm.SaveCommand.RunAsync();
+        var refusal = vm.ErrorMessage;
+
+        vm.PaymentNotes = "Isplata dividende";
+        await vm.SaveCommand.RunAsync();
+
+        loaded.Should().Be(dto.PaymentNotes);
+        refusal.Should().Be(Strings.Save_Error_InvalidCharacter_PaymentNotes);
+        vm.ErrorMessage.Should().BeNull();
+        await repository.Received(1).UpdateAsync(
+            Arg.Is<Importer>(i => i!.PaymentNotes == "Isplata dividende"), Arg.Any<CancellationToken>());
     }
 
     [Fact]

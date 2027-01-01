@@ -51,9 +51,9 @@ public sealed class ExportFilingCommandHandler
     }
 
     /// <summary>
-    /// Resolves the text for PP-OPO field 3.3 ("Ostalo") from the filing's own snapshot, taken when
-    /// the filing was created, so re-exporting a filed declaration never changes with the importer's
-    /// current notes (or with the importer or report being deleted). NacinIsplate is always 3
+    /// Resolves the text for PP-OPO field 3.3 ("Ostalo") from the notes stored on the filing, so
+    /// re-exporting a filed declaration never changes with the importer's current notes (or with the
+    /// importer or report being deleted). NacinIsplate is always 3
     /// ("other"), so 3.3 must never be empty — blank notes fall back to
     /// <see cref="PpOpoDefaults.DEFAULT_PAYMENT_NOTES"/>.
     /// </summary>

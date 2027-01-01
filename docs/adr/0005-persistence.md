@@ -116,6 +116,14 @@ atomically.
 - Rollback failure in `HolidayRepository` is logged, not rethrown: the original exception is
   the root cause.
 
+**Payment notes write (`FilingRepository.TryUpdatePaymentNotesAsync`)**
+- `UpdateAsync` writes every column, so a notes edit made from a stale entity could revert a
+  status change. This write re-reads status and notes inside a transaction, returns false when
+  they differ from the values the edit was checked against, and updates only `PaymentNotes`.
+  The SQLite provider starts the transaction with `BEGIN IMMEDIATE`, so no other writer can
+  change the row between the comparison and the write. It refuses to run in a unit of work,
+  because its own transaction would escape it.
+
 ## Consequences
 
 Integration tests for repositories include "Long-lived repository" sections (for example in

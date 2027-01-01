@@ -128,6 +128,8 @@ public sealed class ProfileSettingsViewModel : BusyViewModelBase, IActivatableVi
 
     protected override void OnBusyStarting() => SuccessMessage = null;
 
+    protected override string ErrorText(Error error) => SaveErrorText.For(error, _loc) ?? error.Message;
+
     private Task ExecuteSaveAsync() =>
         RunBusyAsync(
             () => _saveHandler.HandleAsync(new SaveTaxpayerProfileCommand(

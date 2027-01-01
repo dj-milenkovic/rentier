@@ -114,7 +114,7 @@ public static class Strings
     public static string Filings_Export_Error_InvalidCharacter_Address => "The address in your taxpayer profile contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the address in Settings → Profile and export again.";
     public static string Filings_Export_Error_InvalidCharacter_PhoneNumber => "The phone number in your taxpayer profile contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the phone number in Settings → Profile and export again.";
     public static string Filings_Export_Error_InvalidCharacter_Email => "The email address in your taxpayer profile contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the email address in Settings → Profile and export again.";
-    public static string Filings_Export_Error_InvalidCharacter_PaymentNotes => "The payment notes saved with this filing contain an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Rentier cannot edit the notes of a saved filing yet, so it cannot export this one. Keep the filing: deleting it or its statement also loses the filing status and payment reference. So that new filings from statements are not affected, correct the payment notes in Settings → Importers.";
+    public static string Filings_Export_Error_InvalidCharacter_PaymentNotes => "The payment notes saved with this filing contain an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Choose Edit payment notes in the Actions column of this filing, retype the notes, save them and export again. If the filing came from a statement, also correct the payment notes in Settings → Importers, so that new filings are not affected.";
     public static string Reports_Col_Name => "Report Name";
     public static string Reports_Col_ImportDate => "Import Date";
     public static string Reports_Col_EmailDate => "Email Date";
@@ -313,4 +313,16 @@ public static class Strings
     public static string ReleaseNotes_Group_Improved => "Improved";
     public static string ReleaseNotes_Group_Other => "Other";
     public static string ReleaseNotes_VersionWithDate_AccessibleName => "{0}, released {1}";
+
+    public static string Save_Error_InvalidCharacter_FullName => "The full name contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the full name and save again.";
+    public static string Save_Error_InvalidCharacter_Address => "The address contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the address and save again.";
+    public static string Save_Error_InvalidCharacter_PhoneNumber => "The phone number contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the phone number and save again.";
+    public static string Save_Error_InvalidCharacter_Email => "The email address contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the email address and save again.";
+    public static string Save_Error_InvalidCharacter_PaymentNotes => "The payment notes contain an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the payment notes and save again.";
+    public static string Filings_Tooltip_EditNotes => "Edit payment notes";
+    public static string Filings_Notes_Title => "Payment notes: {0}, deadline {1}";
+    public static string Filings_Notes_Save => "Save notes";
+    public static string Filings_Notes_Error_TooLong => "The payment notes are longer than 4000 characters. Shorten them and save again.";
+    public static string Filings_Notes_Error_Locked => "The payment notes of a filing marked as Filed or Paid can no longer be changed.";
+    public static string Filings_Notes_Error_Stale => "This filing was changed or deleted in the meantime, so the notes were not saved. Choose Cancel and check the filing in the list.";
 }

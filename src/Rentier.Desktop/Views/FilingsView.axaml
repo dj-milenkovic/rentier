@@ -11,6 +11,7 @@
     <!-- Closed shapes only: PathIcon fills geometry, so open line paths render as blobs or nothing. -->
     <StreamGeometry x:Key="AdvanceStatusIcon">M4 11 H15.2 L10.6 6.4 L12 5 L19 12 L12 19 L10.6 17.6 L15.2 13 H4 Z</StreamGeometry>
     <StreamGeometry x:Key="ExportPpOpoXmlIcon">M11 3 H13 V12.2 L16.6 8.6 L18 10 L12 16 L6 10 L7.4 8.6 L11 12.2 Z M5 19 H19 V21 H5 Z</StreamGeometry>
+    <StreamGeometry x:Key="EditNotesIcon">M4 16 L14 6 L18 10 L8 20 H4 Z M15.4 4.6 L17 3 L21 7 L19.4 8.6 Z</StreamGeometry>
     <!-- T006: SortArrowConverter — registered here (view-scoped; only used in FilingsView column headers) -->
     <local:SortArrowConverter x:Key="SortArrowConverter" />
     <!-- Feature 050: FilterActiveConverter — colours the funnel icon when a filter is active -->
@@ -49,7 +50,8 @@
     </DockPanel>
 
     <!-- Bulk selection toolbar -->
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="8,0,8,4">
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="8,0,8,4"
+                IsEnabled="{Binding !IsNotesEditorOpen}">
       <Button Content="{Binding DeleteSelectedLabel}"
               Command="{Binding BulkDeleteCommand}"
               IsVisible="{Binding HasSelection}"
@@ -73,9 +75,42 @@
               Command="{Binding ClearErrorCommand}" VerticalAlignment="Center" Margin="4,0,0,0" />
     </Grid>
 
+    <!-- Payment notes editor (#347); the grid, bulk toolbar and pager are disabled while it is open -->
+    <Panel DockPanel.Dock="Top" Margin="8,4" IsVisible="{Binding IsNotesEditorOpen}">
+      <Border Classes="card" DataContext="{Binding NotesEditor}">
+        <Border.KeyBindings>
+          <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
+        </Border.KeyBindings>
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock x:Name="NotesLabel"
+                     Text="{Binding [ManualFiling_PaymentNotes_Label], Source={StaticResource Localizer}}" />
+          <TextBox x:Name="NotesTextBox"
+                   Text="{Binding NotesText, Mode=TwoWay}"
+                   AutomationProperties.LabeledBy="{Binding #NotesLabel}"
+                   IsEnabled="{Binding !IsLoading}"
+                   AcceptsReturn="True" TextWrapping="Wrap"
+                   MinHeight="56" MaxHeight="120" />
+          <TextBlock x:Name="NotesError" Text="{Binding ErrorMessage}"
+                     IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     AutomationProperties.LiveSetting="Polite"
+                     Foreground="{DynamicResource RentierDangerForegroundBrush}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding [PaymentNotes_DefaultHint], Source={StaticResource Localizer}}"
+                     Foreground="{DynamicResource RentierTextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="NotesSaveButton" Classes="accent" Command="{Binding SaveCommand}"
+                    Content="{Binding [Filings_Notes_Save], Source={StaticResource Localizer}}" />
+            <Button Command="{Binding CancelCommand}"
+                    Content="{Binding [Common_Cancel], Source={StaticResource Localizer}}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Panel>
+
     <!-- Pagination bar -->
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8"
-                Margin="8" HorizontalAlignment="Center">
+                Margin="8" HorizontalAlignment="Center"
+                IsEnabled="{Binding !IsNotesEditorOpen}">
       <Button Content="{Binding [Filings_Page_Previous], Source={StaticResource Localizer}}"
               Command="{Binding PreviousPageCommand}" />
       <!-- MinWidth: the indicator is first measured as "… 1 of 1" and was clipped once the
@@ -95,11 +130,20 @@
                 CanUserResizeColumns="True"
                 CanUserSortColumns="True"
                 Margin="8,4"
+                IsEnabled="{Binding !IsNotesEditorOpen}"
                 Sorting="DataGrid_Sorting">
         <DataGrid.Styles>
           <Style Selector="DataGridCell TextBlock">
             <Setter Property="Margin" Value="4,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
+          </Style>
+          <!-- Tight padding and column minimums keep all row actions on screen at the minimum window width.
+               The first (checkbox) header keeps the theme padding, which centres its checkbox. -->
+          <Style Selector="DataGridColumnHeader">
+            <Setter Property="Padding" Value="4,0,0,0" />
+          </Style>
+          <Style Selector="DataGridColumnHeader:nth-child(1)">
+            <Setter Property="Padding" Value="12,0,0,0" />
           </Style>
         </DataGrid.Styles>
         <DataGrid.Columns>
@@ -126,7 +170,7 @@
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
 
-          <DataGridTemplateColumn Width="92" MinWidth="84" CanUserSort="False">
+          <DataGridTemplateColumn Width="92" MinWidth="76" CanUserSort="False">
             <DataGridTemplateColumn.Header>
               <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                 <TextBlock Text="{Binding [Filings_Col_Status], Source={StaticResource Localizer}}"
@@ -188,15 +232,15 @@
                         HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4,0">
                   <TextBlock Text="{Binding Status, Converter={x:Static local:FilingStatusDisplayConverter.Instance}}"
                              Foreground="{DynamicResource RentierStatusBadgeTextBrush}" FontSize="11" FontWeight="SemiBold"
-                             HorizontalAlignment="Center" />
+                             Margin="0" HorizontalAlignment="Center" />
                 </Border>
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
 
-          <DataGridTemplateColumn Width="118" MinWidth="104" Tag="IncomeType" CanUserSort="True">
+          <DataGridTemplateColumn Width="118" MinWidth="110" Tag="IncomeType" CanUserSort="True">
             <DataGridTemplateColumn.Header>
-              <StackPanel Orientation="Horizontal" Spacing="4" Cursor="Hand">
+              <StackPanel Orientation="Horizontal" Spacing="2" Cursor="Hand">
                 <TextBlock Text="{Binding [Filings_Col_IncomeType], Source={StaticResource Localizer}}"
                            VerticalAlignment="Center" />
                 <PathIcon Width="12" Height="12">
@@ -263,9 +307,9 @@
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
 
-          <DataGridTemplateColumn Width="*" MinWidth="150" Tag="PayingEntity" CanUserSort="True">
+          <DataGridTemplateColumn Width="*" MinWidth="110" Tag="PayingEntity" CanUserSort="True">
             <DataGridTemplateColumn.Header>
-              <StackPanel Orientation="Horizontal" Spacing="4" Cursor="Hand">
+              <StackPanel Orientation="Horizontal" Spacing="2" Cursor="Hand">
                 <TextBlock Text="{Binding [Filings_Col_PayingEntity], Source={StaticResource Localizer}}"
                            VerticalAlignment="Center" />
                 <PathIcon Width="12" Height="12">
@@ -319,9 +363,9 @@
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
 
-          <DataGridTemplateColumn Width="124" MinWidth="110" Tag="FilingDeadline" CanUserSort="True">
+          <DataGridTemplateColumn Width="124" MinWidth="98" Tag="FilingDeadline" CanUserSort="True">
             <DataGridTemplateColumn.Header>
-              <StackPanel Orientation="Horizontal" Spacing="4" Cursor="Hand">
+              <StackPanel Orientation="Horizontal" Spacing="2" Cursor="Hand">
                 <TextBlock Text="{Binding [Filings_Col_Deadline], Source={StaticResource Localizer}}"
                            VerticalAlignment="Center" />
                 <PathIcon Width="12" Height="12">
@@ -375,9 +419,9 @@
           </DataGridTemplateColumn>
 
           <!-- Tax Payable column — sortable (feature 046), no filter -->
-          <DataGridTemplateColumn Width="140" MinWidth="128" Tag="TaxPayable" CanUserSort="True">
+          <DataGridTemplateColumn Width="140" MinWidth="134" Tag="TaxPayable" CanUserSort="True">
             <DataGridTemplateColumn.Header>
-              <StackPanel Orientation="Horizontal" Spacing="4" Cursor="Hand">
+              <StackPanel Orientation="Horizontal" Spacing="2" Cursor="Hand">
                 <TextBlock Text="{Binding [Filings_Col_TaxPayable], Source={StaticResource Localizer}}"
                            VerticalAlignment="Center" />
                 <PathIcon Width="12" Height="12">
@@ -392,13 +436,13 @@
             </DataGridTemplateColumn.Header>
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
-                <TextBlock Text="{Binding TaxPayableDisplay}" HorizontalAlignment="Right" Margin="4,0,10,0" />
+                <TextBlock Text="{Binding TaxPayableDisplay}" HorizontalAlignment="Right" />
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
 
           <!-- Payment Reference column — template header with filter flyout (feature 050) -->
-          <DataGridTemplateColumn Width="172" MinWidth="110" Tag="PaymentReference" CanUserSort="False">
+          <DataGridTemplateColumn Width="172" MinWidth="96" Tag="PaymentReference" CanUserSort="False">
             <DataGridTemplateColumn.Header>
               <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                 <TextBlock Text="{Binding [Filings_Col_PaymentRef], Source={StaticResource Localizer}}"
@@ -463,12 +507,12 @@
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
 
-          <!-- Actions column -->
-          <DataGridTemplateColumn Header="{Binding [Filings_Col_Actions], Source={StaticResource Localizer}}" Width="104" MinWidth="104" CanUserResize="False" CanUserSort="False">
+          <!-- Actions column; the space right of the buttons is where the vertical scrollbar expands. -->
+          <DataGridTemplateColumn Header="{Binding [Filings_Col_Actions], Source={StaticResource Localizer}}" Width="120" MinWidth="120" CanUserResize="False" CanUserSort="False">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
                 <StackPanel Orientation="Horizontal" Spacing="2"
-                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                            HorizontalAlignment="Left" VerticalAlignment="Center">
                   <!-- Fixed-width slot keeps export/delete aligned on rows that cannot advance (Paid). -->
                   <Panel Width="24">
                   <Button Command="{Binding AdvanceStatusCommand}"
@@ -477,6 +521,17 @@
                           ToolTip.Tip="{Binding AdvanceStatusTooltip}"
                           Padding="4" Background="Transparent" BorderThickness="0">
                     <PathIcon Data="{StaticResource AdvanceStatusIcon}" Width="16" Height="16" />
+                  </Button>
+                  </Panel>
+                  <Panel Width="24">
+                  <Button x:Name="EditNotesButton"
+                          Command="{Binding EditNotesCommand}"
+                          IsVisible="{Binding CanEditPaymentNotes}"
+                          AutomationProperties.Name="{Binding [Filings_Tooltip_EditNotes], Source={StaticResource Localizer}}"
+                          ToolTip.Tip="{Binding [Filings_Tooltip_EditNotes], Source={StaticResource Localizer}}"
+                          MinWidth="24" MinHeight="24"
+                          Padding="4" Background="Transparent" BorderThickness="0">
+                    <PathIcon Data="{StaticResource EditNotesIcon}" Width="16" Height="16" />
                   </Button>
                   </Panel>
                   <Button Command="{Binding ExportCommand}"

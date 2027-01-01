@@ -57,7 +57,7 @@ public sealed class FilingExportScenario : IAsyncLifetime
     [Fact]
     public async Task ExportFiling_ProfileNameWithControlCharacter_ReturnsInvalidCharacterFailure()
     {
-        var profileId = await SaveProfileAsync("Petar\u000BPetrović");
+        var profileId = await StoreLegacyProfileAsync("Petar\u000BPetrović");
         var filingId = await AddStoredFilingAsync(profileId);
 
         var export = await ExportAsync(filingId);
@@ -69,7 +69,7 @@ public sealed class FilingExportScenario : IAsyncLifetime
     [Fact]
     public async Task ExportFiling_ProfileNameRetyped_ExportsRetypedName()
     {
-        var profileId = await SaveProfileAsync("Petar\u000BPetrović");
+        var profileId = await StoreLegacyProfileAsync("Petar\u000BPetrović");
         var filingId = await AddStoredFilingAsync(profileId);
         await SaveProfileAsync("Petar Petrović");
 
@@ -82,7 +82,7 @@ public sealed class FilingExportScenario : IAsyncLifetime
     public async Task ExportFiling_ImporterNotesCorrectedOnly_StillFailsBecauseFilingKeepsItsSnapshot()
     {
         var profileId = await SaveProfileAsync("Petar Petrović");
-        var importerId = await AddImporterAsync(profileId, BAD_NOTES);
+        var importerId = await StoreLegacyImporterAsync(profileId, BAD_NOTES);
         await ImportStatementAsync(importerId);
         await CorrectImporterNotesAsync(importerId, profileId);
 
@@ -96,7 +96,7 @@ public sealed class FilingExportScenario : IAsyncLifetime
     public async Task DeleteReport_StatementWithInvalidNotes_DeletesItsFilings()
     {
         var profileId = await SaveProfileAsync("Petar Petrović");
-        var importerId = await AddImporterAsync(profileId, BAD_NOTES);
+        var importerId = await StoreLegacyImporterAsync(profileId, BAD_NOTES);
         var reportId = await ImportStatementAsync(importerId);
 
         await SendAsync<DeleteReportCommand, VoidResult>(new DeleteReportCommand(reportId));
@@ -108,7 +108,7 @@ public sealed class FilingExportScenario : IAsyncLifetime
     public async Task ExportFiling_StatementDeletedAndReimportedWithCorrectedNotes_ExportsCorrectedNotesAndSameAmounts()
     {
         var profileId = await SaveProfileAsync("Petar Petrović");
-        var importerId = await AddImporterAsync(profileId, BAD_NOTES);
+        var importerId = await StoreLegacyImporterAsync(profileId, BAD_NOTES);
         var reportId = await ImportStatementAsync(importerId);
         await CorrectImporterNotesAsync(importerId, profileId);
         await SendAsync<DeleteReportCommand, VoidResult>(new DeleteReportCommand(reportId));
@@ -121,20 +121,36 @@ public sealed class FilingExportScenario : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ExportFiling_ManualFilingDeletedAndEnteredAgain_ExportsRetypedNotesAndSameAmounts()
+    public async Task CreateManualFiling_NotesWithControlCharacter_IsRefusedAndNothingIsStored()
     {
         var profileId = await SaveProfileAsync("Petar Petrović");
-        var badFilingId = await EnterManuallyAsync(profileId, BAD_NOTES);
-        var badExport = await ExportAsync(badFilingId);
-        await SendAsync<DeleteFilingCommand, VoidResult>(new DeleteFilingCommand(badFilingId));
-        var newFilingId = await EnterManuallyAsync(profileId, CORRECTED_NOTES);
 
-        var export = await ExportAsync(newFilingId);
+        var result = await _fixture.Get<ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>>()
+            .HandleAsync(ManualEntry(profileId, BAD_NOTES), TestContext.Current.CancellationToken);
 
-        badExport.IsSuccess.Should().BeFalse();
-        badExport.Error.Code.Should().Be(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES);
-        ExportedValues(export, "Ostalo").Should().Equal(CORRECTED_NOTES);
-        AssertHandComputedAmounts(export);
+        result.Error.Code.Should().Be(ErrorCodes.FILING_SAVE_INVALID_CHARACTER_PAYMENT_NOTES);
+        (await AllFilingsAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ImportStatement_StoredImporterNotesInvalid_StillCreatesFilingWithSameAmounts()
+    {
+        var profileId = await SaveProfileAsync("Petar Petrović");
+        var importerId = await StoreLegacyImporterAsync(profileId, BAD_NOTES);
+
+        await ImportStatementAsync(importerId);
+
+        var filing = await SingleFilingAsync();
+        filing.Should().BeEquivalentTo(new
+        {
+            Status = FilingStatus.Init,
+            PaymentNotes = BAD_NOTES,
+            GrossIncomeRsd = 2821.04m,
+            WhtPaidRsd = 423.16m,
+            GrossTaxPayableRsd = 423.16m,
+            TaxPayableRsd = 0.00m,
+            FilingDeadline = new DateOnly(2024, 2, 14),
+        });
     }
 
     [Fact]
@@ -197,6 +213,63 @@ public sealed class FilingExportScenario : IAsyncLifetime
         (await AllFilingsAsync()).Should().HaveCount(2);
     }
 
+    /// <summary>
+    /// AAPL dividend 24.00 USD with 2.40 USD withheld on 2024-01-15 at 117.5432 RSD/USD:
+    ///   gross      = Round(24.00 × 117.5432, 2) = Round(2821.0368, 2)  = 2821.04
+    ///   withheld   = Round( 2.40 × 117.5432, 2) = Round(282.10368, 2)  =  282.10
+    ///   gross tax  = Round(2821.04 × 0.15, 2)   = Round(423.156, 2)    =  423.16
+    ///   to pay     = 423.16 − 282.10                                   =  141.06
+    ///   deadline   = 2024-01-15 + 30 days                              = 2024-02-14 (Wednesday)
+    /// </summary>
+    [Fact]
+    public async Task EditNotes_FiledFilingWithInvalidNotes_ExportEqualsTwinCreatedWithCorrectNotes()
+    {
+        var profileId = await SaveProfileAsync("Petar Petrović");
+        var twinId = await SendAsync<CreateManualFilingCommand, Guid>(
+            ManualEntry(profileId, CORRECTED_NOTES) with { NetReceived = 21.60m });
+        var filingId = await AddStoredFilingAsync(
+            profileId, whtPaidRsd: 282.10m, taxPayableRsd: 141.06m, BAD_NOTES, FilingStatus.Filed);
+        var refused = await ExportAsync(filingId);
+
+        await SendAsync<UpdateFilingPaymentNotesCommand, VoidResult>(
+            new UpdateFilingPaymentNotesCommand(filingId, "  Isplata dividende "));
+
+        var export = await ExportAsync(filingId);
+        var twin = await ExportAsync(twinId);
+        refused.Error.Code.Should().Be(ErrorCodes.FILING_EXPORT_INVALID_CHARACTER_PAYMENT_NOTES);
+        ExportedValues(export, "Ostalo").Should().Equal(CORRECTED_NOTES);
+        ExportedValues(export, "PorezZaUplatu").Should().Equal("141.06", "141.06", "0.00");
+        export.Value.Bytes.Should().Equal(twin.Value.Bytes);
+        var repaired = (await AllFilingsAsync()).Single(f => f.Id == filingId);
+        repaired.Status.Should().Be(FilingStatus.Filed);
+        repaired.PaymentReference.Should().Be("97-123");
+        (await TryEditNotesAsync(filingId, "Again")).Error.Code.Should().Be(ErrorCodes.FILING_NOTES_LOCKED);
+    }
+
+    [Fact]
+    public async Task EditNotes_InitFiling_ChangesOnlyOstaloInExport()
+    {
+        var profileId = await SaveProfileAsync("Petar Petrović");
+        var filingId = await SendAsync<CreateManualFilingCommand, Guid>(
+            ManualEntry(profileId, "A") with { NetReceived = 21.60m });
+        var first = await ExportAsync(filingId);
+        var repeated = await ExportAsync(filingId);
+
+        await SendAsync<UpdateFilingPaymentNotesCommand, VoidResult>(
+            new UpdateFilingPaymentNotesCommand(filingId, "B"));
+
+        var second = await ExportAsync(filingId);
+        var firstText = Encoding.UTF8.GetString(first.Value.Bytes);
+        repeated.Value.Bytes.Should().Equal(first.Value.Bytes);
+        firstText.Should().Contain("<ns1:Ostalo>A</ns1:Ostalo>");
+        second.Value.Bytes.Should().Equal(Encoding.UTF8.GetBytes(
+            firstText.Replace("<ns1:Ostalo>A</ns1:Ostalo>", "<ns1:Ostalo>B</ns1:Ostalo>", StringComparison.Ordinal)));
+    }
+
+    private Task<Result<VoidResult, Error>> TryEditNotesAsync(Guid filingId, string notes) =>
+        _fixture.Get<ICommandHandler<UpdateFilingPaymentNotesCommand, Result<VoidResult, Error>>>()
+            .HandleAsync(new UpdateFilingPaymentNotesCommand(filingId, notes), TestContext.Current.CancellationToken);
+
     private async Task<ReportAttachmentDto> DownloadAsync(Guid reportId)
     {
         var result = await _fixture.Get<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>()
@@ -247,7 +320,12 @@ public sealed class FilingExportScenario : IAsyncLifetime
         return (await _fixture.Get<ITaxpayerProfileRepository>().GetAsync(TestContext.Current.CancellationToken))!.Id;
     }
 
-    private async Task<Guid> AddStoredFilingAsync(Guid profileId)
+    private async Task<Guid> AddStoredFilingAsync(
+        Guid profileId,
+        decimal whtPaidRsd = 423.16m,
+        decimal taxPayableRsd = 0.00m,
+        string? notes = null,
+        FilingStatus status = FilingStatus.Init)
     {
         var filing = Filing.CreateFromIncome(
             new FilingInfo(
@@ -255,12 +333,17 @@ public sealed class FilingExportScenario : IAsyncLifetime
                 payingEntity: "AAPL",
                 incomeDate: IncomeDate,
                 grossIncomeRsd: 2821.04m,
-                whtPaidRsd: 423.16m,
+                whtPaidRsd: whtPaidRsd,
                 grossTaxPayableRsd: 423.16m,
-                taxPayableRsd: 0.00m),
+                taxPayableRsd: taxPayableRsd),
             taxpayerProfileId: profileId,
             filingDeadline: new DateOnly(2024, 2, 14),
-            provenance: new FilingProvenance());
+            provenance: new FilingProvenance(PaymentNotes: notes));
+        if (status == FilingStatus.Filed)
+        {
+            filing.AdvanceStatus(FilingStatus.Filed);
+            filing.SetPaymentReference("97-123");
+        }
         await _fixture.Get<IFilingRepository>().AddAsync(filing, TestContext.Current.CancellationToken);
         return filing.Id;
     }
@@ -277,10 +360,25 @@ public sealed class FilingExportScenario : IAsyncLifetime
     private Task<Guid> ImportStatementAsync(Guid importerId) =>
         SendAsync<ImportReportCommand, Guid>(new ImportReportCommand(importerId, STATEMENT_NAME, StatementCsv));
 
-    private Task<Guid> EnterManuallyAsync(Guid profileId, string notes) =>
-        SendAsync<CreateManualFilingCommand, Guid>(new CreateManualFilingCommand(
-            profileId, IncomeType.Dividend, "AAPL", IncomeDate, "USD",
-            GrossAmount: 24.00m, NetReceived: 20.40m, PaymentNotes: notes));
+    private static CreateManualFilingCommand ManualEntry(Guid profileId, string notes) =>
+        new(profileId, IncomeType.Dividend, "AAPL", IncomeDate, "USD",
+            GrossAmount: 24.00m, NetReceived: 20.40m, PaymentNotes: notes);
+
+    private async Task<Guid> StoreLegacyProfileAsync(string fullName)
+    {
+        var profile = new TaxpayerProfile(Guid.NewGuid(), "1234567890123", fullName, "Test Address 1", "049");
+        await _fixture.Get<ITaxpayerProfileRepository>().SaveAsync(profile, TestContext.Current.CancellationToken);
+        return profile.Id;
+    }
+
+    private async Task<Guid> StoreLegacyImporterAsync(Guid profileId, string notes)
+    {
+        var importer = Importer.Create("IBKR Test", ReportType.IbkrCsv);
+        importer.UpdateDetails(new ImporterDetails(
+            "IBKR Test", ReportType.IbkrCsv, profileId, null, string.Empty, string.Empty, string.Empty, notes));
+        await _fixture.Get<IImporterRepository>().AddAsync(importer, TestContext.Current.CancellationToken);
+        return importer.Id;
+    }
 
     private Task<IReadOnlyList<Filing>> AllFilingsAsync() =>
         _fixture.Get<IFilingRepository>().GetAllAsync(TestContext.Current.CancellationToken);

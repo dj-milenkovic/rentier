@@ -332,7 +332,7 @@
     <value>The email address in your taxpayer profile contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the email address in Settings → Profile and export again.</value>
   </data>
   <data name="Filings_Export_Error_InvalidCharacter_PaymentNotes" xml:space="preserve">
-    <value>The payment notes saved with this filing contain an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Rentier cannot edit the notes of a saved filing yet, so it cannot export this one. Keep the filing: deleting it or its statement also loses the filing status and payment reference. So that new filings from statements are not affected, correct the payment notes in Settings → Importers.</value>
+    <value>The payment notes saved with this filing contain an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Choose Edit payment notes in the Actions column of this filing, retype the notes, save them and export again. If the filing came from a statement, also correct the payment notes in Settings → Importers, so that new filings are not affected.</value>
   </data>
   <data name="Reports_Col_Name" xml:space="preserve">
     <value>Report Name</value>
@@ -859,5 +859,38 @@
   </data>
   <data name="ReleaseNotes_VersionWithDate_AccessibleName" xml:space="preserve">
     <value>{0}, released {1}</value>
+  </data>
+  <data name="Save_Error_InvalidCharacter_FullName" xml:space="preserve">
+    <value>The full name contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the full name and save again.</value>
+  </data>
+  <data name="Save_Error_InvalidCharacter_Address" xml:space="preserve">
+    <value>The address contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the address and save again.</value>
+  </data>
+  <data name="Save_Error_InvalidCharacter_PhoneNumber" xml:space="preserve">
+    <value>The phone number contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the phone number and save again.</value>
+  </data>
+  <data name="Save_Error_InvalidCharacter_Email" xml:space="preserve">
+    <value>The email address contains an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the email address and save again.</value>
+  </data>
+  <data name="Save_Error_InvalidCharacter_PaymentNotes" xml:space="preserve">
+    <value>The payment notes contain an invisible control character (often pasted from Word or a PDF) that a PP-OPO XML file cannot hold. Retype the payment notes and save again.</value>
+  </data>
+  <data name="Filings_Tooltip_EditNotes" xml:space="preserve">
+    <value>Edit payment notes</value>
+  </data>
+  <data name="Filings_Notes_Title" xml:space="preserve">
+    <value>Payment notes: {0}, deadline {1}</value>
+  </data>
+  <data name="Filings_Notes_Save" xml:space="preserve">
+    <value>Save notes</value>
+  </data>
+  <data name="Filings_Notes_Error_TooLong" xml:space="preserve">
+    <value>The payment notes are longer than 4000 characters. Shorten them and save again.</value>
+  </data>
+  <data name="Filings_Notes_Error_Locked" xml:space="preserve">
+    <value>The payment notes of a filing marked as Filed or Paid can no longer be changed.</value>
+  </data>
+  <data name="Filings_Notes_Error_Stale" xml:space="preserve">
+    <value>This filing was changed or deleted in the meantime, so the notes were not saved. Choose Cancel and check the filing in the list.</value>
   </data>
 </root>

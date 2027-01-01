@@ -116,6 +116,9 @@ public class ManualFilingViewHeadlessTests
         var vm = CreateVm(Serbian, failure);
 
         var window = Show(vm);
+        vm.ProfileSettledAsync().PumpUntilCompleted();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
 
         window.GetVisualDescendants().OfType<TextBlock>()
             .Where(t => t.IsEffectivelyVisible)
@@ -131,6 +134,9 @@ public class ManualFilingViewHeadlessTests
         var vm = CreateVm(Serbian);
 
         var window = Show(vm);
+        vm.ProfileSettledAsync().PumpUntilCompleted();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
 
         window.GetVisualDescendants().OfType<TextBlock>()
             .Where(t => t.IsEffectivelyVisible)

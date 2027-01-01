@@ -9,4 +9,6 @@ public sealed record FilingRowDto(
     string PayingEntity,
     DateOnly FilingDeadline,
     decimal TaxPayable,
-    string? PaymentReference);
+    string? PaymentReference,
+    string? PaymentNotes = null,
+    bool CanEditPaymentNotes = false);

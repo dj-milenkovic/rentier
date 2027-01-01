@@ -53,7 +53,8 @@ public class FilingsViewModelBulkDeleteTests
                 Substitute.For<ICommandHandler<UpdatePaymentReferenceCommand, Result<VoidResult, Error>>>(),
                 Substitute.For<ICommandHandler<DeleteFilingCommand, Result<VoidResult, Error>>>(),
                 Substitute.For<ICommandHandler<ExportFilingCommand, Result<ExportFilingResult, Error>>>(),
-                bulkDelete ?? MockBulkDelete()),
+                bulkDelete ?? MockBulkDelete(),
+                Substitute.For<ICommandHandler<UpdateFilingPaymentNotesCommand, Result<VoidResult, Error>>>()),
             confirmation ?? DesktopTestDoubles.Confirmation(),
             DesktopTestDoubles.FileSave(),
             Substitute.For<INavigationService>(),
@@ -369,5 +370,29 @@ public class FilingsViewModelBulkDeleteTests
         await vm.BulkDeleteCommand.RunAsync();
 
         vm.CurrentPage.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task BulkDeleteCommand_RunsHandlerOffUiThread()
+    {
+        var probe = new UiThreadProbe();
+        var bulkDelete = MockBulkDelete();
+        bulkDelete.HandleAsync(Arg.Any<BulkDeleteFilingsCommand>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                probe.Capture();
+                return Result<VoidResult, Error>.Success(VoidResult.Value);
+            });
+        var vm = CreateVm(
+            getFilings: MockGetFilings(MakeDto()),
+            bulkDelete: bulkDelete,
+            confirmation: DesktopTestDoubles.Confirmation(true));
+        using var activation = await vm.ActivateAsync();
+        vm.Rows[0].IsSelected = true;
+
+        probe.StartUnderMarker(() => vm.BulkDeleteCommand.Execute().Subscribe());
+
+        await probe.AssertHandlerRanOffMarkerAsync();
+        await vm.BulkDeleteCommand.SettleAsync();
     }
 }

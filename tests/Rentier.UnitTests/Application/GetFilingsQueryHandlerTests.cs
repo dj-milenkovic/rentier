@@ -21,11 +21,12 @@ public class GetFilingsQueryHandlerTests
         _sut = new GetFilingsQueryHandler(_repo);
     }
 
-    private static Filing MakeFiling(DateOnly? deadline = null, FilingStatus status = FilingStatus.Init)
+    private static Filing MakeFiling(
+        DateOnly? deadline = null, FilingStatus status = FilingStatus.Init, string? notes = null)
     {
         var f = Filing.CreateFromIncome(
             new FilingInfo(IncomeType.Dividend, "ACME Corp", new DateOnly(2024, 3, 1), 1000m, 150m, 150m, 0m),
-            Guid.NewGuid(), deadline ?? new DateOnly(2024, 4, 30), new FilingProvenance());
+            Guid.NewGuid(), deadline ?? new DateOnly(2024, 4, 30), new FilingProvenance(PaymentNotes: notes));
         if (status == FilingStatus.Filed) f.AdvanceStatus(FilingStatus.Filed);
         if (status == FilingStatus.Paid) { f.AdvanceStatus(FilingStatus.Filed); f.AdvanceStatus(FilingStatus.Paid); }
         return f;
@@ -48,6 +49,25 @@ public class GetFilingsQueryHandlerTests
         var result = await _sut.HandleAsync(new GetFilingsQuery(1, 30), TestContext.Current.CancellationToken);
         result.IsSuccess.Should().BeTrue();
         result.Value.Rows[0].TaxPayable.Should().Be(filing.TaxPayableRsd);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("31a48d6e-4f0b-4a53-9b43-3c3a2a6f5d10")]
+    public async Task HandleAsync_Rows_CarryNotesAndEditPermission(string? reportId)
+    {
+        var editable = MakeFiling(status: FilingStatus.Init, notes: "Isplata");
+        var locked = MakeFiling(status: FilingStatus.Filed, notes: "Isplata");
+        var repairable = MakeFiling(status: FilingStatus.Paid, notes: "Is\u000Bplata");
+        IReadOnlyList<Filing> filings = [editable, locked, repairable];
+        SetupPagedReturns(filings, 3);
+        _repo.GetByReportIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(filings);
+        var query = new GetFilingsQuery(1, 30, reportId is null ? null : Guid.Parse(reportId));
+
+        var result = await _sut.HandleAsync(query, TestContext.Current.CancellationToken);
+
+        result.Value.Rows.Select(r => (r.PaymentNotes, r.CanEditPaymentNotes))
+            .Should().Equal(("Isplata", true), ("Isplata", false), ("Is\u000Bplata", true));
     }
 
     [Fact]
