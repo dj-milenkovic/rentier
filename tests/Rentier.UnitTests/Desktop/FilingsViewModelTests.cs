@@ -281,7 +281,7 @@ public class FilingsViewModelTests
     }
 
     [Fact]
-    public async Task ApplySortCommand_SameColumn_AscendingToDescending()
+    public async Task ApplySortCommand_SameColumn_TogglesDirectionKeepsPage()
     {
         var getFilings = MockGetFilings(new FilingsPageResult([MakeDto()], 40, 2));
         var vm = CreateVm(getFilings: getFilings);
@@ -291,27 +291,14 @@ public class FilingsViewModelTests
         vm.SortColumn.Should().Be(FilingSortColumn.TaxPayable);
         vm.SortDescending.Should().BeFalse();
 
+        await vm.NextPageCommand.RunAsync();
+        vm.CurrentPage.Should().Be(2);
+
         await vm.ApplySortCommand.RunAsync(("TaxPayable", null));
 
-        vm.SortDescending.Should().BeTrue();
         vm.SortColumn.Should().Be(FilingSortColumn.TaxPayable);
-    }
-
-    [Fact]
-    public async Task ApplySortCommand_SameColumn_TogglesDirectionKeepsPage()
-    {
-        var getFilings = MockGetFilings(new FilingsPageResult([MakeDto()], 40, 2));
-        var vm = CreateVm(getFilings: getFilings);
-        using var _ = await vm.ActivateAsync();
-
-        await vm.ApplySortCommand.RunAsync(("TaxPayable", null));
-
-        var pageBefore = vm.CurrentPage;
-        await vm.ApplySortCommand.RunAsync(("TaxPayable", null));
-
         vm.SortDescending.Should().BeTrue();
-        vm.SortColumn.Should().Be(FilingSortColumn.TaxPayable);
-        vm.CurrentPage.Should().Be(pageBefore);
+        vm.CurrentPage.Should().Be(2);
     }
 
     [Fact]
