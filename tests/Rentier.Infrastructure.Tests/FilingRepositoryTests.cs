@@ -22,7 +22,6 @@ public class FilingRepositoryTests : IAsyncLifetime
     private AppDbContext _context = null!;
     private FilingRepository _repository = null!;
 
-    [Fact]
     public async ValueTask InitializeAsync()
     {
         _connection = new SqliteConnection("Data Source=:memory:");
@@ -37,7 +36,6 @@ public class FilingRepositoryTests : IAsyncLifetime
         _repository = new FilingRepository(new TestDbContextFactory(_connection));
     }
 
-    [Fact]
     public async ValueTask DisposeAsync()
     {
         await _context.DisposeAsync();
@@ -738,10 +736,22 @@ public class FilingRepositoryTests : IAsyncLifetime
     {
         var ct = TestContext.Current.CancellationToken;
         var (profileId, reportAId, emptyReportId) = await SeedTwoReportsAsync();
+        await _repository.AddAsync(MakeFiling(profileId, reportId: reportAId), ct);
+
+        var result = await _repository.GetAggregatesByReportIdsAsync([reportAId, emptyReportId], ct);
+
+        result.Keys.Should().BeEquivalentTo([reportAId]);
+    }
+
+    [Fact]
+    public async Task GetAggregatesByReportIdsAsync_ManualFilingWithoutReport_IsNotCounted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (profileId, reportAId, _) = await SeedTwoReportsAsync();
         await _repository.AddAsync(MakeFiling(profileId, "FromReport", new DateOnly(2027, 1, 2), reportId: reportAId), ct);
         await _repository.AddAsync(MakeFiling(profileId, "Manual", new DateOnly(2026, 12, 31)), ct);
 
-        var result = await _repository.GetAggregatesByReportIdsAsync([reportAId, emptyReportId], ct);
+        var result = await _repository.GetAggregatesByReportIdsAsync([reportAId], ct);
 
         result.Should().Equal(new Dictionary<Guid, (int Count, DateOnly? EarliestDate)>
         {
@@ -753,11 +763,11 @@ public class FilingRepositoryTests : IAsyncLifetime
     public async Task GetAggregatesByReportIdsAsync_ReportNotRequested_IsAbsentFromResult()
     {
         var ct = TestContext.Current.CancellationToken;
-        var (report1, report2, report3) = await SeedThreeReportsWithOneFilingEachAsync();
+        var (report1, _, report3) = await SeedThreeReportsWithOneFilingEachAsync();
 
         var result = await _repository.GetAggregatesByReportIdsAsync([report1.Id, report3.Id], ct);
 
-        result.Keys.Should().BeEquivalentTo([report1.Id, report3.Id]).And.NotContain(report2.Id);
+        result.Keys.Should().BeEquivalentTo([report1.Id, report3.Id]);
     }
 
     [Fact]
