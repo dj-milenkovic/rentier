@@ -78,6 +78,23 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
             .AnyAsync(r => r.ImporterId == importerId && r.ReportName == reportName, ct);
     }
 
+    public async Task<bool> HasFiledCopyAsync(Guid importerId, byte[] content, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (content.Length == 0)
+            return false;
+
+        await using var lease = await OpenAsync(ct);
+        var db = lease.Db;
+        return await db.Reports
+            .AsNoTracking()
+            .AnyAsync(r => r.ImporterId == importerId
+                && r.Status == ReportStatus.Processed
+                && r.AttachmentContent!.Length == content.Length
+                && r.AttachmentContent == content
+                && db.Filings.Any(f => f.ReportId == r.Id), ct);
+    }
+
     public async Task AddAsync(Report report, CancellationToken ct = default)
     {
         await using var lease = await OpenAsync(ct);
