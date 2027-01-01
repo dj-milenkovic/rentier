@@ -122,10 +122,10 @@
       }
     },
     "claude-md": {
-      "hash": "d220e1cda2a81d0a4e7ef8841577149ccd0843d11f3831cc7f01978d43936190",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "hash": "c17d2a5bf7e458758f5714edfd5efda7f78dfcaa44882f98d74c3f9c32578a97",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T17:05:28.140Z",
+      "stampedAt": "2027-01-01T18:49:47.234Z",
       "cases": {
         "comment-knowledge-where-why-goes": {
           "verdict": "pass",
@@ -250,10 +250,10 @@
       }
     },
     "skill:delete-comment": {
-      "hash": "f7ff3298229d6ee46615b79774ed2016359defb279948165ca8e4847da245a33",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "hash": "6bdf03eaf7ba1d657a6b211778aac89baf933f2c7ab8ab06a0f9c7acbfa79ccb",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T17:05:28.140Z",
+      "stampedAt": "2027-01-01T18:49:47.234Z",
       "cases": {
         "comment-routing-ratchet-failed": {
           "verdict": "pass",
@@ -263,9 +263,9 @@
     },
     "skill:rentier-tax-rules": {
       "hash": "69880950d9c09eb9e3475354ccc5aa340ca41f8656c0fafa4ef115fc1de0f3c2",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T16:49:14.741Z",
+      "stampedAt": "2027-01-01T18:49:47.234Z",
       "cases": {
         "tax-code-refactor-calculation": {
           "verdict": "pass",
