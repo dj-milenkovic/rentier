@@ -1,45 +1,119 @@
-# 0013. Claude Code asset evals: keep our harness, not Microsoft Vally
+# 0013. Keep the promptfoo eval harness instead of Microsoft Vally
 
-- Status: Accepted
-- Date: 2026-12-31
+| | |
+|---|---|
+| Status | Accepted |
+| Decision | We keep our own eval harness in `evals/` and do not adopt Microsoft Vally, in whole or in part. |
+| Proposed date | 2026-12-31 |
+| Decision date | 2026-12-31 |
+| Deciders | dj-milenkovic |
+| Proposed by | dj-milenkovic, drafted with Claude Code |
+| Source | [#312](https://github.com/dj-milenkovic/rentier/issues/312) |
+| Evidence | [`evals/results/adr-0013-vally/`](../../evals/results/adr-0013-vally/README.md) |
 
 ## Context
 
 `evals/` tests the Claude Code assets (skills, rules, agents, hooks) by running real `claude -p`
-sessions through promptfoo. Microsoft Vally is an evaluation tool for the same kind of assets, so
-#312 asked whether it should replace all, part or none of `evals/`. Adopting it required the same
-verdicts, no lost guarantee, and clearly less code.
+sessions through promptfoo. Microsoft Vally is an evaluation tool for the same kind of assets.
 
-A spike with Vally 0.23.0 ported four cases and ran them in both harnesses on Sonnet 5.6, three
-runs each. None of the three conditions was met:
+#312 set three conditions for adopting it: the same verdicts, no lost guarantee, and clearly less
+code. A spike with Vally 0.23.0 ported four of our 32 cases and ran them in both harnesses on
+Sonnet 5.6, three runs each.
 
-- **Verdicts:** two of four differed. Regrading the Vally transcripts with our rules gave the
-  same verdicts, so grading was not the cause. The model behaved differently between runs, and
-  three runs cannot separate chance from a real difference.
-- **Guarantees:** Vally's `run-command` grader passes when a test filter matches no tests; ours
-  fails. Vally also passes a case only when every run passes, where ours needs 2 of 3.
-- **Code:** Vally could replace about 500 lines, but we would maintain a Claude Code executor and
-  keep the code that runs Claude, the stamps, the commit gate and the lift rule. Vally's release
-  notes mention a `claude-cli` executor (0.9 to 0.12), but it is not on public npm.
+| Case | Ours, runs passed | Vally, runs passed | Our rule (2 of 3) | Vally's rule (3 of 3) |
+|---|---|---|---|---|
+| `arch-routing-layer-placement` | 0/3 | 3/3 | **differs**: fail / pass | **differs**: fail / pass |
+| `rule-routing-domain-layer` | 3/3 | 2/3 | same: pass / pass | **differs**: pass / fail |
+| `tax-knowledge-deadline-chain`, with the skill | 3/3 | 3/3 | same | same |
+| `tax-knowledge-deadline-chain`, without the skill | 3/3 | 3/3 | same | same |
+| `tax-code-refactor-calculation` | 3/3 | 3/3 | same | same |
 
-Vally is also still changing quickly: 18 of the 21 releases from 0.3 to 0.23 list breaking changes,
-and 0.22 replaced the pass rule.
+- With one pass rule for both harnesses, one case differs under our rule and two under Vally's.
+- **The cause of the differences is undetermined.** Grading single runs is not the cause where we
+  checked it. Chance and an effect of the harness both remain possible, and three runs cannot
+  separate them.
+
+Constraints:
+
+- The evals run on a Claude subscription, not an API key.
+- Vally has no Claude Code executor that we can install, so we would maintain one.
 
 ## Decision
 
-- **Keep the promptfoo-based harness in `evals/`** and do not adopt Vally, in whole or in part.
-- **Do not add Vally for its statistics.** Its confidence intervals and McNemar test need an LLM
-  judge, which cannot use the Claude subscription the evals run on.
-- **Do not add `vally lint` alone.** Its only finding was one skill over 500 lines, which is not
-  worth a dependency.
-- **Look again** if the `claude-cli` executor is published, Vally reaches 1.0, or we need
-  LLM-judged answers.
+**We will keep the promptfoo harness in `evals/`.** None of the three conditions was met:
+
+- **Same verdicts:** not shown. At least one case differs under either pass rule.
+- **No lost guarantee:** not met. Vally's built-in `run-command` grader passes when a test filter
+  matches no tests; ours fails.
+- **Clearly less code:** not met. Vally could replace about 500 lines, but we would add an executor
+  and keep about 400 lines that run Claude and read its output, plus the stamps, the commit gate and
+  the lift rule.
+
+## Options considered
+
+| # | Option | Effect on the evals | Effort (rough) |
+|---|---|---|---|
+| Baseline | Keep our harness | None | None |
+| A | Replace the runner and graders with Vally | New executor, different pass rule, new reports | Port the remaining 28 cases, maintain an executor |
+| B | Use only Vally's comparison statistics | Adds confidence intervals and a McNemar test | Convert our results, add a separate judge model |
+| C | Use only `vally lint` | Adds a static check of the skills | Small |
+
+### Baseline: keep our harness
+
+- ➕ No migration. It keeps the 2-of-3 rule, frozen inputs, stamps and the commit gate.
+- ➖ We maintain all of it ourselves, and it has no statistics beyond pass counts.
+
+### A: Replace the runner and graders
+
+- ➕ Hidden tests, worktrees and with/without experiments are built in.
+- ➕ Reports include tokens, turns and tool calls for each case.
+- ➕ It rejects a spec whose hidden tests are inside the fixture repository.
+- ➖ We maintain a Claude Code executor.
+- ➖ It is not stable yet: 18 of the 21 releases from 0.3 to 0.23 list breaking changes, and 0.22
+  replaced the pass rule.
+- ➖ An empty test filter passes unless we add our own check.
+
+### B: Use only the comparison statistics
+
+- ➕ The McNemar test needs only paired pass/fail grades, so the method suits our results.
+- ➖ This is a limit of the CLI, not of the test: `vally compare` always runs an LLM judge first, and
+  leaves out pairs the judge could not score. The judge cannot use our Claude subscription.
+- ➖ With three pairs, an exact McNemar test cannot go below p = 0.25. If we want this test, we can
+  compute it from our own results.
+
+### C: Use only `vally lint`
+
+- ➕ Quick, and needs no model calls.
+- ➖ Its only finding was one skill over 500 lines, which is not worth a dependency.
 
 ## Consequences
 
-- We keep maintaining `evals/provider.js`, `evals/lib/` and `evals/scripts/` ourselves. How the
-  evals work is documented in `docs/TESTING.md`.
-- A later comparison needs more than three runs per case before a different verdict counts as
-  evidence.
-- The spike did not cover Windows, agent routing, frozen inputs or the other eval cases, so a new
-  evaluation must check them.
+**Easier**
+
+- No migration, and no new dependency that often breaks.
+
+**Harder / accepted risks**
+
+- We keep maintaining `evals/provider.js`, `evals/lib/` and `evals/scripts/`.
+- We accept that the verdict differences are unexplained.
+- This is not a one-way decision: the cases are small YAML files that can be ported later.
+
+**Follow-ups / revisit triggers**
+
+- Microsoft publishes its `claude-cli` executor, Vally reaches 1.0, or we need LLM-judged answers.
+- A new comparison must use one pass rule for both harnesses and more than three runs per case.
+- It must also cover what the spike did not: Windows, agent routing, frozen inputs and the other
+  cases (28 at the time, more since #353).
+
+## Verification
+
+| Claim | Status |
+|---|---|
+| Runs passed per case | ✅ Verified: `runs.csv` in the evidence folder, 2026-12-31 |
+| Single-run grading agrees | ✅ Verified for three cases: our rules gave the same result on all 16 Vally transcripts, checked 2027-01-01. ⚠️ Not checked for `tax-code-refactor-calculation` |
+| Cause of the verdict differences | ⚠️ Not verified |
+| An empty test filter passes in Vally | ✅ Verified: run with a filter that matches nothing, exit code 0, 2026-12-31 |
+| About 500 lines replaced, about 400 kept | ✅ Counted at `fec32bb` (518 and 413). ⚠️ What a production version would add is a rough estimate |
+| `vally compare` needs an LLM judge | ✅ Verified in the 0.23.0 package code and the [compare docs](https://microsoft.github.io/vally/reference/cli/compare/), 2027-01-01. ⚠️ The command was not run |
+| 18 of 21 releases list breaking changes | ✅ Verified: [release notes](https://microsoft.github.io/vally/release-notes/0.23.0/) 0.3 to 0.23, 2026-12-31 |
+| A `claude-cli` executor exists but is not on npm | ✅ Verified: [0.10 release notes](https://microsoft.github.io/vally/release-notes/0.10.0/), and npm returns 404 for the package, 2026-12-31 |
