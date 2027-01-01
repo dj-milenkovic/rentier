@@ -215,7 +215,7 @@
     <value>e.g. U1234567 or U***4567</value>
   </data>
   <data name="Importers_ExpectedAccounts_Help" xml:space="preserve">
-    <value>Only statements for these IBKR accounts become filings; the statement must include its Account Information section. Enter the full account id, or the form the statement shows when IBKR hides the middle digits, e.g. U***4567. Separate several accounts with commas (up to 10). Leave empty to accept any account.</value>
+    <value>Only statements for these IBKR accounts become filings; the statement must include its Account Information section. Enter the full account id, or the form the statement shows when IBKR hides the middle digits, e.g. U***4567. When a statement hides digits, only the letters and the visible last digits can be compared, even if you enter the full number, so another account with the same ones would also be accepted. Separate several accounts with commas (up to 10). Leave empty to accept any account.</value>
   </data>
   <data name="Importers_ExpectedAccounts_Error_Invalid" xml:space="preserve">
     <value>Each IBKR account must be U, F, DU, DF or D followed by 6 to 9 digits, or by asterisks and the last 4 to 8 digits, e.g. U1234567 or U***4567.</value>
@@ -422,10 +422,13 @@
     <value>This file could not be read as an IBKR Activity Statement. Check that the statement was exported as CSV.</value>
   </data>
   <data name="Reports_Import_Error_AccountMismatch" xml:space="preserve">
-    <value>Rentier saved this statement but did not process it: it names an IBKR account that is not among this importer's expected accounts, or one that Rentier cannot read, so no filings were created. If the statement is yours, add its account in Settings → Importers, delete this report and import the file again.</value>
+    <value>Rentier saved this statement but created no filings: it names an IBKR account that is not among this importer's expected accounts, or one that Rentier cannot read. If the account is yours and only missing from the list, add it in Settings → Importers, then delete this report and import the file again. If an account cannot be read, delete this report and export the statement again.</value>
   </data>
   <data name="Reports_Import_Error_AccountMissing" xml:space="preserve">
-    <value>Rentier saved this statement but did not process it: it names no IBKR account Rentier can read, and this importer expects one, so no filings were created. Export the statement again with its Account Information section, or clear the expected accounts in Settings → Importers; then delete this report and import the file again.</value>
+    <value>Rentier saved this statement but created no filings: it names no IBKR account that Rentier can read, and this importer expects one. Export the statement again with its Account Information section, delete this report and import the new file. Clearing the expected accounts in Settings → Importers also works, but it turns the check off for all later imports of this importer.</value>
+  </data>
+  <data name="Reports_Import_Error_NoIncomeProcessed" xml:space="preserve">
+    <value>Rentier saved this statement, but no income row in it could be processed, so no filings were created. Check the file and your existing filings, then enter or correct the income manually if needed.</value>
   </data>
   <data name="Reports_Import_Error_NoTaxpayer" xml:space="preserve">
     <value>Rentier saved this statement but did not process it: this importer has no taxpayer profile, so no filings were created. Choose a profile in Settings → Importers, then delete this report and import the file again.</value>

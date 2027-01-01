@@ -15,7 +15,6 @@ public sealed class ExpectedAccountsTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("  \t\r\n ")]
-    [InlineData(" , ; ")]
     [InlineData("U0000001")]
     [InlineData("U0000001; DF0000002")]
     [InlineData("U***0001; DF0000002")]
@@ -32,6 +31,10 @@ public sealed class ExpectedAccountsTests
     [InlineData("U0000001|U0000002")]
     [InlineData("U***001")]
     [InlineData("U0000001, U******")]
+    [InlineData("U*0001")]
+    [InlineData(",")]
+    [InlineData(", ;")]
+    [InlineData(" , ; \r\n")]
     public void Validate_InvalidId_ReturnsInvalidId(string text)
     {
         ExpectedAccounts.Validate(text).Should().Be(ExpectedAccountsProblem.InvalidId);
@@ -47,6 +50,12 @@ public sealed class ExpectedAccountsTests
     public void Validate_ElevenDistinctIds_ReturnsTooMany()
     {
         ExpectedAccounts.Validate(DistinctIds(11)).Should().Be(ExpectedAccountsProblem.TooMany);
+    }
+
+    [Fact]
+    public void Validate_InvalidEntryAfterEleventhDistinctId_StopsAtTooMany()
+    {
+        ExpectedAccounts.Validate(DistinctIds(11) + ",X123").Should().Be(ExpectedAccountsProblem.TooMany);
     }
 
     [Fact]
@@ -71,7 +80,7 @@ public sealed class ExpectedAccountsTests
     [Fact]
     public void ToString_SameMaskedIdWithDifferentAsterisks_KeepsOneCanonicalId()
     {
-        ExpectedAccounts.Parse("u*0001, U***0001, U******0001").ToString().Should().Be("U***0001");
+        ExpectedAccounts.Parse("u**0001, U***0001, U******0001").ToString().Should().Be("U***0001");
     }
 
     [Fact]

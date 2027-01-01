@@ -9,8 +9,8 @@ namespace Rentier.Application.Parsing;
 /// first-seen order); empty when none could be read. Never log them.
 /// </param>
 /// <param name="UnreadableAccountRows">
-/// 1-based rows of that section that name an account which could not be read, also when the same row
-/// names a readable one. The unreadable text itself is never kept.
+/// 1-based account rows of that section that are blank, truncated or name an account which could not
+/// be read, also when the same row names a readable one. The unreadable text itself is never kept.
 /// </param>
 public sealed record StatementParseResult(
     IReadOnlyList<DividendRecord> Dividends,

@@ -25,7 +25,8 @@ public sealed class ExpectedAccounts
 
     /// <summary>
     /// Reads ids separated by commas, semicolons or white space, dropping duplicates and keeping
-    /// first-seen order. Blank text means no expected accounts.
+    /// first-seen order. Only blank text means no expected accounts; separators alone are invalid, so
+    /// they cannot turn the check off.
     /// </summary>
     /// <exception cref="DomainException">
     /// An entry is not an account id, or there are more than <see cref="MAX_ACCOUNTS"/> distinct
@@ -84,17 +85,25 @@ public sealed class ExpectedAccounts
 
     private static (IReadOnlyList<BrokerAccountId> Accounts, ExpectedAccountsProblem? Problem) Read(string? text)
     {
+        if (string.IsNullOrWhiteSpace(text))
+            return ([], null);
+
+        var entries = text.Split(SEPARATORS, StringSplitOptions.RemoveEmptyEntries);
+        if (entries.Length == 0)
+            return ([], ExpectedAccountsProblem.InvalidId);
+
         var accounts = new List<BrokerAccountId>();
-        foreach (var entry in (text ?? string.Empty).Split(SEPARATORS, StringSplitOptions.RemoveEmptyEntries))
+        foreach (var entry in entries)
         {
             if (!BrokerAccountId.TryParse(entry, out var id))
                 return ([], ExpectedAccountsProblem.InvalidId);
-            if (!accounts.Contains(id))
-                accounts.Add(id);
+            if (accounts.Contains(id))
+                continue;
+            if (accounts.Count == MAX_ACCOUNTS)
+                return ([], ExpectedAccountsProblem.TooMany);
+            accounts.Add(id);
         }
 
-        return accounts.Count > MAX_ACCOUNTS
-            ? ([], ExpectedAccountsProblem.TooMany)
-            : (accounts.AsReadOnly(), null);
+        return (accounts.AsReadOnly(), null);
     }
 }

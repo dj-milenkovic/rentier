@@ -89,7 +89,7 @@ public sealed class ProcessReportsCommandHandler
         return Result<ProcessReportsResult, Error>.Success(
             new ProcessReportsResult(tally.FilingsCreated, tally.ReportsProcessed, tally.ReportsErrored,
                 tally.EventErrors, tally.ReportsPartialError, tally.ReportDetails, tally.ReportsPendingRetry,
-                tally.FailedAttempts, tally.Rejections));
+                tally.FailedAttempts, tally.Rejections, tally.FullyFailedReportIds));
     }
 
     /// <summary>
@@ -128,7 +128,8 @@ public sealed class ProcessReportsCommandHandler
             case ReportOutcome.Rejected rejected:
                 tally.Count(ReportStatus.Error);
                 _logger.ReportRejected(report.Id, rejected.Error.Code);
-                var rejection = new ReportRejection(report.Id, report.ReportName, rejected.Error);
+                var rejection = new ReportRejection(
+                    report.Id, report.ReportName, rejected.Error, rejected.ImporterName);
                 tally.Rejections.Add(rejection);
                 severity = SyncProgressSeverity.Error;
                 message = rejection.ToLogMessage();
@@ -138,6 +139,8 @@ public sealed class ProcessReportsCommandHandler
                 tally.FilingsCreated += committed.Created;
                 tally.EventErrors.AddRange(committed.EventErrors);
                 tally.Count(committed.Status);
+                if (committed.Status == ReportStatus.Error)
+                    tally.FullyFailedReportIds.Add(report.Id);
 
                 if (_logger.IsEnabled(LogLevel.Information))
                 {
@@ -173,6 +176,7 @@ public sealed class ProcessReportsCommandHandler
         public List<ReportProcessingDetail> ReportDetails { get; } = [];
         public List<ReportFailedAttempt> FailedAttempts { get; } = [];
         public List<ReportRejection> Rejections { get; } = [];
+        public List<Guid> FullyFailedReportIds { get; } = [];
 
         /// <summary>Counts a committed report by its final status.</summary>
         public void Count(ReportStatus status)
@@ -252,7 +256,7 @@ public sealed class ProcessReportsCommandHandler
                 return new ReportOutcome.AttemptFailed(rejection.Error.Message);
             }
 
-            return new ReportOutcome.Rejected(rejection.Error);
+            return new ReportOutcome.Rejected(rejection.Error, rejection.ImporterName);
         }
 
         var (created, succeeded, failed, eventErrors) = (ReportProcessing.Completed)processing;
@@ -337,7 +341,7 @@ public sealed class ProcessReportsCommandHandler
         public sealed record AttemptFailed(string Reason, bool CountsAsAttempt = true) : ReportOutcome;
 
         /// <summary>The report was rejected (and committed as Error) before any event was processed.</summary>
-        public sealed record Rejected(Error Error) : ReportOutcome;
+        public sealed record Rejected(Error Error, string? ImporterName) : ReportOutcome;
 
         /// <summary>The report's events were processed and its filings committed with <paramref name="Status"/>.</summary>
         public sealed record Committed(
@@ -356,7 +360,7 @@ public sealed class ProcessReportsCommandHandler
         }
 
         /// <summary>The report cannot be processed as a whole (data-integrity failure).</summary>
-        public sealed record Rejected(Error Error) : ReportProcessing;
+        public sealed record Rejected(Error Error, string? ImporterName = null) : ReportProcessing;
 
         /// <summary>Processing stopped for a temporary reason; the report must not be committed.</summary>
         public sealed record Deferred(string Reason, bool CountsAsAttempt = true) : ReportProcessing;
@@ -380,7 +384,8 @@ public sealed class ProcessReportsCommandHandler
 
         if (importer.TaxpayerProfileId == null)
             return new ReportProcessing.Rejected(
-                new Error(ErrorCodes.REPORT_PROCESS_NO_TAXPAYER, $"Importer {report.ImporterId} has no TaxpayerProfileId"));
+                new Error(ErrorCodes.REPORT_PROCESS_NO_TAXPAYER, $"Importer {report.ImporterId} has no TaxpayerProfileId"),
+                importer.DisplayName);
 
         var taxpayerProfileId = importer.TaxpayerProfileId.Value;
 
@@ -389,11 +394,11 @@ public sealed class ProcessReportsCommandHandler
 
         if (!parseResult.IsSuccess)
             return new ReportProcessing.Rejected(
-                new Error(ErrorCodes.REPORT_PROCESS_PARSE_FAILED, parseResult.Error.Message));
+                new Error(ErrorCodes.REPORT_PROCESS_PARSE_FAILED, parseResult.Error.Message), importer.DisplayName);
 
         var parsed = parseResult.Value;
         if (AccountRejection(importer, parsed) is { } accountRejection)
-            return new ReportProcessing.Rejected(accountRejection);
+            return new ReportProcessing.Rejected(accountRejection, importer.DisplayName);
 
         var incomeEvents = ToIncomeEvents(parsed).ToList();
 

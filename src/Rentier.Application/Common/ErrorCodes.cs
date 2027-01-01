@@ -58,6 +58,8 @@ public static class ErrorCodes
     public const string REPORT_PROCESS_ACCOUNT_MISMATCH = "REPORT_PROCESS_ACCOUNT_MISMATCH";
     /// <summary>The importer expects an account but the statement names none. The Reports page maps it to localised text.</summary>
     public const string REPORT_PROCESS_ACCOUNT_MISSING = "REPORT_PROCESS_ACCOUNT_MISSING";
+    /// <summary>Every income row of the statement failed, so it created no filings. The Reports page maps it to localised text.</summary>
+    public const string REPORT_PROCESS_NO_INCOME_PROCESSED = "REPORT_PROCESS_NO_INCOME_PROCESSED";
 
     public const string DASHBOARD_QUERY_FAILED = "DASHBOARD_QUERY_FAILED";
 

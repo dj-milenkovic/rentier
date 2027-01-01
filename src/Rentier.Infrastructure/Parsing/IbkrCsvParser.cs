@@ -411,8 +411,9 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
     }
 
     /// <summary>
-    /// Reads the account ids named by the "Account…" rows of the "Account Information" section
-    /// (metadata, not income), and the 1-based rows that list accounts of which one cannot be read.
+    /// Reads the account ids listed by the "Account" and "Accounts Included" rows of the "Account
+    /// Information" section (metadata, not income), and the 1-based rows of those that are blank,
+    /// truncated or name an account which cannot be read.
     /// </summary>
     private static (IReadOnlyList<string> Ids, IReadOnlyList<int> UnreadableRows) ParseAccounts(List<string[]> rows)
     {
@@ -422,7 +423,7 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
         {
             var (rowIds, hasUnreadable) = ReadAccountText(AccountText(record));
             ids.AddRange(rowIds);
-            if (hasUnreadable && ListsAccounts(record))
+            if (hasUnreadable)
                 unreadableRows.Add(index + 1);
         }
 
@@ -430,27 +431,19 @@ public sealed partial class IbkrCsvParser(ILogger<IbkrCsvParser> logger) : IStat
     }
 
     private static bool IsAccountRow(string[] record)
-        => record.Length >= 4
+        => record.Length >= 3
            && IsCell(record[0], "Account Information")
            && IsCell(record[1], "Data")
-           && record[2].Trim().StartsWith("Account", StringComparison.OrdinalIgnoreCase)
-           && !string.IsNullOrWhiteSpace(AccountText(record));
-
-    /// <summary>
-    /// Whether the row's value must be account ids. Other "Account…" fields, such as the type or the
-    /// alias, may hold any text.
-    /// </summary>
-    private static bool ListsAccounts(string[] record)
-        => IsCell(record[2], "Account") || IsCell(record[2], "Accounts Included");
+           && (IsCell(record[2], "Account") || IsCell(record[2], "Accounts Included"));
 
     private static bool IsCell(string cell, string text)
         => cell.Trim().Equals(text, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The value cell and every cell after it: an unquoted list of accounts spills over them.</summary>
+    /// <summary>The value cell and every cell after it, over which an unquoted list spills; empty for a truncated row.</summary>
     private static string AccountText(string[] record) => string.Join(' ', record.Skip(3));
 
     /// <summary>
-    /// Reads the non-blank text of one account row. It is unreadable when it holds no account id, or
+    /// Reads the text of one account row. It is unreadable when it holds no account id, or
     /// when a word is neither an id nor a plain description.
     /// </summary>
     private static (List<string> Ids, bool HasUnreadable) ReadAccountText(string text)

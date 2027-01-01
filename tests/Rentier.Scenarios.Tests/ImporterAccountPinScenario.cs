@@ -88,6 +88,9 @@ public sealed class ImporterAccountPinScenario : IAsyncLifetime
     [InlineData("no pin, unreadable statement", "", "U***01")]
     [InlineData("full pin, full synthetic section", "U0000001", SYNTHETIC_FULL_SECTION)]
     [InlineData("masked pin, full synthetic section", "U***0001", SYNTHETIC_FULL_SECTION)]
+    [InlineData("alias shaped like another id", "U0000001", "U0000001\nAccount Information,Data,Account Alias,U0000009")]
+    [InlineData("readable expected list", "U0000001; U0000002", "U0000001\nAccount Information,Data,Accounts Included,\"U0000001, U0000002\"")]
+    [InlineData("no pin, truncated rows", "", "U0000001\nAccount Information,Data,Accounts Included\nAccount Information,Data,Account,")]
     public async Task PinnedImport_StatementForPinnedAccount_CreatesHandComputedFilings(
         string caseId, string expectedAccounts, string? accountCell)
     {
@@ -115,9 +118,11 @@ public sealed class ImporterAccountPinScenario : IAsyncLifetime
     [InlineData("Accounts Included row", STATEMENT_ACCOUNT, "U0000001\nAccount Information,Data,Accounts Included,\"U0000001, U0000002\"", "REPORT_PROCESS_ACCOUNT_MISMATCH")]
     [InlineData("space after section", STATEMENT_ACCOUNT, "U0000001\nAccount Information ,Data,Account,U0000002", "REPORT_PROCESS_ACCOUNT_MISMATCH")]
     [InlineData("space before row type", STATEMENT_ACCOUNT, "U0000001\nAccount Information, Data,Account,U0000002", "REPORT_PROCESS_ACCOUNT_MISMATCH")]
-    [InlineData("field with colon", STATEMENT_ACCOUNT, "U0000001\nAccount Information,Data,Account:,U0000002", "REPORT_PROCESS_ACCOUNT_MISMATCH")]
-    [InlineData("field Account ID", STATEMENT_ACCOUNT, "U0000001\nAccount Information,Data,Account ID,U0000002", "REPORT_PROCESS_ACCOUNT_MISMATCH")]
-    [InlineData("field with zero-width space", STATEMENT_ACCOUNT, "U0000001\nAccount Information,Data,Account\u200B,U0000002", "REPORT_PROCESS_ACCOUNT_MISMATCH")]
+    [InlineData("beside blank account row", STATEMENT_ACCOUNT, "U0000001\nAccount Information,Data,Account,", "REPORT_PROCESS_ACCOUNT_MISMATCH")]
+    [InlineData("beside truncated account row", STATEMENT_ACCOUNT, "U0000001\nAccount Information,Data,Account", "REPORT_PROCESS_ACCOUNT_MISMATCH")]
+    [InlineData("beside blank list", STATEMENT_ACCOUNT, "U0000001\nAccount Information,Data,Accounts Included,", "REPORT_PROCESS_ACCOUNT_MISMATCH")]
+    [InlineData("beside truncated list", STATEMENT_ACCOUNT, "U0000001\nAccount Information,Data,Accounts Included", "REPORT_PROCESS_ACCOUNT_MISMATCH")]
+    [InlineData("single asterisk", STATEMENT_ACCOUNT, "U*0001", "REPORT_PROCESS_ACCOUNT_MISSING")]
     [InlineData("beside bullets", STATEMENT_ACCOUNT, "\"U0000001, U\u2022\u2022\u2022\"", "REPORT_PROCESS_ACCOUNT_MISMATCH")]
     [InlineData("beside X mask", STATEMENT_ACCOUNT, "\"U0000001, UXXXXXXX\"", "REPORT_PROCESS_ACCOUNT_MISMATCH")]
     [InlineData("same last digits, both full", STATEMENT_ACCOUNT, "U1110001", "REPORT_PROCESS_ACCOUNT_MISMATCH")]
@@ -139,6 +144,35 @@ public sealed class ImporterAccountPinScenario : IAsyncLifetime
 
         result.IsSuccess.Should().BeFalse(because: "case {0} must be rejected", caseId);
         result.Error.Code.Should().Be(expectedCode);
+        (await AllFilingsAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task PinnedImport_OnlyAliasMatchesPin_IsRejectedWithoutFilings()
+    {
+        var importerId = await AddImporterAsync(STATEMENT_ACCOUNT);
+        var statement = STATEMENT.Replace(ACCOUNT_ROW, string.Empty).Replace("Account Alias,Savings", "Account Alias,U0000001");
+
+        var result = await ImportStatementAsync(importerId, statement);
+
+        result.Error.Code.Should().Be("REPORT_PROCESS_ACCOUNT_MISSING");
+        (await AllFilingsAsync()).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Both income rows carry an unreadable amount, so nothing can be filed although the account matches.
+    /// </summary>
+    [Fact]
+    public async Task Import_EveryIncomeRowFails_ReturnsFailureAndStoresReportAsError()
+    {
+        var importerId = await AddImporterAsync(STATEMENT_ACCOUNT);
+        var statement = STATEMENT.Replace(",100.00\n", ",ZZBAD\n").Replace(",33.33\n", ",ZZBAD\n");
+
+        var result = await ImportStatementAsync(importerId, statement);
+
+        result.Error.Code.Should().Be("REPORT_PROCESS_NO_INCOME_PROCESSED");
+        result.Error.Message.Should().NotContain("ZZBAD");
+        (await SingleReportAsync()).Status.Should().Be(ReportStatus.Error);
         (await AllFilingsAsync()).Should().BeEmpty();
     }
 
@@ -197,10 +231,12 @@ public sealed class ImporterAccountPinScenario : IAsyncLifetime
     private Task<Result<Guid, Error>> ImportAsync(Guid importerId, string? accountCell)
     {
         var accountRow = accountCell is null ? string.Empty : $"Account Information,Data,Account,{accountCell}\n";
-        var content = Encoding.UTF8.GetBytes(STATEMENT.Replace(ACCOUNT_ROW, accountRow));
-        return _fixture.Get<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>()
-            .HandleAsync(new ImportReportCommand(importerId, STATEMENT_NAME, content), Ct);
+        return ImportStatementAsync(importerId, STATEMENT.Replace(ACCOUNT_ROW, accountRow));
     }
+
+    private Task<Result<Guid, Error>> ImportStatementAsync(Guid importerId, string statement)
+        => _fixture.Get<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>()
+            .HandleAsync(new ImportReportCommand(importerId, STATEMENT_NAME, Encoding.UTF8.GetBytes(statement)), Ct);
 
     private async Task<TValue> SendAsync<TCommand, TValue>(TCommand command)
     {

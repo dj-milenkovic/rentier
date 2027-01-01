@@ -80,6 +80,12 @@ public sealed class ImportReportCommandHandler
                         $"'{command.FileName}' was imported, but it was rejected: {rejection.Error.Message}."));
                 }
 
+                if (processResult.Value.FullyFailedReportIds.Contains(report.Id))
+                {
+                    return Result<Guid, Error>.Failure(new Error(ErrorCodes.REPORT_PROCESS_NO_INCOME_PROCESSED,
+                        $"'{command.FileName}' was imported, but none of its income rows could be processed, so no filings were created."));
+                }
+
                 return Result<Guid, Error>.Success(report.Id);
             },
             ErrorCodes.REPORT_IMPORT_FAILED,

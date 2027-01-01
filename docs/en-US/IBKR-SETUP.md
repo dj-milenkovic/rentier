@@ -51,27 +51,28 @@ In Rentier, go to **Importers → [your importer] → Upload Statement**, select
 
 ---
 
-## Option B — Email Automation via IBKR Flex Queries
+## Option B — Email Automation via a Custom Statement
 
-IBKR can automatically email you a statement on a schedule (daily, weekly, monthly). Rentier monitors your inbox and imports attachments automatically.
+IBKR can email you an Activity Statement every day or every month. Rentier monitors your inbox and imports the attachments automatically.
 
-### Step 1 — Create a Flex Query in IBKR
+> **Do not use a Flex Query.** Flex Queries are a different report type with a different CSV layout. Rentier reads only the Activity Statement layout, in which every row starts with a section name, such as `Dividends,Data,...`.
 
-1. In Client Portal, go to **Performance & Reports → Flex Queries**.
-2. Click **Create** and choose **Activity Flex Query**.
+### Step 1 — Create a Custom Statement in IBKR
+
+1. In Client Portal, go to **Performance & Reports → Statements**.
+2. In **Custom Statements**, click **+** to create a new one.
 3. Give it a descriptive name, e.g. `Rentier Monthly`.
-4. Under **Sections**, enable at minimum:
+4. Under **Sections**, select at minimum:
    - **Dividends**
    - **Withholding Tax**
    - **Interest**
    - **Base Currency Exchange Rate**
    - **Account Information** (only needed if you set **Expected IBKR accounts** on the importer)
-5. Set **Format: CSV**.
-6. Under **Delivery**, choose **Email** and enter the email address that Rentier will monitor.
-7. Set your preferred **schedule** (e.g. monthly on the 1st day of the month, covering the previous month).
-8. Save the Flex Query.
+5. Set **Format: CSV** and save the statement.
+6. Open the statement **delivery settings** and choose delivery **by email with the attachment** for this statement, daily or monthly.
+7. Run the statement once, download it, and check that it matches [Understanding the CSV Format](#understanding-the-csv-format).
 
-> IBKR sends the statement from an `@interactivebrokers.com` address. The subject typically contains "Flex Statement" or "Activity Statement" and the attachment is a `.csv` file.
+> Menu names in Client Portal can differ. When the first email arrives, check that it comes from an `@interactivebrokers.com` address and that the attachment is a `.csv` file. If the attachment is not a CSV file, check the format of the custom statement and its delivery settings.
 
 ### Step 2 — Configure a Mailbox in Rentier
 
@@ -84,7 +85,7 @@ Edit your Importer and set the following filter fields to match the emails IBKR 
 | Filter field | Recommended value | Notes |
 |---|---|---|
 | From filter | `interactivebrokers.com` | The sender's domain or address, matched exactly; the email must also pass your provider's DKIM/DMARC check |
-| Subject filter | `Flex Statement` or `Activity Statement` | Substring match on subject; adjust if your Flex Query uses a custom subject |
+| Subject filter | `Activity Statement` | Substring match on subject; copy a fixed part of the subject from the email you received |
 | Attachment regex | `.*\.csv` | Regex matched against attachment filename; **required when a mailbox is linked** |
 
 > **The attachment regex is required.** Rentier won't save an importer with a mailbox and no attachment regex; one saved earlier reports "nothing imported" in the sync log.
@@ -161,10 +162,15 @@ The file is damaged, or it contains none of the four income and exchange-rate se
 - The file is an XML export rather than CSV — re-export and choose **CSV format**
 
 ### "It names an IBKR account that is not among this importer's expected accounts, or one that Rentier cannot read"
-The importer has **Expected IBKR accounts** set and the statement names a different account, an extra one, or one that Rentier cannot read. No filings were created. If the statement is not yours, delete the report. If it is yours, add its account in **Settings → Importers**, delete the report and import the file again (for a statement that arrived by email, run **Replay from Date**).
+The importer has **Expected IBKR accounts** set and the statement names a different account, an extra one, or one that Rentier cannot read. No filings were created. If the statement is not yours, delete the report.
+- **The account is yours and only missing from the list:** add it in **Settings → Importers**, delete the report and import the file again (for a statement that arrived by email, run **Replay from Date**).
+- **An account cannot be read:** the account row is blank or incomplete, or hides more than the middle digits. Adding an account does not help; delete the report and export the statement again.
 
-### "It names no IBKR account Rentier can read"
-The importer has **Expected IBKR accounts** set, but the statement has no `Account Information` section, or the account in it cannot be read. A masked id such as `U***4567` is fine, but at least the last 4 digits must be visible. No filings were created. Export the statement again with that section, or clear the expected accounts in **Settings → Importers**; then delete the report and import the file again.
+### "It names no IBKR account that Rentier can read"
+The importer has **Expected IBKR accounts** set, but the statement has no `Account Information` section, or the account in it cannot be read. A masked id such as `U***4567` is fine, but at least the last 4 digits must be visible. An account alias does not count. No filings were created. Export the statement again with that section, delete the report and import the new file. You can also clear the expected accounts in **Settings → Importers**, but that turns the check off for all later imports of this importer.
+
+### "No income row in it could be processed"
+The statement was saved with status **Error** and created no filings, because every income row in it failed. Check the file. If a row corrects income that already has a filing, do not enter it as an extra filing. If you have not submitted the existing filing yet, delete it and enter the correct amounts manually; if you have, correct it with the Tax Administration. Otherwise, enter the income manually if needed.
 
 ### "WHT_UNMATCHED — No dividend found for WHT entry"
 The withholding tax row references a stock and date for which no dividend was found in the same file. Possible causes:

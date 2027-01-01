@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Rentier.Desktop.Logging;
+using Rentier.Domain.ValueObjects;
 using Xunit;
 
 namespace Rentier.UnitTests.Desktop.Logging;
@@ -54,6 +55,27 @@ public class PiiRedactorTests
     public void Redact_BrokerAccountId_ReplacesWithPlaceholder(string input, string expected)
     {
         PiiRedactor.Redact(input, HOME).Should().Be(expected);
+    }
+
+    public static TheoryData<string> MaskedIdsTheDomainAccepts()
+    {
+        string[] prefixes = ["U", "F", "DU", "DF", "D", "u", "du"];
+        int[] maskLengths = [2, 3, 9];
+        string[] visibleDigits = ["0001", "10001", "210001", "3210001", "43210001"];
+        return new TheoryData<string>(
+            from prefix in prefixes
+            from maskLength in maskLengths
+            from digits in visibleDigits
+            select prefix + new string('*', maskLength) + digits);
+    }
+
+    [Theory]
+    [MemberData(nameof(MaskedIdsTheDomainAccepts))]
+    public void Redact_MaskedIdTheDomainAccepts_ReplacesWithPlaceholder(string id)
+    {
+        BrokerAccountId.TryParse(id, out _).Should().BeTrue();
+
+        PiiRedactor.Redact($"account {id} rejected", HOME).Should().Be("account [account] rejected");
     }
 
     [Theory]

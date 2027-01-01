@@ -94,6 +94,11 @@ public class ReportsViewErrorBannerHeadlessTests
     private static Rect BoundsIn(Window window, Visual visual)
         => new(visual.TranslatePoint(default, window)!.Value, visual.Bounds.Size);
 
+    [AvaloniaFact]
+    public Task ErrorBanner_Message_IsAnAssertiveLiveRegion()
+        => WithBannerAsync("en", NORMAL_PAGE_WIDTH, (_, _, text, _) =>
+            AutomationProperties.GetLiveSetting(text).Should().Be(AutomationLiveSetting.Assertive));
+
     [AvaloniaTheory]
     [InlineData("en", "Dismiss")]
     [InlineData("sr-Latn", "Zatvori")]

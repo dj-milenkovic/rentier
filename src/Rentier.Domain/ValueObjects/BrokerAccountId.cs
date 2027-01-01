@@ -5,12 +5,13 @@ namespace Rentier.Domain.ValueObjects;
 /// <summary>
 /// An IBKR account id in canonical upper-case form: <c>U</c>, <c>F</c>, <c>DU</c>, <c>DF</c> or
 /// <c>D</c>, then either all 6 to 9 digits (<c>U1234567</c>) or, when IBKR hides the middle ones,
-/// three asterisks and the last 4 to 8 digits (<c>U***4567</c>). Never log it.
+/// asterisks and the last 4 to 8 digits (<c>U***4567</c>). Never log it.
 /// </summary>
 public sealed record BrokerAccountId
 {
     private const char MASK = '*';
     private const string CANONICAL_MASK = "***";
+    private const int MIN_MASK_LENGTH = 2;
     private const int MIN_DIGITS = 6;
     private const int MAX_DIGITS = 9;
     private const int MIN_VISIBLE_DIGITS = 4;
@@ -34,8 +35,9 @@ public sealed record BrokerAccountId
     }
 
     /// <summary>
-    /// Reads one full or masked account id, ignoring case, surrounding white space and the number of
-    /// asterisks. Returns false, and never throws, when <paramref name="text"/> is anything else.
+    /// Reads one full or masked account id, ignoring case and surrounding white space. A masked id
+    /// needs at least two asterisks; how many more there are means nothing. Returns false, and never
+    /// throws, when <paramref name="text"/> is anything else.
     /// </summary>
     public static bool TryParse(string? text, [NotNullWhen(true)] out BrokerAccountId? id)
     {
@@ -69,13 +71,16 @@ public sealed record BrokerAccountId
 
         var rest = candidate[prefix.Length..];
         var digits = rest.TrimStart(MASK);
-        var isMasked = digits.Length < rest.Length;
-        return HasValidLength(digits, isMasked) && digits.All(char.IsAsciiDigit)
-            ? new BrokerAccountId(prefix, digits, isMasked)
+        var maskLength = rest.Length - digits.Length;
+        return HasValidLength(digits, maskLength) && digits.All(char.IsAsciiDigit)
+            ? new BrokerAccountId(prefix, digits, isMasked: maskLength > 0)
             : null;
     }
 
-    private static bool HasValidLength(string digits, bool isMasked) => isMasked
-        ? digits.Length is >= MIN_VISIBLE_DIGITS and <= MAX_VISIBLE_DIGITS
-        : digits.Length is >= MIN_DIGITS and <= MAX_DIGITS;
+    private static bool HasValidLength(string digits, int maskLength) => maskLength switch
+    {
+        0 => digits.Length is >= MIN_DIGITS and <= MAX_DIGITS,
+        >= MIN_MASK_LENGTH => digits.Length is >= MIN_VISIBLE_DIGITS and <= MAX_VISIBLE_DIGITS,
+        _ => false,
+    };
 }

@@ -51,27 +51,28 @@ U Rentier-u, idite na **Importers → [vaš importer] → Upload Statement**, iz
 
 ---
 
-## Opcija B — Automatska obrada e-pošte preko IBKR Flex Queries
+## Opcija B — Automatska obrada e-pošte preko prilagođenog izvoda
 
-IBKR može automatski da vam pošalje izjavu po rasporedu (dnevno, sedmično, mesečno). Rentier prati vašu inbox i automatski uvozi izveštaje.
+IBKR može da vam šalje Activity Statement e-poštom svakog dana ili svakog meseca. Rentier prati vaše sanduče i automatski uvozi priloge.
 
-### Korak 1 — Kreirajte Flex Query u IBKR
+> **Ne koristite Flex Query.** Flex Query je druga vrsta izveštaja sa drugačijim rasporedom CSV datoteke. Rentier čita samo Activity Statement, u kome svaki red počinje nazivom sekcije, na primer `Dividends,Data,...`.
 
-1. U Client Portal-u, idite na **Performance & Reports → Flex Queries**.
-2. Kliknite **Create** i izaberite **Activity Flex Query**.
-3. Dajte joj deskriptivni naziv, na primer `Rentier Monthly`.
-4. U **Sections**, omogućite najmanje:
+### Korak 1 — Kreirajte prilagođeni izvod (Custom Statement) u IBKR
+
+1. U Client Portal-u, idite na **Performance & Reports → Statements**.
+2. U delu **Custom Statements** kliknite **+** da biste kreirali novi izvod.
+3. Dajte mu opisni naziv, na primer `Rentier Monthly`.
+4. U **Sections**, izaberite najmanje:
    - **Dividends**
    - **Withholding Tax**
    - **Interest**
    - **Base Currency Exchange Rate**
    - **Account Information** (potrebno samo ako ste na uvozniku podesili **Očekivane IBKR račune**)
-5. Postavite **Format: CSV**.
-6. U **Delivery**, izaberite **Email** i unesite email adresu koju će Rentier pratiti.
-7. Postavite željeni **raspored** (na primer mesečno prvog dana meseca, pokrivajući prethodni mesec).
-8. Sačuvajte Flex Query.
+5. Postavite **Format: CSV** i sačuvajte izvod.
+6. Otvorite **podešavanja dostave** izvoda i za ovaj izvod izaberite dostavu **e-poštom sa prilogom**, dnevno ili mesečno.
+7. Pokrenite izvod jednom, preuzmite ga i proverite da li odgovara opisu u delu [Razumevanje CSV formata](#razumevanje-csv-formata).
 
-> IBKR šalje izjavu sa `@interactivebrokers.com` adrese. Predmet obično sadrži "Flex Statement" ili "Activity Statement" a izveštaj je `.csv` datoteka.
+> Nazivi menija u Client Portal-u mogu da se razlikuju. Kada stigne prva poruka, proverite da li dolazi sa `@interactivebrokers.com` adrese i da li je prilog `.csv` datoteka. Ako prilog nije CSV datoteka, proverite format prilagođenog izvoda i podešavanja dostave.
 
 ### Korak 2 — Konfigurišite sanduče u Rentier
 
@@ -84,7 +85,7 @@ Uređujte vaš Importer i postavite sledeća polja filtera da se poklapaju sa e-
 | Polje filtera | Preporučena vrednost | Napomene |
 |---|---|---|
 | Filter pošiljaoca | `interactivebrokers.com` | Domen ili adresa pošiljaoca, poredi se tačno; poruka mora proći i DKIM/DMARC proveru vašeg dobavljača |
-| Filter predmeta | `Flex Statement` ili `Activity Statement` | Podudaranje podstringa na predmetu; prilagodite ako vaša Flex Query koristi prilagođeni predmet |
+| Filter predmeta | `Activity Statement` | Podudaranje podstringa na predmetu; prekopirajte stalni deo predmeta iz poruke koju ste primili |
 | Regex za prilog | `.*\.csv` | Regex upoređen sa nazivom priloga; **obavezan kada je sanduče povezano** |
 
 > **Regex za prilog je obavezan.** Rentier neće sačuvati uvoznik sa sandučetom a bez regex-a za prilog; uvoznik sačuvan ranije bez regex-a za prilog u dnevniku sinhronizacije prijavljuje da ništa nije uvezeno.
@@ -161,10 +162,15 @@ Datoteka je oštećena ili ne sadrži nijednu od četiri sekcije sa prihodima i 
 - Datoteka je XML izvoz umesto CSV — ponovno izvezite i izaberite **CSV format**
 
 ### "Izvod navodi IBKR račun koji nije među očekivanim računima ovog uvoznika ili račun koji Rentier ne može da pročita"
-Na uvozniku su podešeni **Očekivani IBKR računi**, a izvod navodi drugi račun, još neki račun pored očekivanih ili račun koji Rentier ne može da pročita. Nijedna prijava nije kreirana. Ako izvod nije vaš, obrišite izveštaj. Ako jeste, dodajte njegov račun u **Podešavanja → Uvoznici**, obrišite izveštaj i ponovo uvezite datoteku (za izvod koji je stigao e-poštom pokrenite **Ponovi od datuma**).
+Na uvozniku su podešeni **Očekivani IBKR računi**, a izvod navodi drugi račun, još neki račun pored očekivanih ili račun koji Rentier ne može da pročita. Nijedna prijava nije kreirana. Ako izvod nije vaš, obrišite izveštaj.
+- **Račun je vaš i samo nedostaje na listi:** dodajte ga u **Podešavanja → Uvoznici**, obrišite izveštaj i ponovo uvezite datoteku (za izvod koji je stigao e-poštom pokrenite **Ponovi od datuma**).
+- **Račun ne može da se pročita:** red sa računom je prazan ili nepotpun, ili sakriva više od srednjih cifara. Dodavanje računa ne pomaže; obrišite izveštaj i ponovo izvezite izvod.
 
 ### "Izvod ne navodi IBKR račun koji Rentier može da pročita"
-Na uvozniku su podešeni **Očekivani IBKR računi**, ali izvod nema sekciju `Account Information` ili račun u njoj ne može da se pročita. Oznaka sa skrivenim ciframa, kao `U***4567`, je u redu, ali moraju da se vide bar poslednje 4 cifre. Nijedna prijava nije kreirana. Ponovo izvezite izvod sa tom sekcijom ili uklonite očekivane račune u **Podešavanja → Uvoznici**, zatim obrišite izveštaj i ponovo uvezite datoteku.
+Na uvozniku su podešeni **Očekivani IBKR računi**, ali izvod nema sekciju `Account Information` ili račun u njoj ne može da se pročita. Oznaka sa skrivenim ciframa, kao `U***4567`, je u redu, ali moraju da se vide bar poslednje 4 cifre. Nadimak računa (alias) se ne računa. Nijedna prijava nije kreirana. Ponovo izvezite izvod sa tom sekcijom, obrišite izveštaj i uvezite novu datoteku. Možete i da uklonite očekivane račune u **Podešavanja → Uvoznici**, ali to isključuje proveru za sve kasnije uvoze ovog uvoznika.
+
+### "Nijedan red sa prihodom nije mogao da se obradi"
+Izvod je sačuvan sa statusom **Greška** i nije napravio prijave, jer nijedan red sa prihodom nije uspeo. Proverite datoteku. Ako je red ispravka prihoda za koji već postoji prijava, ne unosite ga kao dodatnu prijavu. Ako postojeću prijavu još niste podneli, obrišite je i ručno unesite ispravne iznose; ako ste je već podneli, ispravite je kod Poreske uprave. U suprotnom po potrebi ručno unesite prihod.
 
 ### "WHT_UNMATCHED — No dividend found for WHT entry"
 Red poreza po odbiku se odnosi na akciju i datum za koji nije pronađena dividenda u istoj datoteci. Mogući uzroci:

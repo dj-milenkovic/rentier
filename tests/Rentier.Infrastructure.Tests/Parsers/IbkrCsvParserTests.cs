@@ -1199,11 +1199,12 @@ public sealed class IbkrCsvParserTests
     }
 
     [Fact]
-    public async Task ParseAsync_AccountAliasShapedLikeAnId_IsReturnedAsNamedAccount()
+    public async Task ParseAsync_OnlyAliasShapedLikeAnId_ReturnsNoAccountIds()
     {
-        var result = await ParseWithAccountRowsAsync($"{ACCOUNT_ROW}\nAccount Information,Data,Account Alias,U0000009");
+        var result = await ParseWithAccountRowsAsync("Account Information,Data,Account Alias,U0000001");
 
-        result.AccountIds.Should().Equal("U0000001", "U0000009");
+        result.AccountIds.Should().BeEmpty();
+        result.UnreadableAccountRows.Should().BeEmpty();
     }
 
     [Theory]
@@ -1211,9 +1212,6 @@ public sealed class IbkrCsvParserTests
     [InlineData(" Account Information, Data ,Account,U0000002")]
     [InlineData("Account Information,Data,Accounts Included,\"U0000001, U0000002\"")]
     [InlineData("Account Information,Data, accounts included ,U0000002")]
-    [InlineData("Account Information,Data,Account:,U0000002")]
-    [InlineData("Account Information,Data,Account ID,U0000002")]
-    [InlineData("Account Information,Data,Account\u200B,U0000002")]
     public async Task ParseAsync_SecondAccountInUnusualRow_ReturnsBothIds(string secondRow)
     {
         var result = await ParseWithAccountRowsAsync($"{ACCOUNT_ROW}\n{secondRow}");
@@ -1228,8 +1226,14 @@ public sealed class IbkrCsvParserTests
     [InlineData("Account Capabilities,Level 2 ***")]
     [InlineData("Account Alias,Štednja 2024")]
     [InlineData("Account Alias,U***01")]
+    [InlineData("Account Alias,U0000009")]
+    [InlineData("Account Type,U***0009")]
+    [InlineData("Account ID,U0000002")]
+    [InlineData("Account:,U0000002")]
+    [InlineData("Account Alias")]
+    [InlineData("Account Alias,")]
     [InlineData("Customer Type,U0000002")]
-    public async Task ParseAsync_OtherFieldWithoutReadableId_IsIgnored(string fieldAndValue)
+    public async Task ParseAsync_FieldThatListsNoAccounts_IsIgnored(string fieldAndValue)
     {
         var result = await ParseWithAccountRowsAsync($"{ACCOUNT_ROW}\nAccount Information,Data,{fieldAndValue}");
 
@@ -1328,7 +1332,6 @@ public sealed class IbkrCsvParserTests
 
     [Theory]
     [InlineData("U***0001")]
-    [InlineData("u*0001")]
     [InlineData("U*****0001 (Custom Consolidated)")]
     public async Task ParseAsync_MaskedAccountCell_ReturnsCanonicalMaskedId(string accountCell)
     {
@@ -1340,6 +1343,7 @@ public sealed class IbkrCsvParserTests
 
     [Theory]
     [InlineData("U0000XXX")]
+    [InlineData("U*0001")]
     [InlineData("U***01")]
     [InlineData("U******")]
     [InlineData("U 0000001")]
@@ -1355,14 +1359,27 @@ public sealed class IbkrCsvParserTests
     }
 
     [Theory]
-    [InlineData("Account Information,Data,Account,")]
-    [InlineData("Account Information,Data,Account,   ")]
-    [InlineData("Account Information,Data,Account,, ,")]
-    [InlineData("Account Information,Data,Account")]
-    [InlineData("Account Information,Data,Name,U***01")]
-    public async Task ParseAsync_BlankOrAbsentAccountCell_ReportsNothingUnreadable(string accountRow)
+    [InlineData("Account,")]
+    [InlineData("Account,   ")]
+    [InlineData("Account,, ,")]
+    [InlineData("Account")]
+    [InlineData("Accounts Included,")]
+    [InlineData("Accounts Included")]
+    public async Task ParseAsync_BlankOrTruncatedAccountRow_ReportsUnreadable(string fieldAndValue)
     {
-        var result = await ParseWithAccountRowsAsync(accountRow);
+        var result = await ParseWithAccountRowsAsync($"Account Information,Data,{fieldAndValue}");
+
+        result.AccountIds.Should().BeEmpty();
+        result.UnreadableAccountRows.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData("Account Information,Data,Name,U***01")]
+    [InlineData("Account Information,Header,Account")]
+    [InlineData("Account Information,Data")]
+    public async Task ParseAsync_NoAccountRow_ReportsNothingUnreadable(string row)
+    {
+        var result = await ParseWithAccountRowsAsync(row);
 
         result.AccountIds.Should().BeEmpty();
         result.UnreadableAccountRows.Should().BeEmpty();
@@ -1384,6 +1401,10 @@ public sealed class IbkrCsvParserTests
     [InlineData("U******,U0000001")]
     [InlineData("U0000001 \u0661\u0662")]
     [InlineData("U0000001\nAccount Information,Data,Account,Consolidated")]
+    [InlineData("U0000001\nAccount Information,Data,Account,")]
+    [InlineData("U0000001\nAccount Information,Data,Account")]
+    [InlineData("U0000001\nAccount Information,Data,Accounts Included,")]
+    [InlineData("U0000001\nAccount Information,Data,Accounts Included")]
     [InlineData("U***01\nAccount Information,Data,Account,U0000001")]
     public async Task ParseAsync_ReadableAccountBesideUnreadableOne_ReturnsIdAndReportsUnreadable(string accountCells)
     {

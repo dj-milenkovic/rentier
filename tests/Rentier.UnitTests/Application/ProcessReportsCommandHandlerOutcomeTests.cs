@@ -143,7 +143,7 @@ public partial class ProcessReportsCommandHandlerTests
         result.Value.ReportsErrored.Should().Be(1);
         f.Persisted.Should().Equal(("statement.csv", ReportStatus.Error));
         f.Progress.Entries.Should().ContainSingle().Which.Message.Should().Be(
-            "Report 'statement.csv': processing error — bad csv.");
+            "Report 'statement.csv' (importer 'Test Importer'): processing error — bad csv.");
     }
 
     [Fact]
@@ -177,6 +177,34 @@ public partial class ProcessReportsCommandHandlerTests
         f.Progress.Entries.Should().ContainSingle();
         f.Progress.Entries[0].Message.Should().Be("Report 'statement.csv': 1 filing(s) created, 0 failed.");
         f.Progress.Entries[0].Severity.Should().Be(SyncProgressSeverity.Info);
+    }
+
+    [Fact]
+    public async Task HandleAsync_EveryEventFails_ReturnsReportIdAsFullyFailed()
+    {
+        var importer = MakeImporter();
+        var report = MakeReportWithContent(importer.Id);
+        var f = new OutcomeFixture(importer, report);
+        f.ParserReturns(new DividendRecord(TestDate, "CHF", "Swiss Co", 50m));
+
+        var result = await RunAsync(f);
+
+        f.Persisted.Should().Equal(("statement.csv", ReportStatus.Error));
+        result.Value.FullyFailedReportIds.Should().Equal(report.Id);
+    }
+
+    [Fact]
+    public async Task HandleAsync_SomeEventsFail_ReturnsNoFullyFailedReport()
+    {
+        var importer = MakeImporter();
+        var f = new OutcomeFixture(importer, MakeReportWithContent(importer.Id));
+        f.ParserReturns(
+            new DividendRecord(TestDate, "USD", "ACME Corp", 100m),
+            new DividendRecord(TestDate, "CHF", "Swiss Co", 50m));
+
+        var result = await RunAsync(f);
+
+        result.Value.FullyFailedReportIds.Should().BeEmpty();
     }
 
     [Fact]

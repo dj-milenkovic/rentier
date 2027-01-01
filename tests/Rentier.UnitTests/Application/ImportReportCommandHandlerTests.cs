@@ -265,4 +265,37 @@ public class ImportReportCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
     }
+
+    /// <summary>Every income row of the report just imported, or of another one with its name, fails.</summary>
+    private void ArrangeEveryRowFails(bool ofImportedReport)
+    {
+        Guid? importedId = null;
+        _reportRepo.AddAsync(Arg.Do<Report>(r => importedId = r.Id), Arg.Any<CancellationToken>());
+        _processReports.HandleAsync(Arg.Any<ProcessReportsCommand>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Result<ProcessReportsResult, Error>.Success(new ProcessReportsResult(
+                0, 0, 1, [FilingCreationError.ForStatementRow(new ParseError("ROW_AMOUNT_INVALID", "ZZRAW", 7))],
+                ReportDetails: [new ReportProcessingDetail("stmt.csv", 0, 1, SyncProgressSeverity.Error)],
+                FullyFailedReportIds: [ofImportedReport ? importedId!.Value : Guid.NewGuid()])));
+    }
+
+    [Fact]
+    public async Task HandleAsync_EveryRowOfImportedReportFailed_ReturnsFailureWithoutRowMessages()
+    {
+        ArrangeEveryRowFails(ofImportedReport: true);
+
+        var result = await _sut.HandleAsync(MakeCommand(), TestContext.Current.CancellationToken);
+
+        result.Error.Should().Be(new Error("REPORT_PROCESS_NO_INCOME_PROCESSED",
+            "'stmt.csv' was imported, but none of its income rows could be processed, so no filings were created."));
+    }
+
+    [Fact]
+    public async Task HandleAsync_EveryRowOfAnotherReportWithSameNameFailed_ReturnsSuccess()
+    {
+        ArrangeEveryRowFails(ofImportedReport: false);
+
+        var result = await _sut.HandleAsync(MakeCommand(), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue();
+    }
 }

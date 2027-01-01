@@ -77,8 +77,8 @@ public class ReportsViewModelImportErrorTests
     }
 
     [Theory]
-    [InlineData("en", "Rentier saved this statement but did not process it: it names an IBKR account that is not among this importer's expected accounts, or one that Rentier cannot read, so no filings were created. If the statement is yours, add its account in Settings → Importers, delete this report and import the file again.")]
-    [InlineData("sr-Latn", "Rentier je sačuvao ovaj izvod, ali ga nije obradio: izvod navodi IBKR račun koji nije među očekivanim računima ovog uvoznika ili račun koji Rentier ne može da pročita, pa nijedna prijava nije kreirana. Ako je izvod vaš, dodajte njegov račun u Podešavanja → Uvoznici, obrišite ovaj izveštaj i ponovo uvezite datoteku.")]
+    [InlineData("en", "Rentier saved this statement but created no filings: it names an IBKR account that is not among this importer's expected accounts, or one that Rentier cannot read. If the account is yours and only missing from the list, add it in Settings → Importers, then delete this report and import the file again. If an account cannot be read, delete this report and export the statement again.")]
+    [InlineData("sr-Latn", "Rentier je sačuvao ovaj izvod, ali nije napravio prijave: izvod navodi IBKR račun koji nije među očekivanim računima ovog uvoznika ili račun koji Rentier ne može da pročita. Ako je račun vaš i samo nedostaje na listi, dodajte ga u Podešavanja → Uvoznici, zatim obrišite ovaj izveštaj i ponovo uvezite datoteku. Ako račun ne može da se pročita, obrišite ovaj izveštaj i ponovo izvezite izvod.")]
     public async Task ImportCommand_AccountMismatch_ShowsLocalizedMismatchError(string culture, string expected)
     {
         var message = await ImportErrorAsync(ErrorCodes.REPORT_PROCESS_ACCOUNT_MISMATCH, culture);
@@ -87,8 +87,8 @@ public class ReportsViewModelImportErrorTests
     }
 
     [Theory]
-    [InlineData("en", "Rentier saved this statement but did not process it: it names no IBKR account Rentier can read, and this importer expects one, so no filings were created. Export the statement again with its Account Information section, or clear the expected accounts in Settings → Importers; then delete this report and import the file again.")]
-    [InlineData("sr-Latn", "Rentier je sačuvao ovaj izvod, ali ga nije obradio: izvod ne navodi IBKR račun koji Rentier može da pročita, a ovaj uvoznik ga očekuje, pa nijedna prijava nije kreirana. Ponovo izvezite izvod sa sekcijom Account Information ili uklonite očekivane račune u Podešavanja → Uvoznici, zatim obrišite ovaj izveštaj i ponovo uvezite datoteku.")]
+    [InlineData("en", "Rentier saved this statement but created no filings: it names no IBKR account that Rentier can read, and this importer expects one. Export the statement again with its Account Information section, delete this report and import the new file. Clearing the expected accounts in Settings → Importers also works, but it turns the check off for all later imports of this importer.")]
+    [InlineData("sr-Latn", "Rentier je sačuvao ovaj izvod, ali nije napravio prijave: izvod ne navodi IBKR račun koji Rentier može da pročita, a ovaj uvoznik ga očekuje. Ponovo izvezite izvod sa sekcijom Account Information, obrišite ovaj izveštaj i uvezite novu datoteku. Možete i da uklonite očekivane račune u Podešavanja → Uvoznici, ali to isključuje proveru za sve kasnije uvoze ovog uvoznika.")]
     public async Task ImportCommand_AccountMissing_ShowsLocalizedMissingError(string culture, string expected)
     {
         var message = await ImportErrorAsync(ErrorCodes.REPORT_PROCESS_ACCOUNT_MISSING, culture);
@@ -116,6 +116,16 @@ public class ReportsViewModelImportErrorTests
     public async Task ImportCommand_OtherRejection_ShowsLocalizedGenericError(string errorCode, string culture, string expected)
     {
         var message = await ImportErrorAsync(errorCode, culture);
+
+        message.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("en", "Rentier saved this statement, but no income row in it could be processed, so no filings were created. Check the file and your existing filings, then enter or correct the income manually if needed.")]
+    [InlineData("sr-Latn", "Rentier je sačuvao ovaj izvod, ali nijedan red sa prihodom nije mogao da se obradi, pa nijedna prijava nije kreirana. Proverite datoteku i postojeće prijave, pa po potrebi ručno unesite ili ispravite prihod.")]
+    public async Task ImportCommand_NoIncomeProcessed_ShowsLocalizedError(string culture, string expected)
+    {
+        var message = await ImportErrorAsync("REPORT_PROCESS_NO_INCOME_PROCESSED", culture);
 
         message.Should().Be(expected);
     }

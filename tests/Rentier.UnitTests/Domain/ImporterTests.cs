@@ -365,6 +365,18 @@ public sealed class ImporterTests
     }
 
     [Fact]
+    public void SetExpectedAccounts_SeparatorsOnly_ThrowsAndKeepsTheCheckOn()
+    {
+        var importer = Importer.Create("IBKR");
+        importer.SetExpectedAccounts("U0000001");
+
+        var act = () => importer.SetExpectedAccounts(", ;");
+
+        act.Should().Throw<DomainException>();
+        importer.ExpectedAccountIds.Should().Be("U0000001");
+    }
+
+    [Fact]
     public void SetExpectedAccounts_TenLongestIds_FitsTheStoredLength()
     {
         var importer = Importer.Create("IBKR");

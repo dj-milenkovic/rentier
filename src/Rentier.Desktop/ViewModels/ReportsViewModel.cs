@@ -180,6 +180,7 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         ErrorCodes.REPORT_PROCESS_ACCOUNT_MISMATCH => T(nameof(Strings.Reports_Import_Error_AccountMismatch)),
         ErrorCodes.REPORT_PROCESS_ACCOUNT_MISSING => T(nameof(Strings.Reports_Import_Error_AccountMissing)),
         ErrorCodes.REPORT_PROCESS_NO_TAXPAYER => T(nameof(Strings.Reports_Import_Error_NoTaxpayer)),
+        ErrorCodes.REPORT_PROCESS_NO_INCOME_PROCESSED => T(nameof(Strings.Reports_Import_Error_NoIncomeProcessed)),
         ErrorCodes.REPORT_PROCESS_NO_ATTACHMENT
             or ErrorCodes.IMPORTER_NOT_FOUND
             or ErrorCodes.REPORT_PROCESS_PARSE_FAILED => T(nameof(Strings.Reports_Import_Error_Rejected)),

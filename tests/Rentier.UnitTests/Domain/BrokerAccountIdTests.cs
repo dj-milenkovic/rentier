@@ -23,7 +23,7 @@ public sealed class BrokerAccountIdTests
 
     [Theory]
     [InlineData("U***4567", "U***4567")]
-    [InlineData("U*4567", "U***4567")]
+    [InlineData("U**4567", "U***4567")]
     [InlineData("U*****4567", "U***4567")]
     [InlineData(" u***4567 ", "U***4567")]
     [InlineData("U***12345678", "U***12345678")]
@@ -76,6 +76,7 @@ public sealed class BrokerAccountIdTests
     [InlineData("U12345A7")]
     [InlineData("U1234567A")]
     [InlineData("U123 4567")]
+    [InlineData("U*4567")]
     [InlineData("U***567")]
     [InlineData("U***123456789")]
     [InlineData("U***")]

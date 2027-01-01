@@ -48,6 +48,7 @@
               Content="{Binding [Reports_Error_Dismiss], Source={StaticResource Localizer}}"
               Command="{Binding ClearErrorCommand}" />
       <TextBlock Text="{Binding ErrorMessage}"
+                 AutomationProperties.LiveSetting="Assertive"
                  Foreground="{DynamicResource RentierDangerForegroundBrush}"
                  VerticalAlignment="Center"
                  TextWrapping="Wrap" />

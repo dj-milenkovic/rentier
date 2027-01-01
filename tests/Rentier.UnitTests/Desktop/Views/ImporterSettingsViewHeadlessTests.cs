@@ -160,8 +160,8 @@ public class ImporterSettingsViewHeadlessTests
     }
 
     [AvaloniaTheory]
-    [InlineData("en", "e.g. U1234567 or U***4567", "Only statements for these IBKR accounts become filings; the statement must include its Account Information section. Enter the full account id, or the form the statement shows when IBKR hides the middle digits, e.g. U***4567. Separate several accounts with commas (up to 10). Leave empty to accept any account.")]
-    [InlineData("sr-Latn", "npr. U1234567 ili U***4567", "Prijave se prave samo iz izvoda za ove IBKR račune; izvod mora da sadrži sekciju Account Information. Unesite punu oznaku računa ili oblik koji izvod prikazuje kada IBKR sakrije srednje cifre, npr. U***4567. Više računa odvojite zarezima (najviše 10). Ostavite prazno da biste prihvatili bilo koji račun.")]
+    [InlineData("en", "e.g. U1234567 or U***4567", "Only statements for these IBKR accounts become filings; the statement must include its Account Information section. Enter the full account id, or the form the statement shows when IBKR hides the middle digits, e.g. U***4567. When a statement hides digits, only the letters and the visible last digits can be compared, even if you enter the full number, so another account with the same ones would also be accepted. Separate several accounts with commas (up to 10). Leave empty to accept any account.")]
+    [InlineData("sr-Latn", "npr. U1234567 ili U***4567", "Prijave se prave samo iz izvoda za ove IBKR račune; izvod mora da sadrži sekciju Account Information. Unesite punu oznaku računa ili oblik koji izvod prikazuje kada IBKR sakrije srednje cifre, npr. U***4567. Kada izvod sakrije cifre, mogu da se porede samo slova i vidljive poslednje cifre, čak i ako unesete pun broj, pa bi bio prihvaćen i drugi račun sa istim slovima i ciframa. Više računa odvojite zarezima (najviše 10). Ostavite prazno da biste prihvatili bilo koji račun.")]
     public void ImporterSettingsView_ExpectedAccountsBox_HasLocalizedHelpText(
         string culture, string placeholder, string help)
     {

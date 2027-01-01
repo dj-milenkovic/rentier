@@ -208,6 +208,21 @@ public partial class ProcessReportsCommandHandlerTests
             "The statement names no IBKR account that Rentier can read, but the importer expects one, so no filings were created");
     }
 
+    [Fact]
+    public async Task HandleAsync_AccountMismatch_NamesImporterInProgressButNotInLog()
+    {
+        var importer = Importer.Create("ZZBroker");
+        importer.UpdateDetails(new ImporterDetails("ZZBroker", ReportType.IbkrCsv, ProfileId, null, "", "", "", ""));
+        importer.SetExpectedAccounts("U0000002");
+
+        var run = await RunWorkedExampleAsync(importer, ["U0000001"], unreadableRows: []);
+
+        run.Fixture.Progress.Entries.Should().ContainSingle()
+            .Which.Message.Should().StartWith("Report 'statement.csv' (importer 'ZZBroker'): processing error — The statement names");
+        run.Result.Rejections!.Single().ImporterName.Should().Be("ZZBroker");
+        string.Join('\n', run.Log.Entries.Select(e => $"{e.Message} {e.Exception}")).Should().NotContain("ZZBroker");
+    }
+
     private Importer MakeImporterWithCorruptPin()
     {
         var importer = MakeImporter();
