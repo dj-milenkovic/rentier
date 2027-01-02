@@ -129,6 +129,7 @@ public static class SrLatnStrings
         ["Reports_Import_NoImporters"] = "Nije konfigurisan nijedan uvoznik. Dodajte uvoznik pre uvoza izveštaja.",
         ["Reports_Import_FilePickerTitle"] = "Izaberite CSV datoteku",
         ["Reports_Import_FilePickerFilter"] = "CSV datoteke",
+        ["Reports_Import_Error_Duplicate"] = "Izveštaj sa nazivom „{0}“ već postoji za ovog uvoznika. Ako je ovo drugi izveštaj, preimenujte datoteku i ponovo je uvezite.",
         ["Reports_Import_Error_InvalidCsv"] = "Ovu datoteku nije moguće pročitati kao IBKR Activity Statement. Proverite da li je izvod izvezen u CSV formatu.",
         ["Reports_Import_Error_AccountMismatch"] = "Rentier je sačuvao ovaj izvod, ali nije napravio prijave: izvod navodi IBKR račun koji nije među očekivanim računima ovog uvoznika ili račun koji Rentier ne može da pročita. Ako je račun vaš i samo nedostaje na listi, dodajte ga u Podešavanja → Uvoznici, zatim obrišite ovaj izveštaj i ponovo uvezite datoteku. Ako račun ne može da se pročita, obrišite ovaj izveštaj i ponovo izvezite izvod.",
         ["Reports_Import_Error_AccountMissing"] = "Rentier je sačuvao ovaj izvod, ali nije napravio prijave: izvod ne navodi IBKR račun koji Rentier može da pročita, a ovaj uvoznik ga očekuje. Ponovo izvezite izvod sa sekcijom Account Information, obrišite ovaj izveštaj i uvezite novu datoteku. Možete i da uklonite očekivane račune u Podešavanja → Uvoznici, ali to isključuje proveru za sve kasnije uvoze ovog uvoznika.",

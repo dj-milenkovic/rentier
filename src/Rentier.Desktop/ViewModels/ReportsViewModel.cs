@@ -167,15 +167,17 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         {
             var command = new ImportReportCommand(selection.ImporterId, selection.FileName, selection.Content);
             var result = await BackgroundWork.RunAsync(() => _handlers.ImportReport.HandleAsync(command, ct), ct);
-            var errorToPreserve = result.IsSuccess ? null : ImportErrorText(result.Error);
+            var errorToPreserve = result.IsSuccess ? null : ImportErrorText(result.Error, selection.FileName);
             await LoadPageAsync(ct);
             if (errorToPreserve is not null)
                 ErrorMessage = errorToPreserve;
         });
     }
 
-    private string ImportErrorText(Error error) => error.Code switch
+    private string ImportErrorText(Error error, string fileName) => error.Code switch
     {
+        ErrorCodes.REPORT_IMPORT_DUPLICATE => string.Format(
+            CultureInfo.CurrentCulture, T(nameof(Strings.Reports_Import_Error_Duplicate)), fileName),
         ErrorCodes.REPORT_IMPORT_INVALID_CSV => T(nameof(Strings.Reports_Import_Error_InvalidCsv)),
         ErrorCodes.REPORT_PROCESS_ACCOUNT_MISMATCH => T(nameof(Strings.Reports_Import_Error_AccountMismatch)),
         ErrorCodes.REPORT_PROCESS_ACCOUNT_MISSING => T(nameof(Strings.Reports_Import_Error_AccountMissing)),

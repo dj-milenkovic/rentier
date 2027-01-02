@@ -79,6 +79,22 @@ all-or-nothing per report, keep going when one report fails, and never mark a re
 - A business-rule violation (`DomainException`) fails one event; anything else propagates
   so the caller can retry (`IncomeEventFiler`).
 
+**Redundant mail copies (#336)**
+- A mail report is removed instead of committed when every event was `AlreadyFiled` (at least
+  one event), the parser reported no row diagnostics, and the same importer has a `Processed`
+  report with identical bytes (`ReportRepository.HasProcessedCopyAsync`). The removal commits
+  in the same unit of work that evaluated the events.
+- The rule reads the outcomes of `IncomeEventFiler`, so it cannot drift from the duplicate
+  rule. Any new filing, correction, diagnostic, rejection or deferral keeps the report.
+- The identical copy is required so that a statement that merely overlaps others, such as a
+  yearly one, stays listed.
+- Manual imports are never removed: the user asked for them, and importing again is a way to
+  retry.
+- Limits: only byte-identical files match, and a removed copy leaves no name behind, so a replay
+  downloads and removes it again. So does every incremental sync while a failed message holds the
+  cursor below it. If one of its filings was deleted meanwhile, that sync files the income again.
+  There is no hash column, because the query runs only for a mail report with nothing to file.
+
 **Expected accounts (#254)**
 - An importer may name the IBKR accounts it expects (`Importer.ExpectedAccountIds`, at most
   `ExpectedAccounts.MAX_ACCOUNTS`). With none, nothing is checked; only blank text means none, because
@@ -124,6 +140,9 @@ all-or-nothing per report, keep going when one report fails, and never mark a re
   (`ProcessReportsResult.FullyFailedReportIds`, matched by id because names repeat across importers). This
   includes a statement with only broker corrections, so the text sends the user to the existing filings
   too. `PartialError` and already-filed rows stay successes.
+- A downloaded statement's suggested name ends with part of the report id, so that two reports
+  never share a name and delete and re-import is not refused as a duplicate. Manual import accepts
+  identical content under another name, because that is a way to retry a failed report.
 - Deleting a report deletes its filings first, in the same unit of work (application-level
   cascade, not a DB FK cascade), so a failure never leaves orphans.
 

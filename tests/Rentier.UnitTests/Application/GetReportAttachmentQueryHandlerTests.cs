@@ -20,7 +20,7 @@ public class GetReportAttachmentQueryHandlerTests
     private readonly IReportRepository _reports = Substitute.For<IReportRepository>();
     private readonly IImporterRepository _importers = Substitute.For<IImporterRepository>();
     private readonly GetReportAttachmentQueryHandler _sut;
-    private readonly Guid _id = Guid.NewGuid();
+    private readonly Guid _id = new("3f2a9c1b-7d4e-4a10-9c33-5b8e2f6a1d20");
     private readonly Guid _importerId = Guid.NewGuid();
 
     public GetReportAttachmentQueryHandlerTests()
@@ -84,7 +84,7 @@ public class GetReportAttachmentQueryHandlerTests
 
         var result = await _sut.HandleAsync(new GetReportAttachmentQuery(_id), TestContext.Current.CancellationToken);
 
-        result.Value.SuggestedFileName.Should().Be("IBKR_2026-11-19.csv");
+        result.Value.SuggestedFileName.Should().Be("IBKR_2026-11-19_3f2a9c1b.csv");
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class GetReportAttachmentQueryHandlerTests
 
         var result = await _sut.HandleAsync(new GetReportAttachmentQuery(_id), TestContext.Current.CancellationToken);
 
-        result.Value.SuggestedFileName.Should().Be("IBKR_2026-11-20.csv");
+        result.Value.SuggestedFileName.Should().Be("IBKR_2026-11-20_3f2a9c1b.csv");
     }
 
     [Theory]
@@ -107,16 +107,16 @@ public class GetReportAttachmentQueryHandlerTests
 
         var result = await _sut.HandleAsync(new GetReportAttachmentQuery(_id), TestContext.Current.CancellationToken);
 
-        result.Value.SuggestedFileName.Should().Be("IBKR_2026-11-19.csv");
+        result.Value.SuggestedFileName.Should().Be("IBKR_2026-11-19_3f2a9c1b.csv");
     }
 
     [Theory]
-    [InlineData("IBKR Dividends", "IBKR_Dividends_2026-11-19.csv")]
-    [InlineData("IBKR  -  Dividends", "IBKR_-_Dividends_2026-11-19.csv")]
-    [InlineData("a/b\\c:d*e?f\"g<h>i|j", "a_b_c_d_e_f_g_h_i_j_2026-11-19.csv")]
-    [InlineData("tab\there\nline", "tab_here_line_2026-11-19.csv")]
-    [InlineData("  padded name.  ", "padded_name_2026-11-19.csv")]
-    [InlineData("???", "report_2026-11-19.csv")]
+    [InlineData("IBKR Dividends", "IBKR_Dividends_2026-11-19_3f2a9c1b.csv")]
+    [InlineData("IBKR  -  Dividends", "IBKR_-_Dividends_2026-11-19_3f2a9c1b.csv")]
+    [InlineData("a/b\\c:d*e?f\"g<h>i|j", "a_b_c_d_e_f_g_h_i_j_2026-11-19_3f2a9c1b.csv")]
+    [InlineData("tab\there\nline", "tab_here_line_2026-11-19_3f2a9c1b.csv")]
+    [InlineData("  padded name.  ", "padded_name_2026-11-19_3f2a9c1b.csv")]
+    [InlineData("???", "report_2026-11-19_3f2a9c1b.csv")]
     public async Task HandleAsync_ImporterName_BecomesSafeFileNameWithoutWhitespace(string importerName, string expected)
     {
         UseImporter(importerName);
@@ -135,7 +135,7 @@ public class GetReportAttachmentQueryHandlerTests
 
         var result = await _sut.HandleAsync(new GetReportAttachmentQuery(_id), TestContext.Current.CancellationToken);
 
-        result.Value.SuggestedFileName.Should().Be(new string('x', 60) + "_2026-11-19.csv");
+        result.Value.SuggestedFileName.Should().Be(new string('x', 60) + "_2026-11-19_3f2a9c1b.csv");
     }
 
     [Fact]
@@ -146,7 +146,32 @@ public class GetReportAttachmentQueryHandlerTests
 
         var result = await _sut.HandleAsync(new GetReportAttachmentQuery(_id), TestContext.Current.CancellationToken);
 
-        result.Value.SuggestedFileName.Should().Be("report_2026-11-19.csv");
+        result.Value.SuggestedFileName.Should().Be("report_2026-11-19_3f2a9c1b.csv");
+    }
+
+    [Fact]
+    public async Task HandleAsync_TwoReportsSameImporterAndDate_SuggestsDifferentNames()
+    {
+        var otherId = new Guid("8b1c4e77-2a5f-4d09-b6e1-90c3a7f4d512");
+        StoreAttachment([1], EmailDate);
+        _reports.GetAttachmentAsync(otherId, Arg.Any<CancellationToken>())
+            .Returns(new ReportAttachment(_importerId, ImportDate, EmailDate, [2]));
+
+        var first = await _sut.HandleAsync(new GetReportAttachmentQuery(_id), TestContext.Current.CancellationToken);
+        var second = await _sut.HandleAsync(new GetReportAttachmentQuery(otherId), TestContext.Current.CancellationToken);
+
+        second.Value.SuggestedFileName.Should().NotBe(first.Value.SuggestedFileName);
+    }
+
+    [Fact]
+    public async Task HandleAsync_SameReportDownloadedTwice_SuggestsSameName()
+    {
+        StoreAttachment([1], EmailDate);
+
+        var first = await _sut.HandleAsync(new GetReportAttachmentQuery(_id), TestContext.Current.CancellationToken);
+        var second = await _sut.HandleAsync(new GetReportAttachmentQuery(_id), TestContext.Current.CancellationToken);
+
+        second.Value.SuggestedFileName.Should().Be(first.Value.SuggestedFileName);
     }
 
     [Fact]

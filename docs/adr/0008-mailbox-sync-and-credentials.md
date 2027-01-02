@@ -36,6 +36,13 @@ liability. Passwords never go into SQLite (CLAUDE.md rule 3).
   above the cursor, so a skipped message (and its income) would be lost for good. The
   cursor stops just below the lowest failed UID; succeeding UIDs above it are re-scanned and
   skipped as already imported.
+- Sync recognises an already imported attachment by report name only (and the legacy name).
+  The same statement under another name, such as a file downloaded from Rentier and imported
+  again, is stored as a new report. Whether it is redundant is decided in processing, where each
+  event is compared with the existing filings; see [0002](0002-report-processing.md) (#336).
+  Sync does not decide it: skipping on content alone, or on content plus one linked filing, lost
+  income whose filing had belonged to another, deleted report, and the cursor had already passed
+  the message.
 - Sender checks (`SenderPolicy`, #215, #253): a message is imported only when its single From
   address matches the importer's From filter **and** the receiving server confirmed that
   domain with DKIM or DMARC (the topmost `Authentication-Results` header; SPF alone is not

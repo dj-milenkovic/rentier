@@ -39,14 +39,17 @@ public class ReportsViewErrorBannerHeadlessTests
         return localizer;
     }
 
-    private static ReportsViewModel CreateVmWithRejectedImport(ILocalizationService localization)
+    private static ReportsViewModel CreateVmWithRejectedImport(
+        ILocalizationService localization,
+        string errorCode = ErrorCodes.REPORT_PROCESS_ACCOUNT_MISSING,
+        string fileName = "statement.csv")
     {
         var getReports = Substitute.For<IQueryHandler<GetReportsQuery, Result<ReportsPageResult, Error>>>();
         getReports.HandleAsync(Arg.Any<GetReportsQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<ReportsPageResult, Error>.Success(new ReportsPageResult([], 0, 1)));
         var importReport = Substitute.For<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>();
         importReport.HandleAsync(Arg.Any<ImportReportCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result<Guid, Error>.Failure(new Error(ErrorCodes.REPORT_PROCESS_ACCOUNT_MISSING, "raw")));
+            .Returns(Result<Guid, Error>.Failure(new Error(errorCode, "raw")));
 
         return new ReportsViewModel(
             new ReportsHandlers(
@@ -56,7 +59,7 @@ public class ReportsViewErrorBannerHeadlessTests
                 Substitute.For<ICommandHandler<BulkDeleteReportsCommand, Result<VoidResult, Error>>>(),
                 Substitute.For<IQueryHandler<GetReportAttachmentQuery, Result<ReportAttachmentDto, Error>>>()),
             DesktopTestDoubles.Confirmation(),
-            DesktopTestDoubles.ImportDialog(new ReportImportSelection(Guid.NewGuid(), "statement.csv", [1])),
+            DesktopTestDoubles.ImportDialog(new ReportImportSelection(Guid.NewGuid(), fileName, [1])),
             DesktopTestDoubles.FileSave(),
             Substitute.For<INavigationService>(),
             ImmediateSequencer.Instance,
@@ -65,11 +68,15 @@ public class ReportsViewErrorBannerHeadlessTests
 
     /// <summary>Shows the page after a rejected import and hands the banner's text and Dismiss button to the check.</summary>
     private static async Task WithBannerAsync(
-        string culture, double width, Action<Window, ReportsViewModel, TextBlock, Button> check)
+        string culture,
+        double width,
+        Action<Window, ReportsViewModel, TextBlock, Button> check,
+        string errorCode = ErrorCodes.REPORT_PROCESS_ACCOUNT_MISSING,
+        string fileName = "statement.csv")
     {
         try
         {
-            var vm = CreateVmWithRejectedImport(UseCulture(culture));
+            var vm = CreateVmWithRejectedImport(UseCulture(culture), errorCode, fileName);
             var window = new Window { Content = new ReportsView { DataContext = vm }, Width = width, Height = 600 };
             window.Show();
             using var activation = vm.ActivateAndPump();
@@ -190,4 +197,38 @@ public class ReportsViewErrorBannerHeadlessTests
 
             vm.ErrorMessage.Should().BeNull();
         });
+
+    private const string DOWNLOADED_NAME = "Interactive_Brokers_2024-01-15_3f5c9a5b.csv";
+
+    private static readonly string LongName = new string('a', 96) + ".csv";
+
+    public static TheoryData<string, string> DuplicateReportCases => new()
+    {
+        { "en", DOWNLOADED_NAME },
+        { "en", LongName },
+        { "sr-Latn", DOWNLOADED_NAME },
+        { "sr-Latn", LongName },
+    };
+
+    [AvaloniaTheory]
+    [MemberData(nameof(DuplicateReportCases))]
+    public Task ErrorBanner_DuplicateReport_ShowsWholeMessageInsideWindow(string culture, string fileName)
+        => WithBannerAsync(culture, SMALLEST_PAGE_WIDTH, (window, vm, text, _) =>
+        {
+            vm.ErrorMessage.Should().Contain(fileName);
+            new Rect(window.ClientSize).Contains(BoundsIn(window, text)).Should().BeTrue();
+            text.TextLayout.TextLines.Should().OnlyContain(line => line.Width <= text.Bounds.Width);
+            text.TextLayout.TextLines.Sum(line => line.Length).Should().BeGreaterThanOrEqualTo(vm.ErrorMessage!.Length);
+            text.TextLayout.Height.Should().BeLessThanOrEqualTo(text.Bounds.Height);
+        }, ErrorCodes.REPORT_IMPORT_DUPLICATE, fileName);
+
+    [AvaloniaTheory]
+    [MemberData(nameof(DuplicateReportCases))]
+    public Task ErrorBanner_DuplicateReport_KeepsDismissInsideWindow(string culture, string fileName)
+        => WithBannerAsync(culture, SMALLEST_PAGE_WIDTH, (window, _, text, dismiss) =>
+        {
+            dismiss.IsEffectivelyVisible.Should().BeTrue();
+            new Rect(window.ClientSize).Contains(BoundsIn(window, dismiss)).Should().BeTrue();
+            BoundsIn(window, text).Intersects(BoundsIn(window, dismiss)).Should().BeFalse();
+        }, ErrorCodes.REPORT_IMPORT_DUPLICATE, fileName);
 }

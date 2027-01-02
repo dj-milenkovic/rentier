@@ -29,6 +29,12 @@ public interface IReportRepository
     Task<ReportAttachment?> GetAttachmentAsync(Guid id, CancellationToken ct = default);
 
     Task<bool> ExistsByImporterAndNameAsync(Guid importerId, string reportName, CancellationToken ct = default);
+
+    /// <summary>
+    /// True when this importer has a Processed report with exactly this content. False for empty content.
+    /// </summary>
+    Task<bool> HasProcessedCopyAsync(Guid importerId, byte[] content, CancellationToken ct = default);
+
     Task AddAsync(Report report, CancellationToken ct = default);
     Task UpdateAsync(Report report, CancellationToken ct = default);
 

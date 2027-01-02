@@ -143,6 +143,7 @@ public static class Strings
     public static string Reports_Import_NoImporters => "No importers are configured. Please add an importer before importing a report.";
     public static string Reports_Import_FilePickerTitle => "Select CSV File";
     public static string Reports_Import_FilePickerFilter => "CSV Files";
+    public static string Reports_Import_Error_Duplicate => "A report named “{0}” already exists for this importer. If this is a different statement, rename the file and import it again.";
     public static string Reports_Import_Error_InvalidCsv => "This file could not be read as an IBKR Activity Statement. Check that the statement was exported as CSV.";
     public static string Reports_Import_Error_AccountMismatch => "Rentier saved this statement but created no filings: it names an IBKR account that is not among this importer's expected accounts, or one that Rentier cannot read. If the account is yours and only missing from the list, add it in Settings → Importers, then delete this report and import the file again. If an account cannot be read, delete this report and export the statement again.";
     public static string Reports_Import_Error_AccountMissing => "Rentier saved this statement but created no filings: it names no IBKR account that Rentier can read, and this importer expects one. Export the statement again with its Account Information section, delete this report and import the new file. Clearing the expected accounts in Settings → Importers also works, but it turns the check off for all later imports of this importer.";

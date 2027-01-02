@@ -132,7 +132,6 @@ public class ReportsViewModelImportErrorTests
 
     [Theory]
     [InlineData(ErrorCodes.REPORT_IMPORT_FAILED)]
-    [InlineData(ErrorCodes.REPORT_IMPORT_DUPLICATE)]
     [InlineData(ErrorCodes.REPORT_PROCESS_DEFERRED)]
     [InlineData(ErrorCodes.REPORT_PROCESS_ATTEMPTS_EXHAUSTED)]
     public async Task ImportCommand_FailureThatIsNotARejection_KeepsHandlerMessage(string errorCode)
