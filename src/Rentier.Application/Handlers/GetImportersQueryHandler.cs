@@ -29,7 +29,8 @@ public sealed class GetImportersQueryHandler
             i.FromFilter,
             i.SubjectFilter,
             i.AttachmentRegex,
-            i.PaymentNotes)).ToList();
+            i.PaymentNotes,
+            i.ExpectedAccountIds)).ToList();
         return Result<IReadOnlyList<ImporterDto>, Error>.Success(list.AsReadOnly());
     }
 }

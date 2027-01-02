@@ -4,6 +4,7 @@ using FluentAssertions;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Parsing;
 using Rentier.Infrastructure.Parsing;
+using Rentier.Tests.Common.Fakes;
 using Rentier.Tests.Common.Globalization;
 
 namespace Rentier.Infrastructure.Tests.Parsers;
@@ -259,12 +260,14 @@ public sealed class IbkrCsvParserTests
         result.Dividends.Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task ParseAsync_FxRateNonPositive_AddsRateError()
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1.0943")]
+    public async Task ParseAsync_FxRateNonPositive_AddsRateError(string rate)
     {
-        var csv = """
+        var csv = $"""
             Base Currency Exchange Rate,Header,FromCurrency,Date,Description,ToCurrency,ExchangeRate
-            Base Currency Exchange Rate,Data,EUR,2024-01-15,EUR.USD 01/15/2024,USD,-1.0943
+            Base Currency Exchange Rate,Data,EUR,2024-01-15,EUR.USD 01/15/2024,USD,{rate}
             Base Currency Exchange Rate,Total,,,Total,,
             """;
         await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
@@ -275,6 +278,90 @@ public sealed class IbkrCsvParserTests
         result.IsSuccess.Should().BeTrue();
         result.Value.EmbeddedRates.Should().BeEmpty();
         result.Value.Errors.Should().ContainSingle(e => e.Code == "RATE_NON_POSITIVE");
+    }
+
+    /// <summary>
+    /// Serves one readable dividend row, then fails the way a CSV library does: with an exception
+    /// whose message quotes the raw record.
+    /// </summary>
+    private sealed class MarkerThrowingStream : Stream
+    {
+        private const string PREFIX =
+            "Dividends,Header,Currency,Date,Description,Amount\n" +
+            "Dividends,Data,USD,2024-01-15,\"ZZMARKER289(US9999999999) Cash Dividend\",4289.89\n";
+
+        private readonly MemoryStream _prefix = new(Encoding.UTF8.GetBytes(PREFIX));
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            var read = _prefix.Read(buffer);
+            return read > 0 || buffer.IsEmpty
+                ? read
+                : throw new IOException("Bad record: Dividends,Data,USD,2024-01-15,ZZMARKER289,4289.89,U0000001");
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(Read(buffer.Span));
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => Task.FromResult(Read(buffer.AsSpan(offset, count)));
+
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _prefix.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    private static async Task<Rentier.Application.Common.Error> ParseErrorOfFailingReaderAsync()
+    {
+        IStatementParser parser = new IbkrCsvParser(NullLogger<IbkrCsvParser>.Instance);
+        await using var stream = new MarkerThrowingStream();
+        var result = await parser.ParseAsync(stream, TestContext.Current.CancellationToken);
+        return result.Error;
+    }
+
+    [Fact]
+    public async Task ParseAsync_ReaderThrowsWithRecordInMessage_ReturnsParseExceptionCode()
+    {
+        var error = await ParseErrorOfFailingReaderAsync();
+
+        error.Code.Should().Be("PARSE_EXCEPTION");
+    }
+
+    [Fact]
+    public async Task ParseAsync_ReaderThrowsWithRecordInMessage_MessageContainsNoExceptionText()
+    {
+        var error = await ParseErrorOfFailingReaderAsync();
+
+        error.Message.Should().NotContainAny("ZZMARKER289", "4289.89", "US9999999999", "U0000001", "Bad record");
+    }
+
+    [Fact]
+    public async Task ParseAsync_ReaderThrowsWithRecordInMessage_MessageNamesTheRecord()
+    {
+        var error = await ParseErrorOfFailingReaderAsync();
+
+        error.Message.Should().MatchRegex(@"^The statement could not be read at row \d+$");
     }
 
     [Fact]
@@ -1087,5 +1174,307 @@ public sealed class IbkrCsvParserTests
 
         result.Errors.Should().ContainSingle(e => e.Code == "DIVIDEND_NET_NEGATIVE").Which.Message.Should().Be(
             "Dividend rows for 'AAPL' on 2024-01-15 (USD) net to -1234.56: a reversal of a dividend from an earlier statement. Correct the original filing manually.");
+    }
+
+    private const string ACCOUNT_ROW = "Account Information,Data,Account,U0000001";
+
+    /// <summary>
+    /// The synthetic statement with its Account row replaced. The row layout and the masked id are
+    /// confirmed for single-account statements only; the consolidated layout is not (issue #254).
+    /// </summary>
+    private static async Task<StatementParseResult> ParseWithAccountRowsAsync(string accountRows)
+    {
+        using var reader = new StreamReader(LoadFixture("account_information.csv"));
+        var csv = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
+        csv.Should().Contain(ACCOUNT_ROW);
+        return await ParseAsync(csv.Replace(ACCOUNT_ROW, accountRows));
+    }
+
+    [Fact]
+    public async Task ParseAsync_AccountInformationRow_ReturnsAccountId()
+    {
+        var result = await ParseWithAccountRowsAsync(ACCOUNT_ROW);
+
+        result.AccountIds.Should().Equal("U0000001");
+    }
+
+    [Fact]
+    public async Task ParseAsync_OnlyAliasShapedLikeAnId_ReturnsNoAccountIds()
+    {
+        var result = await ParseWithAccountRowsAsync("Account Information,Data,Account Alias,U0000001");
+
+        result.AccountIds.Should().BeEmpty();
+        result.UnreadableAccountRows.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Account Information ,Data,Account,U0000002")]
+    [InlineData(" Account Information, Data ,Account,U0000002")]
+    [InlineData("Account Information,Data,Accounts Included,\"U0000001, U0000002\"")]
+    [InlineData("Account Information,Data, accounts included ,U0000002")]
+    public async Task ParseAsync_SecondAccountInUnusualRow_ReturnsBothIds(string secondRow)
+    {
+        var result = await ParseWithAccountRowsAsync($"{ACCOUNT_ROW}\n{secondRow}");
+
+        result.AccountIds.Should().Equal("U0000001", "U0000002");
+        result.UnreadableAccountRows.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Account Type,Individual")]
+    [InlineData("Account Capabilities,Margin")]
+    [InlineData("Account Capabilities,Level 2 ***")]
+    [InlineData("Account Alias,Štednja 2024")]
+    [InlineData("Account Alias,U***01")]
+    [InlineData("Account Alias,U0000009")]
+    [InlineData("Account Type,U***0009")]
+    [InlineData("Account ID,U0000002")]
+    [InlineData("Account:,U0000002")]
+    [InlineData("Account Alias")]
+    [InlineData("Account Alias,")]
+    [InlineData("Customer Type,U0000002")]
+    public async Task ParseAsync_FieldThatListsNoAccounts_IsIgnored(string fieldAndValue)
+    {
+        var result = await ParseWithAccountRowsAsync($"{ACCOUNT_ROW}\nAccount Information,Data,{fieldAndValue}");
+
+        result.AccountIds.Should().Equal("U0000001");
+        result.UnreadableAccountRows.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Consolidated")]
+    [InlineData("U***01")]
+    public async Task ParseAsync_UnreadableAccountsIncludedRow_ReportsUnreadable(string value)
+    {
+        var result = await ParseWithAccountRowsAsync($"{ACCOUNT_ROW}\nAccount Information,Data,Accounts Included,{value}");
+
+        result.UnreadableAccountRows.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ParseAsync_NameRow_IsNeverReturned()
+    {
+        var result = await ParseWithAccountRowsAsync("Account Information,Data,Name,U0000008");
+
+        result.AccountIds.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_AccountHeaderRow_IsNotRead()
+    {
+        var result = await ParseWithAccountRowsAsync("Account Information,Header,Account,U0000001");
+
+        result.AccountIds.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_NoAccountInformation_ReturnsNoAccountIds()
+    {
+        IStatementParser parser = new IbkrCsvParser(NullLogger<IbkrCsvParser>.Instance);
+        await using var stream = LoadFixture("happy_path.csv");
+
+        var result = await parser.ParseAsync(stream, TestContext.Current.CancellationToken);
+
+        result.Value.AccountIds.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Account Information,Data,Account,U0000001 (Custom Consolidated)")]
+    [InlineData("Account Information,Data,Account,u0000001")]
+    [InlineData("account information,data, account ,U0000001")]
+    public async Task ParseAsync_AccountCellVariant_ReturnsUppercaseId(string accountRow)
+    {
+        var result = await ParseWithAccountRowsAsync(accountRow);
+
+        result.AccountIds.Should().Equal("U0000001");
+    }
+
+    [Fact]
+    public async Task ParseAsync_CommaSeparatedAccountCell_ReturnsBothIds()
+    {
+        var result = await ParseWithAccountRowsAsync("Account Information,Data,Account,\"U0000001, U0000002\"");
+
+        result.AccountIds.Should().Equal("U0000001", "U0000002");
+    }
+
+    [Fact]
+    public async Task ParseAsync_TwoAccountRows_ReturnsBothIdsOnce()
+    {
+        var result = await ParseWithAccountRowsAsync(
+            $"{ACCOUNT_ROW}\nAccount Information,Data,Account,U0000002\n{ACCOUNT_ROW}");
+
+        result.AccountIds.Should().Equal("U0000001", "U0000002");
+    }
+
+    [Theory]
+    [InlineData("U0000001, U0000002")]
+    [InlineData("U0000001,U0000002,,")]
+    [InlineData(",U0000001,,U0000002")]
+    public async Task ParseAsync_AccountListSpilledOverCells_ReturnsBothIds(string accountCells)
+    {
+        var result = await ParseWithAccountRowsAsync($"Account Information,Data,Account,{accountCells}");
+
+        result.AccountIds.Should().Equal("U0000001", "U0000002");
+        result.UnreadableAccountRows.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("U0000001,,  ,")]
+    [InlineData("U0000001,(Custom Consolidated)")]
+    [InlineData("U0000001 - Exxon / Maxx; Main")]
+    public async Task ParseAsync_BlankOrPlainCellsAfterAccountId_ReportsNothingUnreadable(string accountCells)
+    {
+        var result = await ParseWithAccountRowsAsync($"Account Information,Data,Account,{accountCells}");
+
+        result.AccountIds.Should().Equal("U0000001");
+        result.UnreadableAccountRows.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("U***0001")]
+    [InlineData("U*****0001 (Custom Consolidated)")]
+    public async Task ParseAsync_MaskedAccountCell_ReturnsCanonicalMaskedId(string accountCell)
+    {
+        var result = await ParseWithAccountRowsAsync($"Account Information,Data,Account,{accountCell}");
+
+        result.AccountIds.Should().Equal("U***0001");
+        result.UnreadableAccountRows.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("U0000XXX")]
+    [InlineData("U*0001")]
+    [InlineData("U***01")]
+    [InlineData("U******")]
+    [InlineData("U 0000001")]
+    [InlineData("U\u2022\u2022\u20220001")]
+    [InlineData("Consolidated")]
+    [InlineData("-")]
+    public async Task ParseAsync_UnreadableAccountCell_ReturnsNoIdAndReportsUnreadable(string accountCell)
+    {
+        var result = await ParseWithAccountRowsAsync($"Account Information,Data,Account,{accountCell}");
+
+        result.AccountIds.Should().BeEmpty();
+        result.UnreadableAccountRows.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData("Account,")]
+    [InlineData("Account,   ")]
+    [InlineData("Account,, ,")]
+    [InlineData("Account")]
+    [InlineData("Accounts Included,")]
+    [InlineData("Accounts Included")]
+    public async Task ParseAsync_BlankOrTruncatedAccountRow_ReportsUnreadable(string fieldAndValue)
+    {
+        var result = await ParseWithAccountRowsAsync($"Account Information,Data,{fieldAndValue}");
+
+        result.AccountIds.Should().BeEmpty();
+        result.UnreadableAccountRows.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData("Account Information,Data,Name,U***01")]
+    [InlineData("Account Information,Header,Account")]
+    [InlineData("Account Information,Data")]
+    public async Task ParseAsync_NoAccountRow_ReportsNothingUnreadable(string row)
+    {
+        var result = await ParseWithAccountRowsAsync(row);
+
+        result.AccountIds.Should().BeEmpty();
+        result.UnreadableAccountRows.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("\"U0000001, U***01\"")]
+    [InlineData("\"U******, U0000001\"")]
+    [InlineData("U0000001 *")]
+    [InlineData("U0000001 U\u2022\u2022\u2022")]
+    [InlineData("U0000001 \u2022\u2022\u2022")]
+    [InlineData("U0000001 UXXXXXXX")]
+    [InlineData("U0000001 U-------")]
+    [InlineData("U0000001 (du-------)")]
+    [InlineData("U0000001 uxxx")]
+    [InlineData("U0000001 U#######")]
+    [InlineData("U0000001 \u0405mith")]
+    [InlineData("U0000001, U***01")]
+    [InlineData("U******,U0000001")]
+    [InlineData("U0000001 \u0661\u0662")]
+    [InlineData("U0000001\nAccount Information,Data,Account,Consolidated")]
+    [InlineData("U0000001\nAccount Information,Data,Account,")]
+    [InlineData("U0000001\nAccount Information,Data,Account")]
+    [InlineData("U0000001\nAccount Information,Data,Accounts Included,")]
+    [InlineData("U0000001\nAccount Information,Data,Accounts Included")]
+    [InlineData("U***01\nAccount Information,Data,Account,U0000001")]
+    public async Task ParseAsync_ReadableAccountBesideUnreadableOne_ReturnsIdAndReportsUnreadable(string accountCells)
+    {
+        var result = await ParseWithAccountRowsAsync($"Account Information,Data,Account,{accountCells}");
+
+        result.AccountIds.Should().Equal("U0000001");
+        result.UnreadableAccountRows.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ParseAsync_UnreadableAccountInSecondAccountRow_ReturnsItsRowNumber()
+    {
+        IStatementParser parser = new IbkrCsvParser(NullLogger<IbkrCsvParser>.Instance);
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(
+            $"{ACCOUNT_ROW}\nAccount Information,Data,Account,U***01\nDividends,Header,Currency,Date,Description,Amount\n"));
+
+        var result = await parser.ParseAsync(stream, TestContext.Current.CancellationToken);
+
+        result.Value.UnreadableAccountRows.Should().Equal(2);
+    }
+
+    [Fact]
+    public async Task ParseAsync_PlainWordsBesideAccountId_ReportsNothingUnreadable()
+    {
+        var result = await ParseWithAccountRowsAsync("Account Information,Data,Account,U0000001 (Custom Consolidated)");
+
+        result.UnreadableAccountRows.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("U***0001", "0001")]
+    [InlineData("U***73", "73")]
+    public async Task ParseAsync_AccountCell_LeavesNoTraceInLogsOrErrors(string accountCell, string visibleDigits)
+    {
+        var log = new CapturingLogger<IbkrCsvParser>();
+        IStatementParser parser = new IbkrCsvParser(log);
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(
+            $"Account Information,Data,Account,{accountCell}\nDividends,Header,Currency,Date,Description,Amount\n"));
+
+        var result = await parser.ParseAsync(stream, TestContext.Current.CancellationToken);
+
+        log.Entries.Should().NotBeEmpty();
+        string.Join('\n', log.Entries.Select(e => $"{e.Message} {e.Exception}")
+                .Concat(result.Value.Errors.Select(e => e.ToString())))
+            .Should().NotContain(visibleDigits);
+    }
+
+    [Theory]
+    [InlineData(ACCOUNT_ROW)]
+    [InlineData("Account Information,Data,Account,U***0001")]
+    [InlineData("Account Information,Data,Account,U***01")]
+    public async Task ParseAsync_AccountInformationFixture_IncomeMatchesStatementWithoutSection(string accountRow)
+    {
+        var result = await ParseWithAccountRowsAsync(accountRow);
+
+        var date = new DateOnly(2024, 3, 1);
+        result.Dividends.Should().Equal(
+            new DividendRecord(date, "USD", "ACME", 100.00m, 10.00m),
+            new DividendRecord(date, "USD", "ZETA", 33.33m, 5.00m));
+        result.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ParseAsync_OnlyAccountInformation_ReturnsInvalidFormat()
+    {
+        IStatementParser parser = new IbkrCsvParser(NullLogger<IbkrCsvParser>.Instance);
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(ACCOUNT_ROW));
+
+        var result = await parser.ParseAsync(stream, TestContext.Current.CancellationToken);
+
+        result.Error.Code.Should().Be("INVALID_FORMAT");
     }
 }

@@ -19,7 +19,6 @@ public class HolidayRepositoryTests : IAsyncLifetime
     private AppDbContext _context = null!;
     private HolidayRepository _repository = null!;
 
-    [Fact]
     public async ValueTask InitializeAsync()
     {
         _connection = new SqliteConnection("Data Source=:memory:");
@@ -34,7 +33,6 @@ public class HolidayRepositoryTests : IAsyncLifetime
         _repository = new HolidayRepository(new TestDbContextFactory(_connection), Microsoft.Extensions.Logging.Abstractions.NullLogger<HolidayRepository>.Instance);
     }
 
-    [Fact]
     public async ValueTask DisposeAsync()
     {
         await _context.DisposeAsync();

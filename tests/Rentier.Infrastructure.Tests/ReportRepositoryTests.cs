@@ -20,7 +20,6 @@ public class ReportRepositoryTests : IAsyncLifetime
     private AppDbContext _context = null!;
     private ReportRepository _repository = null!;
 
-    [Fact]
     public async ValueTask InitializeAsync()
     {
         _connection = new SqliteConnection("Data Source=:memory:");
@@ -35,7 +34,6 @@ public class ReportRepositoryTests : IAsyncLifetime
         _repository = new ReportRepository(new TestDbContextFactory(_connection));
     }
 
-    [Fact]
     public async ValueTask DisposeAsync()
     {
         await _context.DisposeAsync();
