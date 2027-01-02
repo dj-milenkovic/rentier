@@ -184,14 +184,19 @@ public sealed class MailboxSettingsViewModel : BusyViewModelBase, IActivatableVi
     /// <summary>
     /// Reloads the list and selects the saved mailbox, which puts the form in edit mode for it.
     /// The id is passed in because the reload's Clear() makes the ListBox deselect, so
-    /// <see cref="SelectedMailbox"/> cannot be read afterwards.
+    /// <see cref="SelectedMailbox"/> cannot be read afterwards. A failed reload is shown, and a new
+    /// mailbox's form is reset so that a second Save cannot add it again.
     /// </summary>
     private async Task ShowSavedMailboxAsync(Guid savedId, CancellationToken ct)
     {
-        await ReloadAsync(ct);
+        var reloadError = await ReloadAsync(ct);
         SelectedMailbox = Mailboxes.FirstOrDefault(m => m.Id == savedId);
         Password = string.Empty;
+        if (reloadError is not null && SelectedMailbox is null)
+            OnAddNew();
         SuccessMessage = T(nameof(Strings.Mailboxes_SuccessMessage_Label));
+        if (reloadError is not null)
+            ErrorMessage = reloadError.Message;
     }
 
     private async Task OnDeleteAsync(CancellationToken ct)
@@ -225,10 +230,14 @@ public sealed class MailboxSettingsViewModel : BusyViewModelBase, IActivatableVi
             Mailboxes.Add(MailboxItemViewModel.From(dto));
     }
 
-    private async Task ReloadAsync(CancellationToken ct = default)
+    /// <summary>Refreshes <see cref="Mailboxes"/>; returns the error when the query failed.</summary>
+    private async Task<Error?> ReloadAsync(CancellationToken ct = default)
     {
         var result = await _queryHandler.HandleAsync(new GetMailboxesQuery(), ct);
-        if (result.IsSuccess)
-            ShowMailboxes(result.Value);
+        if (!result.IsSuccess)
+            return result.Error;
+
+        ShowMailboxes(result.Value);
+        return null;
     }
 }

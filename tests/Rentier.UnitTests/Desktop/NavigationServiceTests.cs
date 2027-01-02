@@ -74,6 +74,7 @@ public class NavigationServiceTests
     public void AddDesktopServices_DialogServices_AllResolve()
     {
         var services = new ServiceCollection().AddDesktopServices();
+        services.AddLogging();
         services.AddSingleton(Substitute.For<IImporterRepository>());
         using var provider = services.BuildServiceProvider();
 

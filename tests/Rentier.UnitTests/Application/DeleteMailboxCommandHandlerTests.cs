@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.Handlers;
@@ -90,5 +91,17 @@ public class DeleteMailboxCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         await _repo.Received(1).DeleteAsync(id, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HandleAsync_RepositoryThrows_ReturnsInfrastructureFailure()
+    {
+        _repo.DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("Database is locked"));
+
+        var result = await _handler.HandleAsync(new DeleteMailboxCommand(Guid.NewGuid()), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.INFRASTRUCTURE_ERROR);
+        result.Error.Message.Should().Be("Database is locked");
     }
 }

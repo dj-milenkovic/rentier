@@ -2,6 +2,7 @@ using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
@@ -168,6 +169,33 @@ public class ProfileSettingsViewHeadlessTests
         progressBar.IsVisible.Should().BeTrue();
 
         tcs.TrySetResult(Result<VoidResult, Error>.Failure(Error.Infrastructure("test cleanup")));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ProfileSettingsView_LoadFails_ShowsNoticeAndDisablesSave()
+    {
+        var getHandler = Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>();
+        getHandler.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result<TaxpayerProfileDto?, Error>.Failure(Error.Infrastructure("Database is locked")));
+        var vm = CreateMinimalProfileViewModel(getHandler: getHandler);
+        using var activation = vm.Activator.Activate();
+        vm.Jmbg = "1234567890123";
+        vm.FullName = "Test User";
+        vm.Address = "Test Address";
+        vm.OpstinaCode = "018";
+
+        var window = new Window { Content = new ProfileSettingsView { DataContext = vm }, Width = 800, Height = 600 };
+        window.Show();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+
+        var notice = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.IsEffectivelyVisible &&
+            t.Text == "Your profile could not be loaded, so saving is turned off to protect the stored data. Open this page again to retry. If it keeps failing, Settings → Diagnostics has the log.");
+        notice.TextWrapping.Should().Be(TextWrapping.Wrap);
+        window.GetVisualDescendants().OfType<Button>().Single(b => b.Command == vm.SaveCommand)
+            .IsEffectivelyEnabled.Should().BeFalse();
+
         window.Close();
     }
 

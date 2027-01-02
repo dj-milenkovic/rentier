@@ -36,6 +36,8 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
     private ImporterItemViewModel? _selectedImporter;
     private string? _successMessage;
     private bool _isEditMode;
+    private bool _isLoaded;
+    private string? _saveBlockedNotice;
 
     public string DisplayName
     {
@@ -116,6 +118,20 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
         set => this.RaiseAndSetIfChanged(ref _isEditMode, value);
     }
 
+    /// <summary>True only when the profile, mailboxes and importer list are all current; Save is disabled otherwise.</summary>
+    public bool IsLoaded
+    {
+        get => _isLoaded;
+        private set => this.RaiseAndSetIfChanged(ref _isLoaded, value);
+    }
+
+    /// <summary>Why Save is blocked after a failed load, or null; only the next page load clears it.</summary>
+    public string? SaveBlockedNotice
+    {
+        get => _saveBlockedNotice;
+        private set => this.RaiseAndSetIfChanged(ref _saveBlockedNotice, value);
+    }
+
     public ObservableCollection<ImporterItemViewModel> ImporterItems { get; } = new();
     public ObservableCollection<TaxpayerProfileDto> AvailableProfiles { get; } = new();
     public ObservableCollection<MailboxDto> AvailableMailboxes { get; } = new();
@@ -144,7 +160,7 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
         _confirmation = confirmation;
 
         AddNewCommand = ReactiveCommand.Create(OnAddNew);
-        SaveCommand = ReactiveCommand.CreateFromTask(OnSaveAsync);
+        SaveCommand = ReactiveCommand.CreateFromTask(OnSaveAsync, this.WhenAnyValue(x => x.IsLoaded));
         DeleteCommand = ReactiveCommand.CreateFromTask(
             OnDeleteAsync,
             this.WhenAnyValue(x => x.SelectedImporter, x => x.IsEditMode,
@@ -259,16 +275,17 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
     };
 
     /// <summary>Shared post-save flow for both add and edit: reload the importer list,
-    /// reselect the saved item, and repopulate the form (or clear it if it vanished).</summary>
+    /// reselect the saved item, and repopulate the form (or clear it if it vanished). A failed
+    /// reload keeps the form as typed, because the listed item is stale.</summary>
     private async Task ReloadReselectAndPopulateAsync(Guid savedId, CancellationToken ct)
     {
         var reloadError = await ReloadImportersAsync(ct);
         _selectedImporter = ImporterItems.FirstOrDefault(i => i.Id == savedId);
         this.RaisePropertyChanged(nameof(SelectedImporter));
-        if (_selectedImporter != null)
-            PopulateFormFromDto(_selectedImporter.Dto);
-        else
+        if (_selectedImporter is null)
             ClearForm();
+        else if (reloadError is null)
+            PopulateFormFromDto(_selectedImporter.Dto);
         SuccessMessage = T(nameof(Strings.Importers_Saved_Confirmation));
         if (reloadError is not null)
             ErrorMessage = reloadError.Message;
@@ -297,35 +314,75 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
             });
     }
 
+    /// <summary>
+    /// Loads the profile and mailboxes before the importer list, so no importer can be shown
+    /// without its links. Save stays blocked unless all three succeed.
+    /// </summary>
     private Task LoadAsync(CancellationToken ct = default) =>
         RunBusyAsync(async () =>
         {
+            IsLoaded = false;
+            SaveBlockedNotice = null;
+            var profileError = await ReloadProfilesAsync(ct);
+            var mailboxesError = await ReloadMailboxesAsync(ct);
+            if (SelectedImporter is not null)
+                SelectedImporter = null;
             var importersError = await ReloadImportersAsync(ct);
-            if (importersError is not null)
-                ErrorMessage = importersError.Message;
-
-            var profileResult = await _handlers.GetProfile.HandleAsync(new GetTaxpayerProfileQuery(), ct);
-            if (profileResult.IsSuccess && profileResult.Value is not null)
-            {
-                AvailableProfiles.Clear();
-                AvailableProfiles.Add(profileResult.Value);
-            }
-
-            var mailboxesResult = await _handlers.GetMailboxes.HandleAsync(new GetMailboxesQuery(), ct);
-            if (mailboxesResult.IsSuccess)
-            {
-                AvailableMailboxes.Clear();
-                foreach (var dto in mailboxesResult.Value)
-                    AvailableMailboxes.Add(dto);
-            }
+            var lookupsLoaded = profileError is null && mailboxesError is null;
+            if (!lookupsLoaded)
+                SaveBlockedNotice = T(nameof(Strings.Importers_Error_LookupLoadFailed));
+            IsLoaded = lookupsLoaded && importersError is null;
+            ErrorMessage = JoinMessages(profileError, mailboxesError, importersError);
         });
 
-    /// <summary>Refreshes <see cref="ImporterItems"/>; returns the error when the query failed.</summary>
+    private static string? JoinMessages(params Error?[] errors)
+    {
+        var messages = errors.OfType<Error>().Select(e => e.Message).Distinct().ToList();
+        return messages.Count == 0 ? null : string.Join(Environment.NewLine, messages);
+    }
+
+    /// <summary>Refreshes <see cref="AvailableProfiles"/>; returns the error when the query failed.</summary>
+    private async Task<Error?> ReloadProfilesAsync(CancellationToken ct)
+    {
+        var result = await _handlers.GetProfile.HandleAsync(new GetTaxpayerProfileQuery(), ct);
+        if (!result.IsSuccess)
+            return result.Error;
+
+        if (result.Value is not null)
+        {
+            AvailableProfiles.Clear();
+            AvailableProfiles.Add(result.Value);
+        }
+
+        return null;
+    }
+
+    /// <summary>Refreshes <see cref="AvailableMailboxes"/>; returns the error when the query failed.</summary>
+    private async Task<Error?> ReloadMailboxesAsync(CancellationToken ct)
+    {
+        var result = await _handlers.GetMailboxes.HandleAsync(new GetMailboxesQuery(), ct);
+        if (!result.IsSuccess)
+            return result.Error;
+
+        AvailableMailboxes.Clear();
+        foreach (var dto in result.Value)
+            AvailableMailboxes.Add(dto);
+        return null;
+    }
+
+    /// <summary>
+    /// Refreshes <see cref="ImporterItems"/>; returns the error when the query failed. A failure
+    /// blocks Save until the page loads again.
+    /// </summary>
     private async Task<Error?> ReloadImportersAsync(CancellationToken ct = default)
     {
         var result = await _handlers.GetImporters.HandleAsync(new GetImportersQuery(), ct);
         if (!result.IsSuccess)
+        {
+            IsLoaded = false;
+            SaveBlockedNotice ??= T(nameof(Strings.Importers_Error_ListLoadFailed));
             return result.Error;
+        }
 
         ImporterItems.Clear();
         foreach (var dto in result.Value)

@@ -1,13 +1,18 @@
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives;
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
+using Rentier.Application.Handlers;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Queries;
+using Rentier.Application.Repositories;
 using Rentier.Desktop.ViewModels;
+using Rentier.Tests.Common.Fakes;
 using Xunit;
 
 namespace Rentier.UnitTests;
@@ -269,5 +274,18 @@ public class HolidaySettingsViewModelTests
         vm.SaveCommand.Execute().Subscribe();
         vm.IsLoading.Should().BeTrue("the gating tests need a save in flight");
         return vm;
+    }
+
+    [Fact]
+    public void Load_RepositoryThrows_ShowsError()
+    {
+        var repository = Substitute.For<IHolidayRepository>();
+        repository.GetHolidayConfAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("Database is locked"));
+        var vm = CreateVm(query: new GetHolidayConfQueryHandler(
+            repository, TestClock.Provider(), NullLogger<GetHolidayConfQueryHandler>.Instance));
+
+        using var _ = vm.Activator.Activate();
+
+        vm.ErrorMessage.Should().Be("Database is locked");
     }
 }

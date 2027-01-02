@@ -26,6 +26,8 @@ public sealed class ProfileSettingsViewModel : BusyViewModelBase, IActivatableVi
     private string _phoneNumber = string.Empty;
     private string _email = string.Empty;
     private string? _successMessage;
+    private bool _isLoaded;
+    private bool _hasLoadFailed;
 
     public string Jmbg
     {
@@ -69,6 +71,20 @@ public sealed class ProfileSettingsViewModel : BusyViewModelBase, IActivatableVi
         private set => this.RaiseAndSetIfChanged(ref _successMessage, value);
     }
 
+    /// <summary>True only after a load succeeded; Save is disabled otherwise.</summary>
+    public bool IsLoaded
+    {
+        get => _isLoaded;
+        private set => this.RaiseAndSetIfChanged(ref _isLoaded, value);
+    }
+
+    /// <summary>True after a load that did not succeed, until the next load starts.</summary>
+    public bool HasLoadFailed
+    {
+        get => _hasLoadFailed;
+        private set => this.RaiseAndSetIfChanged(ref _hasLoadFailed, value);
+    }
+
     /// <summary>Returns a validation error when JMBG is non-empty but not exactly 13 digits.</summary>
     public string? JmbgValidationMessage =>
         !string.IsNullOrEmpty(Jmbg) && (Jmbg.Length != 13 || !Jmbg.All(char.IsDigit))
@@ -97,8 +113,9 @@ public sealed class ProfileSettingsViewModel : BusyViewModelBase, IActivatableVi
                 x => x.Address,
                 x => x.OpstinaCode,
                 x => x.IsLoading,
-                (jmbg, fullName, address, opstina, loading) =>
-                    !loading &&
+                x => x.IsLoaded,
+                (jmbg, fullName, address, opstina, loading, loaded) =>
+                    !loading && loaded &&
                     !string.IsNullOrWhiteSpace(jmbg) && jmbg.Length == 13 && jmbg.All(char.IsDigit) &&
                     !string.IsNullOrWhiteSpace(fullName) &&
                     !string.IsNullOrWhiteSpace(address) &&
@@ -139,11 +156,15 @@ public sealed class ProfileSettingsViewModel : BusyViewModelBase, IActivatableVi
                 string.IsNullOrWhiteSpace(Email) ? null : Email)),
             _ => SuccessMessage = T(nameof(Strings.Profile_Saved_Confirmation)));
 
-    public Task LoadAsync(CancellationToken ct = default) =>
-        RunBusyAsync(
+    public async Task LoadAsync(CancellationToken ct = default)
+    {
+        IsLoaded = false;
+        HasLoadFailed = false;
+        await RunBusyAsync(
             () => _getHandler.HandleAsync(new GetTaxpayerProfileQuery(), ct),
             profile =>
             {
+                IsLoaded = true;
                 if (profile is not { } dto)
                     return;
 
@@ -154,4 +175,6 @@ public sealed class ProfileSettingsViewModel : BusyViewModelBase, IActivatableVi
                 PhoneNumber = dto.PhoneNumber ?? string.Empty;
                 Email = dto.Email ?? string.Empty;
             });
+        HasLoadFailed = !IsLoaded;
+    }
 }

@@ -1,6 +1,9 @@
 using FluentAssertions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Rentier.Application.Enums;
+using Rentier.Application.Common;
 using Rentier.Application.Handlers;
 using Rentier.Application.Queries;
 using Rentier.Application.Repositories;
@@ -18,7 +21,7 @@ public class GetFilingsQueryHandlerTests
 
     public GetFilingsQueryHandlerTests()
     {
-        _sut = new GetFilingsQueryHandler(_repo);
+        _sut = new GetFilingsQueryHandler(_repo, NullLogger<GetFilingsQueryHandler>.Instance);
     }
 
     private static Filing MakeFiling(DateOnly? deadline = null, FilingStatus status = FilingStatus.Init)
@@ -219,5 +222,31 @@ public class GetFilingsQueryHandlerTests
             Arg.Any<FilingSortColumn>(), Arg.Any<bool>(),
             Arg.Any<FilingColumnFilter?>(), Arg.Any<CancellationToken>());
     }
-}
 
+    [Fact]
+    public async Task HandleAsync_RepositoryThrows_ReturnsInfrastructureFailure()
+    {
+        _repo.GetPagedAsync(
+                Arg.Any<int>(), Arg.Any<int>(), Arg.Any<FilingSortColumn>(), Arg.Any<bool>(),
+                columnFilter: Arg.Any<FilingColumnFilter?>(), ct: Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("Database is locked"));
+
+        var result = await _sut.HandleAsync(new GetFilingsQuery(), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.INFRASTRUCTURE_ERROR);
+        result.Error.Message.Should().Be("Database is locked");
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReportFilterRepositoryThrows_ReturnsInfrastructureFailure()
+    {
+        _repo.GetByReportIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("Database is locked"));
+
+        var result = await _sut.HandleAsync(new GetFilingsQuery(ReportIdFilter: Guid.NewGuid()), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.INFRASTRUCTURE_ERROR);
+        result.Error.Message.Should().Be("Database is locked");
+    }
+}

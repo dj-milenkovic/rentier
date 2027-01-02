@@ -1,5 +1,8 @@
 using FluentAssertions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Rentier.Application.Common;
 using Rentier.Application.Handlers;
 using Rentier.Application.Queries;
 using Rentier.Application.Repositories;
@@ -16,7 +19,7 @@ public class GetMailboxesQueryHandlerTests
 
     public GetMailboxesQueryHandlerTests()
     {
-        _handler = new GetMailboxesQueryHandler(_repo);
+        _handler = new GetMailboxesQueryHandler(_repo, NullLogger<GetMailboxesQueryHandler>.Instance);
     }
 
     [Fact]
@@ -53,5 +56,17 @@ public class GetMailboxesQueryHandlerTests
         var dto2 = result.Value.First(d => d.Id == m2.Id);
         dto2.Host.Should().Be("imap.host2.com");
         dto2.Port.Should().Be(143);
+    }
+
+    [Fact]
+    public async Task HandleAsync_RepositoryThrows_ReturnsInfrastructureFailure()
+    {
+        _repo.GetAllAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("Database is locked"));
+
+        var result = await _handler.HandleAsync(new GetMailboxesQuery(), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.INFRASTRUCTURE_ERROR);
+        result.Error.Message.Should().Be("Database is locked");
     }
 }

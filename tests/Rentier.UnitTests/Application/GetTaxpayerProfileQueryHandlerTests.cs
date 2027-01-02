@@ -1,5 +1,8 @@
 using FluentAssertions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Rentier.Application.Common;
 using Rentier.Application.Handlers;
 using Rentier.Application.Queries;
 using Rentier.Application.Repositories;
@@ -15,7 +18,7 @@ public class GetTaxpayerProfileQueryHandlerTests
 
     public GetTaxpayerProfileQueryHandlerTests()
     {
-        _handler = new GetTaxpayerProfileQueryHandler(_repo);
+        _handler = new GetTaxpayerProfileQueryHandler(_repo, NullLogger<GetTaxpayerProfileQueryHandler>.Instance);
     }
 
     [Fact]
@@ -45,5 +48,17 @@ public class GetTaxpayerProfileQueryHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task HandleAsync_RepositoryThrows_ReturnsInfrastructureFailure()
+    {
+        _repo.GetAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("Database is locked"));
+
+        var result = await _handler.HandleAsync(new GetTaxpayerProfileQuery(), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.INFRASTRUCTURE_ERROR);
+        result.Error.Message.Should().Be("Database is locked");
     }
 }

@@ -63,7 +63,7 @@
                   Content="{Binding [Mailboxes_Delete_Button], Source={StaticResource Localizer}}" />
         </StackPanel>
 
-        <TextBlock Text="{Binding ErrorMessage}"
+        <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap"
                    Foreground="{DynamicResource RentierDangerForegroundBrush}"
                    IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <TextBlock Text="{Binding SuccessMessage}"

@@ -11,6 +11,14 @@
     <!-- MaxWidth: full-window text boxes are hard to scan on wide screens. -->
     <StackPanel Spacing="12" Margin="20" MaxWidth="640" HorizontalAlignment="Left">
 
+      <Border IsVisible="{Binding HasLoadFailed}"
+              Background="{DynamicResource RentierDangerBackgroundBrush}"
+              BorderBrush="{DynamicResource RentierDangerForegroundBrush}" BorderThickness="1"
+              CornerRadius="{StaticResource RentierControlCornerRadius}" Padding="12,10">
+        <TextBlock Text="{Binding [Profile_Error_LoadFailed], Source={StaticResource Localizer}}"
+                   Foreground="{DynamicResource RentierTextPrimaryBrush}" TextWrapping="Wrap" />
+      </Border>
+
       <TextBlock Text="{Binding [Profile_Jmbg_Label], Source={StaticResource Localizer}}" />
       <TextBox Text="{Binding Jmbg}" MaxLength="13" />
       <TextBlock Text="{Binding JmbgValidationMessage}"
@@ -39,7 +47,7 @@
       <Button Content="{Binding [Profile_Save_Button], Source={StaticResource Localizer}}"
               Command="{Binding SaveCommand}" />
 
-      <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource RentierDangerForegroundBrush}"
+      <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" Foreground="{DynamicResource RentierDangerForegroundBrush}"
                  IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <TextBlock Text="{Binding SuccessMessage}" Foreground="{DynamicResource RentierSuccessForegroundBrush}"
                  IsVisible="{Binding SuccessMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

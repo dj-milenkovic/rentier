@@ -36,17 +36,23 @@ public class ImporterSettingsViewHeadlessTests
 
     private static ImporterSettingsViewModel CreateVm(
         ICommandHandler<AddImporterCommand, Result<Guid, Error>> add,
-        ILocalizationService localization)
+        ILocalizationService localization,
+        IQueryHandler<GetImportersQuery, Result<IReadOnlyList<ImporterDto>, Error>>? getImporters = null,
+        Result<IReadOnlyList<MailboxDto>, Error>? mailboxes = null)
     {
-        var getImporters = Substitute.For<IQueryHandler<GetImportersQuery, Result<IReadOnlyList<ImporterDto>, Error>>>();
-        getImporters.HandleAsync(Arg.Any<GetImportersQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result<IReadOnlyList<ImporterDto>, Error>.Success(new List<ImporterDto>().AsReadOnly()));
+        if (getImporters is null)
+        {
+            getImporters = Substitute.For<IQueryHandler<GetImportersQuery, Result<IReadOnlyList<ImporterDto>, Error>>>();
+            getImporters.HandleAsync(Arg.Any<GetImportersQuery>(), Arg.Any<CancellationToken>())
+                .Returns(Result<IReadOnlyList<ImporterDto>, Error>.Success(new List<ImporterDto>().AsReadOnly()));
+        }
+
         var getProfile = Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>();
         getProfile.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<TaxpayerProfileDto?, Error>.Success(null));
         var getMailboxes = Substitute.For<IQueryHandler<GetMailboxesQuery, Result<IReadOnlyList<MailboxDto>, Error>>>();
         getMailboxes.HandleAsync(Arg.Any<GetMailboxesQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result<IReadOnlyList<MailboxDto>, Error>.Success(new List<MailboxDto> { Mailbox }.AsReadOnly()));
+            .Returns(mailboxes ?? Result<IReadOnlyList<MailboxDto>, Error>.Success(new List<MailboxDto> { Mailbox }.AsReadOnly()));
 
         return new ImporterSettingsViewModel(
             new ImporterSettingsHandlers(
@@ -212,5 +218,73 @@ public class ImporterSettingsViewHeadlessTests
             .TextWrapping.Should().Be(TextWrapping.Wrap);
 
         window.Close();
+    }
+
+    private static void AssertNoticeShownAndSaveDisabled(Window window, ImporterSettingsViewModel vm, string notice)
+    {
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.IsEffectivelyVisible && t.Text == notice)
+            .TextWrapping.Should().Be(TextWrapping.Wrap);
+        window.GetVisualDescendants().OfType<Button>().Single(b => b.Command == vm.SaveCommand)
+            .IsEffectivelyEnabled.Should().BeFalse();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "The taxpayer profile or mailboxes could not be loaded, so importers cannot be saved. Open this page again to retry. If it keeps failing, Settings → Diagnostics has the log.")]
+    [InlineData("sr-Latn", "Podaci o profilu ili poštanskom sandučetu nisu mogli da se učitaju, pa uvoznik ne može da se sačuva. Ponovo otvorite ovu stranicu da biste pokušali opet. Ako se greška ponavlja, log je u Podešavanja → Dijagnostika.")]
+    public void ImporterSettingsView_MailboxLoadFails_ShowsNoticeAndDisablesSave(string culture, string notice)
+    {
+        var localizer = UseCulture(culture);
+        try
+        {
+            var vm = CreateVm(
+                Substitute.For<ICommandHandler<AddImporterCommand, Result<Guid, Error>>>(), localizer,
+                mailboxes: Result<IReadOnlyList<MailboxDto>, Error>.Failure(Error.Infrastructure("Database is locked")));
+            using var activation = vm.Activator.Activate();
+            Dispatcher.UIThread.RunJobs();
+
+            var window = Show(vm);
+
+            AssertNoticeShownAndSaveDisabled(window, vm, notice);
+            window.Close();
+        }
+        finally
+        {
+            UseCulture("en");
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "The importer list could not be loaded, so it may be out of date and saving is turned off to protect the stored data. Changes you already saved are kept. Open this page again to retry. If it keeps failing, Settings → Diagnostics has the log.")]
+    [InlineData("sr-Latn", "Lista uvoznika nije mogla da se učita, pa je možda zastarela i čuvanje je isključeno da bi se zaštitili sačuvani podaci. Izmene koje ste već sačuvali ostaju sačuvane. Ponovo otvorite ovu stranicu da biste pokušali opet. Ako se greška ponavlja, log je u Podešavanja → Dijagnostika.")]
+    public async Task ImporterSettingsView_ReloadAfterSaveFails_ShowsListNoticeAndDisablesSave(string culture, string notice)
+    {
+        var localizer = UseCulture(culture);
+        try
+        {
+            var getImporters = Substitute.For<IQueryHandler<GetImportersQuery, Result<IReadOnlyList<ImporterDto>, Error>>>();
+            getImporters.HandleAsync(Arg.Any<GetImportersQuery>(), Arg.Any<CancellationToken>())
+                .Returns(
+                    Result<IReadOnlyList<ImporterDto>, Error>.Success([]),
+                    Result<IReadOnlyList<ImporterDto>, Error>.Failure(Error.Infrastructure("Database is locked")));
+            var add = Substitute.For<ICommandHandler<AddImporterCommand, Result<Guid, Error>>>();
+            add.HandleAsync(Arg.Any<AddImporterCommand>(), Arg.Any<CancellationToken>())
+                .Returns(Result<Guid, Error>.Success(Guid.NewGuid()));
+            var vm = CreateVm(add, localizer, getImporters);
+            using var activation = vm.Activator.Activate();
+            Dispatcher.UIThread.RunJobs();
+            var window = Show(vm);
+            vm.DisplayName = "Typed Name";
+
+            await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+            AssertNoticeShownAndSaveDisabled(window, vm, notice);
+            window.Close();
+        }
+        finally
+        {
+            UseCulture("en");
+        }
     }
 }

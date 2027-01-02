@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
 using Rentier.Application.Interfaces;
@@ -11,10 +12,22 @@ public sealed class GetFilingsQueryHandler
 {
     private readonly IFilingRepository _filings;
 
-    public GetFilingsQueryHandler(IFilingRepository filings) => _filings = filings;
+    private readonly ILogger<GetFilingsQueryHandler> _logger;
 
-    public async Task<Result<FilingsPageResult, Error>> HandleAsync(
-        GetFilingsQuery query, CancellationToken ct = default)
+    public GetFilingsQueryHandler(IFilingRepository filings, ILogger<GetFilingsQueryHandler> logger)
+    {
+        _filings = filings;
+        _logger = logger;
+    }
+
+    public Task<Result<FilingsPageResult, Error>> HandleAsync(
+        GetFilingsQuery query, CancellationToken ct = default) =>
+        HandlerHelper.ExecuteAsync<FilingsPageResult>(
+            () => QueryAsync(query, ct),
+            ErrorCodes.INFRASTRUCTURE_ERROR,
+            _logger);
+
+    private async Task<Result<FilingsPageResult, Error>> QueryAsync(GetFilingsQuery query, CancellationToken ct)
     {
         if (query.ReportIdFilter.HasValue)
         {
