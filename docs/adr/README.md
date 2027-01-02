@@ -18,26 +18,88 @@ decided, why, and where it applies. Code comments are banned inside member bodie
 | [0010](0010-logging-and-privacy.md) | Diagnostic logging and privacy |
 | [0011](0011-release-and-updates.md) | Release pipeline, installers and self-updates |
 | [0012](0012-ci-and-tooling.md) | CI, dependency updates, mutation testing and Claude Code hooks |
+| [0013](0013-claude-code-asset-evals.md) | Keep the promptfoo eval harness instead of Microsoft Vally |
 
 ## Writing a new ADR
 
-Copy the shape below to `NNNN-short-title.md` (next free number) and add it to the table.
-Add a decision to an existing ADR when it belongs to that area; start a new one when it
-does not. Name the code it governs by type or member (`ProcessReportsCommandHandler.RecordOutcomeAsync`),
-never by line number.
+Copy the template below to `NNNN-short-title.md` (next free number, never reused) and add it to the
+table.
+
+**These rules replace the older practice** of adding decisions to the ADR for their area. They apply
+from ADR 0013 on. ADRs 0001 to 0012 still use the older format; add no new decisions to them. They
+will be split into one ADR per decision once #355 and #356 merge. Those two were already open when
+the rules changed, so they may still add to the area ADRs, and their decisions are split too.
+
+- **One decision per ADR.** If you are writing "and also", split it.
+- **An Accepted ADR is not rewritten.** Only its status may change, or a note, link or new fact may
+  be added. A changed decision gets a new ADR that supersedes the old one, linked both ways.
+- **List the alternatives**, including "keep the baseline", with honest pros and cons.
+- **Record the accepted risks**, and what would make us revisit the decision.
+- **Facts carry evidence.** Mark each claim as verified (source and date) or not verified. Mark
+  estimates as rough.
+- **Keep the Context neutral**, and write the Decision as "We will ...".
+- Name the code it governs by type or member (`ProcessReportsCommandHandler.RecordOutcomeAsync`),
+  never by line number.
+
+Status goes from Proposed to Accepted, and later possibly to Superseded by NNNN. A proposal can also
+end as Rejected or Withdrawn; keep it, so the reasons are not lost.
+
+Put evidence files in `docs/adr/evidence/NNNN/`. Evidence that contains eval answers goes in
+`evals/results/adr-NNNN-.../` instead, because eval fixtures include `docs/` but not `evals/`.
 
 ```markdown
-# NNNN. Title
+# NNNN. Short title that states the decision
 
-- Status: Accepted
-- Date: YYYY-MM-DD
+| | |
+|---|---|
+| Status | Proposed / Accepted / Rejected / Withdrawn / Superseded by NNNN |
+| Decision | One-sentence summary. |
+| Proposed date | YYYY-MM-DD |
+| Decision date | YYYY-MM-DD |
+| Deciders | Who approved it |
+| Proposed by | Name |
+| Source | Issue, PR or discussion |
+| Evidence | Link to the evidence files |
+| Supersedes / Superseded by | Link, both ways (omit if none) |
 
 ## Context
-What forces the decision: the problem, constraints, what goes wrong otherwise.
+Neutral facts and constraints. What is the problem, and what limits us?
 
 ## Decision
-The decisions, one bullet each, each naming the code it governs.
+"We will ...". The decision, why, and any conditions.
+
+## Options considered
+
+| # | Option | Affected behaviour | Effort (rough) |
+|---|---|---|---|
+| Baseline | ... | ... | ... |
+| A | ... | ... | ... |
+
+### Baseline: name
+- ➕ Pro
+- ➖ Con
+
+### A: name
+- ➕ Pro
+- ➖ Con
 
 ## Consequences
-What becomes easier or harder; what a change to this area must keep true.
+
+**Easier**
+- ...
+
+**Harder / accepted risks**
+- Include one-way paths.
+
+**Follow-ups / revisit triggers**
+- What would make us revisit this decision?
+
+## Verification
+
+| Claim | Status |
+|---|---|
+| ... | ✅ Verified (source, date) / ⚠️ Not verified |
+
+## Governance
+Optional: only when the decision needs active enforcement (a test, a CI check, a review rule).
 ```

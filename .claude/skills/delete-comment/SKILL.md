@@ -46,7 +46,7 @@ Read which way the count moved:
 
 - **Grew** (the new lines are listed): an inline comment was added. Remove it and say the
   thing in code (a name, an extracted method or constant, a type, a test name), or, if it is a
-  non-obvious *why*, record it in the ADR for that area (step 3). Do not raise the baseline.
+  non-obvious *why*, record it in an ADR (step 3). Do not raise the baseline.
 - **Shrank**: comments were removed. First compare the removed comments against the Keep row
   (`git diff HEAD -- '*.cs'`), run Verify step 3 (the empty-block check), and restore any Keep
   comment, because a deleted sole comment of a block passes every other check. Lock the gain in
@@ -94,11 +94,13 @@ The hook reads the working tree, not the staged snapshot; CI is the authority.
    failure, what is never thrown, units, ranges) are allowed: keep them, and shorten them if
    they also narrate the implementation.
 
-3. **Decision records → ADRs.** Find the matching area in `docs/adr/README.md` and add a bullet
-   to that ADR's *Decision* section, naming the code by type or member (never a line number).
-   Merge duplicates: the same rationale repeated in several files becomes one bullet. Where it
-   touches a tax rule, link the matching section of `rentier-tax-rules` instead of restating it.
-   Start a new ADR (next number, template in the README) only when no area fits.
+3. **Decision records → ADRs.** First check `docs/adr/README.md`: if an ADR already records the
+   decision, write nothing new. Otherwise write a new ADR (next free number, template and rules in
+   the README) and add it to the table: one decision per ADR, naming the code by type or member
+   (never a line number). Do not add decisions to an Accepted ADR; if the decision has changed,
+   the new ADR supersedes the old one, linked both ways. Merge duplicates: the same rationale
+   repeated in several files becomes one ADR. Where it touches a tax rule, link the matching
+   section of `rentier-tax-rules` instead of restating it.
 
 4. **Excuses → issue drafts.** Do not file issues unless the user asked. Draft each with a
    title, the hack (file and member), why it is a problem (correctness, flakiness, layering, a
@@ -152,5 +154,5 @@ The hook reads the working tree, not the staged snapshot; CI is the authority.
 
 Inside a member body: don't. Rename, extract a well-named method or constant, encode the
 invariant in a type, or write the test that would fail without the code. If the *why* still
-needs words, it is a decision: put it in the ADR for that area. The ratchet covers code you
+needs words, it is a decision: record it in an ADR (step 3). The ratchet covers code you
 write or change; do not delete unrelated comments in passing, run this skill for that.

@@ -1,0 +1,16 @@
+name: tax-deadline-lift
+evals:
+  - tax-knowledge-deadline-chain.eval.yaml
+vary:
+  - /environment/commands
+baseline: without
+variants:
+  without:
+    environment:
+      commands:
+        - node __SPIKE__/overlay.cjs
+          --orphan skill:rentier-tax-rules
+  with:
+    environment:
+      commands:
+        - node __SPIKE__/overlay.cjs --orphan
