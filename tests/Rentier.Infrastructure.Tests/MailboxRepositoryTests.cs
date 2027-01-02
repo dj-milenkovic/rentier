@@ -17,7 +17,6 @@ public class MailboxRepositoryTests : IAsyncLifetime
     private AppDbContext _context = null!;
     private MailboxRepository _repository = null!;
 
-    [Fact]
     public async ValueTask InitializeAsync()
     {
         _connection = new SqliteConnection("Data Source=:memory:");
@@ -32,7 +31,6 @@ public class MailboxRepositoryTests : IAsyncLifetime
         _repository = new MailboxRepository(new TestDbContextFactory(_connection));
     }
 
-    [Fact]
     public async ValueTask DisposeAsync()
     {
         await _context.DisposeAsync();
