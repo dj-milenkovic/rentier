@@ -11,4 +11,5 @@ public sealed record ImporterDto(
     string FromFilter,
     string SubjectFilter,
     string AttachmentRegex,
-    string PaymentNotes);
+    string PaymentNotes,
+    string ExpectedAccountIds);

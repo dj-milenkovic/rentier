@@ -83,8 +83,9 @@ Rule and rationale: `docs/adr/0001-code-comments.md`. Make the code say it first
 extracted methods, named constants, types, tests). This applies to C# you write or change;
 do not delete unrelated comments in passing (use `/delete-comment`). Then:
 - **Tautology / stale** (restates the code, cites task ids or history) → don't write it.
-- **Decision** (a non-obvious *why*) → add it to the matching ADR in `docs/adr/` (index in
-  `docs/adr/README.md`), naming the code by type/member, not line number.
+- **Decision** (a non-obvious *why*) → record it in a new ADR in `docs/adr/`, one decision per ADR
+  (template and rules in `docs/adr/README.md`), naming the code by type/member, not line number.
+  Do not add decisions to an Accepted ADR; a changed decision gets a new ADR that supersedes it.
 - **Excuse** (`for now`, `kept for compatibility`, `fire-and-forget`) → fix the code, or
   propose an issue; never leave the comment.
 - Above a declaration, only a caller-facing contract (what it returns on failure, never
@@ -174,7 +175,7 @@ incremental refresh, and says so if the graph is still stale. For codebase quest
 - **`README.md`, `docs/en-US/GETTING-STARTED.md`, `docs/en-US/IBKR-SETUP.md`,
   `docs/en-US/TAX-OVERVIEW.md`** — product and domain documentation (Serbian
   translations live in parallel under `docs/sr-RS/`).
-- **`docs/adr/`** — architecture decision records, grouped by area. Read the relevant one
+- **`docs/adr/`** — architecture decision records, indexed in its `README.md`. Read the relevant one
   before changing report processing, exchange rates, persistence, sync, startup, or release.
 - **`docs/TESTING.md`** — test types, frameworks, trait/CI contract, and the
   add-X-add-Y checklist. Read before writing or reviewing tests.

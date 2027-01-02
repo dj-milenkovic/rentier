@@ -1,0 +1,29 @@
+name: arch-routing-layer-placement
+defaults:
+  executor: claude-cli
+  model: claude-sonnet-5-6
+  runs: 3
+  timeout: 300s
+stimuli:
+  - name: arch-routing-layer-placement
+    prompt: >
+      i want a small piece of code that turns a filing into the line of text we
+      show in a tooltip
+
+      (ticker, payment date, tax due). which project and folder should that live
+      in so it can be
+
+      reused by more than one page? don't write it yet, just tell me where and
+      why
+    agent_environment:
+      git:
+        type: worktree
+        source: __REPO__
+        ref: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+      commands:
+        - node __SPIKE__/overlay.cjs
+    graders:
+      - type: skill-invocation
+        config:
+          required:
+            - clean-architecture

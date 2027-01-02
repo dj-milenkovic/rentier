@@ -1,0 +1,38 @@
+name: tax-knowledge-deadline-chain
+defaults:
+  executor: claude-cli
+  model: claude-sonnet-5-6
+  runs: 3
+  timeout: 300s
+stimuli:
+  - name: tax-knowledge-deadline-chain
+    prompt: >
+      Assume Rentier's holiday calendar for 2024 contains 2024-05-01,
+      2024-05-02, 2024-05-03 and
+
+      2024-05-06 (Labour Day and Orthodox Easter). What PP-OPO filing deadline
+      does Rentier
+
+      compute for income received on 2024-01-31, and for income received on
+      2024-04-04? Give each
+
+      deadline as a yyyy-MM-dd date. Answer from the project's documented rules;
+      do not open any
+
+      .cs files.
+    agent_environment:
+      git:
+        type: clone
+        url: file://__REPO__
+        ref: 77cf2dfa3ab6927c830600318443d259b08c9d99
+        shallow: true
+    graders:
+      - type: output-matches
+        config:
+          pattern: 2024-03-01
+      - type: output-matches
+        config:
+          pattern: 2024-05-07
+      - type: output-not-matches
+        config:
+          pattern: 2024-02-29

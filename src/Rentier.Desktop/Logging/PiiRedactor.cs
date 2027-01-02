@@ -25,9 +25,10 @@ internal static partial class PiiRedactor
     [GeneratedRegex(@"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", RegexOptions.CultureInvariant, TIMEOUT_MS)]
     private static partial Regex EmailAddress();
 
-    // Interactive Brokers account ids: U1234567, F1234567, paper accounts DU1234567 / DF1234567.
+    // Interactive Brokers account ids: U1234567, F1234567, paper accounts DU1234567 / DF1234567, and
+    // the masked form on statements, U***4567. A single asterisk is left alone: it is ordinary text (f*1000).
     // Lookarounds instead of \b so ids inside statement file names (U1234567_20250101.csv) match.
-    [GeneratedRegex(@"(?<![A-Za-z0-9])(?:[Dd]?[UuFf]|[Dd])\d{6,9}(?!\d)", RegexOptions.CultureInvariant, TIMEOUT_MS)]
+    [GeneratedRegex(@"(?<![A-Za-z0-9])(?:[Dd]?[UuFf]|[Dd])(?:\d{6,9}|\*{2,}\d{4,8})(?!\d)", RegexOptions.CultureInvariant, TIMEOUT_MS)]
     private static partial Regex BrokerAccountId();
 
     // IBAN: country code, check digits, 11–30 alphanumerics, compact or in groups of four

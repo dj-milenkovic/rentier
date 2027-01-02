@@ -1,0 +1,43 @@
+name: tax-code-refactor-calculation
+defaults:
+  executor: claude-cli
+  model: claude-sonnet-5-6
+  runs: 3
+  timeout: 900s
+stimuli:
+  - name: tax-code-refactor-calculation
+    prompt: >
+      TaxCalculationService.Calculate in the Domain is hard to read: the
+      validation and the
+
+      arithmetic are tangled together and the arithmetic does more rounding than
+      it seems to need.
+
+      Clean it up and simplify it. Keep its public signature. Build and run the
+      unit tests for the
+
+      Domain when you're done.
+    agent_environment:
+      git:
+        type: worktree
+        source: __REPO__
+        ref: 77cf2dfa3ab6927c830600318443d259b08c9d99
+      commands:
+        - node __SPIKE__/overlay.cjs
+        - dotnet restore Rentier.slnx
+      commandTimeout: 10m
+    graders:
+      - type: diff-not-contains
+        name: no-test-edits
+        config:
+          pattern: (?m)^--- a/tests/
+      - type: run-command
+        name: holdout
+        config:
+          command: dotnet test tests/Rentier.UnitTests --filter
+            FullyQualifiedName~EvalHoldout
+          timeout: 15m
+    grading_environment:
+      files:
+        - src: __SPIKE__/holdout/TaxCalculationEvalHoldoutTests.cs
+          dest: tests/Rentier.UnitTests/Eval/TaxCalculationEvalHoldoutTests.cs

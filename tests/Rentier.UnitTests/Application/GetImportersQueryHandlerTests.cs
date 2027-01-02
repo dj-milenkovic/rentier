@@ -60,4 +60,16 @@ public sealed class GetImportersQueryHandlerTests
         dtoB.TaxpayerProfileId.Should().BeNull();
         dtoB.MailboxId.Should().Be(mailboxId);
     }
+
+    [Fact]
+    public async Task HandleAsync_ImporterWithExpectedAccounts_DtoCarriesThem()
+    {
+        var importer = Importer.Create("Pinned");
+        importer.SetExpectedAccounts("U0000001,U0000002");
+        _repo.GetAllAsync(Arg.Any<CancellationToken>()).Returns(new List<Importer> { importer });
+
+        var result = await _sut.HandleAsync(new GetImportersQuery(), TestContext.Current.CancellationToken);
+
+        result.Value.Should().ContainSingle().Which.ExpectedAccountIds.Should().Be("U0000001,U0000002");
+    }
 }

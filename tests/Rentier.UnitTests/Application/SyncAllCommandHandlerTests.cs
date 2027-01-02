@@ -116,6 +116,19 @@ public class SyncAllCommandHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_ReportRejected_AddsRejectionToErrors()
+    {
+        var processHandler = MakeProcessReportsHandler(
+            Result<ProcessReportsResult, Error>.Success(new ProcessReportsResult(0, 0, 1, [],
+                Rejections: [new ReportRejection(Guid.NewGuid(), "stmt.csv", new Error("ANY_CODE", "Not accepted"), "Broker A")])));
+
+        var result = await CreateHandler(processHandler: processHandler)
+            .HandleAsync(DefaultCommand(), NoProgress(), TestContext.Current.CancellationToken);
+
+        result.Value.Errors.Should().Equal("Report 'stmt.csv' (importer 'Broker A'): processing error — Not accepted.");
+    }
+
+    [Fact]
     public async Task HandleAsync_ProcessFails_ErrorInResult()
     {
         var processHandler = MakeProcessReportsHandler(

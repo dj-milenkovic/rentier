@@ -290,7 +290,7 @@ public class ProcessReportsProgressTests
         var perReport = reported.Where(e => e.Message.StartsWith("Report '")).ToList();
         perReport.Should().HaveCount(1);
         perReport[0].Severity.Should().Be(SyncProgressSeverity.Error);
-        perReport[0].Message.Should().StartWith("Report 'parse-fail.csv': processing error —");
+        perReport[0].Message.Should().StartWith("Report 'parse-fail.csv' (importer 'Test Importer'): processing error —");
     }
 
     [Fact]

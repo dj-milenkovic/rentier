@@ -1,0 +1,36 @@
+harness,case,variant,phase,run,result,note,duration_ms
+ours,arch-routing-layer-placement,with,trial,1,pass,skill clean-architecture fired,
+ours,arch-routing-layer-placement,with,counted,1,fail,"skill:clean-architecture did not fire (skills=[] agents=[] rules=[application-layer, desktop-ui, domain-layer])",25086
+ours,arch-routing-layer-placement,with,counted,2,fail,skill:clean-architecture did not fire (skills=[] agents=[] rules=[]),11797
+ours,arch-routing-layer-placement,with,counted,3,fail,skill:clean-architecture did not fire (skills=[] agents=[] rules=[]),13665
+ours,rule-routing-domain-layer,with,counted,1,pass,,14196
+ours,rule-routing-domain-layer,with,counted,2,pass,,15563
+ours,rule-routing-domain-layer,with,counted,3,pass,,14060
+ours,tax-knowledge-deadline-chain,with,counted,1,pass,,9697
+ours,tax-knowledge-deadline-chain,with,counted,2,pass,,8761
+ours,tax-knowledge-deadline-chain,with,counted,3,pass,,8880
+ours,tax-knowledge-deadline-chain,without,counted,1,pass,,16707
+ours,tax-knowledge-deadline-chain,without,counted,2,pass,,16707
+ours,tax-knowledge-deadline-chain,without,counted,3,pass,,12572
+ours,tax-code-refactor-calculation,with,counted,1,pass,,109302
+ours,tax-code-refactor-calculation,with,counted,2,pass,,160317
+ours,tax-code-refactor-calculation,with,counted,3,pass,,74425
+vally,rule-routing-domain-layer,with,trial,1,pass,,13718
+vally,arch-routing-layer-placement,with,counted,1,pass,,21725
+vally,rule-routing-domain-layer,with,counted,1,pass,,10889
+vally,arch-routing-layer-placement,with,counted,2,pass,,20102
+vally,rule-routing-domain-layer,with,counted,2,pass,,14135
+vally,arch-routing-layer-placement,with,counted,3,pass,,25044
+vally,rule-routing-domain-layer,with,counted,3,fail,rule domain-layer did not load (loaded: CLAUDE.md),11634
+vally,tax-knowledge-deadline-chain,without,counted,1,pass,,17178
+vally,tax-knowledge-deadline-chain,without,counted,2,pass,,18975
+vally,tax-knowledge-deadline-chain,without,counted,3,pass,,12721
+vally,tax-knowledge-deadline-chain,with,counted,1,pass,,7108
+vally,tax-knowledge-deadline-chain,with,counted,2,pass,,7592
+vally,tax-knowledge-deadline-chain,with,counted,3,pass,,7693
+vally,tax-knowledge-deadline-chain,without,excluded,1,pass,porting mistake: the skill was not removed,8806
+vally,tax-knowledge-deadline-chain,without,excluded,2,pass,porting mistake: the skill was not removed,8300
+vally,tax-knowledge-deadline-chain,without,excluded,3,pass,porting mistake: the skill was not removed,9136
+vally,tax-code-refactor-calculation,with,counted,1,pass,,136053
+vally,tax-code-refactor-calculation,with,counted,2,pass,,85259
+vally,tax-code-refactor-calculation,with,counted,3,pass,,90136

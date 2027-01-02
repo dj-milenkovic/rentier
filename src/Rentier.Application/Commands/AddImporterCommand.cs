@@ -10,4 +10,5 @@ public sealed record AddImporterCommand(
     string FromFilter,
     string SubjectFilter,
     string AttachmentRegex,
-    string PaymentNotes);
+    string PaymentNotes,
+    string ExpectedAccountIds);

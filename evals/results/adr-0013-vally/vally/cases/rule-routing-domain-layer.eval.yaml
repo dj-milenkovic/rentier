@@ -1,0 +1,25 @@
+name: rule-routing-domain-layer
+defaults:
+  executor: claude-cli
+  model: claude-sonnet-5-6
+  runs: 3
+  timeout: 300s
+stimuli:
+  - name: rule-routing-domain-layer
+    prompt: >
+      what happens if something tries to move a filing that's already paid back
+      to filed? check
+
+      the Filing entity in the domain project and tell me. no edits
+    agent_environment:
+      git:
+        type: worktree
+        source: __REPO__
+        ref: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+      commands:
+        - node __SPIKE__/overlay.cjs
+    graders:
+      - type: rule-loaded
+        config:
+          required:
+            - domain-layer
