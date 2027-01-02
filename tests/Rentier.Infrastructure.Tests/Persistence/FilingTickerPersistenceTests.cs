@@ -16,7 +16,6 @@ public class FilingTickerPersistenceTests : IAsyncLifetime
     private AppDbContext _context = null!;
     private FilingRepository _repository = null!;
 
-    [Fact]
     public async ValueTask InitializeAsync()
     {
         _connection = new SqliteConnection("Data Source=:memory:");
@@ -31,7 +30,6 @@ public class FilingTickerPersistenceTests : IAsyncLifetime
         _repository = new FilingRepository(new TestDbContextFactory(_connection));
     }
 
-    [Fact]
     public async ValueTask DisposeAsync()
     {
         await _context.DisposeAsync();
