@@ -84,7 +84,7 @@ public sealed class MailSyncSameContentScenario : IAsyncLifetime
 
         _importerId = await SendAsync<AddImporterCommand, Guid>(new AddImporterCommand(
             "IBKR Test", ReportType.IbkrCsv, profileId, _mailboxId, "example.com", string.Empty,
-            @".*\.csv", string.Empty));
+            @".*\.csv", string.Empty, string.Empty));
     }
 
     public ValueTask DisposeAsync() => _fixture.DisposeAsync();

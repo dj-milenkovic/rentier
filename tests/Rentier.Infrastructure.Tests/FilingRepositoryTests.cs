@@ -21,8 +21,8 @@ public class FilingRepositoryTests : IAsyncLifetime
     private SqliteConnection _connection = null!;
     private AppDbContext _context = null!;
     private FilingRepository _repository = null!;
+    private SqlCaptureInterceptor _repositorySql = null!;
 
-    [Fact]
     public async ValueTask InitializeAsync()
     {
         _connection = new SqliteConnection("Data Source=:memory:");
@@ -34,10 +34,15 @@ public class FilingRepositoryTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        _repository = new FilingRepository(new TestDbContextFactory(_connection));
+
+        _repositorySql = new SqlCaptureInterceptor();
+        _repository = new FilingRepository(new TestDbContextFactory(
+            new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(_connection)
+                .AddInterceptors(_repositorySql)
+                .Options));
     }
 
-    [Fact]
     public async ValueTask DisposeAsync()
     {
         await _context.DisposeAsync();
@@ -49,12 +54,12 @@ public class FilingRepositoryTests : IAsyncLifetime
 
     private static Filing MakeFiling(
         Guid profileId, string entity = "ACME", DateOnly? date = null, decimal gross = 1000m,
-        string? currency = "USD", IncomeType incomeType = IncomeType.Dividend)
+        string? currency = "USD", IncomeType incomeType = IncomeType.Dividend, Guid? reportId = null)
     {
         var d = date ?? new DateOnly(2024, 6, 15);
         return Filing.CreateFromIncome(
             new FilingInfo(incomeType, entity, d, gross, 150m, 150m, 0m),
-            profileId, d.AddDays(30), new FilingProvenance(IncomeCurrency: currency));
+            profileId, d.AddDays(30), new FilingProvenance(ReportId: reportId, IncomeCurrency: currency));
     }
 
     private static IncomeEventKey Key(
@@ -703,6 +708,124 @@ public class FilingRepositoryTests : IAsyncLifetime
         await _repository.DeleteByReportIdsAsync([], ct);
 
         (await _repository.GetAllAsync(ct)).Should().HaveCount(3);
+    }
+
+    private async Task<(Guid ProfileId, Guid ReportAId, Guid ReportBId)> SeedTwoReportsAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (importer, reportA, profile) = await SeedReportAsync();
+        var reportB = Report.Create(importer.Id, "second.csv", null, null, TestClock.TODAY);
+        await _context.Reports.AddAsync(reportB, ct);
+        await _context.SaveChangesAsync(ct);
+        return (profile.Id, reportA.Id, reportB.Id);
+    }
+
+    [Fact]
+    public async Task GetAggregatesByReportIdsAsync_TwoReports_ReturnsCountAndEarliestIncomeDatePerReport()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (profileId, reportAId, reportBId) = await SeedTwoReportsAsync();
+        await _repository.AddAsync(MakeFiling(profileId, "Later", new DateOnly(2027, 1, 2), reportId: reportAId), ct);
+        await _repository.AddAsync(MakeFiling(profileId, "Earlier", new DateOnly(2026, 12, 31), reportId: reportAId), ct);
+        await _repository.AddAsync(MakeFiling(profileId, "Single", new DateOnly(2026, 11, 20), reportId: reportBId), ct);
+
+        var result = await _repository.GetAggregatesByReportIdsAsync([reportAId, reportBId], ct);
+
+        result.Should().Equal(new Dictionary<Guid, (int Count, DateOnly? EarliestDate)>
+        {
+            [reportAId] = (2, new DateOnly(2026, 12, 31)),
+            [reportBId] = (1, new DateOnly(2026, 11, 20)),
+        });
+    }
+
+    [Fact]
+    public async Task GetAggregatesByReportIdsAsync_PaidFilingOnTheSameDate_IsCounted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, report, profile) = await SeedReportAsync();
+        var date = new DateOnly(2026, 12, 31);
+        var paid = MakeFiling(profile.Id, "Paid", date, reportId: report.Id);
+        paid.AdvanceStatus(FilingStatus.Filed);
+        paid.AdvanceStatus(FilingStatus.Paid);
+        await _repository.AddAsync(MakeFiling(profile.Id, "Unpaid", date, reportId: report.Id), ct);
+        await _repository.AddAsync(paid, ct);
+
+        var result = await _repository.GetAggregatesByReportIdsAsync([report.Id], ct);
+
+        result.Should().Equal(new Dictionary<Guid, (int Count, DateOnly? EarliestDate)>
+        {
+            [report.Id] = (2, date),
+        });
+    }
+
+    [Fact]
+    public async Task GetAggregatesByReportIdsAsync_SeveralReports_RunsOneGroupedQuery()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (report1, report2, report3) = await SeedThreeReportsWithOneFilingEachAsync();
+        _repositorySql.Clear();
+
+        await _repository.GetAggregatesByReportIdsAsync([report1.Id, report2.Id, report3.Id], ct);
+
+        _repositorySql.Commands.Should().ContainSingle().Which.Should().Contain("GROUP BY");
+    }
+
+    [Fact]
+    public async Task GetAggregatesByReportIdsAsync_ReportWithoutFilings_IsAbsentFromResult()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (profileId, reportAId, emptyReportId) = await SeedTwoReportsAsync();
+        await _repository.AddAsync(MakeFiling(profileId, reportId: reportAId), ct);
+
+        var result = await _repository.GetAggregatesByReportIdsAsync([reportAId, emptyReportId], ct);
+
+        result.Keys.Should().BeEquivalentTo([reportAId]);
+    }
+
+    [Fact]
+    public async Task GetAggregatesByReportIdsAsync_ManualFilingWithoutReport_IsNotCounted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, report, profile) = await SeedReportAsync();
+        await _repository.AddAsync(MakeFiling(profile.Id, "FromReport", new DateOnly(2027, 1, 2), reportId: report.Id), ct);
+        await _repository.AddAsync(MakeFiling(profile.Id, "Manual", new DateOnly(2026, 12, 31)), ct);
+
+        var result = await _repository.GetAggregatesByReportIdsAsync([report.Id], ct);
+
+        result.Should().Equal(new Dictionary<Guid, (int Count, DateOnly? EarliestDate)>
+        {
+            [report.Id] = (1, new DateOnly(2027, 1, 2)),
+        });
+    }
+
+    [Fact]
+    public async Task GetAggregatesByReportIdsAsync_ReportNotRequested_IsAbsentFromResult()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (report1, _, report3) = await SeedThreeReportsWithOneFilingEachAsync();
+
+        var result = await _repository.GetAggregatesByReportIdsAsync([report1.Id, report3.Id], ct);
+
+        result.Keys.Should().BeEquivalentTo([report1.Id, report3.Id]);
+    }
+
+    [Fact]
+    public async Task GetAggregatesByReportIdsAsync_EmptyIds_ReturnsEmpty()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await SeedThreeReportsWithOneFilingEachAsync();
+
+        var result = await _repository.GetAggregatesByReportIdsAsync([], ct);
+
+        result.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetAggregatesByReportIdsAsync_EmptyIds_RunsNoQuery()
+    {
+        await _repository.GetAggregatesByReportIdsAsync([], TestContext.Current.CancellationToken);
+
+        _repositorySql.Commands.Should().BeEmpty();
     }
 
     [Fact]

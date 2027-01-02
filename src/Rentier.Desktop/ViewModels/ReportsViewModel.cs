@@ -167,17 +167,27 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
         {
             var command = new ImportReportCommand(selection.ImporterId, selection.FileName, selection.Content);
             var result = await BackgroundWork.RunAsync(() => _handlers.ImportReport.HandleAsync(command, ct), ct);
-            var errorToPreserve = result.IsSuccess ? null : DescribeImportError(result.Error, selection.FileName);
+            var errorToPreserve = result.IsSuccess ? null : ImportErrorText(result.Error, selection.FileName);
             await LoadPageAsync(ct);
             if (errorToPreserve is not null)
                 ErrorMessage = errorToPreserve;
         });
     }
 
-    private string DescribeImportError(Error error, string fileName) =>
-        error.Code == ErrorCodes.REPORT_IMPORT_DUPLICATE
-            ? string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.Reports_Import_Error_Duplicate)), fileName)
-            : error.Message;
+    private string ImportErrorText(Error error, string fileName) => error.Code switch
+    {
+        ErrorCodes.REPORT_IMPORT_DUPLICATE => string.Format(
+            CultureInfo.CurrentCulture, T(nameof(Strings.Reports_Import_Error_Duplicate)), fileName),
+        ErrorCodes.REPORT_IMPORT_INVALID_CSV => T(nameof(Strings.Reports_Import_Error_InvalidCsv)),
+        ErrorCodes.REPORT_PROCESS_ACCOUNT_MISMATCH => T(nameof(Strings.Reports_Import_Error_AccountMismatch)),
+        ErrorCodes.REPORT_PROCESS_ACCOUNT_MISSING => T(nameof(Strings.Reports_Import_Error_AccountMissing)),
+        ErrorCodes.REPORT_PROCESS_NO_TAXPAYER => T(nameof(Strings.Reports_Import_Error_NoTaxpayer)),
+        ErrorCodes.REPORT_PROCESS_NO_INCOME_PROCESSED => T(nameof(Strings.Reports_Import_Error_NoIncomeProcessed)),
+        ErrorCodes.REPORT_PROCESS_NO_ATTACHMENT
+            or ErrorCodes.IMPORTER_NOT_FOUND
+            or ErrorCodes.REPORT_PROCESS_PARSE_FAILED => T(nameof(Strings.Reports_Import_Error_Rejected)),
+        _ => error.Message,
+    };
 
     private async Task DeleteAsync(Guid reportId, CancellationToken ct = default)
     {

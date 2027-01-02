@@ -273,6 +273,119 @@ public sealed class ImporterTests
         importer.LastSyncedUid.Should().Be(5_000);
     }
 
+    [Fact]
+    public void Create_NewImporter_HasNoExpectedAccounts()
+    {
+        Importer.Create("IBKR").ExpectedAccountIds.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SetExpectedAccounts_ValidText_StoresCanonicalIds()
+    {
+        var importer = Importer.Create("IBKR");
+
+        importer.SetExpectedAccounts(" u0000001 ; U0000002; U0000001");
+
+        importer.ExpectedAccountIds.Should().Be("U0000001,U0000002");
+    }
+
+    [Fact]
+    public void SetExpectedAccounts_EmptyText_ClearsAccounts()
+    {
+        var importer = Importer.Create("IBKR");
+        importer.SetExpectedAccounts("U0000001");
+
+        importer.SetExpectedAccounts("");
+
+        importer.ExpectedAccountIds.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SetExpectedAccounts_InvalidText_ThrowsDomainException()
+    {
+        var act = () => Importer.Create("IBKR").SetExpectedAccounts("X123");
+
+        act.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void SetExpectedAccounts_InvalidText_MessageDoesNotEchoInput()
+    {
+        var act = () => Importer.Create("IBKR").SetExpectedAccounts("U0000001, X123");
+
+        act.Should().Throw<DomainException>().Which.Message.Should().NotContainAny("U0000001", "X123");
+    }
+
+    [Fact]
+    public void SetExpectedAccounts_InvalidText_KeepsStoredAccounts()
+    {
+        var importer = Importer.Create("IBKR");
+        importer.SetExpectedAccounts("U0000001");
+
+        var act = () => importer.SetExpectedAccounts("X123");
+
+        act.Should().Throw<DomainException>();
+        importer.ExpectedAccountIds.Should().Be("U0000001");
+    }
+
+    [Fact]
+    public void SetExpectedAccounts_AfterSync_KeepsLastSyncedUid()
+    {
+        var importer = SyncedImporter();
+
+        importer.SetExpectedAccounts("U0000001");
+
+        importer.LastSyncedUid.Should().Be(5_000);
+    }
+
+    [Fact]
+    public void CheckStatementAccounts_NoPin_ReturnsNotPinned()
+    {
+        Importer.Create("IBKR").CheckStatementAccounts(["U0000001"], hasUnreadableAccount: false).Should().Be(AccountCheck.NotPinned);
+    }
+
+    [Theory]
+    [InlineData("U0000001", AccountCheck.Accepted)]
+    [InlineData("U0000002", AccountCheck.Mismatch)]
+    public void CheckStatementAccounts_Pinned_ComparesWithStoredAccounts(string statementAccount, AccountCheck expected)
+    {
+        var importer = Importer.Create("IBKR");
+        importer.SetExpectedAccounts("U0000001");
+
+        importer.CheckStatementAccounts([statementAccount], hasUnreadableAccount: false).Should().Be(expected);
+    }
+
+    [Fact]
+    public void CheckStatementAccounts_ExpectedAccountBesideUnreadableOne_ReturnsMismatch()
+    {
+        var importer = Importer.Create("IBKR");
+        importer.SetExpectedAccounts("U0000001");
+
+        importer.CheckStatementAccounts(["U0000001"], hasUnreadableAccount: true).Should().Be(AccountCheck.Mismatch);
+    }
+
+    [Fact]
+    public void SetExpectedAccounts_SeparatorsOnly_ThrowsAndKeepsTheCheckOn()
+    {
+        var importer = Importer.Create("IBKR");
+        importer.SetExpectedAccounts("U0000001");
+
+        var act = () => importer.SetExpectedAccounts(", ;");
+
+        act.Should().Throw<DomainException>();
+        importer.ExpectedAccountIds.Should().Be("U0000001");
+    }
+
+    [Fact]
+    public void SetExpectedAccounts_TenLongestIds_FitsTheStoredLength()
+    {
+        var importer = Importer.Create("IBKR");
+
+        importer.SetExpectedAccounts(string.Join(",", Enumerable.Range(1, 10).Select(n => $"DU***000000{n:D2}")));
+
+        importer.ExpectedAccountIds.Length.Should().BeLessThanOrEqualTo(200);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("IBKR")]

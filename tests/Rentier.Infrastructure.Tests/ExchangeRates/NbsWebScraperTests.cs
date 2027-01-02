@@ -363,6 +363,31 @@ public class NbsWebScraperTests
     }
 
     [Fact]
+    public async Task FetchRateAsync_CallerCancels_ThrowsOperationCanceled()
+    {
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var s = Build(new RecordingHandler(_ =>
+        {
+            caller.Cancel();
+            throw new TaskCanceledException("cancelled", null, caller.Token);
+        }));
+
+        var act = () => s.Scraper.FetchRateAsync(Jan15, "USD", caller.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task FetchRateAsync_TimeoutWithoutCallerCancelling_ReturnsNbsHttpError()
+    {
+        var s = Build(new RecordingHandler(_ => throw new TaskCanceledException("timed out")));
+
+        var result = await FetchAsync(s, Jan15, "USD");
+
+        result.Error.Code.Should().Be(ErrorCodes.NBS_HTTP_ERROR);
+    }
+
+    [Fact]
     public async Task FetchRateAsync_Http500UnderThaiCulture_MessageQuotesGregorianDate()
     {
         using var _ = new CultureScope("th-TH");

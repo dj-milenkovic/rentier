@@ -61,10 +61,14 @@ unrelated hierarchies, and cancellation must stay distinguishable from failure.
 - **What reaches a log.** Log entries carry error codes, never raw exception or parser
   messages: those can include platform and account details (credential stores), environment
   details, internal URLs and paths (updater), or statement content (parser). The exception is
-  attached to the log call; its message is never put in the template. An `Error.Message`
-  returned to the caller may still carry such text (for example `PARSE_EXCEPTION` from
-  `IbkrCsvParser`); the user sees it and the report records it, so it must never be copied
-  into a log call. See [0010](0010-logging-and-privacy.md).
+  attached to the log call; its message is never put in the template. Other
+  `Error.Message` values can still quote statement content; the user sees them and the report
+  records them, so they must never be copied into a log call. See [0010](0010-logging-and-privacy.md).
+- **The parser never returns exception text (#289).** CsvHelper messages quote the raw record, so
+  `PARSE_EXCEPTION` from `IbkrCsvParser` carries a fixed message, with the row number when known, and the
+  exception object goes only to the log. Reasons stored before this rule may still hold exception
+  text. They were left in place because `Report.LastProcessingError` is neither displayed nor logged;
+  anything that starts displaying it must handle them first.
 - **Idempotent deletes.** Deleting a credential that does not exist succeeds
   (`CREDENTIAL_NOT_FOUND` on delete is not an error). In `DeleteMailboxCommandHandler`
   any other credential failure is logged as a warning and must not block the DB delete.

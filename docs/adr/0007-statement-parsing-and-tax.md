@@ -36,6 +36,32 @@ implementation decisions around them.
   (`ROW_TOO_SHORT`, `INTEREST_TYPE_UNKNOWN`), so lost income is never skipped silently. Total rows
   are checked before length so short total rows stay silent. The message quotes no statement
   content. Dividend and withholding row ordering is unchanged.
+- The "Account Information" section is metadata, not income: it creates no event, and a file with only
+  that section is still `INVALID_FORMAT`. Its section, row-type and field names are compared after
+  trimming, because an account row missed over a stray space would be a silent acceptance (#254).
+- Ids are read only from the `Account` and `Accounts Included` fields. Every other field (name, alias,
+  type) is ignored: a user chooses the alias, so a matching one must not pass a statement that names no
+  account, and one shaped like an id must not reject a correct statement.
+- Those two rows must list account ids. A row that is blank, truncated before its value, without an id,
+  or with a word that is neither an id nor a plain description, is put in
+  `StatementParseResult.UnreadableAccountRows`. A plain description is ASCII letters only, without three
+  X in a row, and not a bare account prefix (what remains of `U-------`); bullets, look-alike letters and
+  `UXXXXXXX` are treated as a hidden account.
+- Every cell from the value to the end of the row is read, because an unquoted list of accounts spills
+  into the next columns. `BrokerAccountId` decides which words are ids. Only the row number of
+  unreadable text is kept, never the text, and it is not a parse error, because no income was lost and
+  an importer without expected accounts must not be affected.
+- Confirmed from a real single-account statement: the row `Account Information,Data,Account,<id>`, in
+  which IBKR hides the middle digits (`U***4567`). `Accounts Included`, the other fields and the whole
+  **consolidated** layout are not confirmed. The test fixtures are synthetic. The settings help and the
+  guides therefore promise the check only for single-account statements, until a real consolidated
+  statement is covered by a test.
+- **Known limits.** An account is missed, and the statement can be accepted beside an expected account,
+  if it is named outside this section, in a field with any other name (also `Account ID` or `Account:`),
+  or hidden with separators alone (`-------`) or with letters other than X. In the other direction, a
+  digit, a full stop, a non-ASCII letter or a bare account prefix in a description, such as
+  `(Custom Consolidated 2)` or `(J. Smith)`, rejects the statement; that fails safe. An importer without
+  expected accounts is unaffected by all of this ([0002](0002-report-processing.md)).
 - `IbkrExchangeRate` (FromCurrency → statement base currency) is deliberately separate from
   the domain `ExchangeRate` (rate to RSD from NBS).
 

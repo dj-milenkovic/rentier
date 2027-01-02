@@ -27,6 +27,9 @@ public sealed class AddImporterCommandHandler
         if (AttachmentPattern.Validate(command.AttachmentRegex) is { } invalidPattern)
             return Result<Guid, Error>.Failure(invalidPattern);
 
+        if (ExpectedAccountsInput.Validate(command.ExpectedAccountIds) is { } invalidAccounts)
+            return Result<Guid, Error>.Failure(invalidAccounts);
+
         return await HandlerHelper.ExecuteAsync<Guid>(
             async () =>
             {
@@ -40,6 +43,7 @@ public sealed class AddImporterCommandHandler
                     command.SubjectFilter,
                     command.AttachmentRegex,
                     command.PaymentNotes));
+                importer.SetExpectedAccounts(command.ExpectedAccountIds);
                 await _repository.AddAsync(importer, ct);
                 return Result<Guid, Error>.Success(importer.Id);
             },

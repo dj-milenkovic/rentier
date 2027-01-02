@@ -21,7 +21,8 @@ public class ImporterItemViewModelTests
             FromFilter: string.Empty,
             SubjectFilter: string.Empty,
             AttachmentRegex: string.Empty,
-            PaymentNotes: string.Empty);
+            PaymentNotes: string.Empty,
+            ExpectedAccountIds: string.Empty);
 
     [Fact]
     public void From_ValidImporterDto_IdMatchesInput()

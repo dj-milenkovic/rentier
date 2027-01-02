@@ -16,7 +16,6 @@ public class TaxpayerProfileRepositoryTests : IAsyncLifetime
     private AppDbContext _context = null!;
     private TaxpayerProfileRepository _repository = null!;
 
-    [Fact]
     public async ValueTask InitializeAsync()
     {
         _connection = new SqliteConnection("Data Source=:memory:");
@@ -31,7 +30,6 @@ public class TaxpayerProfileRepositoryTests : IAsyncLifetime
         _repository = new TaxpayerProfileRepository(new TestDbContextFactory(_connection));
     }
 
-    [Fact]
     public async ValueTask DisposeAsync()
     {
         await _context.DisposeAsync();

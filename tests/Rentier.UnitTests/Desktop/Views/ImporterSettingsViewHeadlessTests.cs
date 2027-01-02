@@ -1,7 +1,9 @@
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
@@ -23,8 +25,9 @@ using Xunit;
 namespace Rentier.UnitTests;
 
 /// <summary>
-/// Headless UI tests for the attachment regex field of <see cref="ImporterSettingsView"/> (#288):
-/// the localized placeholder hint, and a rejected save that shows the error and keeps the input.
+/// Headless UI tests for the attachment regex (#288) and expected accounts (#254) fields of
+/// <see cref="ImporterSettingsView"/>: localized hints and accessible names, and a rejected save
+/// that shows the error and keeps the input.
 /// </summary>
 [Trait("Category", "UI")]
 public class ImporterSettingsViewHeadlessTests
@@ -118,6 +121,95 @@ public class ImporterSettingsViewHeadlessTests
         texts.Should().Contain(t => t != null && t.StartsWith("Attachment regex must not be empty"));
         var boxTexts = window.GetVisualDescendants().OfType<TextBox>().Select(t => t.Text).ToList();
         boxTexts.Should().Contain(["Typed Name", "interactivebrokers.com", "Typed Subject"]);
+
+        window.Close();
+    }
+
+    /// <summary>Shows the view in <paramref name="culture"/> and checks the box with this placeholder.</summary>
+    private static void WithExpectedAccountsBox(string culture, string placeholder, Action<TextBox, List<string?>> check)
+    {
+        var localizer = UseCulture(culture);
+        try
+        {
+            var window = Show(CreateVm(Substitute.For<ICommandHandler<AddImporterCommand, Result<Guid, Error>>>(), localizer));
+            var box = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == placeholder);
+            var visibleTexts = window.GetVisualDescendants().OfType<TextBlock>()
+                .Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+
+            check(box, visibleTexts);
+
+            window.Close();
+        }
+        finally
+        {
+            UseCulture("en");
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "e.g. U1234567 or U***4567", "Expected IBKR accounts")]
+    [InlineData("sr-Latn", "npr. U1234567 ili U***4567", "Očekivani IBKR računi")]
+    public void ImporterSettingsView_ExpectedAccountsBox_HasLocalizedAutomationNameMatchingLabel(
+        string culture, string placeholder, string label)
+    {
+        WithExpectedAccountsBox(culture, placeholder, (box, visibleTexts) =>
+        {
+            AutomationProperties.GetName(box).Should().Be(label);
+            visibleTexts.Should().Contain(label);
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "e.g. U1234567 or U***4567", "Rentier compares these with the account in the statement's Account Information section, which the statement must include, and creates no filings if they differ. Enter the full account id, or the form the statement shows when IBKR hides the middle digits, e.g. U***4567. If digits are hidden in the statement or in the id you enter, only the letters and the visible last digits are compared, so another account with the same ones would also be accepted. The check is confirmed only for statements of a single account; in a consolidated statement, an extra account may go unnoticed. Separate several accounts with commas (up to 10). Leave empty to accept any account.")]
+    [InlineData("sr-Latn", "npr. U1234567 ili U***4567", "Rentier ih poredi sa računom iz sekcije Account Information, koju izvod mora da sadrži, i ne pravi prijave ako se razlikuju. Unesite punu oznaku računa ili oblik koji izvod prikazuje kada IBKR sakrije srednje cifre, npr. U***4567. Ako su cifre sakrivene u izvodu ili u oznaci koju unesete, porede se samo slova i vidljive poslednje cifre, pa bi bio prihvaćen i drugi račun sa istim slovima i ciframa. Provera je potvrđena samo za izvode jednog računa; u konsolidovanom izvodu dodatni račun može da ostane neprimećen. Više računa odvojite zarezima (najviše 10). Ostavite prazno da biste prihvatili bilo koji račun.")]
+    public void ImporterSettingsView_ExpectedAccountsBox_HasLocalizedHelpText(
+        string culture, string placeholder, string help)
+    {
+        WithExpectedAccountsBox(culture, placeholder, (box, visibleTexts) =>
+        {
+            AutomationProperties.GetHelpText(box).Should().Be(help);
+            visibleTexts.Should().Contain(help);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task ImporterSettingsView_SaveWithInvalidAccount_ShowsErrorAndKeepsTypedValue()
+    {
+        var vm = CreateVm(RealAddHandler(), UseCulture("en"));
+        using var activation = vm.Activator.Activate();
+        Dispatcher.UIThread.RunJobs();
+        var window = Show(vm);
+        vm.DisplayName = "Typed Name";
+        var box = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "e.g. U1234567 or U***4567");
+        box.Text = "U0000001, X123";
+
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+
+        window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text)
+            .Should().Contain("Each IBKR account must be U, F, DU, DF or D followed by 6 to 9 digits, or by asterisks and the last 4 to 8 digits, e.g. U1234567 or U***4567.");
+        box.Text.Should().Be("U0000001, X123");
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ImporterSettingsView_LongSaveError_WrapsInsteadOfBeingCutOff()
+    {
+        var vm = CreateVm(RealAddHandler(), UseCulture("en"));
+        using var activation = vm.Activator.Activate();
+        Dispatcher.UIThread.RunJobs();
+        var window = Show(vm);
+        vm.DisplayName = "Typed Name";
+        vm.ExpectedAccountIds = "X123";
+
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+
+        window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == vm.ErrorMessage)
+            .TextWrapping.Should().Be(TextWrapping.Wrap);
 
         window.Close();
     }
