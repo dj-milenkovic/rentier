@@ -47,7 +47,7 @@
                IsVisible="{Binding IsFilteredEmpty}"
                HorizontalAlignment="Center" Opacity="0.6" Margin="8,16" />
     <StackPanel DockPanel.Dock="Bottom" Margin="8,4">
-      <TextBlock Text="{Binding ErrorMessage}" IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource RentierDangerForegroundBrush}" />
+      <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource RentierDangerForegroundBrush}" />
       <TextBlock Text="{Binding SuccessMessage}" IsVisible="{Binding SuccessMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource RentierSuccessForegroundBrush}" />
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
     </StackPanel>

@@ -159,7 +159,14 @@ public sealed class ReportsViewModel : PagedSelectionViewModelBase<ReportRowView
 
     private async Task ImportAsync(CancellationToken ct = default)
     {
-        var selection = await _importDialog.PickReportAsync();
+        var picked = await _importDialog.PickReportAsync();
+        if (!picked.IsSuccess)
+        {
+            ErrorMessage = picked.Error.Message;
+            return;
+        }
+
+        var selection = picked.Value;
         if (selection is null)
             return;
 

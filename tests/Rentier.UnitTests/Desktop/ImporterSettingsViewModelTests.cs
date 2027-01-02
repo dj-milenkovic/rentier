@@ -1,12 +1,16 @@
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives;
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
+using Rentier.Application.Handlers;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Queries;
+using Rentier.Application.Repositories;
 using Rentier.Desktop.Services;
 using Rentier.Desktop.ViewModels;
 using Rentier.Domain.Enums;
@@ -688,5 +692,491 @@ public sealed class ImporterSettingsViewModelTests
         var message = await SaveErrorAsync(ErrorCodes.IMPORTER_VALIDATION_TOO_MANY_ACCOUNTS, editMode: false, culture);
 
         message.Should().Be(expected);
+    }
+
+    private const string LOOKUP_NOTICE =
+        "The taxpayer profile or mailboxes could not be loaded, so importers cannot be saved. Open this page again to retry. If it keeps failing, Settings → Diagnostics has the log.";
+
+    private const string LIST_NOTICE =
+        "The importer list could not be loaded, so it may be out of date and saving is turned off to protect the stored data. Changes you already saved are kept. Open this page again to retry. If it keeps failing, Settings → Diagnostics has the log.";
+
+    private static Result<IReadOnlyList<ImporterDto>, Error> Importers(params ImporterDto[] dtos) =>
+        Result<IReadOnlyList<ImporterDto>, Error>.Success(dtos);
+
+    private static Result<IReadOnlyList<ImporterDto>, Error> ImportersFailure(string message = "Reload failed") =>
+        Result<IReadOnlyList<ImporterDto>, Error>.Failure(new Error("ERR_LOAD", message));
+
+    private static Result<TaxpayerProfileDto?, Error> ProfileFailure(string message) =>
+        Result<TaxpayerProfileDto?, Error>.Failure(new Error("ERR_LOAD", message));
+
+    private static Result<IReadOnlyList<MailboxDto>, Error> MailboxesFailure(string message) =>
+        Result<IReadOnlyList<MailboxDto>, Error>.Failure(new Error("ERR_LOAD", message));
+
+    private static Result<IReadOnlyList<MailboxDto>, Error> NoMailboxes() =>
+        Result<IReadOnlyList<MailboxDto>, Error>.Success([]);
+
+    private static IQueryHandler<GetImportersQuery, Result<IReadOnlyList<ImporterDto>, Error>> ImportersReturning(
+        Result<IReadOnlyList<ImporterDto>, Error> first,
+        params Result<IReadOnlyList<ImporterDto>, Error>[] then)
+    {
+        var getImporters = MockGetImporters();
+        getImporters.HandleAsync(Arg.Any<GetImportersQuery>(), Arg.Any<CancellationToken>()).Returns(first, then);
+        return getImporters;
+    }
+
+    private static IQueryHandler<GetMailboxesQuery, Result<IReadOnlyList<MailboxDto>, Error>> MailboxesReturning(
+        Result<IReadOnlyList<MailboxDto>, Error> first,
+        params Result<IReadOnlyList<MailboxDto>, Error>[] then)
+    {
+        var getMailboxes = MockGetMailboxes();
+        getMailboxes.HandleAsync(Arg.Any<GetMailboxesQuery>(), Arg.Any<CancellationToken>()).Returns(first, then);
+        return getMailboxes;
+    }
+
+    private static ImporterSettingsViewModel CreateVmWithFailingLookup(bool profileFails)
+    {
+        var getProfile = MockGetProfile();
+        getProfile.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
+            .Returns(profileFails ? ProfileFailure("Lookup failed") : Result<TaxpayerProfileDto?, Error>.Success(null));
+        return CreateVm(
+            getProfile: getProfile,
+            getMailboxes: MailboxesReturning(profileFails ? NoMailboxes() : MailboxesFailure("Lookup failed")));
+    }
+
+    private static ICommandHandler<UpdateImporterCommand, Result<VoidResult, Error>> SucceedingUpdate()
+    {
+        var update = MockUpdate();
+        update.HandleAsync(Arg.Any<UpdateImporterCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<VoidResult, Error>.Success(VoidResult.Value));
+        return update;
+    }
+
+    private static ICommandHandler<AddImporterCommand, Result<Guid, Error>> SucceedingAdd()
+    {
+        var add = MockAdd();
+        add.HandleAsync(Arg.Any<AddImporterCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<Guid, Error>.Success(Guid.NewGuid()));
+        return add;
+    }
+
+    private static ICommandHandler<DeleteImporterCommand, Result<VoidResult, Error>> SucceedingDelete()
+    {
+        var delete = MockDelete();
+        delete.HandleAsync(Arg.Any<DeleteImporterCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<VoidResult, Error>.Success(VoidResult.Value));
+        return delete;
+    }
+
+    private static bool CanSave(ImporterSettingsViewModel vm)
+    {
+        var canExecute = false;
+        using var _ = vm.SaveCommand.CanExecute.Subscribe(x => canExecute = x);
+        return canExecute;
+    }
+
+    private static async Task SaveAsync(ImporterSettingsViewModel vm) =>
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+    private static void Reopen(ImporterSettingsViewModel vm, IDisposable activation)
+    {
+        activation.Dispose();
+        vm.Activator.Activate();
+    }
+
+    private static (ImporterSettingsViewModel Vm, IDisposable Activation) Open(
+        IQueryHandler<GetImportersQuery, Result<IReadOnlyList<ImporterDto>, Error>> getImporters)
+    {
+        var vm = CreateVm(
+            getImporters: getImporters, add: SucceedingAdd(), update: SucceedingUpdate(), delete: SucceedingDelete());
+        return (vm, vm.Activator.Activate());
+    }
+
+    private static async Task<(ImporterSettingsViewModel Vm, IDisposable Activation)> EditWithFailedReloadAsync(
+        params Result<IReadOnlyList<ImporterDto>, Error>[] afterwards)
+    {
+        var stored = MakeImporterDto("Stored A");
+        var other = MakeImporterDto("Stored B");
+        var (vm, activation) = Open(ImportersReturning(Importers(stored, other), [ImportersFailure(), .. afterwards]));
+        vm.SelectedImporter = vm.ImporterItems[0];
+        vm.DisplayName = "Typed Name";
+        await SaveAsync(vm);
+        return (vm, activation);
+    }
+
+    private static async Task<ImporterSettingsViewModel> AddWithFailedReloadAsync()
+    {
+        var (vm, _) = Open(ImportersReturning(Importers(), ImportersFailure()));
+        vm.DisplayName = "New Importer";
+        await SaveAsync(vm);
+        return vm;
+    }
+
+    private static async Task<ImporterSettingsViewModel> DeleteWithFailedReloadAsync()
+    {
+        var (vm, _) = Open(ImportersReturning(Importers(MakeImporterDto("To Delete")), ImportersFailure()));
+        vm.SelectedImporter = vm.ImporterItems.Single();
+        await vm.DeleteCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+        return vm;
+    }
+
+    [Fact]
+    public void Load_ImporterRepositoryThrows_ShowsError()
+    {
+        var repository = Substitute.For<IImporterRepository>();
+        repository.GetAllAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("Database is locked"));
+        var vm = CreateVm(getImporters: new GetImportersQueryHandler(
+            repository, NullLogger<GetImportersQueryHandler>.Instance));
+
+        using var activation = vm.Activator.Activate();
+
+        vm.ErrorMessage.Should().Be("Database is locked");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Load_LookupQueryFails_ShowsError(bool profileFails)
+    {
+        var vm = CreateVmWithFailingLookup(profileFails);
+
+        using var activation = vm.Activator.Activate();
+
+        vm.ErrorMessage.Should().Be("Lookup failed");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Load_LookupQueryFails_BlocksSave(bool profileFails)
+    {
+        var vm = CreateVmWithFailingLookup(profileFails);
+
+        using var activation = vm.Activator.Activate();
+
+        CanSave(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Load_OnlyImporterQueryFails_BlocksSave()
+    {
+        var (vm, activation) = Open(ImportersReturning(ImportersFailure()));
+
+        using var _ = activation;
+
+        CanSave(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Load_OnlyImporterQueryFails_ShowsListNotice()
+    {
+        var (vm, activation) = Open(ImportersReturning(ImportersFailure()));
+
+        using var _ = activation;
+
+        vm.SaveBlockedNotice.Should().Be(LIST_NOTICE);
+    }
+
+    [Fact]
+    public void Load_LookupAndImporterQueriesFail_ShowsLookupNotice()
+    {
+        var vm = CreateVm(
+            getImporters: ImportersReturning(ImportersFailure()),
+            getMailboxes: MailboxesReturning(MailboxesFailure("Lookup failed")));
+
+        using var activation = vm.Activator.Activate();
+
+        vm.SaveBlockedNotice.Should().Be(LOOKUP_NOTICE);
+    }
+
+    [Fact]
+    public void Load_AllQueriesSucceed_AllowsSave()
+    {
+        var vm = CreateVm();
+
+        using var activation = vm.Activator.Activate();
+
+        CanSave(vm).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Load_DifferentErrors_ShowsEachOnItsOwnLine()
+    {
+        var getProfile = MockGetProfile();
+        getProfile.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
+            .Returns(ProfileFailure("Profile failed"));
+        var vm = CreateVm(
+            getProfile: getProfile,
+            getMailboxes: MailboxesReturning(MailboxesFailure("Mailboxes failed")),
+            getImporters: ImportersReturning(ImportersFailure("Importers failed")));
+
+        using var activation = vm.Activator.Activate();
+
+        vm.ErrorMessage.Should().Be(string.Join(Environment.NewLine, "Profile failed", "Mailboxes failed", "Importers failed"));
+    }
+
+    [Fact]
+    public void Load_SameErrorFromEveryQuery_ShowsItOnce()
+    {
+        var getProfile = MockGetProfile();
+        getProfile.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
+            .Returns(ProfileFailure("Database is locked"));
+        var vm = CreateVm(
+            getProfile: getProfile,
+            getMailboxes: MailboxesReturning(MailboxesFailure("Database is locked")),
+            getImporters: ImportersReturning(ImportersFailure("Database is locked")));
+
+        using var activation = vm.Activator.Activate();
+
+        vm.ErrorMessage.Should().Be("Database is locked");
+    }
+
+    [Fact]
+    public void SaveCommand_BeforeLoad_CannotExecute()
+    {
+        var vm = CreateVm();
+
+        CanSave(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Load_LookupsStillPending_ListsNoImporters()
+    {
+        var pending = new TaskCompletionSource<Result<IReadOnlyList<MailboxDto>, Error>>();
+        var getMailboxes = MockGetMailboxes();
+        getMailboxes.HandleAsync(Arg.Any<GetMailboxesQuery>(), Arg.Any<CancellationToken>()).Returns(pending.Task);
+        var vm = CreateVm(getImporters: ImportersReturning(Importers(MakeImporterDto())), getMailboxes: getMailboxes);
+
+        using var activation = vm.Activator.Activate();
+
+        vm.ImporterItems.Should().BeEmpty();
+        pending.SetResult(NoMailboxes());
+    }
+
+    [Fact]
+    public async Task AddNew_AfterLookupLoadFailed_KeepsSaveBlockedNotice()
+    {
+        var vm = CreateVmWithFailingLookup(profileFails: false);
+        using var activation = vm.Activator.Activate();
+
+        await vm.AddNewCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        vm.SaveBlockedNotice.Should().Be(LOOKUP_NOTICE);
+    }
+
+    [Fact]
+    public void Reopen_LookupsSucceedAfterFailure_AllowsSave()
+    {
+        var vm = CreateVm(getMailboxes: MailboxesReturning(MailboxesFailure("Lookup failed"), NoMailboxes()));
+        var activation = vm.Activator.Activate();
+
+        Reopen(vm, activation);
+
+        CanSave(vm).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Reopen_LookupsFailAfterSuccess_BlocksSave()
+    {
+        var vm = CreateVm(getMailboxes: MailboxesReturning(NoMailboxes(), MailboxesFailure("Lookup failed")));
+        var activation = vm.Activator.Activate();
+
+        Reopen(vm, activation);
+
+        CanSave(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Reopen_LoadStillPending_BlocksSave()
+    {
+        var pending = new TaskCompletionSource<Result<IReadOnlyList<MailboxDto>, Error>>();
+        var getMailboxes = MockGetMailboxes();
+        getMailboxes.HandleAsync(Arg.Any<GetMailboxesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(NoMailboxes()), pending.Task);
+        var vm = CreateVm(getMailboxes: getMailboxes);
+        var activation = vm.Activator.Activate();
+
+        Reopen(vm, activation);
+
+        CanSave(vm).Should().BeFalse();
+        pending.SetResult(NoMailboxes());
+    }
+
+    [Fact]
+    public void Load_Cancelled_KeepsSaveBlocked()
+    {
+        var getMailboxes = MockGetMailboxes();
+        getMailboxes.HandleAsync(Arg.Any<GetMailboxesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var pending = new TaskCompletionSource<Result<IReadOnlyList<MailboxDto>, Error>>();
+                call.Arg<CancellationToken>().Register(() => pending.TrySetCanceled());
+                return pending.Task;
+            });
+        var vm = CreateVm(getMailboxes: getMailboxes);
+        var activation = vm.Activator.Activate();
+
+        activation.Dispose();
+
+        CanSave(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Reopen_ImporterQueryFails_DropsSelectedImporter()
+    {
+        var (vm, activation) = Open(ImportersReturning(Importers(MakeImporterDto()), ImportersFailure()));
+        vm.SelectedImporter = vm.ImporterItems.Single();
+
+        Reopen(vm, activation);
+
+        vm.SelectedImporter.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SaveCommand_EditSavedButReloadFails_KeepsTypedValues()
+    {
+        var (vm, _) = await EditWithFailedReloadAsync();
+
+        vm.DisplayName.Should().Be("Typed Name");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SaveCommand_SavedButReloadFails_BlocksSave(bool edit)
+    {
+        var vm = edit ? (await EditWithFailedReloadAsync()).Vm : await AddWithFailedReloadAsync();
+
+        CanSave(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SaveCommand_SavedButReloadFails_ShowsListNotice()
+    {
+        var (vm, _) = await EditWithFailedReloadAsync();
+
+        vm.SaveBlockedNotice.Should().Be(LIST_NOTICE);
+    }
+
+    [Fact]
+    public async Task SaveCommand_AddedButReloadFails_ClearsForm()
+    {
+        var vm = await AddWithFailedReloadAsync();
+
+        vm.DisplayName.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SelectImporter_AfterFailedReload_KeepsSaveBlocked()
+    {
+        var (vm, _) = await EditWithFailedReloadAsync();
+
+        vm.SelectedImporter = vm.ImporterItems[1];
+        vm.SelectedImporter = vm.ImporterItems[0];
+
+        CanSave(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DeleteCommand_DeletedButReloadFails_BlocksSave()
+    {
+        var vm = await DeleteWithFailedReloadAsync();
+
+        CanSave(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DeleteCommand_DeletedButReloadFails_ShowsListNotice()
+    {
+        var vm = await DeleteWithFailedReloadAsync();
+
+        vm.SaveBlockedNotice.Should().Be(LIST_NOTICE);
+    }
+
+    [Fact]
+    public async Task AddNew_AfterFailedReload_KeepsSaveBlocked()
+    {
+        var (vm, _) = await EditWithFailedReloadAsync();
+
+        await vm.AddNewCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        CanSave(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AddNew_AfterFailedReload_KeepsListNotice()
+    {
+        var (vm, _) = await EditWithFailedReloadAsync();
+
+        await vm.AddNewCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        vm.SaveBlockedNotice.Should().Be(LIST_NOTICE);
+    }
+
+    [Fact]
+    public async Task DeleteCommand_ReloadSucceedsWhileBlocked_KeepsSaveBlocked()
+    {
+        var (vm, _) = await EditWithFailedReloadAsync(Importers());
+
+        await vm.DeleteCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        CanSave(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Reopen_AfterFailedReload_AllowsSave()
+    {
+        var (vm, activation) = await EditWithFailedReloadAsync(Importers());
+
+        Reopen(vm, activation);
+
+        CanSave(vm).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Reopen_AfterFailedReload_ClearsNotice()
+    {
+        var (vm, activation) = await EditWithFailedReloadAsync(Importers());
+
+        Reopen(vm, activation);
+
+        vm.SaveBlockedNotice.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Reopen_ImporterQueryFailsAgain_KeepsSaveBlocked()
+    {
+        var (vm, activation) = await EditWithFailedReloadAsync(ImportersFailure());
+
+        Reopen(vm, activation);
+
+        CanSave(vm).Should().BeFalse();
+    }
+
+    private static async Task<ImporterSettingsViewModel> DeleteWithFailedReloadOnLookupBlockedPageAsync()
+    {
+        var vm = CreateVm(
+            getImporters: ImportersReturning(Importers(MakeImporterDto("To Delete")), ImportersFailure()),
+            getMailboxes: MailboxesReturning(MailboxesFailure("Lookup failed")),
+            delete: SucceedingDelete());
+        vm.Activator.Activate();
+        vm.SelectedImporter = vm.ImporterItems.Single();
+        await vm.DeleteCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+        return vm;
+    }
+
+    [Fact]
+    public async Task DeleteCommand_ReloadFailsWhileLookupBlocked_KeepsLookupNotice()
+    {
+        var vm = await DeleteWithFailedReloadOnLookupBlockedPageAsync();
+
+        vm.SaveBlockedNotice.Should().Be(LOOKUP_NOTICE);
+    }
+
+    [Fact]
+    public async Task DeleteCommand_ReloadFailsWhileLookupBlocked_KeepsSaveBlocked()
+    {
+        var vm = await DeleteWithFailedReloadOnLookupBlockedPageAsync();
+
+        CanSave(vm).Should().BeFalse();
     }
 }

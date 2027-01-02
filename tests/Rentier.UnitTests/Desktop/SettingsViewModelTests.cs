@@ -16,7 +16,12 @@ public class SettingsViewModelTests
         => Substitute.For<ICommandHandler<SaveTaxpayerProfileCommand, Result<VoidResult, Error>>>();
 
     private IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>> MockGetHandler()
-        => Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>();
+    {
+        var mock = Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>();
+        mock.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result<TaxpayerProfileDto?, Error>.Success(null));
+        return mock;
+    }
 
     private Rentier.Desktop.ViewModels.ProfileSettingsViewModel CreateVm(
         ICommandHandler<SaveTaxpayerProfileCommand, Result<VoidResult, Error>>? save = null,
@@ -28,9 +33,10 @@ public class SettingsViewModelTests
     }
 
     [Fact]
-    public void SaveCommand_EmptyJmbg_CannotExecute()
+    public async Task SaveCommand_EmptyJmbg_CannotExecute()
     {
         var vm = CreateVm();
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
         vm.Jmbg = "";
         vm.FullName = "Test";
         vm.Address = "Addr";
@@ -43,9 +49,10 @@ public class SettingsViewModelTests
     }
 
     [Fact]
-    public void SaveCommand_ValidFields_CanExecute()
+    public async Task SaveCommand_ValidFields_CanExecute()
     {
         var vm = CreateVm();
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
         vm.Jmbg = "1234567890123";
         vm.FullName = "Test User";
         vm.Address = "Test Address";
@@ -58,9 +65,10 @@ public class SettingsViewModelTests
     }
 
     [Fact]
-    public void SaveCommand_JmbgNot13Digits_CannotExecute()
+    public async Task SaveCommand_JmbgNot13Digits_CannotExecute()
     {
         var vm = CreateVm();
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
         vm.Jmbg = "123456";
         vm.FullName = "Test User";
         vm.Address = "Test Address";

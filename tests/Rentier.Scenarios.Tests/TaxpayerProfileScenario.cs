@@ -26,7 +26,7 @@ public sealed class TaxpayerProfileScenario : IAsyncLifetime
     public async Task SaveProfile_NewProfile_CanBeRetrievedById()
     {
         var saveHandler = new SaveTaxpayerProfileCommandHandler(_repository, NullLogger<SaveTaxpayerProfileCommandHandler>.Instance);
-        var getHandler = new GetTaxpayerProfileQueryHandler(_repository);
+        var getHandler = new GetTaxpayerProfileQueryHandler(_repository, NullLogger<GetTaxpayerProfileQueryHandler>.Instance);
 
         var command = new SaveTaxpayerProfileCommand(
             Jmbg: "1234567890123",
@@ -60,7 +60,7 @@ public sealed class TaxpayerProfileScenario : IAsyncLifetime
     public async Task SaveProfile_WhenUpdated_ReturnsLatestData()
     {
         var saveHandler = new SaveTaxpayerProfileCommandHandler(_repository, NullLogger<SaveTaxpayerProfileCommandHandler>.Instance);
-        var getHandler = new GetTaxpayerProfileQueryHandler(_repository);
+        var getHandler = new GetTaxpayerProfileQueryHandler(_repository, NullLogger<GetTaxpayerProfileQueryHandler>.Instance);
 
         var initialCommand = new SaveTaxpayerProfileCommand(
             Jmbg: "1234567890123",

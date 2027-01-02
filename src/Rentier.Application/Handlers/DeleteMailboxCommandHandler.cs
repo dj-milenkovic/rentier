@@ -24,19 +24,23 @@ public sealed class DeleteMailboxCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result<VoidResult, Error>> HandleAsync(
-        DeleteMailboxCommand command, CancellationToken ct = default)
-    {
-        var credResult = await _credentials.DeleteCredentialAsync(
-            CredentialKeys.MailboxPassword(command.Id), ct);
+    public Task<Result<VoidResult, Error>> HandleAsync(
+        DeleteMailboxCommand command, CancellationToken ct = default) =>
+        HandlerHelper.ExecuteAsync<VoidResult>(
+            async () =>
+            {
+                var credResult = await _credentials.DeleteCredentialAsync(
+                    CredentialKeys.MailboxPassword(command.Id), ct);
 
-        if (!credResult.IsSuccess && credResult.Error.Code != ErrorCodes.CREDENTIAL_NOT_FOUND)
-        {
-            _logger.MailboxCredentialDeleteFailed(command.Id, credResult.Error.Code);
-        }
+                if (!credResult.IsSuccess && credResult.Error.Code != ErrorCodes.CREDENTIAL_NOT_FOUND)
+                {
+                    _logger.MailboxCredentialDeleteFailed(command.Id, credResult.Error.Code);
+                }
 
-        await _repository.DeleteAsync(command.Id, ct);
-        return Result<VoidResult, Error>.Success(VoidResult.Value);
-    }
+                await _repository.DeleteAsync(command.Id, ct);
+                return Result<VoidResult, Error>.Success(VoidResult.Value);
+            },
+            ErrorCodes.INFRASTRUCTURE_ERROR,
+            _logger);
 }
 

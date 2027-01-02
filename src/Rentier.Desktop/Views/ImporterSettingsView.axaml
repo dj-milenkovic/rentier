@@ -32,6 +32,13 @@
     <!-- Right panel: form -->
     <ScrollViewer Grid.Column="1">
       <StackPanel Margin="16" Spacing="8" MaxWidth="640" HorizontalAlignment="Left">
+        <Border IsVisible="{Binding SaveBlockedNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                Background="{DynamicResource RentierDangerBackgroundBrush}"
+                BorderBrush="{DynamicResource RentierDangerForegroundBrush}" BorderThickness="1"
+                CornerRadius="{StaticResource RentierControlCornerRadius}" Padding="12,10">
+          <TextBlock Text="{Binding SaveBlockedNotice}"
+                     Foreground="{DynamicResource RentierTextPrimaryBrush}" TextWrapping="Wrap" />
+        </Border>
         <!-- Form title: an empty form is the "add new" form, so say so. -->
         <TextBlock Text="{Binding [Importers_Form_NewTitle], Source={StaticResource Localizer}}"
                    IsVisible="{Binding !IsEditMode}"

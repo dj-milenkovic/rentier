@@ -184,6 +184,29 @@ public class ReportsViewModelTests
     }
 
     [Fact]
+    public async Task ImportCommand_ImporterQueryFails_ShowsError()
+    {
+        var vm = CreateVm(importDialog: DesktopTestDoubles.FailingImportDialog("Database is locked"));
+
+        await vm.ImportCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        vm.ErrorMessage.Should().Be("Database is locked");
+    }
+
+    [Fact]
+    public async Task ImportCommand_ImporterQueryFails_DoesNotImport()
+    {
+        var importReport = Substitute.For<ICommandHandler<ImportReportCommand, Result<Guid, Error>>>();
+        var vm = CreateVm(
+            importHandler: importReport,
+            importDialog: DesktopTestDoubles.FailingImportDialog("Database is locked"));
+
+        await vm.ImportCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        await importReport.DidNotReceive().HandleAsync(Arg.Any<ImportReportCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task ImportCommand_WhenDialogCancelled_DoesNotCallImportHandler()
     {
         var importHandler = MakeImportHandler();

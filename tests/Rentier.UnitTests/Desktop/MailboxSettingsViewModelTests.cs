@@ -1,12 +1,16 @@
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives;
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
+using Rentier.Application.Handlers;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Queries;
+using Rentier.Application.Repositories;
 using Rentier.Desktop.ViewModels;
 using Xunit;
 
@@ -374,5 +378,73 @@ public class MailboxSettingsViewModelTests
         using var _ = vm.Activator.Activate();
 
         vm.ErrorMessage.Should().Be("Load failed");
+    }
+
+    private static IQueryHandler<GetMailboxesQuery, Result<IReadOnlyList<MailboxDto>, Error>> QueryFailingAfterFirstLoad(
+        params MailboxDto[] stored)
+    {
+        var query = MockQuery();
+        query.HandleAsync(Arg.Any<GetMailboxesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result<IReadOnlyList<MailboxDto>, Error>.Success(stored),
+                Result<IReadOnlyList<MailboxDto>, Error>.Failure(new Error("ERR_LOAD", "Reload failed")));
+        return query;
+    }
+
+    private static async Task<MailboxSettingsViewModel> EditWithFailedReloadAsync()
+    {
+        var update = MockUpdate();
+        update.HandleAsync(Arg.Any<UpdateMailboxCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<VoidResult, Error>.Success(VoidResult.Value));
+        var vm = CreateVm(query: QueryFailingAfterFirstLoad(MakeDto()), update: update);
+        vm.Activator.Activate();
+        vm.SelectedMailbox = vm.Mailboxes.Single();
+        vm.Host = "imap.typed.com";
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+        return vm;
+    }
+
+    [Fact]
+    public void Load_RepositoryThrows_ShowsError()
+    {
+        var repository = Substitute.For<IMailboxRepository>();
+        repository.GetAllAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("Database is locked"));
+        var vm = CreateVm(query: new GetMailboxesQueryHandler(
+            repository, NullLogger<GetMailboxesQueryHandler>.Instance));
+
+        using var _ = vm.Activator.Activate();
+
+        vm.ErrorMessage.Should().Be("Database is locked");
+    }
+
+    [Fact]
+    public async Task SaveCommand_SavedButReloadFails_ShowsError()
+    {
+        var vm = await EditWithFailedReloadAsync();
+
+        vm.ErrorMessage.Should().Be("Reload failed");
+    }
+
+    [Fact]
+    public async Task SaveCommand_SavedButReloadFails_KeepsTypedValues()
+    {
+        var vm = await EditWithFailedReloadAsync();
+
+        vm.Host.Should().Be("imap.typed.com");
+    }
+
+    [Fact]
+    public async Task SaveCommand_AddedButReloadFails_ResetsForm()
+    {
+        var add = MockAdd();
+        add.HandleAsync(Arg.Any<AddMailboxCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<Guid, Error>.Success(Guid.NewGuid()));
+        var vm = CreateVm(query: QueryFailingAfterFirstLoad(), add: add);
+        vm.Activator.Activate();
+        vm.Username = "new@example.com";
+
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        vm.Username.Should().BeEmpty();
     }
 }

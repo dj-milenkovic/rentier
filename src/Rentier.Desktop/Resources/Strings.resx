@@ -133,6 +133,9 @@
   <data name="Profile_Saved_Confirmation" xml:space="preserve">
     <value>Profile saved successfully.</value>
   </data>
+  <data name="Profile_Error_LoadFailed" xml:space="preserve">
+    <value>Your profile could not be loaded, so saving is turned off to protect the stored data. Open this page again to retry. If it keeps failing, Settings → Diagnostics has the log.</value>
+  </data>
   <data name="Profile_JmbgValidation_Error" xml:space="preserve">
     <value>JMBG must be exactly 13 digits.</value>
   </data>
@@ -255,6 +258,12 @@
   </data>
   <data name="Importers_Saved_Confirmation" xml:space="preserve">
     <value>Importer saved.</value>
+  </data>
+  <data name="Importers_Error_LookupLoadFailed" xml:space="preserve">
+    <value>The taxpayer profile or mailboxes could not be loaded, so importers cannot be saved. Open this page again to retry. If it keeps failing, Settings → Diagnostics has the log.</value>
+  </data>
+  <data name="Importers_Error_ListLoadFailed" xml:space="preserve">
+    <value>The importer list could not be loaded, so it may be out of date and saving is turned off to protect the stored data. Changes you already saved are kept. Open this page again to retry. If it keeps failing, Settings → Diagnostics has the log.</value>
   </data>
   <data name="Importers_NoProfile_Placeholder" xml:space="preserve">
     <value>— No Profile —</value>

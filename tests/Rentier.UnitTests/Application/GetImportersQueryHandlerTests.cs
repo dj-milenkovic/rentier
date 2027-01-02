@@ -1,5 +1,8 @@
 using FluentAssertions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Rentier.Application.Common;
 using Rentier.Application.Handlers;
 using Rentier.Application.Queries;
 using Rentier.Application.Repositories;
@@ -17,7 +20,7 @@ public sealed class GetImportersQueryHandlerTests
 
     public GetImportersQueryHandlerTests()
     {
-        _sut = new GetImportersQueryHandler(_repo);
+        _sut = new GetImportersQueryHandler(_repo, NullLogger<GetImportersQueryHandler>.Instance);
     }
 
     [Fact]
@@ -71,5 +74,17 @@ public sealed class GetImportersQueryHandlerTests
         var result = await _sut.HandleAsync(new GetImportersQuery(), TestContext.Current.CancellationToken);
 
         result.Value.Should().ContainSingle().Which.ExpectedAccountIds.Should().Be("U0000001,U0000002");
+    }
+
+    [Fact]
+    public async Task HandleAsync_RepositoryThrows_ReturnsInfrastructureFailure()
+    {
+        _repo.GetAllAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("Database is locked"));
+
+        var result = await _sut.HandleAsync(new GetImportersQuery(), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.INFRASTRUCTURE_ERROR);
+        result.Error.Message.Should().Be("Database is locked");
     }
 }

@@ -19,14 +19,15 @@ internal sealed class ReportImportDialogService : IReportImportDialogService
         _getImporters = getImporters;
     }
 
-    public async Task<ReportImportSelection?> PickReportAsync()
+    public async Task<Result<ReportImportSelection?, Error>> PickReportAsync()
     {
         var importersResult = await _getImporters.HandleAsync(new GetImportersQuery());
-        IReadOnlyList<ImporterDto> importers = importersResult.IsSuccess ? importersResult.Value : [];
+        if (!importersResult.IsSuccess)
+            return Result<ReportImportSelection?, Error>.Failure(importersResult.Error);
 
-        var picked = await ImportDialogHelper.ShowAsync(importers);
-        return picked is null
+        var picked = await ImportDialogHelper.ShowAsync(importersResult.Value);
+        return Result<ReportImportSelection?, Error>.Success(picked is null
             ? null
-            : new ReportImportSelection(picked.Value.ImporterId, picked.Value.FileName, picked.Value.Content);
+            : new ReportImportSelection(picked.Value.ImporterId, picked.Value.FileName, picked.Value.Content));
     }
 }

@@ -1,6 +1,9 @@
 using FluentAssertions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Rentier.Application.DTOs;
+using Rentier.Application.Common;
 using Rentier.Application.Handlers;
 using Rentier.Application.Queries;
 using Rentier.Application.Repositories;
@@ -17,7 +20,7 @@ public class GetHolidayConfQueryHandlerTests
 
     public GetHolidayConfQueryHandlerTests()
     {
-        _handler = new GetHolidayConfQueryHandler(_repo, TestClock.Provider());
+        _handler = new GetHolidayConfQueryHandler(_repo, TestClock.Provider(), NullLogger<GetHolidayConfQueryHandler>.Instance);
     }
 
     [Fact]
@@ -55,5 +58,17 @@ public class GetHolidayConfQueryHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(existingDto);
+    }
+
+    [Fact]
+    public async Task HandleAsync_RepositoryThrows_ReturnsInfrastructureFailure()
+    {
+        _repo.GetHolidayConfAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("Database is locked"));
+
+        var result = await _handler.HandleAsync(new GetHolidayConfQuery(), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.INFRASTRUCTURE_ERROR);
+        result.Error.Message.Should().Be("Database is locked");
     }
 }

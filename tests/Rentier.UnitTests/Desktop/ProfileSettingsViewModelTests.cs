@@ -1,12 +1,16 @@
 using Rentier.Tests.Common.Async;
 using ReactiveUI.Primitives;
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.DTOs;
+using Rentier.Application.Handlers;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Queries;
+using Rentier.Application.Repositories;
 using Rentier.Desktop.ViewModels;
 using Xunit;
 
@@ -156,9 +160,10 @@ public class ProfileSettingsViewModelTests
     }
 
     [Fact]
-    public void SaveCommand_CannotExecute_WhenJmbgIsNotThirteenDigits()
+    public async Task SaveCommand_CannotExecute_WhenJmbgIsNotThirteenDigits()
     {
         var vm = CreateVm();
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
 
         vm.Jmbg = "123";
         vm.FullName = "John Doe";
@@ -172,9 +177,10 @@ public class ProfileSettingsViewModelTests
     }
 
     [Fact]
-    public void SaveCommand_CannotExecute_WhenRequiredFieldEmpty()
+    public async Task SaveCommand_CannotExecute_WhenRequiredFieldEmpty()
     {
         var vm = CreateVm();
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
 
         vm.Jmbg = "1234567890123";
         vm.FullName = "";
@@ -188,9 +194,10 @@ public class ProfileSettingsViewModelTests
     }
 
     [Fact]
-    public void SaveCommand_CannotExecute_WhenJmbgContainsNonDigits()
+    public async Task SaveCommand_CannotExecute_WhenJmbgContainsNonDigits()
     {
         var vm = CreateVm();
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
 
         vm.Jmbg = "12345678901AB";
         vm.FullName = "John Doe";
@@ -204,9 +211,10 @@ public class ProfileSettingsViewModelTests
     }
 
     [Fact]
-    public void SaveCommand_CanExecute_WhenAllRequiredFieldsValid()
+    public async Task SaveCommand_CanExecute_WhenAllRequiredFieldsValid()
     {
         var vm = CreateVm();
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
 
         vm.Jmbg = "1234567890123";
         vm.FullName = "John Doe";
@@ -244,5 +252,92 @@ public class ProfileSettingsViewModelTests
         await vm.LoadAsync(TestContext.Current.CancellationToken);
 
         vm.ErrorMessage.Should().BeNull();
+    }
+
+    private static IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>> FailingThenSucceedingGetHandler()
+    {
+        var mock = Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>();
+        mock.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result<TaxpayerProfileDto?, Error>.Failure(new Error("DB_ERROR", "Profile could not be read")),
+                Result<TaxpayerProfileDto?, Error>.Success(null));
+        return mock;
+    }
+
+    private static void FillRequiredFields(ProfileSettingsViewModel vm)
+    {
+        vm.Jmbg = "1234567890123";
+        vm.FullName = "John Doe";
+        vm.Address = "123 Main St";
+        vm.OpstinaCode = "018";
+    }
+
+    private static bool CanSave(ProfileSettingsViewModel vm)
+    {
+        var canExecute = false;
+        using var _ = vm.SaveCommand.CanExecute.Subscribe(x => canExecute = x);
+        return canExecute;
+    }
+
+    [Fact]
+    public async Task LoadAsync_RepositoryThrows_ShowsError()
+    {
+        var repository = Substitute.For<ITaxpayerProfileRepository>();
+        repository.GetAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("Database is locked"));
+        var vm = CreateVm(getHandler: new GetTaxpayerProfileQueryHandler(
+            repository, NullLogger<GetTaxpayerProfileQueryHandler>.Instance));
+
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
+
+        vm.ErrorMessage.Should().Be("Database is locked");
+    }
+
+    [Fact]
+    public async Task LoadAsync_Fails_BlocksSaveEvenWithValidFields()
+    {
+        var vm = CreateVm(getHandler: FailingThenSucceedingGetHandler());
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
+
+        FillRequiredFields(vm);
+
+        CanSave(vm).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task LoadAsync_NoProfileYet_AllowsSave()
+    {
+        var vm = CreateVm();
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
+
+        FillRequiredFields(vm);
+
+        CanSave(vm).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task LoadAsync_SucceedsAfterFailure_AllowsSave()
+    {
+        var vm = CreateVm(getHandler: FailingThenSucceedingGetHandler());
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
+        FillRequiredFields(vm);
+
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
+
+        CanSave(vm).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task LoadAsync_FailsAfterSuccess_BlocksSave()
+    {
+        var getHandler = MockGetHandler();
+        var vm = CreateVm(getHandler: getHandler);
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
+        FillRequiredFields(vm);
+        getHandler.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result<TaxpayerProfileDto?, Error>.Failure(new Error("DB_ERROR", "Profile could not be read")));
+
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
+
+        CanSave(vm).Should().BeFalse();
     }
 }

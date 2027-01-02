@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Rentier.Application.Commands;
 using Rentier.Application.Common;
 using Rentier.Application.Interfaces;
@@ -11,12 +12,22 @@ public sealed class DeleteFilingCommandHandler
 {
     private readonly IFilingRepository _filings;
 
-    public DeleteFilingCommandHandler(IFilingRepository filings) => _filings = filings;
+    private readonly ILogger<DeleteFilingCommandHandler> _logger;
 
-    public async Task<Result<VoidResult, Error>> HandleAsync(
-        DeleteFilingCommand command, CancellationToken ct = default)
+    public DeleteFilingCommandHandler(IFilingRepository filings, ILogger<DeleteFilingCommandHandler> logger)
     {
-        await _filings.DeleteAsync(command.FilingId, ct);
-        return Result<VoidResult, Error>.Success(VoidResult.Value);
+        _filings = filings;
+        _logger = logger;
     }
+
+    public Task<Result<VoidResult, Error>> HandleAsync(
+        DeleteFilingCommand command, CancellationToken ct = default) =>
+        HandlerHelper.ExecuteAsync<VoidResult>(
+            async () =>
+            {
+                await _filings.DeleteAsync(command.FilingId, ct);
+                return Result<VoidResult, Error>.Success(VoidResult.Value);
+            },
+            ErrorCodes.INFRASTRUCTURE_ERROR,
+            _logger);
 }

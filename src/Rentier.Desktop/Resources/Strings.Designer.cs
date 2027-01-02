@@ -50,6 +50,7 @@ public static class Strings
     public static string Profile_Email_Label => "Email (optional)";
     public static string Profile_Save_Button => "Save Profile";
     public static string Profile_Saved_Confirmation => "Profile saved successfully.";
+    public static string Profile_Error_LoadFailed => "Your profile could not be loaded, so saving is turned off to protect the stored data. Open this page again to retry. If it keeps failing, Settings → Diagnostics has the log.";
     public static string Profile_JmbgValidation_Error => "JMBG must be exactly 13 digits.";
     public static string Settings_Holidays_TabHeader => "Holidays";
     public static string Holidays_AddRow_Button => "Add";
@@ -91,6 +92,8 @@ public static class Strings
     public static string Importers_Save_Button => "Save";
     public static string Importers_Delete_Button => "Delete";
     public static string Importers_Saved_Confirmation => "Importer saved.";
+    public static string Importers_Error_LookupLoadFailed => "The taxpayer profile or mailboxes could not be loaded, so importers cannot be saved. Open this page again to retry. If it keeps failing, Settings → Diagnostics has the log.";
+    public static string Importers_Error_ListLoadFailed => "The importer list could not be loaded, so it may be out of date and saving is turned off to protect the stored data. Changes you already saved are kept. Open this page again to retry. If it keeps failing, Settings → Diagnostics has the log.";
     public static string Importers_NoProfile_Placeholder => "— No Profile —";
     public static string Importers_NoMailbox_Placeholder => "— No Mailbox —";
     public static string Filings_Col_Status => "Status";

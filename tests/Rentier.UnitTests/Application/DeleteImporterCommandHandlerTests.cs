@@ -1,6 +1,9 @@
 using FluentAssertions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Rentier.Application.Commands;
+using Rentier.Application.Common;
 using Rentier.Application.Handlers;
 using Rentier.Application.Repositories;
 using Xunit;
@@ -14,7 +17,7 @@ public sealed class DeleteImporterCommandHandlerTests
 
     public DeleteImporterCommandHandlerTests()
     {
-        _sut = new DeleteImporterCommandHandler(_repo);
+        _sut = new DeleteImporterCommandHandler(_repo, NullLogger<DeleteImporterCommandHandler>.Instance);
     }
 
     [Fact]
@@ -38,5 +41,17 @@ public sealed class DeleteImporterCommandHandlerTests
         var result = await _sut.HandleAsync(new DeleteImporterCommand(id), TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task HandleAsync_RepositoryThrows_ReturnsInfrastructureFailure()
+    {
+        _repo.DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("Database is locked"));
+
+        var result = await _sut.HandleAsync(new DeleteImporterCommand(Guid.NewGuid()), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.INFRASTRUCTURE_ERROR);
+        result.Error.Message.Should().Be("Database is locked");
     }
 }

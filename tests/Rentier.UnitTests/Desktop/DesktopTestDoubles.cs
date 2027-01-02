@@ -105,7 +105,15 @@ internal static class DesktopTestDoubles
     public static IReportImportDialogService ImportDialog(ReportImportSelection? selection = null)
     {
         var dialog = Substitute.For<IReportImportDialogService>();
-        dialog.PickReportAsync().Returns(selection);
+        dialog.PickReportAsync().Returns(Result<ReportImportSelection?, Error>.Success(selection));
+        return dialog;
+    }
+
+    /// <summary>An import dialog that fails before opening, as when the importers cannot be loaded.</summary>
+    public static IReportImportDialogService FailingImportDialog(string message)
+    {
+        var dialog = Substitute.For<IReportImportDialogService>();
+        dialog.PickReportAsync().Returns(Result<ReportImportSelection?, Error>.Failure(Error.Infrastructure(message)));
         return dialog;
     }
 }
