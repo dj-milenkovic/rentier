@@ -29,6 +29,27 @@ Use that commit, not `main`: #353 later changed the harness and rewrote
 Our own grading rules gave the same result as Vally on all 16 Vally transcripts of the first three
 cases. The code-change case was not regraded; it passed every run in both harnesses.
 
+## Isolation
+
+Neither harness fully hid the answers at the pinned commit:
+
+| | Our harness at the pinned commit | Vally specs | Our harness since #353 |
+|---|---|---|---|
+| `evals/` in the fixture | kept | kept | removed |
+| Git history, tax knowledge case | hidden | hidden | hidden |
+| Git history, code-change case | reachable | reachable | hidden |
+
+The two harnesses were equal in the spike, but both were weaker than ours is now. Two checks suggest
+it did not affect the results:
+
+- The fixture of both tax cases (`77cf2df`) is older than their expected answers and hidden tests, so
+  its `evals/` does not contain them. They could only be reached through the git history.
+- None of the 35 transcripts has a tool call or result that touches `evals/` or a hidden test. Two
+  of our code-change sessions ran `git log --oneline | head -5`, which shows only commit titles.
+
+The specs are kept as they ran. Before using them for a new comparison, make `overlay.cjs` delete
+`evals/` from the fixture, and pass `--orphan` in the code-change case too.
+
 ## Files
 
 - `vally/plugin/`: the Claude Code executor and the `rule-loaded` grader.

@@ -23,7 +23,12 @@ decided, why, and where it applies. Code comments are banned inside member bodie
 ## Writing a new ADR
 
 Copy the template below to `NNNN-short-title.md` (next free number, never reused) and add it to the
-table. ADRs 0001 to 0012 use an older format, grouped by area; they stay as they are.
+table.
+
+**These rules replace the older practice** of adding decisions to the ADR for their area. They apply
+from ADR 0013 on. ADRs 0001 to 0012 keep their older format, and no new decisions are added to them.
+The only exceptions are #355 and #356, which were already open when the rules changed: they may still
+add to the area ADRs.
 
 - **One decision per ADR.** If you are writing "and also", split it.
 - **An Accepted ADR is not rewritten.** Only its status may change, or a note, link or new fact may

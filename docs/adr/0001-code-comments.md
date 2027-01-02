@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-17
+- Note (2027-01-02): decisions are no longer grouped by area. Each new decision gets its own ADR; see
+  [Writing a new ADR](README.md#writing-a-new-adr).
 
 ## Context
 

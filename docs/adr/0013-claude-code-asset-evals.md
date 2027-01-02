@@ -32,6 +32,10 @@ Sonnet 5.6, three runs each.
 - **The cause of the differences is undetermined.** Grading single runs is not the cause where we
   checked it. Chance and an effect of the harness both remain possible, and three runs cannot
   separate them.
+- **Isolation was weak in both harnesses.** At the tested commit, both left `evals/` in the fixture
+  and left the source repository's git history reachable in the code-change case. No session read
+  hidden material, but nothing prevented it. #353 has since closed both gaps in our harness; the
+  archived Vally specs still have them.
 
 Constraints:
 
@@ -101,7 +105,8 @@ Constraints:
 **Follow-ups / revisit triggers**
 
 - Microsoft publishes its `claude-cli` executor, Vally reaches 1.0, or we need LLM-judged answers.
-- A new comparison must use one pass rule for both harnesses and more than three runs per case.
+- A new comparison must use one pass rule for both harnesses and more than three runs per case. Its
+  fixtures must leave out `evals/` and hide the source history, as our harness now does.
 - It must also cover what the spike did not: Windows, agent routing, frozen inputs and the other
   cases (28 at the time, more since #353).
 
@@ -111,6 +116,7 @@ Constraints:
 |---|---|
 | Runs passed per case | ✅ Verified: `runs.csv` in the evidence folder, 2026-12-31 |
 | Single-run grading agrees | ✅ Verified for three cases: our rules gave the same result on all 16 Vally transcripts, checked 2027-01-01. ⚠️ Not checked for `tax-code-refactor-calculation` |
+| No session read hidden material | ✅ Verified: tool calls and results of all 35 sessions searched for `evals/`, the hidden test names and git history, 2027-01-02. Two of our code-change sessions listed the last five commit titles |
 | Cause of the verdict differences | ⚠️ Not verified |
 | An empty test filter passes in Vally | ✅ Verified: run with a filter that matches nothing, exit code 0, 2026-12-31 |
 | About 500 lines replaced, about 400 kept | ✅ Counted at `fec32bb` (518 and 413). ⚠️ What a production version would add is a rough estimate |
