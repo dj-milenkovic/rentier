@@ -46,6 +46,7 @@ public sealed class ProcessReportsRedundantCopyTests
     private readonly List<SyncProgressEntry> _progress = [];
     private readonly FakeUnitOfWorkFactory _unitsOfWork;
     private readonly Importer _importer = Importer.Create("Test Importer");
+    private FakeHolidayCalendarProvider _holidays = new();
 
     public ProcessReportsRedundantCopyTests()
     {
@@ -224,6 +225,105 @@ public sealed class ProcessReportsRedundantCopyTests
         report.Status.Should().Be(ReportStatus.Init);
     }
 
+    [Fact]
+    public async Task HandleAsync_MailReportImporterNowHasAnotherTaxpayer_FilesForThatTaxpayerAndKeepsReport()
+    {
+        var report = Pending(MAIL_MESSAGE_ID);
+        HasProcessedCopy(report);
+        var otherProfileId = Guid.NewGuid();
+        _importer.UpdateDetails(
+            new ImporterDetails("Test Importer", ReportType.IbkrCsv, otherProfileId, null, "", "", "", ""));
+        _filings.GetByIncomeEventAsync(
+                Arg.Is<IncomeEventKey>(k => k!.TaxpayerProfileId == otherProfileId), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Filing>());
+
+        var result = await RunAsync();
+
+        result.FilingsCreated.Should().Be(1);
+        await AssertKeptAsync(result, ReportStatus.Processed);
+    }
+
+    [Fact]
+    public async Task HandleAsync_MailReportWithEventLackingRateBesideFiledEvent_KeepsReport()
+    {
+        var report = Pending(MAIL_MESSAGE_ID);
+        HasProcessedCopy(report);
+        Parses([Aapl, new DividendRecord(IncomeDate, "CHF", "NESN", 10.00m, 0m)]);
+        _rates.FetchRateAsync(Arg.Any<DateOnly>(), "CHF", Arg.Any<CancellationToken>())
+            .Returns(Result<ExchangeRate, Error>.Failure(new Error(ErrorCodes.UNSUPPORTED_CURRENCY, "none")));
+
+        var result = await RunAsync();
+
+        result.EventErrors.Should().ContainSingle();
+        await AssertKeptAsync(result, ReportStatus.PartialError);
+    }
+
+    [Fact]
+    public async Task HandleAsync_MailReportHolidaysUnavailable_StaysPendingWithoutCopyQuery()
+    {
+        var report = Pending(MAIL_MESSAGE_ID);
+        HasProcessedCopy(report);
+        _holidays = FakeHolidayCalendarProvider.Failing();
+
+        var result = await RunAsync();
+
+        result.FailedAttempts.Should().ContainSingle().Which.Kind.Should().Be(FailedAttemptKind.Postponed);
+        await AssertNotRemovedAsync(report);
+    }
+
+    [Fact]
+    public async Task HandleAsync_CopyQueryFails_StaysPending()
+    {
+        var report = Pending(MAIL_MESSAGE_ID);
+        _reports.HasProcessedCopyAsync(report.ImporterId, report.AttachmentContent!, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<bool>(new IOException("disk")));
+
+        var result = await RunAsync();
+
+        result.FailedAttempts.Should().ContainSingle().Which.Kind.Should().Be(FailedAttemptKind.PendingRetry);
+        await AssertNotRemovedAsync(report);
+    }
+
+    [Fact]
+    public async Task HandleAsync_RedundantCopyDeleteFails_StaysPending()
+    {
+        var report = Pending(MAIL_MESSAGE_ID);
+        HasProcessedCopy(report);
+        _reports.DeleteAsync(report.Id, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new IOException("disk")));
+
+        var result = await RunAsync();
+
+        result.FailedAttempts.Should().ContainSingle().Which.Kind.Should().Be(FailedAttemptKind.PendingRetry);
+        report.Status.Should().Be(ReportStatus.Init);
+    }
+
+    [Fact]
+    public async Task HandleAsync_CancelledDuringCopyQuery_PropagatesAndLeavesReportPending()
+    {
+        var report = Pending(MAIL_MESSAGE_ID);
+        using var cancellation = new CancellationTokenSource();
+        _reports.HasProcessedCopyAsync(report.ImporterId, report.AttachmentContent!, Arg.Any<CancellationToken>())
+            .Returns(async _ =>
+            {
+                await cancellation.CancelAsync();
+                cancellation.Token.ThrowIfCancellationRequested();
+                return true;
+            });
+
+        var act = () => Handler().HandleAsync(new ProcessReportsCommand(), cancellation.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        _unitsOfWork.CommittedCount.Should().Be(0);
+        report.Status.Should().Be(ReportStatus.Init);
+    }
+
+    private async Task AssertNotRemovedAsync(Report report)
+    {
+        report.Status.Should().Be(ReportStatus.Init);
+        await _reports.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
     private Report Pending(long? mailboxMessageId)
     {
         var report = Report.Create(_importer.Id, "statement.csv", Content, mailboxMessageId, TestClock.TODAY);
@@ -253,17 +353,18 @@ public sealed class ProcessReportsRedundantCopyTests
             .Returns(Result<StatementParseResult, Error>.Success(
                 new StatementParseResult(dividends, [], [], error is null ? [] : [error], accounts)));
 
+    private ProcessReportsCommandHandler Handler() => new(
+        _reports, _importers, _unitsOfWork,
+        new ExchangeRateResolver(_rates, TestClock.Provider(), NullLogger<ExchangeRateResolver>.Instance),
+        _holidays, _parser, NullLogger<ProcessReportsCommandHandler>.Instance,
+        TestClock.Provider());
+
     private async Task<ProcessReportsResult> RunAsync()
     {
         var progress = Substitute.For<IProgress<SyncProgressEntry>>();
         progress.When(p => p.Report(Arg.Any<SyncProgressEntry>())).Do(c => _progress.Add(c.Arg<SyncProgressEntry>()!));
-        var handler = new ProcessReportsCommandHandler(
-            _reports, _importers, _unitsOfWork,
-            new ExchangeRateResolver(_rates, TestClock.Provider(), NullLogger<ExchangeRateResolver>.Instance),
-            new FakeHolidayCalendarProvider(), _parser, NullLogger<ProcessReportsCommandHandler>.Instance,
-            TestClock.Provider());
 
-        var result = await handler.HandleAsync(
+        var result = await Handler().HandleAsync(
             new ProcessReportsCommand(progress), TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();

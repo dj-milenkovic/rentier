@@ -90,7 +90,9 @@ all-or-nothing per report, keep going when one report fails, and never mark a re
   yearly one, stays listed.
 - Manual imports are never removed: the user asked for them, and importing again is a way to
   retry.
-- Limits: only byte-identical files match, and a replay downloads and removes the copy again.
+- Limits: only byte-identical files match, and a removed copy leaves no name behind, so a replay
+  downloads and removes it again. So does every incremental sync while a failed message holds the
+  cursor below it. If one of its filings was deleted meanwhile, that sync files the income again.
   There is no hash column, because the query runs only for a mail report with nothing to file.
 
 **Expected accounts (#254)**
