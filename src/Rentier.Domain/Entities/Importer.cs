@@ -20,6 +20,9 @@ public sealed class Importer
     public string AttachmentRegex { get; private set; } = string.Empty;
     public string PaymentNotes { get; private set; } = string.Empty;
 
+    /// <summary>Canonical comma-separated IBKR account ids this importer accepts; empty = any account.</summary>
+    public string ExpectedAccountIds { get; private set; } = string.Empty;
+
     /// <summary>
     /// The highest IMAP UID up to which this importer's mailbox search is complete, or null when
     /// the importer has not synced yet. An incremental sync searches only UIDs above it; a null
@@ -96,6 +99,21 @@ public sealed class Importer
         if (matchingChanged)
             LastSyncedUid = null;
     }
+
+    /// <summary>
+    /// Sets the accounts whose statements this importer accepts (blank = any account). Keeps
+    /// <see cref="LastSyncedUid"/>: it changes which statements are accepted, not which mail matches.
+    /// </summary>
+    /// <exception cref="DomainException">
+    /// The text is not a valid <see cref="ExpectedAccounts"/> list; the stored accounts are unchanged.
+    /// </exception>
+    public void SetExpectedAccounts(string? text)
+        => ExpectedAccountIds = ExpectedAccounts.Parse(text).ToString();
+
+    /// <summary>Compares the accounts a statement names with the ones this importer accepts.</summary>
+    /// <exception cref="DomainException">The stored accounts are corrupt, so nothing can be accepted.</exception>
+    public AccountCheck CheckStatementAccounts(IReadOnlyCollection<string> statementAccountIds, bool hasUnreadableAccount)
+        => ExpectedAccounts.Parse(ExpectedAccountIds).Check(statementAccountIds, hasUnreadableAccount);
 
     private static bool IsBlank(string? regex) => string.IsNullOrWhiteSpace(regex);
 

@@ -50,6 +50,7 @@ public sealed class ImporterRepository : IImporterRepository
         var subjectFilter = importer.SubjectFilter;
         var attachmentRegex = importer.AttachmentRegex;
         var paymentNotes = importer.PaymentNotes;
+        var expectedAccountIds = importer.ExpectedAccountIds;
 
         await db.Importers
             .Where(i => i.Id == importer.Id)
@@ -68,7 +69,8 @@ public sealed class ImporterRepository : IImporterRepository
                 .SetProperty(i => i.FromFilter, fromFilter)
                 .SetProperty(i => i.SubjectFilter, subjectFilter)
                 .SetProperty(i => i.AttachmentRegex, attachmentRegex)
-                .SetProperty(i => i.PaymentNotes, paymentNotes),
+                .SetProperty(i => i.PaymentNotes, paymentNotes)
+                .SetProperty(i => i.ExpectedAccountIds, expectedAccountIds),
                 ct);
     }
 

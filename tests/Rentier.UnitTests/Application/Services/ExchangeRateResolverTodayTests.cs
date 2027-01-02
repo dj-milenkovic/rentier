@@ -75,6 +75,30 @@ public class ExchangeRateResolverTodayTests
     }
 
     [Fact]
+    public async Task ResolveAsync_DateIsTomorrowAndNotPublished_ReturnsRateNotFound()
+    {
+        var tomorrow = Today.AddDays(1);
+
+        var result = await MakeResolver(FetcherWithoutListOn(tomorrow), Today).ResolveAsync(
+            tomorrow, "USD", NoHolidays(), ct: TestContext.Current.CancellationToken);
+
+        result.Error.Code.Should().Be(ErrorCodes.RATE_NOT_FOUND);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_DateIsTomorrowAndNotPublished_FetchesOnlyTheIncomeDate()
+    {
+        var tomorrow = Today.AddDays(1);
+        var fetcher = FetcherWithoutListOn(tomorrow);
+
+        await MakeResolver(fetcher, Today).ResolveAsync(
+            tomorrow, "USD", NoHolidays(), ct: TestContext.Current.CancellationToken);
+
+        await fetcher.Received(1).FetchRateAsync(
+            Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task ResolveAsync_FutureDateWithPublishedRate_ReturnsExactRate()
     {
         var tomorrow = Today.AddDays(1);

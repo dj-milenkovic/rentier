@@ -67,6 +67,15 @@
           </ComboBox.ItemTemplate>
         </ComboBox>
 
+        <TextBlock Text="{Binding [Importers_ExpectedAccounts_Label], Source={StaticResource Localizer}}" />
+        <TextBox Text="{Binding ExpectedAccountIds}"
+                 PlaceholderText="{Binding [Importers_ExpectedAccounts_Hint], Source={StaticResource Localizer}}"
+                 AutomationProperties.Name="{Binding [Importers_ExpectedAccounts_Label], Source={StaticResource Localizer}}"
+                 AutomationProperties.HelpText="{Binding [Importers_ExpectedAccounts_Help], Source={StaticResource Localizer}}" />
+        <TextBlock Text="{Binding [Importers_ExpectedAccounts_Help], Source={StaticResource Localizer}}"
+                   FontSize="12" TextWrapping="Wrap"
+                   Foreground="{DynamicResource RentierTextSecondaryBrush}" />
+
         <TextBlock Text="{Binding [Importers_Mailbox_Label], Source={StaticResource Localizer}}" />
         <ComboBox ItemsSource="{Binding AvailableMailboxes}"
                   SelectedItem="{Binding SelectedMailbox, Mode=TwoWay}"
@@ -107,6 +116,7 @@
         </StackPanel>
 
         <TextBlock Text="{Binding ErrorMessage}"
+                   TextWrapping="Wrap"
                    Foreground="{DynamicResource RentierDangerForegroundBrush}"
                    IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <TextBlock Text="{Binding SuccessMessage}"
