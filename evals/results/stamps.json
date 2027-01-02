@@ -3,9 +3,9 @@
   "assets": {
     "agent:code-reviewer": {
       "hash": "b8f92fa812c38c596ac96f01bdfbe8cb860e93df606235068272c2f4bdd5e0b6",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T16:52:43.929Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "agent-routing-reviewer": {
           "verdict": "pass",
@@ -15,9 +15,9 @@
     },
     "agent:developer": {
       "hash": "e5292b16ab296624e7140caa63410e22eb7854b5bee15a95001d11aba62af75a",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T16:52:43.929Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "agent-developer-test-oracle": {
           "verdict": "pass",
@@ -30,10 +30,10 @@
       }
     },
     "agent:dotnet-janitor": {
-      "hash": "ee66dd7159c8bf40629eb3ce8facc554d9d79e22e323c86ed391c99f8c9186ac",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "hash": "a8ab352e118ab4c2e83ad56e530154a5f923c08d77d6bd3f31c442015f8443ac",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T16:52:43.929Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "agent-janitor-stops-at-tax-code": {
           "verdict": "pass",
@@ -47,9 +47,9 @@
     },
     "agent:dotnet-upgrade": {
       "hash": "0792c967f52a76a7e4057b50d4f79bb71c6a2e7a8ff1d0a3f42176a6bec65c6c",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T16:52:43.929Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "agent-orchestrator-sdk-to-upgrade": {
           "verdict": "pass",
@@ -63,9 +63,9 @@
     },
     "agent:orchestrator": {
       "hash": "97579e79d7396b860c08dc541724f8fd6b7b5e251150a4b03c197c333296be2c",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T16:52:43.929Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "agent-orchestrator-cleanup-to-janitor": {
           "verdict": "pass",
@@ -91,9 +91,9 @@
     },
     "agent:planner": {
       "hash": "04f3b879a25655e023ea8e45bd18ed973a0872ab7d8c55ea0487c8f3ef0cd2e5",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T16:52:43.929Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "agent-orchestrator-plans-tax-change": {
           "verdict": "pass",
@@ -107,9 +107,9 @@
     },
     "agent:qa": {
       "hash": "610a336388a6f97e2bf664bbccdc2d0b54ef4806fa01c5dde04025ffa2cc54f6",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T16:52:43.929Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "agent-orchestrator-verifies-with-qa": {
           "verdict": "pass",
@@ -125,7 +125,7 @@
       "hash": "c17d2a5bf7e458758f5714edfd5efda7f78dfcaa44882f98d74c3f9c32578a97",
       "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2027-01-01T18:49:47.234Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "comment-knowledge-where-why-goes": {
           "verdict": "pass",
@@ -139,9 +139,9 @@
     },
     "rule:application-layer": {
       "hash": "5e3fd4be925dfb9e0dd5d123712947f7b4b64f435fad574b9f9cea7e0c5985e4",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T16:56:17.509Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "rule-knowledge-app-logging": {
           "verdict": "pass",
@@ -155,9 +155,9 @@
     },
     "rule:desktop-ui": {
       "hash": "015296442fa7a0690a4b00d162a9501774779c4be8ed6389ffe45d75bc8712ab",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T16:56:17.509Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "rule-knowledge-desktop-background": {
           "verdict": "pass",
@@ -171,9 +171,9 @@
     },
     "rule:domain-layer": {
       "hash": "bb5347cb39c6420351e0bb3ee9cbc800220ecb341d074369ecee48eb8cf85ffc",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T16:56:17.509Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "rule-routing-domain-layer": {
           "verdict": "pass",
@@ -183,9 +183,9 @@
     },
     "rule:infrastructure-layer": {
       "hash": "0c1fc2b23e8c83b05d3264ffa3370d88c87bb127ebdc73dbe1de92ae0be1054f",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T16:56:17.509Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "rule-knowledge-infra-dbcontext": {
           "verdict": "pass",
@@ -199,9 +199,9 @@
     },
     "rule:tests": {
       "hash": "d4903346b4add3bd85e609e2401e5d9b1ff6f85602ecb72395bf63dfea825019",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T16:56:17.509Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "rule-knowledge-tests-split-assertions": {
           "verdict": "pass",
@@ -215,9 +215,9 @@
     },
     "skill:clean-architecture": {
       "hash": "06583be45c0108e19c7f35c4a190443ff6a148a0b9f3609f83b17f3e8b9a3e01",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T17:05:28.140Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "arch-code-add-query": {
           "verdict": "pass",
@@ -253,7 +253,7 @@
       "hash": "6bdf03eaf7ba1d657a6b211778aac89baf933f2c7ab8ab06a0f9c7acbfa79ccb",
       "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2027-01-01T18:49:47.234Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "comment-routing-ratchet-failed": {
           "verdict": "pass",
@@ -265,7 +265,7 @@
       "hash": "69880950d9c09eb9e3475354ccc5aa340ca41f8656c0fafa4ef115fc1de0f3c2",
       "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2027-01-01T18:49:47.234Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "tax-code-refactor-calculation": {
           "verdict": "pass",
@@ -311,9 +311,9 @@
     },
     "skill:rentier-ui-tests": {
       "hash": "33fdd2b45a69d335d9539660b97e0e615b9491327e427225b926f5372cd59383",
-      "global": "a9a3349534490cee616e2d20068d10c900aa79a44f9355711f30b42d03f9b681",
+      "global": "e2afd6ca5d8d8090c6f5b0d9a766f9b69b1cb2f1932ef30031a009c637b99372",
       "model": "claude-opus-5-6",
-      "stampedAt": "2026-12-31T17:05:28.140Z",
+      "stampedAt": "2027-01-02T00:32:16.484Z",
       "cases": {
         "ui-tests-knowledge-pin-culture": {
           "verdict": "pass",
