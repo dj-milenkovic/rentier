@@ -35,6 +35,7 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
     private string? _successMessage;
     private HolidayEntryViewModel? _selectedEntry;
     private bool _hasUnsavedChanges;
+    private bool _isBatchUpdate;
 
     public int StartYear { get => _startYear; set => this.RaiseAndSetIfChanged(ref _startYear, value); }
     public int EndYear { get => _endYear; set => this.RaiseAndSetIfChanged(ref _endYear, value); }
@@ -147,11 +148,17 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
             .OrderBy(d => d.Date)
             .ToList();
 
-        foreach (var dto in newHolidays)
-            Entries.Add(HolidayEntryViewModel.FromDto(dto));
-
         var added = newHolidays.Count;
-        if (added > 0) HasUnsavedChanges = true;
+        if (added > 0)
+        {
+            UpdateInBatch(() =>
+            {
+                foreach (var dto in newHolidays)
+                    Entries.Add(HolidayEntryViewModel.FromDto(dto));
+            });
+            HasUnsavedChanges = true;
+        }
+
         SuccessMessage = string.Format(CultureInfo.CurrentCulture, T(nameof(Strings.Holidays_FetchFromWeb_Success)), added, EndYear - StartYear + 1);
     }
 
@@ -178,8 +185,25 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
             .DisposeWith(disposables);
     }
 
+    /// <summary>Runs an update of many entries or the year range and rebuilds <see cref="FilteredEntries"/> once, even if it throws.</summary>
+    private void UpdateInBatch(Action update)
+    {
+        _isBatchUpdate = true;
+        try
+        {
+            update();
+        }
+        finally
+        {
+            _isBatchUpdate = false;
+            RebuildFilteredEntries();
+        }
+    }
+
     private void RebuildFilteredEntries()
     {
+        if (_isBatchUpdate) return;
+
         FilteredEntries.Clear();
 
         var visible = Entries.Where(entry =>
@@ -195,11 +219,14 @@ public sealed class HolidaySettingsViewModel : BusyViewModelBase, IActivatableVi
             () => _queryHandler.HandleAsync(new GetHolidayConfQuery(), ct),
             conf =>
             {
-                Entries.Clear();
-                foreach (var dto in conf.Holidays) Entries.Add(HolidayEntryViewModel.FromDto(dto));
-                _loadedRevision = conf.Revision;
-                StartYear = conf.StartYear;
-                EndYear = conf.EndYear;
+                UpdateInBatch(() =>
+                {
+                    Entries.Clear();
+                    foreach (var dto in conf.Holidays) Entries.Add(HolidayEntryViewModel.FromDto(dto));
+                    _loadedRevision = conf.Revision;
+                    StartYear = conf.StartYear;
+                    EndYear = conf.EndYear;
+                });
                 HasUnsavedChanges = false;
             });
 }
