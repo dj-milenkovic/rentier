@@ -79,6 +79,20 @@ all-or-nothing per report, keep going when one report fails, and never mark a re
 - A business-rule violation (`DomainException`) fails one event; anything else propagates
   so the caller can retry (`IncomeEventFiler`).
 
+**Redundant mail copies (#336)**
+- A mail report is removed instead of committed when every event was `AlreadyFiled` (at least
+  one event), the parser reported no row diagnostics, and the same importer has a `Processed`
+  report with identical bytes (`ReportRepository.HasProcessedCopyAsync`). The removal commits
+  in the same unit of work that evaluated the events.
+- The rule reads the outcomes of `IncomeEventFiler`, so it cannot drift from the duplicate
+  rule. Any new filing, correction, diagnostic, rejection or deferral keeps the report.
+- The identical copy is required so that a statement that merely overlaps others, such as a
+  yearly one, stays listed.
+- Manual imports are never removed: the user asked for them, and importing again is a way to
+  retry.
+- Limits: only byte-identical files match, and a replay downloads and removes the copy again.
+  There is no hash column, because the query runs only for a mail report with nothing to file.
+
 **Expected accounts (#254)**
 - An importer may name the IBKR accounts it expects (`Importer.ExpectedAccountIds`, at most
   `ExpectedAccounts.MAX_ACCOUNTS`). With none, nothing is checked; only blank text means none, because

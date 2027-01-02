@@ -468,8 +468,7 @@ public class ImapMailboxSyncService(
 
     /// <summary>
     /// Finds attachments on a single message that match the importer's attachment regex
-    /// and persists any not already recorded for this importer, by name or as a processed and
-    /// filed copy with the same content (<see cref="IReportRepository.HasFiledCopyAsync"/>). Invokes
+    /// and persists any not already recorded for this importer. Invokes
     /// <paramref name="onReportCreated"/> immediately after each report is persisted so
     /// the caller's running count reflects reports already saved even if a later
     /// attachment on the same message throws.
@@ -513,9 +512,6 @@ public class ImapMailboxSyncService(
             if (attachment.Content != null)
                 await attachment.Content.DecodeToAsync(ms, ct);
             var content = ms.ToArray();
-
-            if (await reportRepository.HasFiledCopyAsync(importer.Id, content, ct))
-                continue;
 
             var report = Report.Create(
                 importer.Id, reportName, content, uid.Id,

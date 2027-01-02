@@ -36,20 +36,13 @@ liability. Passwords never go into SQLite (CLAUDE.md rule 3).
   above the cursor, so a skipped message (and its income) would be lost for good. The
   cursor stops just below the lowest failed UID; succeeding UIDs above it are re-scanned and
   skipped as already imported.
-- Same content under another name (#336): a statement downloaded from Rentier and imported as a
-  file has another report name than its mail copy. Sync therefore also skips an attachment, after
-  both name checks, when `ReportRepository.HasFiledCopyAsync` finds a report of the same importer
-  that (1) has exactly the same, non-empty bytes, (2) is `Processed` and (3) still has a filing
-  linked to it. In every other case the statement is added. The linked filing is required: a copy
-  imported while the mail report still existed is `Processed` with no filing of its own, and after
-  the mail report and its filing are deleted, skipping on content alone would lose that income.
-  A skipped attachment counts as handled, so the cursor passes it. There is no hash column: the
-  query runs only for a new name, is limited to one importer and compares length before bytes, so
-  a migration and a backfill are not justified unless this is measured to be slow.
-  Limits: only byte-identical files match (a statement exported again or saved by another program
-  is listed again). When the copy has several filings and only some were deleted, a replay does
-  not restore the missing ones; import the file under another name, or delete the report and
-  import it again.
+- Sync recognises an already imported attachment by report name only (and the legacy name).
+  The same statement under another name, such as a file downloaded from Rentier and imported
+  again, is stored as a new report. Whether it is redundant is decided in processing, where each
+  event is compared with the existing filings; see [0002](0002-report-processing.md) (#336).
+  Sync does not decide it: skipping on content alone, or on content plus one linked filing, lost
+  income whose filing had belonged to another, deleted report, and the cursor had already passed
+  the message.
 - Sender checks (`SenderPolicy`, #215, #253): a message is imported only when its single From
   address matches the importer's From filter **and** the receiving server confirmed that
   domain with DKIM or DMARC (the topmost `Authentication-Results` header; SPF alone is not

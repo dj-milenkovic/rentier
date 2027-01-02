@@ -78,7 +78,7 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
             .AnyAsync(r => r.ImporterId == importerId && r.ReportName == reportName, ct);
     }
 
-    public async Task<bool> HasFiledCopyAsync(Guid importerId, byte[] content, CancellationToken ct = default)
+    public async Task<bool> HasProcessedCopyAsync(Guid importerId, byte[] content, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(content);
         if (content.Length == 0)
@@ -91,8 +91,7 @@ public sealed class ReportRepository : UnitOfWorkAwareRepository, IReportReposit
             .AnyAsync(r => r.ImporterId == importerId
                 && r.Status == ReportStatus.Processed
                 && r.AttachmentContent!.Length == content.Length
-                && r.AttachmentContent == content
-                && db.Filings.Any(f => f.ReportId == r.Id), ct);
+                && r.AttachmentContent == content, ct);
     }
 
     public async Task AddAsync(Report report, CancellationToken ct = default)

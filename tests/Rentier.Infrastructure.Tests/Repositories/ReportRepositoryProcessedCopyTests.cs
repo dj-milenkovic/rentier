@@ -13,7 +13,7 @@ using Xunit;
 namespace Rentier.Infrastructure.Tests.Repositories;
 
 [Trait("Category", "Integration")]
-public sealed class ReportRepositoryFiledCopyTests : IAsyncLifetime
+public sealed class ReportRepositoryProcessedCopyTests : IAsyncLifetime
 {
     private static readonly byte[] Content = [1, 2, 3];
 
@@ -73,26 +73,26 @@ public sealed class ReportRepositoryFiledCopyTests : IAsyncLifetime
         return report;
     }
 
-    private Task<bool> HasFiledCopyAsync(byte[] content, Guid? importerId = null) =>
-        _repository.HasFiledCopyAsync(importerId ?? _importer.Id, content, TestContext.Current.CancellationToken);
+    private Task<bool> HasProcessedCopyAsync(byte[] content, Guid? importerId = null) =>
+        _repository.HasProcessedCopyAsync(importerId ?? _importer.Id, content, TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task HasFiledCopyAsync_ProcessedReportWithFilingAndSameContent_ReturnsTrue()
+    public async Task HasProcessedCopyAsync_ProcessedReportWithSameContent_ReturnsTrue()
     {
         await SeedAsync(Content);
 
-        var found = await HasFiledCopyAsync([1, 2, 3]);
+        var found = await HasProcessedCopyAsync([1, 2, 3]);
 
         found.Should().BeTrue();
     }
 
     [Fact]
-    public async Task HasFiledCopyAsync_SameContent_ComparesInSqlWithoutSelectingAttachment()
+    public async Task HasProcessedCopyAsync_SameContent_ComparesInSqlWithoutSelectingAttachment()
     {
         await SeedAsync(Content);
         _sql.Clear();
 
-        await HasFiledCopyAsync(Content);
+        await HasProcessedCopyAsync(Content);
 
         var sql = _sql.Commands.Should().ContainSingle().Subject;
         TestContext.Current.TestOutputHelper!.WriteLine(sql);
@@ -100,75 +100,75 @@ public sealed class ReportRepositoryFiledCopyTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task HasFiledCopyAsync_ProcessedReportWithoutFiling_ReturnsFalse()
+    public async Task HasProcessedCopyAsync_ProcessedReportWithoutFiling_ReturnsTrue()
     {
         await SeedAsync(Content, withFiling: false);
 
-        var found = await HasFiledCopyAsync(Content);
+        var found = await HasProcessedCopyAsync(Content);
 
-        found.Should().BeFalse();
+        found.Should().BeTrue();
     }
 
     [Theory]
     [InlineData(ReportStatus.Init)]
     [InlineData(ReportStatus.Error)]
     [InlineData(ReportStatus.PartialError)]
-    public async Task HasFiledCopyAsync_ReportNotProcessed_ReturnsFalse(ReportStatus status)
+    public async Task HasProcessedCopyAsync_ReportNotProcessed_ReturnsFalse(ReportStatus status)
     {
         await SeedAsync(Content, status);
 
-        var found = await HasFiledCopyAsync(Content);
+        var found = await HasProcessedCopyAsync(Content);
 
         found.Should().BeFalse();
     }
 
     [Fact]
-    public async Task HasFiledCopyAsync_SameLengthDifferentBytes_ReturnsFalse()
+    public async Task HasProcessedCopyAsync_SameLengthDifferentBytes_ReturnsFalse()
     {
         await SeedAsync(Content);
 
-        var found = await HasFiledCopyAsync([1, 2, 4]);
+        var found = await HasProcessedCopyAsync([1, 2, 4]);
 
         found.Should().BeFalse();
     }
 
     [Fact]
-    public async Task HasFiledCopyAsync_SameContentOtherImporter_ReturnsFalse()
+    public async Task HasProcessedCopyAsync_SameContentOtherImporter_ReturnsFalse()
     {
         await SeedAsync(Content);
 
-        var found = await HasFiledCopyAsync(Content, Guid.NewGuid());
+        var found = await HasProcessedCopyAsync(Content, Guid.NewGuid());
 
         found.Should().BeFalse();
     }
 
     [Fact]
-    public async Task HasFiledCopyAsync_StoredContentNull_ReturnsFalse()
+    public async Task HasProcessedCopyAsync_StoredContentNull_ReturnsFalse()
     {
         await SeedAsync(null);
 
-        var found = await HasFiledCopyAsync(Content);
+        var found = await HasProcessedCopyAsync(Content);
 
         found.Should().BeFalse();
     }
 
     [Fact]
-    public async Task HasFiledCopyAsync_EmptyContent_ReturnsFalse()
+    public async Task HasProcessedCopyAsync_EmptyContent_ReturnsFalse()
     {
         await SeedAsync([]);
 
-        var found = await HasFiledCopyAsync([]);
+        var found = await HasProcessedCopyAsync([]);
 
         found.Should().BeFalse();
     }
 
     [Fact]
-    public async Task HasFiledCopyAsync_ReportDeleted_ReturnsFalse()
+    public async Task HasProcessedCopyAsync_ReportDeleted_ReturnsFalse()
     {
         var report = await SeedAsync(Content);
         await _repository.DeleteAsync(report.Id, TestContext.Current.CancellationToken);
 
-        var found = await HasFiledCopyAsync(Content);
+        var found = await HasProcessedCopyAsync(Content);
 
         found.Should().BeFalse();
     }

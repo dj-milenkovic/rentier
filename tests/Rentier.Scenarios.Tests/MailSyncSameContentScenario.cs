@@ -30,6 +30,11 @@ namespace Rentier.Scenarios.Tests;
 ///   gross tax  = Round(2821.04 × 0.15, 2)   = Round(423.156, 2)    =  423.16
 ///   to pay     = max(423.16 − 423.16, 0)                           =    0.00
 ///   deadline   = 2024-01-15 + 30 days = 2024-02-14, a Wednesday
+/// MSFT 12.00 USD, nothing withheld, same rate and date:
+///   gross      = Round(12.00 × 117.5432, 2) = Round(1410.5184, 2)  = 1410.52
+///   gross tax  = Round(1410.52 × 0.15, 2)   = Round(211.578, 2)    =  211.58
+///   to pay     = 211.58 − 0.00                                     =  211.58
+/// AAPL with 2.40 USD withheld: Round(282.10368, 2) = 282.10
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class MailSyncSameContentScenario : IAsyncLifetime
@@ -43,14 +48,24 @@ public sealed class MailSyncSameContentScenario : IAsyncLifetime
 
     private const string DIVIDENDS_HEADER = "Dividends,Header,Currency,Date,Description,Amount\n";
 
+    private const string MSFT_ROWS =
+        "Dividends,Data,USD,2024-01-15,\"MSFT(US5949181045) Cash Dividend USD 0.12 per Share\",12.00\n";
+
+    private const string UNKNOWN_INTEREST =
+        "Interest,Header,Currency,Date,Description,Amount\n" +
+        "Interest,Data,USD,2024-01-15,\"Synthetic unknown interest\",5.00\n";
+
     private static readonly DateOnly IncomeDate = new(2024, 1, 15);
 
     private static readonly byte[] Statement = Encoding.UTF8.GetBytes(DIVIDENDS_HEADER + AAPL_ROWS + AAPL_WITHHOLDING);
 
     private static readonly byte[] TwoEventStatement = Encoding.UTF8.GetBytes(
-        DIVIDENDS_HEADER + AAPL_ROWS +
-        "Dividends,Data,USD,2024-01-15,\"MSFT(US5949181045) Cash Dividend USD 0.12 per Share\",12.00\n" +
-        AAPL_WITHHOLDING);
+        DIVIDENDS_HEADER + AAPL_ROWS + MSFT_ROWS + AAPL_WITHHOLDING);
+
+    private static readonly byte[] MsftStatement = Encoding.UTF8.GetBytes(DIVIDENDS_HEADER + MSFT_ROWS);
+
+    private static readonly byte[] StatementWithUnknownInterest = Encoding.UTF8.GetBytes(
+        DIVIDENDS_HEADER + AAPL_ROWS + AAPL_WITHHOLDING + UNKNOWN_INTEREST);
 
     private sealed class TestableSyncService(
         IReportRepository reports, IMailboxRepository mailboxes, IImporterRepository importers,
@@ -64,6 +79,7 @@ public sealed class MailSyncSameContentScenario : IAsyncLifetime
     private readonly ScenarioFixture _fixture = new();
     private Guid _mailboxId;
     private Guid _importerId;
+    private Guid _profileId;
 
     public async ValueTask InitializeAsync()
     {
@@ -74,7 +90,7 @@ public sealed class MailSyncSameContentScenario : IAsyncLifetime
 
         await SendAsync<SaveTaxpayerProfileCommand, VoidResult>(
             new SaveTaxpayerProfileCommand("1234567890123", "Petar Petrović", "Test Address 1", "049"));
-        var profileId = (await _fixture.Get<ITaxpayerProfileRepository>().GetAsync(ct))!.Id;
+        _profileId = (await _fixture.Get<ITaxpayerProfileRepository>().GetAsync(ct))!.Id;
 
         var mailbox = Mailbox.Create("imap.example.com", 993, "user@example.com", new DateOnly(2025, 6, 16));
         await _fixture.Get<IMailboxRepository>().AddAsync(mailbox, ct);
@@ -83,7 +99,7 @@ public sealed class MailSyncSameContentScenario : IAsyncLifetime
             .SaveCredentialAsync(CredentialKeys.MailboxPassword(mailbox.Id), "secret", ct);
 
         _importerId = await SendAsync<AddImporterCommand, Guid>(new AddImporterCommand(
-            "IBKR Test", ReportType.IbkrCsv, profileId, _mailboxId, "example.com", string.Empty,
+            "IBKR Test", ReportType.IbkrCsv, _profileId, _mailboxId, "example.com", string.Empty,
             @".*\.csv", string.Empty, string.Empty));
     }
 
@@ -100,7 +116,7 @@ public sealed class MailSyncSameContentScenario : IAsyncLifetime
 
         var replay = await SyncAndProcessAsync(Statement);
 
-        replay.ReportsCreated.Should().Be(0);
+        replay.ReportsCreated.Should().Be(1);
         (await ReportsAsync()).Should().ContainSingle().Which.Id.Should().Be(fileCopyId);
         AssertWorkedExampleFiling((await FilingsAsync()).Should().ContainSingle().Subject, fileCopyId);
 
@@ -135,32 +151,124 @@ public sealed class MailSyncSameContentScenario : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Replay_FiledCopyWithOneFilingDeleted_DoesNotRestoreTheMissingFiling()
+    public async Task Replay_FiledCopyWithOneFilingDeleted_RestoresTheMissingFiling()
     {
-        var fileCopyId = await SendAsync<ImportReportCommand, Guid>(
-            new ImportReportCommand(_importerId, "two_events.csv", TwoEventStatement));
+        var fileCopyId = await ImportAsync("two_events.csv", TwoEventStatement);
         var filings = await FilingsAsync();
         filings.Should().HaveCount(2);
-        await SendAsync<DeleteFilingCommand, VoidResult>(
-            new DeleteFilingCommand(filings.Single(f => f.PayingEntity == "AAPL").Id));
+        await DeleteFilingAsync(filings.Single(f => f.PayingEntity == "AAPL").Id);
 
         var replay = await SyncAndProcessAsync(TwoEventStatement);
 
-        replay.ReportsCreated.Should().Be(0);
-        (await ReportsAsync()).Should().ContainSingle().Which.Id.Should().Be(fileCopyId);
+        replay.ReportsCreated.Should().Be(1);
+        var reports = await ReportsAsync();
+        reports.Should().HaveCount(2);
+        var added = reports.Single(r => r.Id != fileCopyId);
+        await AssertBothFilingsAsync(aaplReportId: added.Id, msftReportId: fileCopyId);
+    }
+
+    [Theory]
+    [InlineData(SyncMode.Incremental)]
+    [InlineData(SyncMode.FullReplay)]
+    public async Task Sync_EventOwnedByDeletedStatement_RestoresItsFiling(SyncMode mode)
+    {
+        var aaplOnlyId = await ImportAsync("aapl_only.csv", Statement);
+        var bothId = await ImportAsync("two_events.csv", TwoEventStatement);
+        await DeleteReportAsync(aaplOnlyId);
         (await FilingsAsync()).Should().ContainSingle().Which.PayingEntity.Should().Be("MSFT");
+
+        await SyncAndProcessAsync(TwoEventStatement, mode);
+
+        var reports = await ReportsAsync();
+        reports.Should().HaveCount(2);
+        var added = reports.Single(r => r.Id != bothId);
+        await AssertBothFilingsAsync(aaplReportId: added.Id, msftReportId: bothId);
     }
 
     [Fact]
-    public async Task Sync_TwoIdenticalAttachmentsInOneRun_AddsBothReportsButOneFiling()
+    public async Task Replay_ManualFilingDeleted_RestoresFilingFromStatement()
     {
-        var sync = await SyncAndProcessAsync(Statement, "first.csv", "second.csv");
+        var manualId = await CreateManualAaplFilingAsync(netReceived: 20.40m);
+        var bothId = await ImportAsync("two_events.csv", TwoEventStatement);
+        await DeleteFilingAsync(manualId);
+
+        await SyncAndProcessAsync(TwoEventStatement);
+
+        var reports = await ReportsAsync();
+        reports.Should().HaveCount(2);
+        var added = reports.Single(r => r.Id != bothId);
+        await AssertBothFilingsAsync(aaplReportId: added.Id, msftReportId: bothId);
+    }
+
+    [Fact]
+    public async Task Replay_CopyProcessedByOlderParser_AddsPartialErrorReport()
+    {
+        await CreateManualAaplFilingAsync(netReceived: 20.40m);
+        var seeded = Report.Create(
+            _importerId, "older.csv", StatementWithUnknownInterest, null, new DateOnly(2025, 6, 1));
+        seeded.SetStatus(ReportStatus.Processed);
+        await _fixture.Get<IReportRepository>().AddAsync(seeded, TestContext.Current.CancellationToken);
+
+        await SyncAsync(StatementWithUnknownInterest);
+        var processed = await ProcessAsync();
+
+        processed.EventErrors.Should().ContainSingle().Which.ErrorCode.Should().Be("INTEREST_TYPE_UNKNOWN");
+        var reports = await ReportsAsync();
+        reports.Should().HaveCount(2);
+        reports.Single(r => r.Id != seeded.Id).Status.Should().Be(ReportStatus.PartialError);
+    }
+
+    [Fact]
+    public async Task Replay_FilingReplacedWithOtherWithholding_KeepsCorrectionWarning()
+    {
+        var fileCopyId = await ImportAsync("statement.csv", Statement);
+        await DeleteFilingAsync((await FilingsAsync()).Should().ContainSingle().Subject.Id);
+        await CreateManualAaplFilingAsync(netReceived: 21.60m);
+
+        await SyncAsync(Statement);
+        var processed = await ProcessAsync();
+
+        processed.EventErrors.Should().ContainSingle()
+            .Which.ErrorCode.Should().Be(ErrorCodes.FILING_CORRECTION_DETECTED);
+        var reports = await ReportsAsync();
+        reports.Should().HaveCount(2);
+        reports.Single(r => r.Id != fileCopyId).Status.Should().Be(ReportStatus.Error);
+        (await FilingsAsync()).Should().ContainSingle().Which.WhtPaidRsd.Should().Be(282.10m);
+    }
+
+    [Fact]
+    public async Task Sync_YearlyStatementFiledThroughMonthlyOnes_KeepsReport()
+    {
+        var aaplId = await ImportAsync("january.csv", Statement);
+        var msftId = await ImportAsync("february.csv", MsftStatement);
+
+        await SyncAndProcessAsync(TwoEventStatement);
+
+        var reports = await ReportsAsync();
+        reports.Should().HaveCount(3).And.OnlyContain(r => r.Status == ReportStatus.Processed);
+        await AssertBothFilingsAsync(aaplReportId: aaplId, msftReportId: msftId);
+    }
+
+    [Fact]
+    public async Task Sync_TwoIdenticalAttachmentsInOneRun_KeepsOneReportAndOneFiling()
+    {
+        var sync = await SyncAndProcessAsync(Statement, SyncMode.FullReplay, "first.csv", "second.csv");
 
         sync.ReportsCreated.Should().Be(2);
-        var reports = await ReportsAsync();
-        reports.Should().HaveCount(2).And.OnlyContain(r => r.Status == ReportStatus.Processed);
-        var filing = (await FilingsAsync()).Should().ContainSingle().Subject;
-        AssertWorkedExampleFiling(filing, filing.ReportId!.Value);
+        var report = (await ReportsAsync()).Should().ContainSingle().Subject;
+        report.Status.Should().Be(ReportStatus.Processed);
+        AssertWorkedExampleFiling((await FilingsAsync()).Should().ContainSingle().Subject, report.Id);
+    }
+
+    private async Task AssertBothFilingsAsync(Guid aaplReportId, Guid msftReportId)
+    {
+        var filings = await FilingsAsync();
+        filings.Should().HaveCount(2);
+        AssertWorkedExampleFiling(filings.Single(f => f.PayingEntity == "AAPL"), aaplReportId);
+        var msft = filings.Single(f => f.PayingEntity == "MSFT");
+        msft.ReportId.Should().Be(msftReportId);
+        (msft.GrossIncomeRsd, msft.WhtPaidRsd, msft.GrossTaxPayableRsd, msft.TaxPayableRsd, msft.FilingDeadline)
+            .Should().Be((1410.52m, 0.00m, 211.58m, 211.58m, new DateOnly(2024, 2, 14)));
     }
 
     private static void AssertWorkedExampleFiling(Filing filing, Guid reportId)
@@ -175,7 +283,19 @@ public sealed class MailSyncSameContentScenario : IAsyncLifetime
         filing.FilingDeadline.Should().Be(new DateOnly(2024, 2, 14));
     }
 
-    private async Task<SyncResult> SyncAndProcessAsync(byte[] content, params string[] attachmentNames)
+    private async Task<SyncResult> SyncAndProcessAsync(
+        byte[] content, SyncMode mode = SyncMode.FullReplay, params string[] attachmentNames)
+    {
+        var sync = await SyncAsync(content, mode, attachmentNames);
+        (await ProcessAsync()).EventErrors.Should().BeEmpty();
+        return sync;
+    }
+
+    private Task<ProcessReportsResult> ProcessAsync() =>
+        SendAsync<ProcessReportsCommand, ProcessReportsResult>(new ProcessReportsCommand());
+
+    private async Task<SyncResult> SyncAsync(
+        byte[] content, SyncMode mode = SyncMode.FullReplay, params string[] attachmentNames)
     {
         var ct = TestContext.Current.CancellationToken;
         var mailbox = (await _fixture.Get<IMailboxRepository>().GetByIdAsync(_mailboxId, ct))!;
@@ -199,13 +319,9 @@ public sealed class MailSyncSameContentScenario : IAsyncLifetime
             _fixture.Get<IReportRepository>(), _fixture.Get<IMailboxRepository>(),
             _fixture.Get<IImporterRepository>(), _fixture.Get<ICredentialStore>(),
             _fixture.Get<TimeProvider>(), client);
-        var sync = await service.SyncAsync(
-            mailbox, new[] { importer }, new SyncParameters(SyncMode.FullReplay), null, ct);
+        var sync = await service.SyncAsync(mailbox, new[] { importer }, new SyncParameters(mode), null, ct);
         sync.IsSuccess.Should().BeTrue();
         sync.Value.Errors.Should().BeEmpty();
-
-        var processed = await SendAsync<ProcessReportsCommand, ProcessReportsResult>(new ProcessReportsCommand());
-        processed.EventErrors.Should().BeEmpty();
         return sync.Value;
     }
 
@@ -238,6 +354,16 @@ public sealed class MailSyncSameContentScenario : IAsyncLifetime
     private Task<Guid> ImportAsync(ReportAttachmentDto file) =>
         SendAsync<ImportReportCommand, Guid>(
             new ImportReportCommand(_importerId, file.SuggestedFileName, file.Content));
+
+    private Task<Guid> ImportAsync(string fileName, byte[] content) =>
+        SendAsync<ImportReportCommand, Guid>(new ImportReportCommand(_importerId, fileName, content));
+
+    private Task<Guid> CreateManualAaplFilingAsync(decimal netReceived) =>
+        SendAsync<CreateManualFilingCommand, Guid>(new CreateManualFilingCommand(
+            _profileId, IncomeType.Dividend, "AAPL", IncomeDate, "USD", 24.00m, netReceived));
+
+    private Task<VoidResult> DeleteFilingAsync(Guid filingId) =>
+        SendAsync<DeleteFilingCommand, VoidResult>(new DeleteFilingCommand(filingId));
 
     private Task<VoidResult> DeleteReportAsync(Guid reportId) =>
         SendAsync<DeleteReportCommand, VoidResult>(new DeleteReportCommand(reportId));

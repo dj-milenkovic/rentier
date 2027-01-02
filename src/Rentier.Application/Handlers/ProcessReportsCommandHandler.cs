@@ -155,6 +155,12 @@ public sealed class ProcessReportsCommandHandler
                 message = new ReportProcessingDetail(report.ReportName, created, failed, severity).ToLogMessage();
                 break;
 
+            case ReportOutcome.RedundantCopy:
+                _logger.ReportRemovedAsRedundantCopy(report.Id);
+                severity = SyncProgressSeverity.Info;
+                message = $"Report '{report.ReportName}': already imported and filed; this identical copy was not kept.";
+                break;
+
             default:
                 throw new System.Diagnostics.UnreachableException(
                     $"Unhandled report outcome {outcome.GetType().Name}.");
@@ -224,7 +230,8 @@ public sealed class ProcessReportsCommandHandler
     /// <summary>
     /// Processes one report inside its own unit of work and commits its filings and its new
     /// status together with a single SaveChangesAsync, so a failure or cancellation part-way
-    /// through leaves the report at Init with no filings.
+    /// through leaves the report at Init with no filings. A redundant mail copy is removed by
+    /// that same commit instead of getting a status.
     /// </summary>
     /// <remarks>
     /// The status is applied to the in-memory <paramref name="report"/> before the commit. If the
@@ -259,7 +266,17 @@ public sealed class ProcessReportsCommandHandler
             return new ReportOutcome.Rejected(rejection.Error, rejection.ImporterName);
         }
 
-        var (created, succeeded, failed, eventErrors) = (ReportProcessing.Completed)processing;
+        var completed = (ReportProcessing.Completed)processing;
+
+        if (IsMailReportThatAddsNothing(report, completed)
+            && await unitOfWork.Reports.HasProcessedCopyAsync(report.ImporterId, report.AttachmentContent!, ct))
+        {
+            await unitOfWork.Reports.DeleteAsync(report.Id, ct);
+            await unitOfWork.SaveChangesAsync(ct);
+            return new ReportOutcome.RedundantCopy();
+        }
+
+        var (created, succeeded, failed, eventErrors, _) = completed;
 
         ReportStatus status;
         if (failed == 0)
@@ -275,6 +292,14 @@ public sealed class ProcessReportsCommandHandler
 
         return new ReportOutcome.Committed(status, created, succeeded, failed, eventErrors);
     }
+
+    /// <summary>
+    /// True for a report from mail whose events, at least one, were all already filed with the same
+    /// amounts, and whose statement had no row diagnostic.
+    /// </summary>
+    private static bool IsMailReportThatAddsNothing(Report report, ReportProcessing.Completed completed)
+        => report.MailboxMessageId is not null
+            && completed is { Succeeded: > 0, Created: 0, Failed: 0, HasRowDiagnostics: false };
 
     /// <summary>
     /// Records a failed attempt on the persisted report in a fresh unit of work. Never throws
@@ -350,6 +375,9 @@ public sealed class ProcessReportsCommandHandler
             int Succeeded,
             int Failed,
             List<FilingCreationError> EventErrors) : ReportOutcome;
+
+        /// <summary>The report added nothing to an identical processed one and was removed.</summary>
+        public sealed record RedundantCopy : ReportOutcome;
     }
 
     /// <summary>Result of processing a report's content, before anything is committed.</summary>
@@ -366,7 +394,8 @@ public sealed class ProcessReportsCommandHandler
         public sealed record Deferred(string Reason, bool CountsAsAttempt = true) : ReportProcessing;
 
         /// <summary>All events were processed; filings are staged in the unit of work.</summary>
-        public sealed record Completed(int Created, int Succeeded, int Failed, List<FilingCreationError> Errors)
+        public sealed record Completed(
+            int Created, int Succeeded, int Failed, List<FilingCreationError> Errors, bool HasRowDiagnostics)
             : ReportProcessing;
     }
 
@@ -456,7 +485,7 @@ public sealed class ProcessReportsCommandHandler
             }
         }
 
-        return new ReportProcessing.Completed(created, succeeded, failed, errors);
+        return new ReportProcessing.Completed(created, succeeded, failed, errors, parsed.Errors.Count > 0);
     }
 
     /// <summary>
