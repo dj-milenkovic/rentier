@@ -20,7 +20,6 @@ value converter bugs, and query logic that EF Core's in-memory provider silently
 
 All infrastructure integration tests live in `Rentier.Infrastructure.Tests`. Key packages:
 - `Microsoft.EntityFrameworkCore.Sqlite` — real SQLite in-memory (the default for all DB tests)
-- `Microsoft.EntityFrameworkCore.InMemory` — available but rarely needed (use SQLite instead)
 - `NSubstitute` — for ports the adapter depends on, never for `HttpMessageHandler` (use a fake)
 - `Verify.XunitV3` — snapshots of whole XML documents and parse results
 
@@ -73,7 +72,8 @@ use the kept-open connection pattern below with `TestDbContextFactory`
 | Value converters (`DateOnly`↔`TEXT`, `decimal`↔`TEXT`) | ✅ runs | ❌ bypassed |
 | LINQ-to-SQL translation bugs | ✅ caught | ❌ hidden |
 
-Use EF InMemory only when testing pure change-tracking logic (no SQL semantics needed).
+Never use EF InMemory, not even for pure change-tracking logic. The package is deliberately not
+referenced; do not add it back.
 
 ### In-Memory Connection Keep-Alive (Alternative Pattern)
 

@@ -184,8 +184,8 @@ await uow.SaveChangesAsync(ct);          // one transaction; nothing is written 
 ## 9. Packages
 
 - EF Core packages are pinned in `Directory.Packages.props` (central package management) to
-  the **same exact 10.0.x version**: `Microsoft.EntityFrameworkCore.Sqlite`, `.Design`,
-  `.InMemory` and `.Tools`. EF Core 11 needs .NET 11; Rentier targets `net10.0`, so an
+  the **same exact 10.0.x version**: `Microsoft.EntityFrameworkCore.Sqlite`, `.Design`
+  and `.Tools`. EF Core 11 needs .NET 11; Rentier targets `net10.0`, so an
   unpinned `dotnet add package` resolving 11.x fails or mismatches.
 - Upgrades go through the `package-upgrade` skill; a major EF version is its own PR.
 
