@@ -21,6 +21,7 @@ public class FilingRepositoryTests : IAsyncLifetime
     private SqliteConnection _connection = null!;
     private AppDbContext _context = null!;
     private FilingRepository _repository = null!;
+    private SqlCaptureInterceptor _repositorySql = null!;
 
     public async ValueTask InitializeAsync()
     {
@@ -33,7 +34,13 @@ public class FilingRepositoryTests : IAsyncLifetime
 
         _context = new AppDbContext(options);
         await _context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        _repository = new FilingRepository(new TestDbContextFactory(_connection));
+
+        _repositorySql = new SqlCaptureInterceptor();
+        _repository = new FilingRepository(new TestDbContextFactory(
+            new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(_connection)
+                .AddInterceptors(_repositorySql)
+                .Options));
     }
 
     public async ValueTask DisposeAsync()
@@ -732,6 +739,38 @@ public class FilingRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetAggregatesByReportIdsAsync_PaidFilingOnTheSameDate_IsCounted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, report, profile) = await SeedReportAsync();
+        var date = new DateOnly(2026, 12, 31);
+        var paid = MakeFiling(profile.Id, "Paid", date, reportId: report.Id);
+        paid.AdvanceStatus(FilingStatus.Filed);
+        paid.AdvanceStatus(FilingStatus.Paid);
+        await _repository.AddAsync(MakeFiling(profile.Id, "Unpaid", date, reportId: report.Id), ct);
+        await _repository.AddAsync(paid, ct);
+
+        var result = await _repository.GetAggregatesByReportIdsAsync([report.Id], ct);
+
+        result.Should().Equal(new Dictionary<Guid, (int Count, DateOnly? EarliestDate)>
+        {
+            [report.Id] = (2, date),
+        });
+    }
+
+    [Fact]
+    public async Task GetAggregatesByReportIdsAsync_SeveralReports_RunsOneGroupedQuery()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (report1, report2, report3) = await SeedThreeReportsWithOneFilingEachAsync();
+        _repositorySql.Clear();
+
+        await _repository.GetAggregatesByReportIdsAsync([report1.Id, report2.Id, report3.Id], ct);
+
+        _repositorySql.Commands.Should().ContainSingle().Which.Should().Contain("GROUP BY");
+    }
+
+    [Fact]
     public async Task GetAggregatesByReportIdsAsync_ReportWithoutFilings_IsAbsentFromResult()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -747,15 +786,15 @@ public class FilingRepositoryTests : IAsyncLifetime
     public async Task GetAggregatesByReportIdsAsync_ManualFilingWithoutReport_IsNotCounted()
     {
         var ct = TestContext.Current.CancellationToken;
-        var (profileId, reportAId, _) = await SeedTwoReportsAsync();
-        await _repository.AddAsync(MakeFiling(profileId, "FromReport", new DateOnly(2027, 1, 2), reportId: reportAId), ct);
-        await _repository.AddAsync(MakeFiling(profileId, "Manual", new DateOnly(2026, 12, 31)), ct);
+        var (_, report, profile) = await SeedReportAsync();
+        await _repository.AddAsync(MakeFiling(profile.Id, "FromReport", new DateOnly(2027, 1, 2), reportId: report.Id), ct);
+        await _repository.AddAsync(MakeFiling(profile.Id, "Manual", new DateOnly(2026, 12, 31)), ct);
 
-        var result = await _repository.GetAggregatesByReportIdsAsync([reportAId], ct);
+        var result = await _repository.GetAggregatesByReportIdsAsync([report.Id], ct);
 
         result.Should().Equal(new Dictionary<Guid, (int Count, DateOnly? EarliestDate)>
         {
-            [reportAId] = (1, new DateOnly(2027, 1, 2)),
+            [report.Id] = (1, new DateOnly(2027, 1, 2)),
         });
     }
 
@@ -779,6 +818,14 @@ public class FilingRepositoryTests : IAsyncLifetime
         var result = await _repository.GetAggregatesByReportIdsAsync([], ct);
 
         result.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetAggregatesByReportIdsAsync_EmptyIds_RunsNoQuery()
+    {
+        await _repository.GetAggregatesByReportIdsAsync([], TestContext.Current.CancellationToken);
+
+        _repositorySql.Commands.Should().BeEmpty();
     }
 
     [Fact]
