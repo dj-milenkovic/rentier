@@ -835,7 +835,7 @@ public sealed class ImporterSettingsViewModelTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Load_LookupRepositoryThrows_ShowsError(bool profileFails)
+    public void Load_LookupQueryFails_ShowsError(bool profileFails)
     {
         var vm = CreateVmWithFailingLookup(profileFails);
 
@@ -847,7 +847,7 @@ public sealed class ImporterSettingsViewModelTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Load_LookupRepositoryThrows_BlocksSave(bool profileFails)
+    public void Load_LookupQueryFails_BlocksSave(bool profileFails)
     {
         var vm = CreateVmWithFailingLookup(profileFails);
 
@@ -857,7 +857,7 @@ public sealed class ImporterSettingsViewModelTests
     }
 
     [Fact]
-    public void Load_OnlyImporterRepositoryThrows_BlocksSave()
+    public void Load_OnlyImporterQueryFails_BlocksSave()
     {
         var (vm, activation) = Open(ImportersReturning(ImportersFailure()));
 
@@ -867,7 +867,7 @@ public sealed class ImporterSettingsViewModelTests
     }
 
     [Fact]
-    public void Load_OnlyImporterRepositoryThrows_ShowsListNotice()
+    public void Load_OnlyImporterQueryFails_ShowsListNotice()
     {
         var (vm, activation) = Open(ImportersReturning(ImportersFailure()));
 
@@ -877,7 +877,7 @@ public sealed class ImporterSettingsViewModelTests
     }
 
     [Fact]
-    public void Load_LookupAndImporterRepositoriesThrow_ShowsLookupNotice()
+    public void Load_LookupAndImporterQueriesFail_ShowsLookupNotice()
     {
         var vm = CreateVm(
             getImporters: ImportersReturning(ImportersFailure()),

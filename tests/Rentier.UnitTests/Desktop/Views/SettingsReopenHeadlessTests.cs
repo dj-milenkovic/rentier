@@ -22,7 +22,7 @@ using Xunit;
 namespace Rentier.UnitTests;
 
 /// <summary>
-/// Issue #362: the settings pages are left and reopened the way the shell does it (a fresh view
+/// The settings pages are left and reopened the way the shell does it (a fresh view
 /// over the same ViewModel), with real ListBox and ComboBox two-way bindings and real handlers over
 /// in-memory repositories, so the assertions are about what ends up stored.
 /// </summary>
