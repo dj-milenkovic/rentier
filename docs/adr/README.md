@@ -26,9 +26,9 @@ Copy the template below to `NNNN-short-title.md` (next free number, never reused
 table.
 
 **These rules replace the older practice** of adding decisions to the ADR for their area. They apply
-from ADR 0013 on. ADRs 0001 to 0012 keep their older format, and no new decisions are added to them.
-The only exceptions are #355 and #356, which were already open when the rules changed: their decisions
-move from the area ADRs to their own ADRs after they merge.
+from ADR 0013 on. ADRs 0001 to 0012 still use the older format; add no new decisions to them. They
+will be split into one ADR per decision once #355 and #356 merge. Those two were already open when
+the rules changed, so they may still add to the area ADRs, and their decisions are split too.
 
 - **One decision per ADR.** If you are writing "and also", split it.
 - **An Accepted ADR is not rewritten.** Only its status may change, or a note, link or new fact may
