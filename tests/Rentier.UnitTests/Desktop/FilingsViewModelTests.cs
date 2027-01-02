@@ -79,7 +79,8 @@ public class FilingsViewModelTests
                 updateRef ?? MockUpdateRef(),
                 deleteFiling ?? MockDelete(),
                 exportFiling ?? MockExport(),
-                MockBulkDeleteFilings()),
+                MockBulkDeleteFilings(),
+                Substitute.For<ICommandHandler<UpdateFilingPaymentNotesCommand, Result<VoidResult, Error>>>()),
             confirmation ?? DesktopTestDoubles.Confirmation(),
             fileSave ?? DesktopTestDoubles.FileSave(),
             navigation ?? Substitute.For<INavigationService>(),
@@ -1272,5 +1273,107 @@ public class FilingsViewModelTests
 
         await probe.AssertHandlerRanOffMarkerAsync();
         await vm.LoadPageCommand.SettleAsync();
+    }
+
+    private static ICommandHandler<TCommand, Result<TValue, Error>> Probed<TCommand, TValue>(UiThreadProbe probe, TValue value)
+    {
+        var handler = Substitute.For<ICommandHandler<TCommand, Result<TValue, Error>>>();
+        handler.HandleAsync(Arg.Any<TCommand>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                probe.Capture();
+                return Result<TValue, Error>.Success(value);
+            });
+        return handler;
+    }
+
+    [Fact]
+    public async Task ExportCommand_RunsHandlerOffUiThread()
+    {
+        var probe = new UiThreadProbe();
+        var vm = CreateVm(exportFiling: Probed<ExportFilingCommand, ExportFilingResult>(probe, new ExportFilingResult([], "a.xml")));
+
+        probe.StartUnderMarker(() => vm.ExportCommand.Execute(Guid.NewGuid()).Subscribe());
+
+        await probe.AssertHandlerRanOffMarkerAsync();
+        await vm.ExportCommand.SettleAsync();
+    }
+
+    [Fact]
+    public async Task ExportCommand_Success_OpensSaveDialogOnUiThread()
+    {
+        var probe = new UiThreadProbe();
+        var openedOnUiThread = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fileSave = Substitute.For<IFileSaveService>();
+        fileSave.SaveAsync(Arg.Any<FileSaveRequest>())
+            .Returns(_ =>
+            {
+                openedOnUiThread.TrySetResult(probe.IsOnMarker);
+                return Task.FromResult(true);
+            });
+        var vm = CreateVm(
+            exportFiling: Probed<ExportFilingCommand, ExportFilingResult>(probe, new ExportFilingResult([], "a.xml")),
+            fileSave: fileSave);
+
+        probe.StartUnderMarker(() => vm.ExportCommand.Execute(Guid.NewGuid()).Subscribe());
+
+        var onUiThread = await openedOnUiThread.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        onUiThread.Should().BeTrue();
+        await vm.ExportCommand.SettleAsync();
+    }
+
+    [Fact]
+    public async Task DeleteCommand_RunsHandlerOffUiThread()
+    {
+        var probe = new UiThreadProbe();
+        var vm = CreateVm(
+            deleteFiling: Probed<DeleteFilingCommand, VoidResult>(probe, VoidResult.Value),
+            confirmation: DesktopTestDoubles.Confirmation(true));
+
+        probe.StartUnderMarker(() => vm.DeleteCommand.Execute(Guid.NewGuid()).Subscribe());
+
+        await probe.AssertHandlerRanOffMarkerAsync();
+        await vm.DeleteCommand.SettleAsync();
+    }
+
+    [Fact]
+    public async Task ExportCommand_HandlerThrowsOnThePool_ShowsTheError()
+    {
+        var export = Substitute.For<ICommandHandler<ExportFilingCommand, Result<ExportFilingResult, Error>>>();
+        export.HandleAsync(Arg.Any<ExportFilingCommand>(), Arg.Any<CancellationToken>())
+            .Returns<Task<Result<ExportFilingResult, Error>>>(_ => throw new InvalidOperationException("boom"));
+        var vm = CreateVm(exportFiling: export);
+        using var activation = await vm.ActivateAsync();
+        var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(vm.ErrorMessage) && vm.ErrorMessage == "boom")
+                shown.TrySetResult();
+        };
+
+        vm.ExportCommand.Execute(Guid.NewGuid()).Subscribe(_ => { }, _ => { });
+        await shown.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        vm.ErrorMessage.Should().Be("boom");
+    }
+
+    [Fact]
+    public async Task DeleteCommand_AsksForConfirmationOnUiThread()
+    {
+        var probe = new UiThreadProbe();
+        var askedOnUiThread = false;
+        var confirmation = Substitute.For<IConfirmationService>();
+        confirmation.ConfirmAsync(Arg.Any<ConfirmationRequest>())
+            .Returns(_ =>
+            {
+                askedOnUiThread = probe.IsOnMarker;
+                return Task.FromResult(false);
+            });
+        var vm = CreateVm(confirmation: confirmation);
+
+        probe.StartUnderMarker(() => vm.DeleteCommand.Execute(Guid.NewGuid()).Subscribe());
+        await vm.DeleteCommand.SettleAsync();
+
+        askedOnUiThread.Should().BeTrue();
     }
 }

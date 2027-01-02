@@ -21,8 +21,12 @@ public sealed class SaveTaxpayerProfileCommandHandler
     }
 
     public Task<Result<VoidResult, Error>> HandleAsync(
-        SaveTaxpayerProfileCommand command, CancellationToken ct = default) =>
-        HandlerHelper.ExecuteAsync<VoidResult>(
+        SaveTaxpayerProfileCommand command, CancellationToken ct = default)
+    {
+        if (FindInvalidText(command) is { } invalidText)
+            return Task.FromResult(Result<VoidResult, Error>.Failure(invalidText));
+
+        return HandlerHelper.ExecuteAsync<VoidResult>(
             async () =>
             {
                 var existing = await _repository.GetAsync(ct);
@@ -41,4 +45,11 @@ public sealed class SaveTaxpayerProfileCommandHandler
             },
             ErrorCodes.DOMAIN_ERROR,
             _logger);
+    }
+
+    private static Error? FindInvalidText(SaveTaxpayerProfileCommand command) =>
+        SavedText.Validate(command.FullName, ErrorCodes.PROFILE_SAVE_INVALID_CHARACTER_FULL_NAME, "taxpayer full name")
+        ?? SavedText.Validate(command.Address, ErrorCodes.PROFILE_SAVE_INVALID_CHARACTER_ADDRESS, "taxpayer address")
+        ?? SavedText.Validate(command.PhoneNumber, ErrorCodes.PROFILE_SAVE_INVALID_CHARACTER_PHONE_NUMBER, "taxpayer phone number")
+        ?? SavedText.Validate(command.Email, ErrorCodes.PROFILE_SAVE_INVALID_CHARACTER_EMAIL, "taxpayer email");
 }

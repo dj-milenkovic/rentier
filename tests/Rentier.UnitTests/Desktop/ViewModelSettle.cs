@@ -50,6 +50,41 @@ internal static class ViewModelSettle
         return activation;
     }
 
+    /// <summary>
+    /// Activates the manual filing page and blocks until the taxpayer profile is loaded, missing or
+    /// failed. It activates without a <see cref="SynchronizationContext"/>, so blocking cannot deadlock.
+    /// </summary>
+    public static void ActivateAndLoadProfile(this ManualFilingViewModel vm)
+    {
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(null);
+        try
+        {
+            vm.Activator.Activate();
+            vm.ProfileSettledAsync().GetAwaiter().GetResult();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    /// <summary>Completes once the taxpayer profile is loaded, missing or failed.</summary>
+    public static async Task ProfileSettledAsync(this ManualFilingViewModel vm)
+    {
+        var settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = vm
+            .WhenAnyValue(
+                x => x.IsProfileLoaded, x => x.HasNoProfile, x => x.HasProfileLoadFailed,
+                (loaded, missing, failed) => loaded || missing || failed)
+            .Subscribe(done =>
+            {
+                if (done)
+                    settled.TrySetResult();
+            });
+        await settled.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Activates the dashboard and waits for its initial load.</summary>
     public static async Task<IDisposable> ActivateAsync(this DashboardViewModel vm)
     {

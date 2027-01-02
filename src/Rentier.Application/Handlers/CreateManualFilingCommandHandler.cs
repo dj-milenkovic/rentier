@@ -4,6 +4,7 @@ using Rentier.Application.Common;
 using Rentier.Application.Filings;
 using Rentier.Application.Interfaces;
 using Rentier.Application.Repositories;
+using Rentier.Domain.Entities;
 
 namespace Rentier.Application.Handlers;
 
@@ -34,6 +35,12 @@ public sealed class CreateManualFilingCommandHandler
     public async Task<Result<Guid, Error>> HandleAsync(
         CreateManualFilingCommand command, CancellationToken ct = default)
     {
+        if (SavedText.Validate(
+                Filing.NormalizePaymentNotes(command.PaymentNotes),
+                ErrorCodes.FILING_SAVE_INVALID_CHARACTER_PAYMENT_NOTES,
+                "payment notes") is { } invalidText)
+            return Result<Guid, Error>.Failure(invalidText);
+
         var incomeEvent = IncomeEvent.FromManualEntry(
             command.IncomeType, command.Ticker, command.IncomeDate,
             command.Currency, command.GrossAmount, command.NetReceived, _timeProvider.GetLocalToday());

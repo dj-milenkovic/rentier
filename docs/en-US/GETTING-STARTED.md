@@ -182,7 +182,7 @@ After a report is processed, Rentier creates one **Filing** per income event. Go
 
 For each filing:
 
-1. Click **Export PP-OPO XML** to generate the submission file.
+1. Click **Export PP-OPO XML** to generate the submission file. To correct a filing's payment notes first, click **Edit payment notes** (pencil icon); once a filing is Filed or Paid, this is offered only if the notes contain a character that prevents export.
 2. Log in to the [ePorezi portal](https://www.purs.gov.rs/e-porezi.html) of the Serbian Tax Administration.
 3. Upload the XML file under **PP-OPO → New Filing**.
 4. After submitting, return to Rentier and click **Mark as Filed** on the corresponding filing.

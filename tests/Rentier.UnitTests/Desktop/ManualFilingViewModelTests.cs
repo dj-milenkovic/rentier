@@ -2,6 +2,7 @@ using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Signals;
 using System.Globalization;
+using System.Threading.Channels;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -107,7 +108,22 @@ public class ManualFilingViewModelTests
         ILocalizationService? localization = null,
         ILogger<ManualFilingViewModel>? logger = null)
     {
-        var vm = new ManualFilingViewModel(
+        var vm = CreateInactiveVm(
+            calcHandler, createHandler, profileQueryHandler, navigation, confirmation, culture, localization, logger);
+        vm.ActivateAndLoadProfile();
+        return vm;
+    }
+
+    private static ManualFilingViewModel CreateInactiveVm(
+        ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>? calcHandler = null,
+        ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>? createHandler = null,
+        IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>? profileQueryHandler = null,
+        INavigationService? navigation = null,
+        IConfirmationService? confirmation = null,
+        CultureInfo? culture = null,
+        ILocalizationService? localization = null,
+        ILogger<ManualFilingViewModel>? logger = null) =>
+        new ManualFilingViewModel(
             new ManualFilingHandlers(
                 calcHandler ?? MockCalculateHandler(),
                 createHandler ?? MockCreateHandler(),
@@ -119,9 +135,6 @@ public class ManualFilingViewModelTests
             ImmediateSequencer.Instance,
             localization,
             culture: culture ?? CultureInfo.GetCultureInfo("en-US"));
-        vm.Activator.Activate();
-        return vm;
-    }
 
     private static ManualFilingViewModel CreateFilledVm(
         ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>? calcHandler = null,
@@ -594,18 +607,114 @@ public class ManualFilingViewModelTests
     }
 
     [Fact]
-    public void WhenActivated_PageLeftBeforeProfileLoaded_LogsNothing()
+    public async Task WhenActivated_PageLeftBeforeProfileLoaded_LogsNothing()
     {
         var logger = new CapturingLogger<ManualFilingViewModel>();
+        var profileRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var profileQuery = Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>();
         profileQuery.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
-            .Returns(call => WaitForCancellationAsync(call.Arg<CancellationToken>()));
-        var vm = CreateVm(profileQueryHandler: profileQuery, logger: logger);
+            .Returns(call =>
+            {
+                var answer = WaitForCancellationAsync(call.Arg<CancellationToken>());
+                profileRequested.TrySetResult();
+                return answer;
+            });
+        var vm = CreateInactiveVm(profileQueryHandler: profileQuery, logger: logger);
+        var uiQueue = new QueuedSynchronizationContext();
+        uiQueue.Run(() => vm.Activator.Activate());
+        await profileRequested.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         vm.Activator.Deactivate(ignoreRefCount: true);
+        await uiQueue.RunNextAsync();
 
         vm.HasProfileLoadFailed.Should().BeFalse();
         logger.Entries.Should().BeEmpty();
+    }
+
+    /// <summary>Stands in for the UI thread: continuations posted to it run when the test asks for them.</summary>
+    private sealed class QueuedSynchronizationContext : SynchronizationContext
+    {
+        private readonly Channel<Action> _posted = Channel.CreateUnbounded<Action>();
+
+        public override void Post(SendOrPostCallback d, object? state) => _posted.Writer.TryWrite(() => d(state));
+
+        public void Run(Action action)
+        {
+            var previous = Current;
+            SetSynchronizationContext(this);
+            try
+            {
+                action();
+            }
+            finally
+            {
+                SetSynchronizationContext(previous);
+            }
+        }
+
+        public async Task RunNextAsync()
+        {
+            var next = await _posted.Reader.ReadAsync(TestContext.Current.CancellationToken)
+                .AsTask().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Run(next);
+        }
+    }
+
+    [Fact]
+    public async Task Activation_LoadsProfileOffUiThread()
+    {
+        var probe = new UiThreadProbe();
+        var profileQuery = Substitute.For<IQueryHandler<GetTaxpayerProfileQuery, Result<TaxpayerProfileDto?, Error>>>();
+        profileQuery.HandleAsync(Arg.Any<GetTaxpayerProfileQuery>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                probe.Capture();
+                return Result<TaxpayerProfileDto?, Error>.Success(MakeProfileDto());
+            });
+        var vm = CreateInactiveVm(profileQueryHandler: profileQuery);
+
+        probe.StartUnderMarker(() => vm.Activator.Activate());
+
+        await probe.AssertHandlerRanOffMarkerAsync();
+    }
+
+    [Fact]
+    public async Task CalculateCommand_RunsHandlerOffUiThread()
+    {
+        var probe = new UiThreadProbe();
+        var calcHandler = Substitute.For<ICommandHandler<CalculateManualFilingCommand, Result<ManualFilingPreviewDto, Error>>>();
+        calcHandler.HandleAsync(Arg.Any<CalculateManualFilingCommand>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                probe.Capture();
+                return Result<ManualFilingPreviewDto, Error>.Success(MakePreviewDto());
+            });
+        var vm = CreateFilledVm(calcHandler: calcHandler);
+
+        probe.StartUnderMarker(() => vm.CalculateCommand.Execute().Subscribe());
+
+        await probe.AssertHandlerRanOffMarkerAsync();
+        await vm.CalculateCommand.SettleAsync();
+    }
+
+    [Fact]
+    public async Task SaveCommand_RunsHandlerOffUiThread()
+    {
+        var probe = new UiThreadProbe();
+        var createHandler = Substitute.For<ICommandHandler<CreateManualFilingCommand, Result<Guid, Error>>>();
+        createHandler.HandleAsync(Arg.Any<CreateManualFilingCommand>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                probe.Capture();
+                return Result<Guid, Error>.Success(Guid.NewGuid());
+            });
+        var vm = CreateFilledVm(createHandler: createHandler);
+        await vm.CalculateCommand.RunAsync();
+
+        probe.StartUnderMarker(() => vm.SaveCommand.Execute().Subscribe());
+
+        await probe.AssertHandlerRanOffMarkerAsync();
+        await vm.SaveCommand.SettleAsync();
     }
 
     private static Task<Result<TaxpayerProfileDto?, Error>> WaitForCancellationAsync(CancellationToken ct)

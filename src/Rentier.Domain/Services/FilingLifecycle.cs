@@ -24,6 +24,14 @@ public static class FilingLifecycle
     public static bool AcceptsPaymentReference(FilingStatus status)
         => status is FilingStatus.Filed or FilingStatus.Paid;
 
+    /// <summary>
+    /// Payment notes can be edited while the filing is Init; once Filed or Paid only to repair stored
+    /// notes that hold a character which blocks the PP-OPO export.
+    /// </summary>
+    public static bool AcceptsPaymentNotesEdit(FilingStatus status, string? storedNotes)
+        => status == FilingStatus.Init
+           || (storedNotes is not null && XmlText.IndexOfInvalidCharacter(storedNotes) >= 0);
+
     /// <summary>Not yet paid: still needs filing and/or payment (counts toward outstanding tax).</summary>
     public static bool IsOutstanding(FilingStatus status) => status != FilingStatus.Paid;
 }

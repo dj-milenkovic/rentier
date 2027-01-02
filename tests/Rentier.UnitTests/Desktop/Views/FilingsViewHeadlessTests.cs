@@ -1,7 +1,11 @@
 using System.Collections;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Concurrency;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -785,7 +789,8 @@ public class FilingsViewHeadlessTests
                 updateRef,
                 Substitute.For<ICommandHandler<DeleteFilingCommand, Result<VoidResult, Error>>>(),
                 Substitute.For<ICommandHandler<ExportFilingCommand, Result<ExportFilingResult, Error>>>(),
-                Substitute.For<ICommandHandler<BulkDeleteFilingsCommand, Result<VoidResult, Error>>>()),
+                Substitute.For<ICommandHandler<BulkDeleteFilingsCommand, Result<VoidResult, Error>>>(),
+                Substitute.For<ICommandHandler<UpdateFilingPaymentNotesCommand, Result<VoidResult, Error>>>()),
             confirmation: DesktopTestDoubles.Confirmation(),
             fileSave: DesktopTestDoubles.FileSave(),
             navigation: Substitute.For<INavigationService>(),
@@ -800,6 +805,316 @@ public class FilingsViewHeadlessTests
         Dispatcher.UIThread.RunJobs();
 
         return window;
+    }
+
+    private const string STORED_NOTES = "Isplata dividende";
+
+    private static (Window Window, FilingsViewModel Vm, IDisposable Activation) ShowNotesView(
+        Result<VoidResult, Error>? saveAnswer = null, double width = 800, string storedNotes = STORED_NOTES,
+        Task<Result<VoidResult, Error>>? pendingSave = null)
+    {
+        IReadOnlyList<FilingRowDto> rows =
+        [
+            MakeFilingRowDto() with { PaymentNotes = storedNotes, CanEditPaymentNotes = true },
+            MakeFilingRowDto() with { Status = FilingStatus.Filed },
+        ];
+        var getFilings = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
+        getFilings.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result<FilingsPageResult, Error>.Success(new FilingsPageResult(rows, 2, 1)));
+        var vm = CreateFilingsViewModelWith(getFilings, saveAnswer, pendingSave);
+        var window = new Window { Content = new FilingsView { DataContext = vm }, Width = width, Height = 600 };
+        window.Show();
+        var activation = vm.ActivateAndPump();
+        Pump(window);
+        return (window, vm, activation);
+    }
+
+    private static void Pump(Window window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void OpenNotes(Window window, FilingsViewModel vm)
+    {
+        vm.Rows[0].EditNotesCommand.Execute().Subscribe();
+        Pump(window);
+    }
+
+    private static T Named<T>(Window window, string name) where T : Control =>
+        window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+
+    [AvaloniaFact]
+    public void FilingsView_LockedRow_HidesEditNotesButton()
+    {
+        var (window, _, activation) = ShowNotesView();
+        using var _ = activation;
+
+        var buttons = window.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "EditNotesButton").ToList();
+
+        buttons.Select(b => b.IsVisible).Should().BeEquivalentTo([true, false]);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void FilingsView_NotesEditorOpened_FocusesTextBoxAndDisablesGrid()
+    {
+        var (window, vm, activation) = ShowNotesView();
+        using var _ = activation;
+
+        OpenNotes(window, vm);
+
+        var textBox = Named<TextBox>(window, "NotesTextBox");
+        textBox.Text.Should().Be(STORED_NOTES);
+        textBox.IsFocused.Should().BeTrue();
+        Named<DataGrid>(window, "FilingsGrid").IsEffectivelyEnabled.Should().BeFalse();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void FilingsView_EscapeInNotesEditor_ClosesItAndReturnsFocusToGrid()
+    {
+        var (window, vm, activation) = ShowNotesView();
+        using var _ = activation;
+        OpenNotes(window, vm);
+
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Pump(window);
+
+        vm.IsNotesEditorOpen.Should().BeFalse();
+        var grid = Named<DataGrid>(window, "FilingsGrid");
+        grid.IsEffectivelyEnabled.Should().BeTrue();
+        grid.IsKeyboardFocusWithin.Should().BeTrue();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void FilingsView_NotesSaveRefused_ShowsErrorAndReturnsFocusToTextBox()
+    {
+        var (window, vm, activation) = ShowNotesView(
+            Result<VoidResult, Error>.Failure(new Error(ErrorCodes.FILING_NOTES_STALE, "raw")));
+        using var _ = activation;
+        OpenNotes(window, vm);
+        var editor = vm.NotesEditor!;
+        Named<Button>(window, "NotesSaveButton").Focus();
+
+        var settled = editor.SaveCommand.IsExecuting.Where(x => !x).Skip(1).Take(1).ToTask();
+        editor.SaveCommand.Execute().Subscribe();
+        settled.PumpUntilCompleted();
+        Pump(window);
+
+        Named<TextBlock>(window, "NotesError").Text.Should().Be(editor.ErrorMessage).And.NotBeNullOrEmpty();
+        Named<TextBox>(window, "NotesTextBox").IsFocused.Should().BeTrue();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void FilingsView_NotesEditor_TabMovesFromTextBoxToSaveThenCancel()
+    {
+        var (window, vm, activation) = ShowNotesView();
+        using var _ = activation;
+        OpenNotes(window, vm);
+
+        window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        Pump(window);
+        var first = window.FocusManager!.GetFocusedElement();
+        window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        Pump(window);
+        var second = window.FocusManager!.GetFocusedElement();
+
+        first.Should().BeSameAs(Named<Button>(window, "NotesSaveButton"));
+        second.Should().BeOfType<Button>().Which.Content
+            .Should().Be(GetLocalizedText(nameof(Strings.Common_Cancel)));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void FilingsView_NotesWithControlCharacter_OpenAndCancelWritesNothing()
+    {
+        var (window, vm, activation) = ShowNotesView(storedNotes: "Isplata\u000Bdividende");
+        using var _ = activation;
+        OpenNotes(window, vm);
+        var editor = vm.NotesEditor!;
+
+        var shown = Named<TextBox>(window, "NotesTextBox").Text;
+        editor.CancelCommand.Execute().Subscribe();
+        Pump(window);
+
+        shown.Should().Be("Isplata\u000Bdividende");
+        vm.IsNotesEditorOpen.Should().BeFalse();
+        vm.Rows[0].PaymentNotes.Should().Be("Isplata\u000Bdividende");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void FilingsView_NotesEditor_HasAutomationNames()
+    {
+        var (window, vm, activation) = ShowNotesView();
+        using var _ = activation;
+        OpenNotes(window, vm);
+
+        var textBox = Named<TextBox>(window, "NotesTextBox");
+        var rowButton = window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "EditNotesButton");
+
+        ControlAutomationPeer.CreatePeerForElement(textBox).GetName()
+            .Should().Be(GetLocalizedText(nameof(Strings.ManualFiling_PaymentNotes_Label)));
+        AutomationProperties.GetName(rowButton).Should().Be(GetLocalizedText(nameof(Strings.Filings_Tooltip_EditNotes)));
+        AutomationProperties.GetLiveSetting(Named<TextBlock>(window, "NotesError"))
+            .Should().Be(AutomationLiveSetting.Polite);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("sr-Latn")]
+    public void MainWindow_FilingsAtMinimumSize_ShowsEveryRowActionWithoutScrolling(string culture)
+    {
+        IReadOnlyList<FilingRowDto> rows =
+        [
+            .. Enumerable.Range(0, 20).Select(_ => MakeFilingRowDto() with
+            {
+                PayingEntity = "Vanguard Total International Stock Index Fund ETF",
+                TaxPayable = 1_234_567.89m,
+                CanEditPaymentNotes = true,
+            }),
+        ];
+        var getFilings = Substitute.For<IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>>>();
+        getFilings.HandleAsync(Arg.Any<GetFilingsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result<FilingsPageResult, Error>.Success(new FilingsPageResult(rows, rows.Count, 1)));
+        var filings = CreateFilingsViewModelWith(getFilings);
+        var localization = new LocalizationService();
+        localization.SetCulture(culture);
+        using var localizer = new LocalizerScope(localization);
+        var navigation = new NavigationService();
+        var shell = new ShellNavigation(
+            [new NavigationEntry("Filings", filings)], () => ShellTestPages.ManualFiling(navigation));
+        var window = new MainWindow(new MainWindowViewModel(
+            shell, localization, DesktopTestDoubles.UpdateService(), Substitute.For<IAppVersionService>(),
+            navigation, Substitute.For<IReleaseNotesDialogService>()));
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        window.Show();
+        using var activation = filings.ActivateAndPump();
+        Pump(window);
+
+        var grid = window.GetVisualDescendants().OfType<DataGrid>().Single();
+        var scrollBar = grid.GetVisualDescendants().OfType<ScrollBar>()
+            .Single(b => b.Name == "PART_VerticalScrollbar");
+        var visibleRight = scrollBar.TranslatePoint(default, grid)!.Value.X;
+        var buttons = grid.GetVisualDescendants().OfType<Button>().First(b => b.Name == "EditNotesButton")
+            .GetVisualAncestors().OfType<DataGridCell>().First()
+            .GetVisualDescendants().OfType<Button>().ToList();
+        var rightEdges = buttons.ToDictionary(
+            b => AutomationProperties.GetName(b)!,
+            b => b.TranslatePoint(new Point(b.Bounds.Width, 0), grid)!.Value.X);
+
+        scrollBar.IsEffectivelyVisible.Should().BeTrue();
+        rightEdges.Should().HaveCount(4);
+        rightEdges.Values.Should().OnlyContain(
+            right => right <= visibleRight, "grid is {0} wide, edges are {1}",
+            grid.Bounds.Width, string.Join(", ", rightEdges.Select(e => $"{e.Key}={e.Value}")));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void FilingsView_ActionsColumn_HoldsAllFourButtons()
+    {
+        var (window, _, activation) = ShowNotesView(width: 780);
+        using var _ = activation;
+
+        var edit = window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "EditNotesButton");
+        var cell = edit.GetVisualAncestors().OfType<DataGridCell>().First();
+        var buttons = cell.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).ToList();
+
+        buttons.Should().HaveCount(4);
+        buttons.Should().OnlyContain(b =>
+            b.TranslatePoint(default, cell)!.Value.X >= 0
+            && b.TranslatePoint(new Point(b.Bounds.Width, 0), cell)!.Value.X <= cell.Bounds.Width);
+        edit.Bounds.Width.Should().BeGreaterThanOrEqualTo(24);
+        edit.Bounds.Height.Should().BeGreaterThanOrEqualTo(24);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.Space)]
+    [InlineData(PhysicalKey.Enter)]
+    public void FilingsView_EditNotesButtonPressedByKeyboard_OpensEditor(PhysicalKey key)
+    {
+        var (window, vm, activation) = ShowNotesView();
+        using var _ = activation;
+        window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "EditNotesButton")
+            .Focus(NavigationMethod.Tab);
+
+        window.KeyPressQwerty(key, RawInputModifiers.None);
+        window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        Pump(window);
+
+        vm.IsNotesEditorOpen.Should().BeTrue();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void FilingsView_LongTextInNotesEditor_IsNotCutByTheTextBox()
+    {
+        var (window, vm, activation) = ShowNotesView();
+        using var _ = activation;
+        OpenNotes(window, vm);
+        Named<TextBox>(window, "NotesTextBox").SelectAll();
+
+        window.KeyTextInput(new string('A', 5000));
+        Pump(window);
+
+        vm.NotesEditor!.NotesText.Should().HaveLength(5000);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void FilingsView_RecreatedWhileNotesEditorOpen_ShowsTypedTextAndFocusesIt()
+    {
+        var (window, vm, activation) = ShowNotesView();
+        using var _ = activation;
+        OpenNotes(window, vm);
+        vm.NotesEditor!.NotesText = "Typed";
+
+        window.Content = new TextBlock();
+        Pump(window);
+        window.Content = new FilingsView { DataContext = vm };
+        Pump(window);
+
+        var textBox = Named<TextBox>(window, "NotesTextBox");
+        textBox.Text.Should().Be("Typed");
+        textBox.IsFocused.Should().BeTrue();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void FilingsView_NotesSaveInProgress_DisablesEditorAndIgnoresEscape()
+    {
+        var pending = new TaskCompletionSource<Result<VoidResult, Error>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (window, vm, activation) = ShowNotesView(pendingSave: pending.Task);
+        using var _ = activation;
+        OpenNotes(window, vm);
+        var editor = vm.NotesEditor!;
+        var textBox = Named<TextBox>(window, "NotesTextBox");
+
+        editor.SaveCommand.Execute().Subscribe();
+        Pump(window);
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Pump(window);
+        var openDuringSave = vm.IsNotesEditorOpen;
+        var textBoxEnabled = textBox.IsEffectivelyEnabled;
+        var saveEnabled = Named<Button>(window, "NotesSaveButton").IsEffectivelyEnabled;
+        var settled = editor.SaveCommand.IsExecuting.Where(x => !x).Take(1).ToTask();
+        pending.SetResult(Result<VoidResult, Error>.Success(VoidResult.Value));
+        settled.PumpUntilCompleted();
+        Pump(window);
+
+        openDuringSave.Should().BeTrue();
+        textBoxEnabled.Should().BeFalse();
+        saveEnabled.Should().BeFalse();
+        vm.IsNotesEditorOpen.Should().BeFalse();
+        window.Close();
     }
 
     /// <summary>
@@ -819,8 +1134,15 @@ public class FilingsViewHeadlessTests
     /// Creates a FilingsViewModel with a given getFilings handler and all other dependencies mocked.
     /// </summary>
     private static FilingsViewModel CreateFilingsViewModelWith(
-        IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>> getFilings)
+        IQueryHandler<GetFilingsQuery, Result<FilingsPageResult, Error>> getFilings,
+        Result<VoidResult, Error>? saveNotesAnswer = null,
+        Task<Result<VoidResult, Error>>? pendingSave = null)
     {
+        var updateNotes = Substitute.For<ICommandHandler<UpdateFilingPaymentNotesCommand, Result<VoidResult, Error>>>();
+        updateNotes.HandleAsync(Arg.Any<UpdateFilingPaymentNotesCommand>(), Arg.Any<CancellationToken>())
+            .Returns(pendingSave
+                ?? Task.FromResult(saveNotesAnswer ?? Result<VoidResult, Error>.Success(VoidResult.Value)));
+
         var updateStatus = Substitute.For<ICommandHandler<UpdateFilingStatusCommand, Result<VoidResult, Error>>>();
 
         var updateRef = Substitute.For<ICommandHandler<UpdatePaymentReferenceCommand, Result<VoidResult, Error>>>();
@@ -838,7 +1160,8 @@ public class FilingsViewHeadlessTests
                 updateRef,
                 deleteFiling,
                 exportFiling,
-                bulkDelete),
+                bulkDelete,
+                updateNotes),
             confirmation: DesktopTestDoubles.Confirmation(),
             fileSave: DesktopTestDoubles.FileSave(),
             navigation: Substitute.For<INavigationService>(),
@@ -854,6 +1177,20 @@ public class FilingsViewHeadlessTests
         new DateOnly(2025, 4, 30),
         100.00m,
         null);
+
+    private sealed class LocalizerScope : IDisposable
+    {
+        private readonly Avalonia.Application _app = Avalonia.Application.Current!;
+        private readonly object? _previous;
+
+        public LocalizerScope(ILocalizationService localization)
+        {
+            _previous = _app.Resources["Localizer"];
+            _app.Resources["Localizer"] = localization;
+        }
+
+        public void Dispose() => _app.Resources["Localizer"] = _previous;
+    }
 
     private static string GetLocalizedText(string key)
     {

@@ -146,6 +146,12 @@ steps, and keep UI state consistent under ReactiveUI's threading and command sem
 - Pager indicators have a `MinWidth`: measured as "… 1 of 1" first, they were clipped once
   the total grew.
 
+**Payment notes editor (`FilingsViewModel`, `FilingNotesEditorViewModel`, #347)**
+- The editor is an inline card above the grid, not a dialog: a refused save keeps the typed
+  text and shows its error next to it, and the view can be tested headless.
+- The grid, bulk toolbar and pager are disabled while it is open, so the filing cannot change
+  status from this page between opening and saving, and the edited row stays on screen.
+
 ## Consequences
 
 The sync-over-async in `Program` is the only exception to CLAUDE.md rule 4.

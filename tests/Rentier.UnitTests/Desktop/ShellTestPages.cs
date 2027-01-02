@@ -123,7 +123,8 @@ internal static class ShellTestPages
             Substitute.For<ICommandHandler<UpdatePaymentReferenceCommand, Result<VoidResult, Error>>>(),
             Substitute.For<ICommandHandler<DeleteFilingCommand, Result<VoidResult, Error>>>(),
             Substitute.For<ICommandHandler<ExportFilingCommand, Result<ExportFilingResult, Error>>>(),
-            Substitute.For<ICommandHandler<BulkDeleteFilingsCommand, Result<VoidResult, Error>>>());
+            Substitute.For<ICommandHandler<BulkDeleteFilingsCommand, Result<VoidResult, Error>>>(),
+            Substitute.For<ICommandHandler<UpdateFilingPaymentNotesCommand, Result<VoidResult, Error>>>());
     }
 
     private static ReportsHandlers ReportsHandlers()

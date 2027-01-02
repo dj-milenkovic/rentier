@@ -2,6 +2,7 @@ using Rentier.Application.Enums;
 using Rentier.Application.Filings;
 using Rentier.Application.Queries;
 using Rentier.Domain.Entities;
+using Rentier.Domain.Enums;
 
 namespace Rentier.Application.Repositories;
 
@@ -28,6 +29,14 @@ public interface IFilingRepository
     Task AddAsync(Filing filing, CancellationToken ct = default);
     Task UpdateAsync(Filing filing, CancellationToken ct = default);
     Task DeleteAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Writes only the payment notes of <paramref name="filing"/>. Returns false, writing nothing,
+    /// when the stored filing is gone or its status or notes differ from the expected values.
+    /// Not available on a repository that belongs to a unit of work.
+    /// </summary>
+    Task<bool> TryUpdatePaymentNotesAsync(
+        Filing filing, FilingStatus expectedStatus, string? expectedNotes, CancellationToken ct = default);
 
     Task<(IReadOnlyList<Filing> Items, int TotalCount)> GetPagedAsync(
         int skip,

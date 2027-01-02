@@ -23,6 +23,10 @@ public sealed class FilingRowViewModel : ReactiveObject, ISelectableRow
     public DateOnly FilingDeadline { get; }
     public decimal TaxPayable { get; }
     public string? PaymentReference { get; }
+    public string? PaymentNotes { get; }
+
+    /// <summary>False hides the edit action; the Domain rule decides it, through the row DTO.</summary>
+    public bool CanEditPaymentNotes { get; }
 
     private bool _isSelected;
     public bool IsSelected
@@ -70,6 +74,9 @@ public sealed class FilingRowViewModel : ReactiveObject, ISelectableRow
     /// <summary>Per-row command to advance this filing to its next status.</summary>
     public ReactiveCommand<RxVoid, RxVoid> AdvanceStatusCommand { get; }
 
+    /// <summary>Per-row command to edit this filing's payment notes.</summary>
+    public ReactiveCommand<RxVoid, RxVoid> EditNotesCommand { get; }
+
     /// <summary>Per-row command to export this filing as PP-OPO XML.</summary>
     public ReactiveCommand<RxVoid, RxVoid> ExportCommand { get; }
 
@@ -81,7 +88,8 @@ public sealed class FilingRowViewModel : ReactiveObject, ISelectableRow
         Action<(Guid Id, FilingStatus NewStatus)> advanceStatus,
         Action<Guid> export,
         Action<Guid> delete,
-        ILocalizationService localization)
+        ILocalizationService localization,
+        Action<Guid>? editNotes)
     {
         _loc = localization;
         Id = dto.Id;
@@ -91,10 +99,15 @@ public sealed class FilingRowViewModel : ReactiveObject, ISelectableRow
         FilingDeadline = dto.FilingDeadline;
         TaxPayable = dto.TaxPayable;
         PaymentReference = dto.PaymentReference;
+        PaymentNotes = dto.PaymentNotes;
+        CanEditPaymentNotes = dto.CanEditPaymentNotes;
 
         AdvanceStatusCommand = ReactiveCommand.Create(
             () => advanceStatus((Id, AvailableNextStatuses[0])),
             Observables.Return(HasNextStatus));
+        EditNotesCommand = ReactiveCommand.Create(
+            () => editNotes?.Invoke(Id),
+            Observables.Return(CanEditPaymentNotes));
         ExportCommand = ReactiveCommand.Create(() => export(Id));
         DeleteCommand = ReactiveCommand.Create(() => delete(Id));
     }
@@ -104,6 +117,7 @@ public sealed class FilingRowViewModel : ReactiveObject, ISelectableRow
         Action<(Guid Id, FilingStatus NewStatus)> advanceStatus,
         Action<Guid> export,
         Action<Guid> delete,
-        ILocalizationService? localization = null) =>
-        new(dto, advanceStatus, export, delete, localization ?? LocalizationService.CreateEnglish());
+        ILocalizationService? localization = null,
+        Action<Guid>? editNotes = null) =>
+        new(dto, advanceStatus, export, delete, localization ?? LocalizationService.CreateEnglish(), editNotes);
 }

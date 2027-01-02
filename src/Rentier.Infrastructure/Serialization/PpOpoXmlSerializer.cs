@@ -6,6 +6,7 @@ using Rentier.Application.Common;
 using Rentier.Application.Interfaces;
 using Rentier.Domain.Entities;
 using Rentier.Domain.Enums;
+using XmlText = Rentier.Domain.Services.XmlText;
 
 namespace Rentier.Infrastructure.Serialization;
 
@@ -121,31 +122,12 @@ public sealed class PpOpoXmlSerializer : IXmlFilingSerializer
         if (text is null)
             return null;
 
-        var index = IndexOfNonXmlChar(text);
+        var index = XmlText.IndexOfInvalidCharacter(text);
         return index < 0
             ? null
             : new Error(code, string.Create(
                 CultureInfo.InvariantCulture,
                 $"The {fieldName} contains U+{(int)text[index]:X4} at position {index + 1}, which a PP-OPO XML file cannot hold."));
-    }
-
-    /// <summary>
-    /// Zero-based index of the first UTF-16 code unit outside the XML 1.0 character set, or -1.
-    /// A surrogate is accepted only as part of a valid high-low pair.
-    /// </summary>
-    private static int IndexOfNonXmlChar(string text)
-    {
-        var index = 0;
-        while (index < text.Length)
-        {
-            if (XmlConvert.IsXmlChar(text[index]))
-                index++;
-            else if (index + 1 < text.Length && XmlConvert.IsXmlSurrogatePair(text[index + 1], text[index]))
-                index += 2;
-            else
-                return index;
-        }
-        return -1;
     }
 
     // The XML is read by the tax authority, not shown to the user: every value is formatted with the

@@ -66,6 +66,9 @@ public sealed class ScenarioFixture : IAsyncLifetime
             ICommandHandler<UpdateFilingStatusCommand, Result<VoidResult, Error>>,
             UpdateFilingStatusCommandHandler>();
         services.AddTransient<
+            ICommandHandler<UpdateFilingPaymentNotesCommand, Result<VoidResult, Error>>,
+            UpdateFilingPaymentNotesCommandHandler>();
+        services.AddTransient<
             ICommandHandler<SaveTaxpayerProfileCommand, Result<VoidResult, Error>>,
             SaveTaxpayerProfileCommandHandler>();
         services.AddTransient<

@@ -204,6 +204,8 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
 
     protected override void OnBusyStarting() => SuccessMessage = null;
 
+    protected override string ErrorText(Error error) => SaveErrorText.For(error, _loc) ?? error.Message;
+
     private Task OnSaveAsync(CancellationToken ct) =>
         RunBusyAsync(
             () => IsEditMode && SelectedImporter is { } edited ? UpdateAsync(edited.Id, ct) : AddAsync(ct),

@@ -146,6 +146,9 @@ public static class CompositionRoot
             ICommandHandler<UpdatePaymentReferenceCommand, Result<VoidResult, Error>>,
             UpdatePaymentReferenceCommandHandler>();
         services.AddTransient<
+            ICommandHandler<UpdateFilingPaymentNotesCommand, Result<VoidResult, Error>>,
+            UpdateFilingPaymentNotesCommandHandler>();
+        services.AddTransient<
             ICommandHandler<DeleteFilingCommand, Result<VoidResult, Error>>,
             DeleteFilingCommandHandler>();
         services.AddTransient<
