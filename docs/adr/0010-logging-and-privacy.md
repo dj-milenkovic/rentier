@@ -16,7 +16,7 @@ personal and financial data that must never reach a log.
 - A failed taxpayer profile load in `ManualFilingViewModel` logs only the exception type: the
   message could carry a name or street address, which `PiiRedactor` cannot recognise.
 - `PiiRedactor` scrubs the user profile path (both slash forms), email addresses, IBKR account
-  ids (`U…`, `F…`, `DU…`, `DF…`, matched with lookarounds so ids inside file names match),
+  ids (`U…`, `F…`, `DU…`, `DF…`, and the form with hidden digits, `U***0001`, matched with lookarounds so ids inside file names match),
   IBANs (minimum length excludes ISINs), dashed Serbian account numbers and other long digit
   runs (JMBG-length); ISO dates and file-name stamps are left alone. It is the last line of
   defence: it cannot recognise amounts or tickers, so those must never reach a log call. It fails closed: writing nothing is safer than writing

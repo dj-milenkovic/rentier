@@ -31,6 +31,7 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
     private string _subjectFilter = string.Empty;
     private string _attachmentRegex = string.Empty;
     private string _paymentNotes = string.Empty;
+    private string _expectedAccountIds = string.Empty;
 
     private ImporterItemViewModel? _selectedImporter;
     private string? _successMessage;
@@ -82,6 +83,12 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
     {
         get => _paymentNotes;
         set => this.RaiseAndSetIfChanged(ref _paymentNotes, value);
+    }
+
+    public string ExpectedAccountIds
+    {
+        get => _expectedAccountIds;
+        set => this.RaiseAndSetIfChanged(ref _expectedAccountIds, value);
     }
 
     public ImporterItemViewModel? SelectedImporter
@@ -168,6 +175,7 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
         SubjectFilter = dto.SubjectFilter;
         AttachmentRegex = dto.AttachmentRegex;
         PaymentNotes = dto.PaymentNotes;
+        ExpectedAccountIds = dto.ExpectedAccountIds;
         IsEditMode = true;
     }
 
@@ -181,6 +189,7 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
         SubjectFilter = string.Empty;
         AttachmentRegex = string.Empty;
         PaymentNotes = string.Empty;
+        ExpectedAccountIds = string.Empty;
         IsEditMode = false;
         ErrorMessage = null;
         SuccessMessage = null;
@@ -213,16 +222,18 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
                 FromFilter,
                 SubjectFilter,
                 AttachmentRegex,
-                PaymentNotes),
+                PaymentNotes,
+                ExpectedAccountIds),
             ct);
         return result.IsSuccess
             ? Result<Guid, Error>.Success(importerId)
-            : Result<Guid, Error>.Failure(result.Error);
+            : Result<Guid, Error>.Failure(Localized(result.Error));
     }
 
     /// <summary>Saves the form as a new importer; returns the new importer's id.</summary>
-    private Task<Result<Guid, Error>> AddAsync(CancellationToken ct) =>
-        _handlers.AddImporter.HandleAsync(
+    private async Task<Result<Guid, Error>> AddAsync(CancellationToken ct)
+    {
+        var result = await _handlers.AddImporter.HandleAsync(
             new AddImporterCommand(
                 DisplayName,
                 ReportType,
@@ -231,8 +242,21 @@ public sealed class ImporterSettingsViewModel : BusyViewModelBase, IActivatableV
                 FromFilter,
                 SubjectFilter,
                 AttachmentRegex,
-                PaymentNotes),
+                PaymentNotes,
+                ExpectedAccountIds),
             ct);
+        return result.IsSuccess ? result : Result<Guid, Error>.Failure(Localized(result.Error));
+    }
+
+    /// <summary>Gives an expected-accounts validation error its text in the user's language.</summary>
+    private Error Localized(Error error) => error.Code switch
+    {
+        ErrorCodes.IMPORTER_VALIDATION_INVALID_ACCOUNT_ID =>
+            error with { Message = T(nameof(Strings.Importers_ExpectedAccounts_Error_Invalid)) },
+        ErrorCodes.IMPORTER_VALIDATION_TOO_MANY_ACCOUNTS =>
+            error with { Message = T(nameof(Strings.Importers_ExpectedAccounts_Error_TooMany)) },
+        _ => error,
+    };
 
     /// <summary>Shared post-save flow for both add and edit: reload the importer list,
     /// reselect the saved item, and repopulate the form (or clear it if it vanished).</summary>

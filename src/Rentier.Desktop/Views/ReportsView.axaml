@@ -10,6 +10,17 @@
   <reactive:ReactiveUserControl.Resources>
     <local:FilterActiveConverter x:Key="FilterActiveConverter" />
   </reactive:ReactiveUserControl.Resources>
+  <reactive:ReactiveUserControl.Styles>
+    <!-- The message stays in the tree without an error, because a screen reader announces only a
+         change of text that was already there. -->
+    <Style Selector="TextBlock.noError">
+      <Setter Property="MaxHeight" Value="0" />
+      <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="TextBlock.hasError">
+      <Setter Property="Margin" Value="0,4" />
+    </Style>
+  </reactive:ReactiveUserControl.Styles>
   <DockPanel>
 
     <!-- Toolbar -->
@@ -38,18 +49,24 @@
                  Height="4" />
 
     <!-- Error banner -->
-    <StackPanel DockPanel.Dock="Top"
-                Orientation="Horizontal"
-                Spacing="8"
-                Margin="8,4"
-                IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-      <TextBlock Text="{Binding ErrorMessage}"
+    <DockPanel DockPanel.Dock="Top"
+               Margin="8,0">
+      <Button DockPanel.Dock="Right"
+              Margin="8,4,0,4"
+              IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+              VerticalAlignment="Top"
+              AutomationProperties.Name="{Binding [Update_Dismiss_Button], Source={StaticResource Localizer}}"
+              Content="{Binding [Reports_Error_Dismiss], Source={StaticResource Localizer}}"
+              Command="{Binding ClearErrorCommand}" />
+      <TextBlock x:Name="ErrorText"
+                 Classes.noError="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNullOrEmpty}}"
+                 Classes.hasError="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                 Text="{Binding ErrorMessage}"
+                 AutomationProperties.LiveSetting="Assertive"
                  Foreground="{DynamicResource RentierDangerForegroundBrush}"
                  VerticalAlignment="Center"
                  TextWrapping="Wrap" />
-      <Button Content="{Binding [Reports_Error_Dismiss], Source={StaticResource Localizer}}"
-              Command="{Binding ClearErrorCommand}" />
-    </StackPanel>
+    </DockPanel>
 
     <!-- Empty state -->
     <TextBlock DockPanel.Dock="Top"

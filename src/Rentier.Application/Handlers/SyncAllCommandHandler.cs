@@ -70,6 +70,9 @@ public sealed class SyncAllCommandHandler : ISyncAllCommandHandler
             foreach (var attempt in processResult.Value.FailedAttempts ?? [])
                 errors.Add(attempt.ToLogMessage());
 
+            foreach (var rejection in processResult.Value.Rejections ?? [])
+                errors.Add(rejection.ToLogMessage());
+
             var statusMsg = BuildProcessingSummary(processResult.Value);
             progress.Report(new SyncProgressEntry(_timeProvider.GetLocalNow(), statusMsg,
                 processResult.Value.ReportsPendingRetry > 0 || processResult.Value.ReportsErrored > 0

@@ -62,19 +62,39 @@ public sealed class ImportReportCommandHandler
                 if (!processResult.IsSuccess)
                     return Result<Guid, Error>.Failure(processResult.Error);
 
-                var failedAttempt = processResult.Value.FailedAttempts?
-                    .FirstOrDefault(a => a.ReportId == report.Id && a.Kind != FailedAttemptKind.ReportGone);
-                if (failedAttempt is not null)
-                {
-                    var code = failedAttempt.WillBeRetried
-                        ? ErrorCodes.REPORT_PROCESS_DEFERRED
-                        : ErrorCodes.REPORT_PROCESS_ATTEMPTS_EXHAUSTED;
-                    return Result<Guid, Error>.Failure(new Error(code,
-                        $"'{command.FileName}' was imported, but {failedAttempt.ToLogMessage()}"));
-                }
-
-                return Result<Guid, Error>.Success(report.Id);
+                return ImportFailure(command.FileName, report.Id, processResult.Value) is { } failure
+                    ? Result<Guid, Error>.Failure(failure)
+                    : Result<Guid, Error>.Success(report.Id);
             },
             ErrorCodes.REPORT_IMPORT_FAILED,
             _logger);
+
+    /// <summary>
+    /// Returns why the imported report produced no filings, or null when it was processed, at least
+    /// partly. Other reports handled in the same run are ignored.
+    /// </summary>
+    private static Error? ImportFailure(string fileName, Guid reportId, ProcessReportsResult result)
+    {
+        var failedAttempt = result.FailedAttempts?
+            .FirstOrDefault(a => a.ReportId == reportId && a.Kind != FailedAttemptKind.ReportGone);
+        if (failedAttempt is not null)
+        {
+            var code = failedAttempt.WillBeRetried
+                ? ErrorCodes.REPORT_PROCESS_DEFERRED
+                : ErrorCodes.REPORT_PROCESS_ATTEMPTS_EXHAUSTED;
+            return new Error(code, $"'{fileName}' was imported, but {failedAttempt.ToLogMessage()}");
+        }
+
+        var rejection = result.Rejections?.FirstOrDefault(r => r.ReportId == reportId);
+        if (rejection is not null)
+        {
+            return new Error(rejection.Error.Code,
+                $"'{fileName}' was imported, but it was rejected: {rejection.Error.Message}.");
+        }
+
+        return result.FullyFailedReportIds.Contains(reportId)
+            ? new Error(ErrorCodes.REPORT_PROCESS_NO_INCOME_PROCESSED,
+                $"'{fileName}' was imported, but none of its income rows could be processed, so no filings were created.")
+            : null;
+    }
 }
