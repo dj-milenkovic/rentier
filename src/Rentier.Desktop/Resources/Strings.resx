@@ -215,7 +215,7 @@
     <value>e.g. U1234567 or U***4567</value>
   </data>
   <data name="Importers_ExpectedAccounts_Help" xml:space="preserve">
-    <value>Only statements for these IBKR accounts become filings; the statement must include its Account Information section. Enter the full account id, or the form the statement shows when IBKR hides the middle digits, e.g. U***4567. When a statement hides digits, only the letters and the visible last digits can be compared, even if you enter the full number, so another account with the same ones would also be accepted. Separate several accounts with commas (up to 10). Leave empty to accept any account.</value>
+    <value>Rentier compares these with the account in the statement's Account Information section, which the statement must include, and creates no filings if they differ. Enter the full account id, or the form the statement shows when IBKR hides the middle digits, e.g. U***4567. If digits are hidden in the statement or in the id you enter, only the letters and the visible last digits are compared, so another account with the same ones would also be accepted. The check is confirmed only for statements of a single account; in a consolidated statement, an extra account may go unnoticed. Separate several accounts with commas (up to 10). Leave empty to accept any account.</value>
   </data>
   <data name="Importers_ExpectedAccounts_Error_Invalid" xml:space="preserve">
     <value>Each IBKR account must be U, F, DU, DF or D followed by 6 to 9 digits, or by asterisks and the last 4 to 8 digits, e.g. U1234567 or U***4567.</value>

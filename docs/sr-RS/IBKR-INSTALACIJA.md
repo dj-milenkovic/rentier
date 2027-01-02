@@ -16,7 +16,7 @@ Rentier parsira **Activity Statement** CSV format izvezen iz IBKR-a. Traži sled
 | `Base Currency Exchange Rate` | IBKR-ove sopstvene FX stope za period | Preporučeno kao rezerva |
 | `Account Information` | IBKR račun na koji se izvod odnosi | Samo ako ste na uvozniku podesili **Očekivane IBKR račune** |
 
-> **Samo ove sekcije se čitaju.** Iz sekcije `Account Information` Rentier koristi samo oznaku računa, da proveri da li je izvod za račun koji očekujete; ona nikada ne pravi prijavu. IBKR može da sakrije srednje cifre (`U***4567`). U polje **Očekivani IBKR računi** možete uneti punu oznaku ili taj oblik; Rentier poredi slova i vidljive poslednje cifre. Sve ostale sekcije u Activity Statement-u (trgovine, akcije, stanja gotovine, itd.) su bezbedno ignorisane.
+> **Samo ove sekcije se čitaju.** Iz sekcije `Account Information` Rentier koristi samo oznaku računa, da je uporedi sa računima koje očekujete; ona nikada ne pravi prijavu. IBKR može da sakrije srednje cifre (`U***4567`). U polje **Očekivani IBKR računi** možete uneti punu oznaku ili taj oblik; ako su cifre sakrivene u bilo kojoj od te dve oznake, Rentier poredi samo slova i vidljive poslednje cifre. Provera je potvrđena samo za izvode jednog računa; u konsolidovanom izvodu dodatni račun može da ostane neprimećen. Sve ostale sekcije u Activity Statement-u (trgovine, akcije, stanja gotovine, itd.) su bezbedno ignorisane.
 
 ---
 

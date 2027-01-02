@@ -53,7 +53,9 @@ implementation decisions around them.
   an importer without expected accounts must not be affected.
 - Confirmed from a real single-account statement: the row `Account Information,Data,Account,<id>`, in
   which IBKR hides the middle digits (`U***4567`). `Accounts Included`, the other fields and the whole
-  **consolidated** layout are not confirmed. The test fixtures are synthetic.
+  **consolidated** layout are not confirmed. The test fixtures are synthetic. The settings help and the
+  guides therefore promise the check only for single-account statements, until a real consolidated
+  statement is covered by a test.
 - **Known limits.** An account is missed, and the statement can be accepted beside an expected account,
   if it is named outside this section, in a field with any other name (also `Account ID` or `Account:`),
   or hidden with separators alone (`-------`) or with letters other than X. In the other direction, a

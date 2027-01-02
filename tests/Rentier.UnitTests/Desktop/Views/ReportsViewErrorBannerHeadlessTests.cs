@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -98,6 +99,43 @@ public class ReportsViewErrorBannerHeadlessTests
     public Task ErrorBanner_Message_IsAnAssertiveLiveRegion()
         => WithBannerAsync("en", NORMAL_PAGE_WIDTH, (_, _, text, _) =>
             AutomationProperties.GetLiveSetting(text).Should().Be(AutomationLiveSetting.Assertive));
+
+    /// <summary>
+    /// A live region is announced when the name of an element already in the automation tree changes,
+    /// so the message must be there, without taking space, before the first error.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task ErrorBanner_FirstError_ChangesNameOfElementAlreadyInAutomationTree()
+    {
+        var vm = CreateVmWithRejectedImport(UseCulture("en"));
+        var window = new Window { Content = new ReportsView { DataContext = vm }, Width = NORMAL_PAGE_WIDTH, Height = 600 };
+        window.Show();
+        using var activation = vm.ActivateAndPump();
+        window.UpdateLayout();
+        var text = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "ErrorText");
+        var peer = ControlAutomationPeer.CreatePeerForElement(text);
+        var announced = new List<string?>();
+        peer.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == AutomationElementIdentifiers.NameProperty)
+                announced.Add(e.NewValue as string);
+        };
+        var inTreeBefore = PeersUnder(ControlAutomationPeer.CreatePeerForElement(window)).Contains(peer);
+        var heightBefore = text.Bounds.Height;
+
+        await vm.ImportCommand.RunAsync();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        inTreeBefore.Should().BeTrue();
+        heightBefore.Should().Be(0);
+        text.Bounds.Height.Should().BeGreaterThan(0);
+        announced.Should().ContainSingle().Which.Should().Be(vm.ErrorMessage);
+        window.Close();
+    }
+
+    private static IEnumerable<AutomationPeer> PeersUnder(AutomationPeer peer)
+        => peer.GetChildren().SelectMany(child => PeersUnder(child).Prepend(child));
 
     [AvaloniaTheory]
     [InlineData("en", "Dismiss")]

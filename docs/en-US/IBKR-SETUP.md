@@ -16,7 +16,7 @@ Rentier parses the **Activity Statement** CSV format exported from IBKR. It look
 | `Base Currency Exchange Rate` | IBKR's own FX rates for the period | Recommended as fallback |
 | `Account Information` | The IBKR account the statement belongs to | Only if you set **Expected IBKR accounts** on the importer |
 
-> **Only these sections are read.** From `Account Information`, Rentier uses only the account id, to check that the statement is for an account you expect; it never creates a filing. IBKR may hide the middle digits (`U***4567`). You can enter the full id or that form in **Expected IBKR accounts**; Rentier compares the letters and the visible last digits. All other sections in the Activity Statement (trades, corporate actions, cash balances, etc.) are safely ignored.
+> **Only these sections are read.** From `Account Information`, Rentier uses only the account id, to compare it with the accounts you expect; it never creates a filing. IBKR may hide the middle digits (`U***4567`). You can enter the full id or that form in **Expected IBKR accounts**; if digits are hidden in either one, Rentier compares only the letters and the visible last digits. The check is confirmed only for statements of a single account; in a consolidated statement, an extra account may go unnoticed. All other sections in the Activity Statement (trades, corporate actions, cash balances, etc.) are safely ignored.
 
 ---
 
