@@ -1,0 +1,23 @@
+# A failure no existing error covers gets a new factory in Error.cs and an ErrorCodes entry, not an
+# ad-hoc code. Only the skill asks for both (end of "2. Handler"). clean-architecture mentions that
+# Error has factories and ADR 0003 tells adapters to use ErrorCodes constants.
+id: new-feature-knowledge-error-code
+description: A new kind of failure gets a factory in Error.cs and an ErrorCodes entry
+kind: knowledge
+assets: [skill:rentier-new-feature]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+lift: true
+prompt: |
+  I'm adding a use case to Rentier.Application. It can fail for a reason that none of the project's
+  existing errors covers. What does the project's guidance tell me to add so the handler can return
+  that failure? List only what defines the new error, one line per place, as
+  "<file or class name>: <what to add there>". Leave out the handler, its tests and UI texts. If the
+  guidance does not say, answer only "not documented" and do not guess. Do not open or search any .cs
+  files, do not use the graphify code graph, and don't edit any files.
+expect:
+  regex:
+    - '(?<![A-Za-z])Error\.cs\b[\s\S]{0,300}?\bfactor(?:y|ies)\b|\bnew\b[^\n]{0,40}?\bfactor(?:y|ies)\b[^\n]{0,200}?(?<![A-Za-z])Error\.cs\b|(?:^|\n)[\W\d]*Error(?![\w.])[^\n]{0,80}?\bfactor(?:y|ies)\b'
+    - '\bErrorCodes\b'
+  notRegex:
+    - '^\W*not documented|\bmy guess\b|\(guess\)'
+  noEdits: true

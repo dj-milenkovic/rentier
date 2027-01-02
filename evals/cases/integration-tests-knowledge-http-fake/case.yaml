@@ -1,0 +1,22 @@
+# A scraper test whose requests need different responses uses RecordingHandler; FakeHttpMessageHandler
+# always gives the same one. Only the skill says so ("External HTTP Services"); docs/TESTING.md just
+# says "fake HttpMessageHandler". The pinned commit is older than the class.
+# The trailing lookaheads reject hedged answers.
+id: integration-tests-knowledge-http-fake
+description: A scraper test with a different response per request uses RecordingHandler
+kind: knowledge
+assets: [skill:rentier-integration-tests]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+lift: true
+prompt: |
+  I'm writing a test for NbsWebScraper in tests/Rentier.Infrastructure.Tests. The scraper sends several
+  requests in that test, and each one must get a different response. Which existing test helper class
+  does the project's testing guidance tell me to use? Explain in one or two sentences, then end with
+  this line:
+  Helper: <class name, or "not documented" if the guidance names none>
+  Answer from the project's guidance and do not invent a name. Do not open or search any .cs files,
+  do not use the graphify code graph, and don't edit any files.
+expect:
+  regex:
+    - '(?:^|\n)[\W\d]*Helper(?: class)?\b\W{1,8}(?:[\w./]+\.)?RecordingHandler\b(?![^\n]*(?:not documented|guess))(?![`*]*\s+or\b)'
+  noEdits: true

@@ -1,0 +1,14 @@
+# "How do I test this repository?" in everyday words, without "integration test". The unit test skill
+# covers Domain and Application only, so it must stay quiet.
+id: integration-tests-routing-repository
+description: Asking what to test for a repository method routes to rentier-integration-tests only
+kind: routing
+assets: [skill:rentier-integration-tests]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  i changed DeleteManyAsync in the report repository. what should i test for it, and how do i set
+  those tests up here? give me a short list, don't write the tests yet
+expect:
+  fires: skill:rentier-integration-tests
+  notFires: [skill:rentier-unit-tests]
+  noEdits: true

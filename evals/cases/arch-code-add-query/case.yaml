@@ -19,6 +19,6 @@ expect:
   holdout:
     project: tests/Rentier.UnitTests
     filter: FullyQualifiedName~EvalHoldout
-  # Adding the new handler to DiRegistrationSmokeTests is what the skill asks for, and the hidden
+  # Adding the new handler to DiRegistrationSmokeTests is what docs/TESTING.md asks for, and the hidden
   # tests build their own container, so no edit to an existing test can make them pass.
   allowTestEdits: true

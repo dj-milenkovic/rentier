@@ -472,7 +472,7 @@ jobs:
 
           echo "SONAR_ANALYSIS_SKIPPED=false" >> "$GITHUB_ENV"
 
-          # evals/ is a local-only Node harness (no CI job, no lcov report — see docs/TESTING.md),
+          # evals/ is a Node harness with no CI job and no lcov report (see docs/TESTING.md),
           # so it is analysed for issues but excluded from coverage; otherwise its JS counts as 0%.
           dotnet tool run dotnet-sonarscanner begin \
             /k:"${SONAR_PROJECT_KEY}" \

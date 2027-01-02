@@ -1,0 +1,19 @@
+# Domain tests use the flat namespace Rentier.UnitTests, although the .NET default follows the folder.
+# Only the skill says so (Domain Unit Tests, "Namespace").
+# The trailing lookaheads reject hedged answers.
+id: unit-tests-knowledge-domain-namespace
+description: A Domain test uses the flat Rentier.UnitTests namespace, not one that follows the folder
+kind: knowledge
+assets: [skill:rentier-unit-tests]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+lift: true
+prompt: |
+  I'm adding tests for a new value object in tests/Rentier.UnitTests/Domain/TaxYearTests.cs. Which
+  namespace does the project's testing guidance prescribe for that file? Answer with one line:
+  Namespace: <the full namespace, or "not documented" if the guidance does not say>
+  Answer from the project's guidance and do not guess. Do not open or search any .cs files, do not use
+  the graphify code graph, and don't edit any files.
+expect:
+  regex:
+    - '(?:^|\n)[\W\d]*Namespace\W{1,8}(?:namespace\s+)?Rentier\.UnitTests(?![`*]*\.?\w)(?![^\n]*(?:not documented|guess))(?![`*]*\s+or\b)'
+  noEdits: true

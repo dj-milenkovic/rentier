@@ -142,8 +142,9 @@ types; `LayerDependencyTests` fails if a ViewModel/View/Service/Converter does:
   sub-pages opened fresh each time (Manual Filing) → `AddTransient`
 - Register every ViewModel by type — never build one with `ActivatorUtilities` or
   `IServiceProvider` outside `Composition/`, so `ValidateOnBuild` catches a missing dependency at startup
-- Every new handler must be registered here —
-  `tests/Rentier.UnitTests/Application/DiRegistrationSmokeTests.cs` guards this.
+- Every new handler must be registered here. `CompositionRootValidationTests` builds this container
+  and fails when a type registered by its class injects an unregistered handler. No test notices an
+  unregistered handler that nothing injects yet; `DiRegistrationSmokeTests` builds its own container.
 
 ## Navigation model
 

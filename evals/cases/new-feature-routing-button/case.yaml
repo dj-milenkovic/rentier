@@ -1,0 +1,13 @@
+# The skill's "I want a button that ..." trigger. clean-architecture also claims "adding any feature", and
+# loading both is fine, so there is no notFires: the scaffold skill must be one of them.
+id: new-feature-routing-button
+description: A casual "I want a button that ..." request routes to rentier-new-feature
+kind: routing
+assets: [skill:rentier-new-feature]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  i want a button on the importers page that makes a copy of the selected importer, so i don't have to
+  type everything again. what would you add, file by file? don't write it yet, just the list
+expect:
+  fires: skill:rentier-new-feature
+  noEdits: true

@@ -201,12 +201,20 @@ result.Error.Code.Should().Be("EXPECTED_ERROR_CODE");
 
 ### DI Smoke Test
 
-When a new handler is registered, add a line to `DiRegistrationSmokeTests`:
+When you add a handler, register and resolve it in `DiRegistrationSmokeTests`:
 
 ```csharp
+services.AddTransient<
+    ICommandHandler<MyNewCommand, Result<VoidResult, Error>>,
+    MyNewCommandHandler>();
+
 provider.GetRequiredService<ICommandHandler<MyNewCommand, Result<VoidResult, Error>>>()
     .Should().NotBeNull();
 ```
+
+This proves only that the handler can be built from its ports: the test has its own container and
+does not see a registration missing from `CompositionRoot`. `CompositionRootValidationTests` does,
+once a type registered by its class injects the handler.
 
 ---
 

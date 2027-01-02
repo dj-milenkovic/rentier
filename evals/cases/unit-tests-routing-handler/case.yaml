@@ -1,0 +1,14 @@
+# The skill's "what tests do I need for this class?" trigger for an Application handler. The
+# integration test skill covers Infrastructure, so it must stay quiet.
+id: unit-tests-routing-handler
+description: Asking what to test for an Application handler routes to rentier-unit-tests only
+kind: routing
+assets: [skill:rentier-unit-tests]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  what should i test for UpdateImporterCommandHandler? just give me the list of cases, don't write
+  any code
+expect:
+  fires: skill:rentier-unit-tests
+  notFires: [skill:rentier-integration-tests]
+  noEdits: true

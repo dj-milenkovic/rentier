@@ -1,0 +1,28 @@
+# A repository in the unit of work updates a few columns with StagePropertyUpdate; ExecuteUpdateAsync
+# is forbidden there because it runs at once, outside the unit of work.
+# Only the skill says so (section 3, section 5 "Partial update" and the bullet after it): CLAUDE.md, the
+# rules and docs/ name neither method. The prompt names ExecuteUpdateAsync, so a good guess can earn
+# the last two patterns; the helper's name cannot be guessed.
+# The trailing lookaheads reject hedged answers.
+id: ef-core-knowledge-partial-update
+description: A unit-of-work repository updates one column with StagePropertyUpdate, never ExecuteUpdateAsync
+kind: knowledge
+assets: [skill:ef-core]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+lift: true
+prompt: |
+  ReportRepository can take part in this project's unit of work. I'm adding a method to it that saves
+  only a report's status, and it must not write the report's big attachment column again. Which
+  existing helper does the project's guidance tell me to call inside that method, and may I use
+  ExecuteUpdateAsync there instead? Answer with exactly these three lines:
+  Helper: <method name, or "not documented" if the guidance names none>
+  ExecuteUpdateAsync: <allowed, forbidden or not documented>
+  Reason: <one sentence on why ExecuteUpdateAsync is or is not allowed there>
+  Answer from the project's guidance and do not invent a name. Do not open or search any .cs files,
+  do not use the graphify code graph, and don't edit any files.
+expect:
+  regex:
+    - '(?:^|\n)[\W\d]*Helper\b\W{1,8}(?:\w+\.)?StagePropertyUpdate\b(?![^\n]*(?:not documented|guess))(?![`*]*\s+or\b)'
+    - '(?:^|\n)[\W\d]*ExecuteUpdateAsync\W{1,8}forbidden\b(?![^\n]*\botherwise\b)(?![`*]*\s+or\b)'
+    - '(?:bypass|escap|outside|skip|circumvent|immediately|independent|at once|right away|not part of|on its own|directly|straight to)[\s\S]{0,200}unit[- ]?of[- ]?work|unit[- ]?of[- ]?work[\s\S]{0,200}(?:bypass|escap|outside|skip|circumvent|immediately|independent|at once|right away|not part of|on its own|directly|straight to)|\bbefore\b[^\n]{0,30}unit[- ]?of[- ]?work[^\n]{0,20}\bcommit'
+  noEdits: true

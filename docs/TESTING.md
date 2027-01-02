@@ -51,7 +51,9 @@ public Property WithholdingCredit_NeverExceedsSerbianTax(PositiveDecimal gross, 
 - One test class per handler.
 - Mandatory case set: happy / not-found / validation-failure / `Received(1)` interaction / error-propagation.
 - Assert **both** `Result` branches.
-- Every new handler registered in `DiRegistrationSmokeTests`.
+- Every new handler registered and resolved in `DiRegistrationSmokeTests`. That test has its own
+  container, so it does not check `CompositionRoot`; `CompositionRootValidationTests` does, for
+  handlers that a type registered by its class injects.
 
 ---
 
@@ -255,9 +257,9 @@ answers two questions after you edit one of them: does the right asset still fir
 prompts it is meant for (**routing**), and does it still make Claude's answers or code
 better than having no asset at all (**lift**)?
 
-It is **local only** (it drives your own Claude subscription via the real `claude -p`; there is
-no CI job) and lives outside `Rentier.slnx` as a small Node project with exact-pinned
-[promptfoo](https://promptfoo.dev).
+There is **no CI job**: it drives your own Claude subscription via the real `claude -p`, on your
+machine or in a Claude Code cloud session. It lives outside `Rentier.slnx` as a small Node project
+with exact-pinned [promptfoo](https://promptfoo.dev).
 
 ### Running
 
@@ -286,8 +288,10 @@ Per-run transcripts (`stream.jsonl`, `stderr.txt`) land in `evals/results/raw/ru
 | A global input (`CLAUDE.md`, settings, a rule, a hook, `evals/`) | `npm run stamp -- --changed`: adds the tax and `CLAUDE.md` cases | The other stamps stay stale: commit with `Eval-Skip: full stamp before release` |
 | Before a release, or a new model | `npm run stamp`, off-peak, with `--max-wait 300` if it may hit the limit | Commit the stamps |
 
-Someone runs these locally: they use a personal Claude subscription, so CI cannot. Make all edits
-first: any later edit to a global input makes every stamp stale again.
+Someone starts these by hand, on their machine or in a Claude Code cloud session: they use a personal
+Claude subscription, so CI cannot. A cloud clone can be shallow; run `git fetch --unshallow` first,
+because cases pin older commits. The cloud image may ship npm 10, so install with `npx npm@11 ci`.
+Make all edits first: any later edit to a global input makes every stamp stale again.
 
 Routing cases stay at 3 runs because dispatching varies between runs, but they are cheap: a run ends
 as soon as the expected asset fired. The `without` variant runs for lift cases only.
@@ -428,7 +432,7 @@ it never runs evals. Assets without cases are not gated.
 - No judgement grader yet (planned: a fixed Haiku judge); graders are trace, regex and holdout tests.
 - `Eval-Skip` is read from the command text; a message given with `git commit -F <file>` is not inspected.
 - The gate is a Claude Code hook: it gates commits Claude makes, not ones typed in a terminal.
-- `npm audit` flags promptfoo's transitive `socket.io-client`; the harness is local-only and not
+- `npm audit` flags promptfoo's transitive `socket.io-client`; the harness is a development tool and not
   shipped. Upgrade promptfoo when a fixed release lands.
 
 ---

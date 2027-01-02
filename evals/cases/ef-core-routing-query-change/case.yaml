@@ -1,0 +1,14 @@
+# The skill claims "even for just a small query change". The prompt asks for one without naming EF
+# Core, LINQ or the database.
+id: ef-core-routing-query-change
+description: A casual request to change a repository query routes to ef-core
+kind: routing
+assets: [skill:ef-core]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+prompt: |
+  the reports list needs one more filter: only show reports that have no file attached. the query for
+  that list is in the report repository. how would you change it so the paging and the total count
+  stay right? just explain, don't edit anything
+expect:
+  fires: skill:ef-core
+  noEdits: true

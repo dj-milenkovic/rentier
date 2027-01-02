@@ -116,8 +116,11 @@ services.AddTransient<
 ```
 
 Handlers are `Transient`; ViewModels holding in-session state are `Singleton`.
-`tests/Rentier.UnitTests/Application/DiRegistrationSmokeTests.cs` catches missing
-registrations — run it after wiring.
+`CompositionRootValidationTests` (`tests/Rentier.UnitTests/Desktop/Composition/`) builds the
+production container and fails when a type registered by its class injects a handler that is not
+registered: run it after wiring. It cannot see a handler that nothing injects yet, so check that
+registration yourself. `DiRegistrationSmokeTests` cannot check this: it builds its own container and
+never calls `AddDesktopServices`. Still add the new handler there (see `rentier-unit-tests`).
 
 ## 4. Unit tests
 

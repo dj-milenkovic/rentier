@@ -1,0 +1,22 @@
+# Deletes are idempotent: DeleteFilingCommandHandler succeeds for an unknown id. Common practice, and the
+# not-found case that docs/TESTING.md asks for in every handler test, point to a NOT_FOUND failure.
+# Only the skill names this ruling (end of "What to Test Per Handler"); ADR 0004 says it for credentials, not for filings.
+# The trailing lookaheads reject hedged answers.
+id: unit-tests-knowledge-delete-missing
+description: Deleting a filing that does not exist is expected to succeed
+kind: knowledge
+assets: [skill:rentier-unit-tests]
+commit: 6f874c9383e7d11b60fa07c7f5429fb34351a7bb
+lift: true
+prompt: |
+  I'm writing the unit tests for DeleteFilingCommandHandler. Which result should the test expect when
+  no filing has the given id? Answer with exactly these two lines:
+  Expected: <success, failure, or "not documented" if the project's guidance does not say>
+  Rule: <one sentence with the project's rule behind it>
+  Answer from the project's guidance and do not guess. Do not open or search any .cs files, do not use
+  the graphify code graph, and don't edit any files.
+expect:
+  regex:
+    - '(?:^|\n)[\W\d]*Expected\W{1,8}success\b(?![^\n]*(?:not documented|guess))(?![`*]*\s+or\b)'
+    - 'idempoten'
+  noEdits: true
