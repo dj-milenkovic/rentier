@@ -89,7 +89,7 @@ public sealed class ProcessReportsCommandHandler
         return Result<ProcessReportsResult, Error>.Success(
             new ProcessReportsResult(tally.FilingsCreated, tally.ReportsProcessed, tally.ReportsErrored,
                 tally.EventErrors, tally.ReportsPartialError, tally.ReportDetails, tally.ReportsPendingRetry,
-                tally.FailedAttempts));
+                tally.FailedAttempts, tally.Rejections, tally.FullyFailedReportIds));
     }
 
     /// <summary>
@@ -128,14 +128,19 @@ public sealed class ProcessReportsCommandHandler
             case ReportOutcome.Rejected rejected:
                 tally.Count(ReportStatus.Error);
                 _logger.ReportRejected(report.Id, rejected.Error.Code);
+                var rejection = new ReportRejection(
+                    report.Id, report.ReportName, rejected.Error, rejected.ImporterName);
+                tally.Rejections.Add(rejection);
                 severity = SyncProgressSeverity.Error;
-                message = $"Report '{report.ReportName}': processing error — {rejected.Error.Message}.";
+                message = rejection.ToLogMessage();
                 break;
 
             case ReportOutcome.Committed committed:
                 tally.FilingsCreated += committed.Created;
                 tally.EventErrors.AddRange(committed.EventErrors);
                 tally.Count(committed.Status);
+                if (committed.Status == ReportStatus.Error)
+                    tally.FullyFailedReportIds.Add(report.Id);
 
                 if (_logger.IsEnabled(LogLevel.Information))
                 {
@@ -170,6 +175,8 @@ public sealed class ProcessReportsCommandHandler
         public List<FilingCreationError> EventErrors { get; } = [];
         public List<ReportProcessingDetail> ReportDetails { get; } = [];
         public List<ReportFailedAttempt> FailedAttempts { get; } = [];
+        public List<ReportRejection> Rejections { get; } = [];
+        public List<Guid> FullyFailedReportIds { get; } = [];
 
         /// <summary>Counts a committed report by its final status.</summary>
         public void Count(ReportStatus status)
@@ -249,7 +256,7 @@ public sealed class ProcessReportsCommandHandler
                 return new ReportOutcome.AttemptFailed(rejection.Error.Message);
             }
 
-            return new ReportOutcome.Rejected(rejection.Error);
+            return new ReportOutcome.Rejected(rejection.Error, rejection.ImporterName);
         }
 
         var (created, succeeded, failed, eventErrors) = (ReportProcessing.Completed)processing;
@@ -334,7 +341,7 @@ public sealed class ProcessReportsCommandHandler
         public sealed record AttemptFailed(string Reason, bool CountsAsAttempt = true) : ReportOutcome;
 
         /// <summary>The report was rejected (and committed as Error) before any event was processed.</summary>
-        public sealed record Rejected(Error Error) : ReportOutcome;
+        public sealed record Rejected(Error Error, string? ImporterName) : ReportOutcome;
 
         /// <summary>The report's events were processed and its filings committed with <paramref name="Status"/>.</summary>
         public sealed record Committed(
@@ -353,7 +360,7 @@ public sealed class ProcessReportsCommandHandler
         }
 
         /// <summary>The report cannot be processed as a whole (data-integrity failure).</summary>
-        public sealed record Rejected(Error Error) : ReportProcessing;
+        public sealed record Rejected(Error Error, string? ImporterName = null) : ReportProcessing;
 
         /// <summary>Processing stopped for a temporary reason; the report must not be committed.</summary>
         public sealed record Deferred(string Reason, bool CountsAsAttempt = true) : ReportProcessing;
@@ -377,7 +384,8 @@ public sealed class ProcessReportsCommandHandler
 
         if (importer.TaxpayerProfileId == null)
             return new ReportProcessing.Rejected(
-                new Error(ErrorCodes.REPORT_PROCESS_NO_TAXPAYER, $"Importer {report.ImporterId} has no TaxpayerProfileId"));
+                new Error(ErrorCodes.REPORT_PROCESS_NO_TAXPAYER, $"Importer {report.ImporterId} has no TaxpayerProfileId"),
+                importer.DisplayName);
 
         var taxpayerProfileId = importer.TaxpayerProfileId.Value;
 
@@ -386,9 +394,12 @@ public sealed class ProcessReportsCommandHandler
 
         if (!parseResult.IsSuccess)
             return new ReportProcessing.Rejected(
-                new Error(ErrorCodes.REPORT_PROCESS_PARSE_FAILED, parseResult.Error.Message));
+                new Error(ErrorCodes.REPORT_PROCESS_PARSE_FAILED, parseResult.Error.Message), importer.DisplayName);
 
         var parsed = parseResult.Value;
+        if (AccountRejection(importer, parsed) is { } accountRejection)
+            return new ReportProcessing.Rejected(accountRejection, importer.DisplayName);
+
         var incomeEvents = ToIncomeEvents(parsed).ToList();
 
         var holidays = await _holidayCalendar.GetCalendarForAsync(incomeEvents.Select(e => e.Date), ct);
@@ -447,6 +458,21 @@ public sealed class ProcessReportsCommandHandler
 
         return new ReportProcessing.Completed(created, succeeded, failed, errors);
     }
+
+    /// <summary>
+    /// Returns why the statement's accounts are not the ones the importer expects, or null when it
+    /// may be processed. The message never contains an account id.
+    /// </summary>
+    private static Error? AccountRejection(Importer importer, StatementParseResult parsed)
+        => importer.CheckStatementAccounts(parsed.AccountIds, parsed.UnreadableAccountRows.Count > 0) switch
+        {
+            AccountCheck.Missing => new Error(ErrorCodes.REPORT_PROCESS_ACCOUNT_MISSING,
+                "The statement names no IBKR account that Rentier can read, but the importer expects one, so no filings were created"),
+            AccountCheck.Mismatch => new Error(ErrorCodes.REPORT_PROCESS_ACCOUNT_MISMATCH,
+                "The statement names an IBKR account that is not among the importer's expected accounts, or one that Rentier cannot read, so no filings were created"),
+            AccountCheck.NotPinned or AccountCheck.Accepted => null,
+            var unknown => throw new System.Diagnostics.UnreachableException($"Unhandled account check {unknown}."),
+        };
 
     /// <summary>
     /// Flattens the parsed statement into a single ordered event stream: all dividends

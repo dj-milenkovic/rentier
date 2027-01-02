@@ -198,7 +198,8 @@ public sealed class ImportPipelineScenarios : IAsyncLifetime
 
         var second = await handler.HandleAsync(
             new ImportReportCommand(_importerId, "statement_20240616.csv", correctionCsvBytes), ct);
-        second.IsSuccess.Should().BeTrue(because: second.IsSuccess ? string.Empty : second.Error.Message);
+        second.Error.Code.Should().Be(ErrorCodes.REPORT_PROCESS_NO_INCOME_PROCESSED,
+            because: "the only income row is a correction, so the user must review it");
 
         var filings = await _fixture.Get<IFilingRepository>().GetAllAsync(ct);
         filings.Should().HaveCount(1, because: "the correction must not create a second filing for the same income event");

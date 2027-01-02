@@ -53,8 +53,8 @@ internal static partial class InfrastructureLog
     [LoggerMessage(2002, LogLevel.Warning, "Statement has no recognised IBKR sections ({RowCount} rows)")]
     public static partial void StatementHasNoSections(this ILogger logger, int rowCount);
 
-    [LoggerMessage(2003, LogLevel.Debug, "Parsed statement: {Dividends} dividends, {Interest} interest, {FxRates} FX rates, {Diagnostics} diagnostics")]
-    public static partial void StatementParsed(this ILogger logger, int dividends, int interest, int fxRates, int diagnostics);
+    [LoggerMessage(2003, LogLevel.Debug, "Parsed statement: {Dividends} dividends, {Interest} interest, {FxRates} FX rates, {Diagnostics} diagnostics, {Accounts} accounts")]
+    public static partial void StatementParsed(this ILogger logger, int dividends, int interest, int fxRates, int diagnostics, int accounts);
 
     [LoggerMessage(2004, LogLevel.Warning, "Unexpected failure while parsing the statement")]
     public static partial void StatementParseFailed(this ILogger logger, Exception exception);

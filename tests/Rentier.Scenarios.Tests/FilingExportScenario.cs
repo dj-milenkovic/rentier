@@ -350,12 +350,12 @@ public sealed class FilingExportScenario : IAsyncLifetime
 
     private Task<Guid> AddImporterAsync(Guid profileId, string notes) =>
         SendAsync<AddImporterCommand, Guid>(new AddImporterCommand(
-            "IBKR Test", ReportType.IbkrCsv, profileId, null, string.Empty, string.Empty, string.Empty, notes));
+            "IBKR Test", ReportType.IbkrCsv, profileId, null, string.Empty, string.Empty, string.Empty, notes, string.Empty));
 
     private Task<VoidResult> CorrectImporterNotesAsync(Guid importerId, Guid profileId) =>
         SendAsync<UpdateImporterCommand, VoidResult>(new UpdateImporterCommand(
             importerId, "IBKR Test", ReportType.IbkrCsv, profileId, null,
-            string.Empty, string.Empty, string.Empty, CORRECTED_NOTES));
+            string.Empty, string.Empty, string.Empty, CORRECTED_NOTES, string.Empty));
 
     private Task<Guid> ImportStatementAsync(Guid importerId) =>
         SendAsync<ImportReportCommand, Guid>(new ImportReportCommand(importerId, STATEMENT_NAME, StatementCsv));

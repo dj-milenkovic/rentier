@@ -84,11 +84,19 @@ public static class ErrorCodes
     public const string REPORT_PROCESS_NO_ATTACHMENT = "REPORT_PROCESS_NO_ATTACHMENT";
     public const string REPORT_PROCESS_NO_TAXPAYER = "REPORT_PROCESS_NO_TAXPAYER";
     public const string REPORT_PROCESS_PARSE_FAILED = "REPORT_PROCESS_PARSE_FAILED";
+    /// <summary>The statement names an account the importer does not expect. The Reports page maps it to localised text.</summary>
+    public const string REPORT_PROCESS_ACCOUNT_MISMATCH = "REPORT_PROCESS_ACCOUNT_MISMATCH";
+    /// <summary>The importer expects an account but the statement names none. The Reports page maps it to localised text.</summary>
+    public const string REPORT_PROCESS_ACCOUNT_MISSING = "REPORT_PROCESS_ACCOUNT_MISSING";
+    /// <summary>Every income row of the statement failed, so it created no filings. The Reports page maps it to localised text.</summary>
+    public const string REPORT_PROCESS_NO_INCOME_PROCESSED = "REPORT_PROCESS_NO_INCOME_PROCESSED";
 
     public const string DASHBOARD_QUERY_FAILED = "DASHBOARD_QUERY_FAILED";
 
     public const string IMPORTER_NOT_FOUND = "IMPORTER_NOT_FOUND";
     public const string IMPORTER_VALIDATION_INVALID_REGEX = "IMPORTER_VALIDATION_INVALID_REGEX";
+    public const string IMPORTER_VALIDATION_INVALID_ACCOUNT_ID = "IMPORTER_VALIDATION_INVALID_ACCOUNT_ID";
+    public const string IMPORTER_VALIDATION_TOO_MANY_ACCOUNTS = "IMPORTER_VALIDATION_TOO_MANY_ACCOUNTS";
 
     public const string INVALID_EXCHANGE_RATE = "INVALID_EXCHANGE_RATE";
 

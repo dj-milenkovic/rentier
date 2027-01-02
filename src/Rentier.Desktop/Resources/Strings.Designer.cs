@@ -75,6 +75,11 @@ public static class Strings
     public static string Importers_DisplayName_Label => "Display Name";
     public static string Importers_ReportType_Label => "Report Type";
     public static string Importers_TaxpayerProfile_Label => "Taxpayer Profile";
+    public static string Importers_ExpectedAccounts_Label => "Expected IBKR accounts";
+    public static string Importers_ExpectedAccounts_Hint => "e.g. U1234567 or U***4567";
+    public static string Importers_ExpectedAccounts_Help => "Rentier compares these with the account in the statement's Account Information section, which the statement must include, and creates no filings if they differ. Enter the full account id, or the form the statement shows when IBKR hides the middle digits, e.g. U***4567. If digits are hidden in the statement or in the id you enter, only the letters and the visible last digits are compared, so another account with the same ones would also be accepted. The check is confirmed only for statements of a single account; in a consolidated statement, an extra account may go unnoticed. Separate several accounts with commas (up to 10). Leave empty to accept any account.";
+    public static string Importers_ExpectedAccounts_Error_Invalid => "Each IBKR account must be U, F, DU, DF or D followed by 6 to 9 digits, or by asterisks and the last 4 to 8 digits, e.g. U1234567 or U***4567.";
+    public static string Importers_ExpectedAccounts_Error_TooMany => "Enter at most 10 IBKR accounts.";
     public static string Importers_Mailbox_Label => "Mailbox";
     public static string Importers_FromFilter_Label => "From Filter";
     public static string Importers_FromFilter_Hint => "Sender domain or address, e.g. interactivebrokers.com";
@@ -138,6 +143,12 @@ public static class Strings
     public static string Reports_Import_NoImporters => "No importers are configured. Please add an importer before importing a report.";
     public static string Reports_Import_FilePickerTitle => "Select CSV File";
     public static string Reports_Import_FilePickerFilter => "CSV Files";
+    public static string Reports_Import_Error_InvalidCsv => "This file could not be read as an IBKR Activity Statement. Check that the statement was exported as CSV.";
+    public static string Reports_Import_Error_AccountMismatch => "Rentier saved this statement but created no filings: it names an IBKR account that is not among this importer's expected accounts, or one that Rentier cannot read. If the account is yours and only missing from the list, add it in Settings → Importers, then delete this report and import the file again. If an account cannot be read, delete this report and export the statement again.";
+    public static string Reports_Import_Error_AccountMissing => "Rentier saved this statement but created no filings: it names no IBKR account that Rentier can read, and this importer expects one. Export the statement again with its Account Information section, delete this report and import the new file. Clearing the expected accounts in Settings → Importers also works, but it turns the check off for all later imports of this importer.";
+    public static string Reports_Import_Error_NoIncomeProcessed => "Rentier saved this statement, but no income row in it could be processed, so no filings were created. Check the file and your existing filings, then enter or correct the income manually if needed.";
+    public static string Reports_Import_Error_NoTaxpayer => "Rentier saved this statement but did not process it: this importer has no taxpayer profile, so no filings were created. Choose a profile in Settings → Importers, then delete this report and import the file again.";
+    public static string Reports_Import_Error_Rejected => "Rentier saved this statement but could not process it, so no filings were created. Check the importer in Settings → Importers, then delete this report and import the file again.";
     public static string ReportStatus_Init => "Init";
     public static string ReportStatus_Processed => "Processed";
     public static string ReportStatus_Error => "Error";

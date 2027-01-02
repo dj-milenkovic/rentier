@@ -38,7 +38,7 @@ public sealed class SaveInvalidCharacterTests
     private Task<Result<Guid, Error>> AddImporterAsync(string notes) =>
         new AddImporterCommandHandler(_importers, NullLogger<AddImporterCommandHandler>.Instance)
             .HandleAsync(
-                new AddImporterCommand("Importer", ReportType.IbkrCsv, null, null, "", "", "", notes),
+                new AddImporterCommand("Importer", ReportType.IbkrCsv, null, null, "", "", "", notes, ""),
                 TestContext.Current.CancellationToken);
 
     private Task<Result<VoidResult, Error>> UpdateImporterAsync(string notes)
@@ -47,7 +47,7 @@ public sealed class SaveInvalidCharacterTests
         _importers.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
         return new UpdateImporterCommandHandler(_importers, NullLogger<UpdateImporterCommandHandler>.Instance)
             .HandleAsync(
-                new UpdateImporterCommand(existing.Id, "Importer", ReportType.IbkrCsv, null, null, "", "", "", notes),
+                new UpdateImporterCommand(existing.Id, "Importer", ReportType.IbkrCsv, null, null, "", "", "", notes, ""),
                 TestContext.Current.CancellationToken);
     }
 

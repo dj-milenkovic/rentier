@@ -102,7 +102,10 @@ An **Importer** links a statement source to your taxpayer profile. Go to **Impor
 | Display name | A friendly label, e.g. `IBKR – Dividends 2024` |
 | Report type | Select **IBKR CSV** |
 | Taxpayer profile | Select the profile you created in Step 2 |
+| Expected IBKR accounts (optional) | The IBKR account ids whose statements this importer accepts: the full id (`U1234567`) or the form the statement shows (`U***4567`). Separate several with commas (up to 10). Leave empty to accept any account |
 | Mailbox (optional) | Link an IMAP mailbox for email automation (see Step 5) |
+
+> **Expected IBKR accounts.** When this field is set, a statement creates filings only if the account row of its Account Information section names at least one account and every account read from it is in your list. IBKR usually hides the middle digits of the account on the statement (`U***4567`). If digits are hidden in the statement or in the id you entered, Rentier compares only the letters and the visible last digits, so another account with the same ones would also be accepted. The check is confirmed only for statements of a single account: in a consolidated statement, an extra account may go unnoticed, so check such a statement yourself. Any other statement ends as **Error** with no filings. If you entered the wrong account, correct it here and delete the Error report on the Reports page. Then import the file again, or run **Replay from Date** if it arrived by email. See [IBKR Activity Statement Setup](IBKR-SETUP.md) for how to include the section. Clearing the field turns the check off for all later imports of this importer.
 
 ### Email filter fields (optional — required only for email automation)
 

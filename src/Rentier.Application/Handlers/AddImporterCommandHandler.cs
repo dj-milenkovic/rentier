@@ -30,6 +30,9 @@ public sealed class AddImporterCommandHandler
         if (SavedText.Validate(command.PaymentNotes, ErrorCodes.IMPORTER_SAVE_INVALID_CHARACTER_PAYMENT_NOTES, "payment notes") is { } invalidText)
             return Result<Guid, Error>.Failure(invalidText);
 
+        if (ExpectedAccountsInput.Validate(command.ExpectedAccountIds) is { } invalidAccounts)
+            return Result<Guid, Error>.Failure(invalidAccounts);
+
         return await HandlerHelper.ExecuteAsync<Guid>(
             async () =>
             {
@@ -43,6 +46,7 @@ public sealed class AddImporterCommandHandler
                     command.SubjectFilter,
                     command.AttachmentRegex,
                     command.PaymentNotes));
+                importer.SetExpectedAccounts(command.ExpectedAccountIds);
                 await _repository.AddAsync(importer, ct);
                 return Result<Guid, Error>.Success(importer.Id);
             },

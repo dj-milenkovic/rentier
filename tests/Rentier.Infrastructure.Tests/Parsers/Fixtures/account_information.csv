@@ -1,0 +1,16 @@
+Statement,Header,Field Name,Field Value
+Statement,Data,Title,Activity Statement
+Statement,Data,Note,Synthetic test data
+Account Information,Header,Field Name,Field Value
+Account Information,Data,Name,Test Person
+Account Information,Data,Account,U0000001
+Account Information,Data,Account Alias,Savings
+Account Information,Data,Base Currency,USD
+Dividends,Header,Currency,Date,Description,Amount
+Dividends,Data,USD,2024-03-01,"ACME(US0000000001) Cash Dividend USD 1.00 per Share",100.00
+Dividends,Data,USD,2024-03-01,"ZETA(US0000000002) Cash Dividend USD 0.3333 per Share",33.33
+Dividends,Data,Total,,,133.33
+Withholding Tax,Header,Currency,Date,Description,Amount,Code
+Withholding Tax,Data,USD,2024-03-01,"ACME(US0000000001) Cash Dividend USD 1.00 per Share - US Tax",-10.00,
+Withholding Tax,Data,USD,2024-03-01,"ZETA(US0000000002) Cash Dividend USD 0.3333 per Share - US Tax",-5.00,
+Withholding Tax,Data,Total,,,-15.00,

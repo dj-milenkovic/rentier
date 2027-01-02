@@ -46,7 +46,8 @@ public sealed class ImporterSettingsViewModelTests
         ICommandHandler<AddImporterCommand, Result<Guid, Error>>? add = null,
         ICommandHandler<UpdateImporterCommand, Result<VoidResult, Error>>? update = null,
         ICommandHandler<DeleteImporterCommand, Result<VoidResult, Error>>? delete = null,
-        IConfirmationService? confirmation = null)
+        IConfirmationService? confirmation = null,
+        ILocalizationService? localization = null)
     {
         if (getImporters == null)
         {
@@ -76,11 +77,12 @@ public sealed class ImporterSettingsViewModelTests
                 update ?? MockUpdate(),
                 delete ?? MockDelete()),
             confirmation ?? DesktopTestDoubles.Confirmation(true),
-            ImmediateSequencer.Instance);
+            ImmediateSequencer.Instance,
+            localization);
     }
 
-    private static ImporterDto MakeImporterDto(string name = "Test Importer") =>
-        new(Guid.NewGuid(), name, ReportType.IbkrCsv, null, null, "from@x.com", "Subject", @"\d+", "Notes");
+    private static ImporterDto MakeImporterDto(string name = "Test Importer", string expectedAccounts = "") =>
+        new(Guid.NewGuid(), name, ReportType.IbkrCsv, null, null, "from@x.com", "Subject", @"\d+", "Notes", expectedAccounts);
 
     [Fact]
     public void WhenActivated_NoImporters_ImporterItemsIsEmpty()
@@ -266,7 +268,7 @@ public sealed class ImporterSettingsViewModelTests
         var refreshedDto = new ImporterDto(
             importerId, "Refreshed Name", ReportType.IbkrCsv,
             profileId, mailboxId,
-            "fresh@x.com", "Fresh Subject", @"fresh\d+", "Fresh Notes");
+            "fresh@x.com", "Fresh Subject", @"fresh\d+", "Fresh Notes", "");
 
         var updateHandler = MockUpdate();
         updateHandler.HandleAsync(Arg.Any<UpdateImporterCommand>(), Arg.Any<CancellationToken>())
@@ -285,7 +287,7 @@ public sealed class ImporterSettingsViewModelTests
         vm.AvailableMailboxes.Add(mailbox);
 
         var originalDto = new ImporterDto(importerId, "Old Name", ReportType.IbkrCsv,
-            null, null, "old@x.com", "Old Subject", "old", "Old Notes");
+            null, null, "old@x.com", "Old Subject", "old", "Old Notes", "");
         var item = ImporterItemViewModel.From(originalDto);
         vm.ImporterItems.Add(item);
         vm.SelectedImporter = item;
@@ -312,7 +314,7 @@ public sealed class ImporterSettingsViewModelTests
         var savedDto = new ImporterDto(
             newId, "Saved Importer", ReportType.IbkrCsv,
             profileId, mailboxId,
-            "new@x.com", "New Subject", @"new\d+", "New Notes");
+            "new@x.com", "New Subject", @"new\d+", "New Notes", "");
 
         var addHandler = MockAdd();
         addHandler.HandleAsync(Arg.Any<AddImporterCommand>(), Arg.Any<CancellationToken>())
@@ -379,12 +381,12 @@ public sealed class ImporterSettingsViewModelTests
         var dtoA = new ImporterDto(
             Guid.NewGuid(), "Importer A", ReportType.IbkrCsv,
             profileId, mailboxId,
-            "a@x.com", "Subject A", @"a\d+", "Notes A");
+            "a@x.com", "Subject A", @"a\d+", "Notes A", "");
 
         var dtoB = new ImporterDto(
             Guid.NewGuid(), "Importer B", ReportType.IbkrCsv,
             null, null,
-            "b@x.com", "Subject B", string.Empty, "Notes B");
+            "b@x.com", "Subject B", string.Empty, "Notes B", "");
 
         var vm = CreateVm();
         var itemA = ImporterItemViewModel.From(dtoA);
@@ -484,7 +486,7 @@ public sealed class ImporterSettingsViewModelTests
         var dto = new ImporterDto(
             Guid.NewGuid(), "Full Importer", ReportType.IbkrCsv,
             profileId, mailboxId,
-            "full@x.com", "Full Subject", @"full\d+", "Full Notes");
+            "full@x.com", "Full Subject", @"full\d+", "Full Notes", "");
 
         var vm = CreateVm();
         var item = ImporterItemViewModel.From(dto);
@@ -606,5 +608,116 @@ public sealed class ImporterSettingsViewModelTests
         await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
 
         vm.ErrorMessage.Should().Be("Reload failed");
+    }
+
+    private static ImporterSettingsViewModel SelectPinnedImporter(
+        ICommandHandler<UpdateImporterCommand, Result<VoidResult, Error>>? update = null)
+    {
+        var vm = CreateVm(update: update);
+        var item = ImporterItemViewModel.From(MakeImporterDto(expectedAccounts: "U0000001"));
+        vm.ImporterItems.Add(item);
+        vm.SelectedImporter = item;
+        return vm;
+    }
+
+    [Fact]
+    public void SelectImporter_PopulatesExpectedAccounts()
+    {
+        var vm = SelectPinnedImporter();
+
+        vm.ExpectedAccountIds.Should().Be("U0000001");
+    }
+
+    [Fact]
+    public async Task AddNew_ClearsExpectedAccounts()
+    {
+        var vm = SelectPinnedImporter();
+
+        await vm.AddNewCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        vm.ExpectedAccountIds.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SaveCommand_Edit_SendsExpectedAccounts()
+    {
+        var update = MockUpdate();
+        update.HandleAsync(Arg.Any<UpdateImporterCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<VoidResult, Error>.Success(VoidResult.Value));
+        var vm = SelectPinnedImporter(update);
+        vm.DisplayName = "Renamed only";
+
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        await update.Received(1).HandleAsync(
+            Arg.Is<UpdateImporterCommand>(c => c!.ExpectedAccountIds == "U0000001"), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SaveCommand_New_SendsExpectedAccounts()
+    {
+        var add = MockAdd();
+        add.HandleAsync(Arg.Any<AddImporterCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<Guid, Error>.Success(Guid.NewGuid()));
+        var vm = CreateVm(add: add);
+        vm.DisplayName = "New";
+        vm.ExpectedAccountIds = "U0000001";
+
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+
+        await add.Received(1).HandleAsync(
+            Arg.Is<AddImporterCommand>(c => c!.ExpectedAccountIds == "U0000001"), Arg.Any<CancellationToken>());
+    }
+
+    private static async Task<string?> SaveErrorAsync(string errorCode, bool editMode, string culture = "en")
+    {
+        var error = new Error(errorCode, "ZZMARKER254 raw");
+        var add = MockAdd();
+        add.HandleAsync(Arg.Any<AddImporterCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<Guid, Error>.Failure(error));
+        var update = MockUpdate();
+        update.HandleAsync(Arg.Any<UpdateImporterCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result<VoidResult, Error>.Failure(error));
+        var localization = new LocalizationService();
+        localization.SetCulture(culture);
+        var vm = CreateVm(add: add, update: update, localization: localization);
+        if (editMode)
+        {
+            var item = ImporterItemViewModel.From(MakeImporterDto());
+            vm.ImporterItems.Add(item);
+            vm.SelectedImporter = item;
+        }
+
+        await vm.SaveCommand.Execute().FirstAsync(TestContext.Current.CancellationToken);
+        return vm.ErrorMessage;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveCommand_InvalidAccount_ShowsLocalizedError(bool editMode)
+    {
+        var message = await SaveErrorAsync(ErrorCodes.IMPORTER_VALIDATION_INVALID_ACCOUNT_ID, editMode);
+
+        message.Should().Be("Each IBKR account must be U, F, DU, DF or D followed by 6 to 9 digits, or by asterisks and the last 4 to 8 digits, e.g. U1234567 or U***4567.");
+    }
+
+    [Fact]
+    public async Task SaveCommand_InvalidAccountInSerbian_ShowsSerbianError()
+    {
+        var message = await SaveErrorAsync(
+            ErrorCodes.IMPORTER_VALIDATION_INVALID_ACCOUNT_ID, editMode: false, "sr-Latn");
+
+        message.Should().Be("Svaki IBKR račun mora da bude U, F, DU, DF ili D iza čega sledi 6 do 9 cifara, ili zvezdice i poslednjih 4 do 8 cifara, npr. U1234567 ili U***4567.");
+    }
+
+    [Theory]
+    [InlineData("en", "Enter at most 10 IBKR accounts.")]
+    [InlineData("sr-Latn", "Unesite najviše 10 IBKR računa.")]
+    public async Task SaveCommand_TooManyAccounts_ShowsLocalizedError(string culture, string expected)
+    {
+        var message = await SaveErrorAsync(ErrorCodes.IMPORTER_VALIDATION_TOO_MANY_ACCOUNTS, editMode: false, culture);
+
+        message.Should().Be(expected);
     }
 }
